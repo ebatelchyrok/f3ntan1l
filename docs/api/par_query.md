@@ -10,6 +10,12 @@ Vec3 Pos() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::Hp`
 
@@ -21,6 +27,12 @@ float Hp() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::MaxHp`
 
@@ -32,6 +44,12 @@ float MaxHp() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::Mana`
 
@@ -43,6 +61,12 @@ float Mana() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::Team`
 
@@ -54,6 +78,12 @@ uint8_t Team() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::Flags`
 
@@ -65,6 +95,12 @@ uint32_t Flags() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::Id`
 
@@ -76,6 +112,12 @@ Handle Id() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::Alive`
 
@@ -87,6 +129,12 @@ bool Alive() const noexcept { return (Flags() & SoAEntityView::kFlagAlive) != 0u
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRow::IsHero`
 
@@ -98,6 +146,12 @@ bool IsHero() const noexcept { return (Flags() & SoAEntityView::kFlagHero) != 0u
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::batch`
 
@@ -109,6 +163,12 @@ ParQuery<T, Pred> batch(size_t b) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::filter`
 
@@ -120,6 +180,12 @@ template <typename F> auto filter(F f) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::count`
 
@@ -131,6 +197,12 @@ size_t count() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::count_if`
 
@@ -142,6 +214,12 @@ template <typename Pred2> size_t count_if(Pred2 extra) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::collect_into`
 
@@ -153,6 +231,12 @@ size_t collect_into(std::span<T> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::collect`
 
@@ -164,6 +248,12 @@ size_t collect_into(std::span<T> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::collect_sender`
 
@@ -175,6 +265,12 @@ auto collect_sender() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::reduce`
 
@@ -186,6 +282,12 @@ template <typename IdentityT, typename MapFn, typename ReduceFn> IdentityT reduc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::find_index`
 
@@ -197,6 +299,12 @@ template <typename Pred2> ::fn::Option<size_t> find_index(Pred2 extra) const noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::any`
 
@@ -208,6 +316,12 @@ template <typename Pred2> bool any(Pred2 extra) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::min_by`
 
@@ -219,6 +333,12 @@ template <typename ScoreFn> ::fn::Option<T> min_by(ScoreFn score_fn) const noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::max_by`
 
@@ -230,6 +350,12 @@ template <typename ScoreFn> ::fn::Option<T> max_by(ScoreFn score_fn) const noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::map`
 
@@ -241,6 +367,12 @@ template <typename MapFn> auto map(MapFn map_fn) const noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::UsesPool`
 
@@ -252,6 +384,12 @@ private: bool UsesPool() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::CountSeq`
 
@@ -263,6 +401,12 @@ size_t CountSeq() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::BatchCount`
 
@@ -274,6 +418,12 @@ size_t BatchCount() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParQuery::Chunk`
 
@@ -285,6 +435,12 @@ size_t Chunk(size_t batches) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::collect_into`
 
@@ -296,6 +452,12 @@ size_t collect_into(std::span<U> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::collect`
 
@@ -307,6 +469,12 @@ size_t collect_into(std::span<U> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::collect_sender`
 
@@ -318,6 +486,12 @@ auto collect_sender() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::reduce`
 
@@ -329,6 +503,12 @@ template <typename IdentityT, typename ReduceFn> IdentityT reduce(IdentityT init
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::UsesPool`
 
@@ -340,6 +520,12 @@ private: bool UsesPool() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::BatchCount`
 
@@ -351,6 +537,12 @@ size_t BatchCount() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MappedQuery::Chunk`
 
@@ -362,6 +554,12 @@ size_t Chunk(size_t batches) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::map`
 
@@ -373,6 +571,12 @@ template <typename T, typename Pred> template <typename MapFn> inline auto ParQu
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ParFromSpan`
 
@@ -384,6 +588,12 @@ template <typename T> inline ParQuery<T, IdentityPred<T>> ParFromSpan( std::span
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::FillSnapRows`
 
@@ -395,6 +605,12 @@ inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::FillSnapRowsPar`
 
@@ -406,6 +622,12 @@ inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapRowsInRadius`
 
@@ -417,6 +639,12 @@ inline size_t SnapRowsInRadius(const SnapshotView& snap, const SpatialGrid& grid
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::par_partition_sender`
 
@@ -428,6 +656,12 @@ template <typename T, typename PredFn> inline auto par_partition_sender(std::spa
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::par_count_if_sender`
 
@@ -439,6 +673,12 @@ template <typename T, typename PredFn> inline auto par_count_if_sender(std::span
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::par`
 
@@ -450,6 +690,12 @@ template <typename TUnit, size_t MaxCap> inline ParQuery<TUnit, IdentityPred<TUn
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::par`
 
@@ -461,3 +707,12 @@ template <typename T, size_t MaxCap> inline ParQuery<T, IdentityPred<T>> ObjectS
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

@@ -2496,8 +2496,13 @@ new-plugin name:
 # SAM-130: API docs completeness gate. A public function without all four
 # doc fields (What/Low-level/Cost/Thread) fails; the allowlist can only shrink.
 # just docs-check
+# SAM-222 (plan_v3 U-12/U-13/B4-6): api self-test, completeness gate,
+# doc examples as tests (fails on a non-canonical example or a stale page).
+# just docs-check
 docs-check:
+    python tools/api_docs.py --self-test
     python tools/api_docs.py --check
+    python tools/f3n.py docs --check
 # SAM-223 (plan_v3 U-24/B4-7): locale completeness gate. locale/en.json must
 # cover every user.*/a11y.*/telemetry.* key in sdk/include/dota (CI red on
 # gaps); other languages may lag (warning + English fallback at runtime).
@@ -2562,7 +2567,8 @@ decay-gates:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/changelog.py --out build/CHANGES.md
+    python tools/changelog.py --out build/CHANGES.md --docs-out docs/api/CHANGES.md
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit $LASTEXITCODE
 
 # SAM-176 (plan_v3 V-16): health metrics JSON per release (build/health.json).

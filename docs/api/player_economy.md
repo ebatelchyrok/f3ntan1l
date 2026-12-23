@@ -10,6 +10,12 @@ inline EconomyDiagnosticsAbi Diagnostics() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::ById`
 
@@ -21,6 +27,12 @@ inline CPlayer ById(int32_t player_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::Info`
 
@@ -32,6 +44,12 @@ inline PlayerInfoAbi Info(int32_t player_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::OfHero`
 
@@ -43,6 +61,12 @@ inline CPlayer OfHero(CHero hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::OfHero`
 
@@ -54,6 +78,12 @@ inline CPlayer OfHero(CEntity hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::Local`
 
@@ -65,6 +95,12 @@ inline CPlayer Local() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::AllInto`
 
@@ -76,6 +112,12 @@ inline size_t AllInto(std::span<CPlayer> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::AllStream`
 
@@ -87,6 +129,12 @@ inline fn::Vec<CPlayer, 24> AllStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::AlliesInto`
 
@@ -98,6 +146,12 @@ inline size_t AlliesInto(std::span<CPlayer> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::AlliesStream`
 
@@ -109,6 +163,12 @@ inline fn::Vec<CPlayer, 24> AlliesStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::EnemiesInto`
 
@@ -120,6 +180,12 @@ inline size_t EnemiesInto(std::span<CPlayer> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::EnemiesStream`
 
@@ -131,6 +197,12 @@ inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::deprecated`
 
@@ -142,6 +214,12 @@ inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::deprecated`
 
@@ -153,6 +231,12 @@ inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::deprecated`
 
@@ -164,6 +248,12 @@ inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::Local`
 
@@ -175,6 +265,12 @@ inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::ById`
 
@@ -186,6 +282,12 @@ inline CPlayer ById(int32_t id) noexcept { return Players::ById(id); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::GetNeutralInfo`
 
@@ -197,6 +299,12 @@ inline PlayerNeutralInfoAbi GetNeutralInfo(const CPlayer &p) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::GetSelectedUnitsInto`
 
@@ -208,6 +316,12 @@ inline size_t GetSelectedUnitsInto(std::span<CNPC> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::GetSelectedUnitsStream`
 
@@ -219,6 +333,12 @@ inline UnitStream<CNPC, 64> GetSelectedUnitsStream() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::deprecated`
 
@@ -230,6 +350,12 @@ inline UnitStream<CNPC, 64> GetSelectedUnitsStream() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::AddSelectedUnit`
 
@@ -241,6 +367,12 @@ inline void AddSelectedUnit(const CNPC &unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::ClearSelectedUnits`
 
@@ -252,6 +384,12 @@ inline void ClearSelectedUnits() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::GetQueryUnit`
 
@@ -263,6 +401,12 @@ inline CNPC GetQueryUnit() noexcept { return Players::Local().QueryUnit(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::SetQueryUnit`
 
@@ -274,6 +418,12 @@ inline void SetQueryUnit(const CNPC &unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::ItemCost`
 
@@ -285,6 +435,12 @@ inline void SetQueryUnit(const CNPC &unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Gold (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::StockCount`
 
@@ -296,6 +452,12 @@ inline int32_t StockCount(ItemId id, Enum::TeamNum team = Enum::TeamNum::None) n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::PurchaseQuickBuy`
 
@@ -307,6 +469,12 @@ inline bool PurchaseQuickBuy() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::State`
 
@@ -318,6 +486,12 @@ Enum::CourierState State() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::IsFlying`
 
@@ -329,6 +503,12 @@ bool IsFlying() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::RespawnRemaining`
 
@@ -340,6 +520,12 @@ Duration RespawnRemaining() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::DeliverItems`
 
@@ -351,6 +537,12 @@ void DeliverItems(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::GoToSecretShop`
 
@@ -362,6 +554,12 @@ void GoToSecretShop(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::ReturnToBase`
 
@@ -373,6 +571,12 @@ void ReturnToBase(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::Shield`
 
@@ -384,6 +588,12 @@ void Shield() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Players::Burst`
 
@@ -395,6 +605,12 @@ void Burst() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::AllInto`
 
@@ -406,6 +622,12 @@ inline size_t AllInto(std::span<CCourier> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::AllStream`
 
@@ -417,6 +639,12 @@ inline fn::Vec<CCourier, 32> AllStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::AlliedInto`
 
@@ -428,6 +656,12 @@ inline size_t AlliedInto(std::span<CCourier> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::AlliedStream`
 
@@ -439,6 +673,12 @@ inline fn::Vec<CCourier, 32> AlliedStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::deprecated`
 
@@ -450,6 +690,12 @@ inline fn::Vec<CCourier, 32> AlliedStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::deprecated`
 
@@ -461,6 +707,12 @@ inline fn::Vec<CCourier, 32> AlliedStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::Local`
 
@@ -472,6 +724,12 @@ inline CCourier Local() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::GlyphCooldown`
 
@@ -483,6 +741,12 @@ inline CCourier Local() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::CanUseGlyph`
 
@@ -494,6 +758,12 @@ inline bool CanUseGlyph() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::UseGlyph`
 
@@ -505,6 +775,12 @@ inline void UseGlyph() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::ScanCooldown`
 
@@ -516,6 +792,12 @@ inline Duration ScanCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::ScanCharges`
 
@@ -527,6 +809,12 @@ inline int32_t ScanCharges(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::CanUseScan`
 
@@ -538,6 +826,12 @@ inline bool CanUseScan() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Couriers::UseScan`
 
@@ -549,3 +843,12 @@ inline void UseScan(WorldPos pos) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

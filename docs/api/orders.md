@@ -10,6 +10,12 @@ constexpr bool IsValid() const noexcept { return seq != 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::NextOrderSeq`
 
@@ -21,6 +27,12 @@ inline uint32_t NextOrderSeq() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::NextTag`
 
@@ -32,6 +44,12 @@ inline OrderTag NextTag(uint32_t module = 0) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::TagHash`
 
@@ -43,6 +61,12 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::OrderBuilder::ToAbi`
 
@@ -54,6 +78,12 @@ TaggedOrderAbi ToAbi(OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs)
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::Describe`
 
@@ -65,6 +95,12 @@ constexpr const char *Describe(OrderError e) noexcept {
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks, constexpr.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::RequiredArgs`
 
@@ -76,6 +112,12 @@ inline uint8_t RequiredArgs(Enum::UnitOrder order) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::FindDescriptor`
 
@@ -87,6 +129,12 @@ inline const Enum::OrderDescriptor * FindDescriptor(Enum::UnitOrder order) noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::ReviewOrder`
 
@@ -98,6 +146,12 @@ inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal, bool under_manu
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::ResolveStage`
 
@@ -109,6 +163,12 @@ inline fn::Result<OrderReceipt, OrderError> ResolveStage(OrderStageEvent &ev) no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::SubmitTagged`
 
@@ -120,6 +180,12 @@ inline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::ReleaseUnit`
 
@@ -131,6 +197,12 @@ inline void ReleaseUnit(CEntity unit, uint64_t owner_token) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::IsUnitClaimedByOther`
 
@@ -142,6 +214,12 @@ inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::PlannerSubmitIntent`
 
@@ -153,6 +231,12 @@ inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask, int32_t prio
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::PlannerIsScopePreempted`
 
@@ -164,6 +248,12 @@ inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::PlannerReleaseScope`
 
@@ -175,6 +265,12 @@ inline void PlannerReleaseScope(uint64_t scope_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::UnitLeaseGuard::unit_`
 
@@ -186,6 +282,12 @@ UnitLeaseGuard(CEntity unit, uint64_t owner_token, int32_t priority, Duration du
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::UnitLeaseGuard::Acquired`
 
@@ -197,6 +299,12 @@ bool Acquired() const noexcept { return acquired_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::UnitLeaseGuard::Release`
 
@@ -208,6 +316,12 @@ void Release() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::SubmitGated`
 
@@ -219,6 +333,12 @@ inline fn::Result<OrderReceipt, OrderError> SubmitGated(const OrderBuilder &prop
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::SubmitSender::Connect`
 
@@ -230,6 +350,12 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::SubmitSender::Connect`
 
@@ -241,17 +367,29 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::orders::SubmitAsync`
+## `dota::orders::deprecated`
 
 ```cpp
-inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+[[deprecated( )]] inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: fire-and-forget sender over Submit (receipt следующим тиком).
+- **Low-level:** Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
+- **Cost:** Cost: один верб; no allocation, no locks.
+- **Thread:** Thread: game thread only.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** один верб; no allocation, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::ArgsOf`
 
@@ -263,6 +401,12 @@ template <Enum::UnitOrder K> consteval uint8_t ArgsOf() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::Move`
 
@@ -274,6 +418,12 @@ inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer, WorldPos pos)
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::Attack`
 
@@ -285,6 +435,12 @@ inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer, CEntity targe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::CastTarget`
 
@@ -296,6 +452,12 @@ inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer, CAbility ab
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::CastPosition`
 
@@ -307,6 +469,12 @@ inline Draft<Enum::UnitOrder::CastPosition> CastPosition(CEntity issuer, CAbilit
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::CastNoTarget`
 
@@ -318,6 +486,12 @@ inline Draft<Enum::UnitOrder::CastNoTarget> CastNoTarget(CEntity issuer, CAbilit
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::Hold`
 
@@ -329,6 +503,12 @@ inline Draft<Enum::UnitOrder::HoldPosition> Hold(CEntity issuer) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::orders::draft_detail::Stop`
 
@@ -340,3 +520,12 @@ inline Draft<Enum::UnitOrder::Stop> Stop(CEntity issuer) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

@@ -10,6 +10,12 @@ constexpr Iterator begin() const noexcept( std::is_nothrow_move_constructible_v<
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::FilterView::end`
 
@@ -21,6 +27,12 @@ constexpr Iterator end() const noexcept { return Iterator(this, s_.size()); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::FilterView::base`
 
@@ -32,6 +44,12 @@ constexpr std::span<T> base() const noexcept { return s_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::MapView::begin`
 
@@ -43,6 +61,12 @@ constexpr Iterator begin() const noexcept { return Iterator(this, 0); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::MapView::end`
 
@@ -54,6 +78,12 @@ constexpr Iterator end() const noexcept { return Iterator(this, s_.size()); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::MapView::size`
 
@@ -65,6 +95,12 @@ constexpr size_t size() const noexcept { return s_.size(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::MapView::base`
 
@@ -76,6 +112,12 @@ constexpr std::span<T> base() const noexcept { return s_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::TakeView::end`
 
@@ -87,6 +129,12 @@ constexpr T *end() const noexcept { return s_.data() + s_.size(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::TakeView::size`
 
@@ -98,6 +146,12 @@ constexpr size_t size() const noexcept { return s_.size(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::TakeView::base`
 
@@ -109,6 +163,12 @@ constexpr std::span<T> base() const noexcept { return s_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::ZipView::begin`
 
@@ -120,6 +180,12 @@ constexpr Iterator begin() const noexcept { return Iterator(this, 0); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::ZipView::end`
 
@@ -131,6 +197,12 @@ constexpr Iterator end() const noexcept { return Iterator(this, n_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::ZipView::size`
 
@@ -142,6 +214,12 @@ constexpr size_t size() const noexcept { return n_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::EnumerateView::end`
 
@@ -153,6 +231,12 @@ constexpr Iterator end() const noexcept { return Iterator(s_, s_.size()); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::EnumerateView::size`
 
@@ -164,6 +248,12 @@ constexpr size_t size() const noexcept { return s_.size(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::Enumerate`
 
@@ -175,6 +265,12 @@ template <typename T> constexpr EnumerateView<T> Enumerate(std::span<T> s) noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::Filter`
 
@@ -186,6 +282,12 @@ template <typename T, typename P> constexpr FilterView<T, P> Filter(std::span<T>
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::Map`
 
@@ -197,6 +299,12 @@ template <typename T, typename F> constexpr MapView<T, F> Map(std::span<T> s, F 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::Take`
 
@@ -208,6 +316,12 @@ template <typename T> constexpr TakeView<T> Take(std::span<T> s, size_t n) noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::views::Zip`
 
@@ -219,3 +333,12 @@ template <typename A, typename B> constexpr ZipView<A, B> Zip(std::span<A> a, st
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

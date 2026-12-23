@@ -10,6 +10,12 @@ inline float DpiScale() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::Width`
 
@@ -21,6 +27,12 @@ constexpr float Width() const noexcept { return max.x - min.x; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::Height`
 
@@ -32,6 +44,12 @@ constexpr float Height() const noexcept { return max.y - min.y; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::IsValid`
 
@@ -43,6 +61,12 @@ constexpr bool IsValid() const noexcept { return Width() > 0.0f && Height() > 0.
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::Pad`
 
@@ -54,6 +78,12 @@ LayoutBox Pad(float px_scaled) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::SplitHorizontal`
 
@@ -65,6 +95,12 @@ std::pair<LayoutBox, LayoutBox> SplitHorizontal(float ratio_0_to_1) const noexce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::SplitVertical`
 
@@ -76,6 +112,12 @@ std::pair<LayoutBox, LayoutBox> SplitVertical(float ratio_0_to_1) const noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LayoutBox::ToRect`
 
@@ -87,6 +129,12 @@ constexpr Rect ToRect() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::ResolveAnchor`
 
@@ -98,3 +146,12 @@ inline LayoutBox ResolveAnchor(HudAnchor anchor, int32_t index_or_handle = 0) no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

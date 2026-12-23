@@ -10,6 +10,12 @@ static void* Alloc(size_t bytes, size_t align) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::QuotaPolicy::Free`
 
@@ -21,6 +27,12 @@ static void Free(void* p, size_t bytes, size_t align) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchPolicy::Alloc`
 
@@ -32,6 +44,12 @@ static void* Alloc(size_t bytes, size_t align) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchPolicy::Free`
 
@@ -43,6 +61,12 @@ static void Free(void*, size_t, size_t) noexcept {} };
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::At`
 
@@ -54,6 +78,12 @@ T *At(size_t i) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Clear`
 
@@ -65,6 +95,12 @@ void Clear() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Emplace`
 
@@ -76,6 +112,12 @@ template <typename... Args> T *Emplace(Args &&...args) noexcept( std::is_nothrow
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Free`
 
@@ -87,6 +129,12 @@ void Free(T *p) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Size`
 
@@ -98,6 +146,12 @@ constexpr size_t Size() const noexcept { return live_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Capacity`
 
@@ -109,6 +163,12 @@ static constexpr size_t Capacity() noexcept { return N; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Empty`
 
@@ -120,6 +180,12 @@ constexpr bool Empty() const noexcept { return live_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Slab::Full`
 
@@ -131,3 +197,12 @@ constexpr bool Full() const noexcept { return live_ >= N; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

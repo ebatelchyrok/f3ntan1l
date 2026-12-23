@@ -10,6 +10,12 @@ static constexpr size_t WordOf(size_t i) noexcept { return i / 64; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::BitOf`
 
@@ -21,6 +27,12 @@ static constexpr uint64_t BitOf(size_t i) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Size`
 
@@ -32,6 +44,12 @@ static constexpr size_t Size() noexcept { return N; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Set`
 
@@ -43,6 +61,12 @@ constexpr void Set(size_t i) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Clear`
 
@@ -54,6 +78,12 @@ constexpr void Clear(size_t i) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Flip`
 
@@ -65,6 +95,12 @@ constexpr void Flip(size_t i) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Test`
 
@@ -76,6 +112,46 @@ constexpr bool Test(size_t i) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::FixedBitset::At`
+
+```cpp
+Option<bool> At(size_t i) const noexcept {
+```
+
+- **What:** What: checked bit test, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare plus one word test, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::FixedBitset::Len`
+
+```cpp
+static constexpr size_t Len() noexcept { return N; }
+```
+
+- **What:** What: bit count, fn spelling of Size().
+- **Low-level:** Low-level: constant, no host verbs.
+- **Cost:** Cost: free.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** free.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Reset`
 
@@ -87,6 +163,12 @@ constexpr void Reset() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::SetAll`
 
@@ -98,6 +180,12 @@ constexpr void SetAll() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Count`
 
@@ -109,6 +197,12 @@ constexpr size_t Count() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::Any`
 
@@ -120,6 +214,12 @@ constexpr bool Any() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::None`
 
@@ -131,6 +231,12 @@ constexpr bool None() const noexcept { return !Any(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedBitset::All`
 
@@ -142,6 +248,12 @@ constexpr bool All() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::BitsetSmoke`
 
@@ -153,3 +265,12 @@ constexpr bool All() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

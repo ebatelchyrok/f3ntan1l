@@ -10,6 +10,12 @@ T* ValPtr() noexcept { return reinterpret_cast<T*>(storage_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ValPtr`
 
@@ -21,6 +27,12 @@ const T* ValPtr() const noexcept { return reinterpret_cast<const T*>(storage_); 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrPtr`
 
@@ -32,6 +44,12 @@ E* ErrPtr() noexcept { return reinterpret_cast<E*>(storage_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrPtr`
 
@@ -43,6 +61,12 @@ const E* ErrPtr() const noexcept { return reinterpret_cast<const E*>(storage_); 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::DestroyActive`
 
@@ -54,6 +78,12 @@ void DestroyActive() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Ok`
 
@@ -65,6 +95,12 @@ static Result Ok(T val) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Err`
 
@@ -76,6 +112,12 @@ static Result Err(E err, std::source_location loc = std::source_location::curren
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Err`
 
@@ -87,6 +129,12 @@ static Result Err(E err, std::source_location = std::source_location::current())
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MakeOk`
 
@@ -98,6 +146,12 @@ static Result MakeOk(T val) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MakeErr`
 
@@ -109,6 +163,12 @@ static Result MakeErr(E err, std::source_location loc = std::source_location::cu
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MakeErr`
 
@@ -120,17 +180,29 @@ static Result MakeErr(E err, std::source_location = std::source_location::curren
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `fn::Result::__declspec`
+## `fn::Result::FromCoro`
 
 ```cpp
-__declspec(noinline) static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one resume + destroy, no allocation).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::IsOk`
 
@@ -142,6 +214,12 @@ constexpr bool IsOk() const noexcept { return ok_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::IsErr`
 
@@ -153,6 +231,12 @@ constexpr bool IsErr() const noexcept { return !ok_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Value`
 
@@ -164,6 +248,12 @@ T& Value() noexcept { FN_ASSERT(ok_, ); return *ValPtr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Value`
 
@@ -175,6 +265,12 @@ const T& Value() const noexcept { FN_ASSERT(ok_, ); return *ValPtr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Error`
 
@@ -186,6 +282,12 @@ E& Error() noexcept { FN_ASSERT(!ok_, ); return *ErrPtr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Error`
 
@@ -197,6 +299,12 @@ const E& Error() const noexcept { FN_ASSERT(!ok_, ); return *ErrPtr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::where`
 
@@ -208,6 +316,12 @@ std::source_location where() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ValueOr`
 
@@ -219,6 +333,12 @@ T ValueOr(T fallback) const& noexcept(std::is_nothrow_copy_constructible_v<T>) r
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ValueOr`
 
@@ -230,6 +350,12 @@ T ValueOr(T fallback) && noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::OkOption`
 
@@ -241,6 +367,12 @@ Option<T> OkOption() const& noexcept(std::is_nothrow_copy_constructible_v<T>) re
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::OkOption`
 
@@ -252,6 +384,12 @@ Option<T> OkOption() && noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrOption`
 
@@ -263,6 +401,12 @@ Option<E> ErrOption() const& noexcept(std::is_nothrow_copy_constructible_v<E>) r
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrOption`
 
@@ -274,6 +418,12 @@ Option<E> ErrOption() && noexcept(std::is_nothrow_move_constructible_v<E>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Map`
 
@@ -285,6 +435,12 @@ template <typename FnT> auto Map(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Map`
 
@@ -296,6 +452,12 @@ template <typename FnT> auto Map(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MapErr`
 
@@ -307,6 +469,12 @@ template <typename FnT> auto MapErr(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MapErr`
 
@@ -318,6 +486,12 @@ template <typename FnT> auto MapErr(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::AndThen`
 
@@ -329,6 +503,12 @@ template <typename FnT> auto AndThen(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::AndThen`
 
@@ -340,6 +520,12 @@ template <typename FnT> auto AndThen(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::OrElse`
 
@@ -351,6 +537,12 @@ template <typename FnT> auto OrElse(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::OrElse`
 
@@ -362,6 +554,12 @@ template <typename FnT> auto OrElse(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Tap`
 
@@ -373,6 +571,12 @@ template <typename FnT> const Result& Tap(FnT&& fn) const& noexcept(std::is_noth
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Tap`
 
@@ -384,6 +588,12 @@ template <typename FnT> Result&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invoc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::TapErr`
 
@@ -395,6 +605,12 @@ template <typename FnT> const Result& TapErr(FnT&& fn) const& noexcept(std::is_n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::TapErr`
 
@@ -406,6 +622,233 @@ template <typename FnT> Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_in
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Inspect`
+
+```cpp
+template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
+```
+
+- **What:** What: observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Inspect`
+
+```cpp
+template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
+```
+
+- **What:** What: observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::InspectErr`
+
+```cpp
+template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
+```
+
+- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::InspectErr`
+
+```cpp
+template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
+```
+
+- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Ok`
+
+```cpp
+Option<T> Ok() const& { return OkOption(); }
+```
+
+- **What:** What: value as Option (Some on Ok, empty on Err).
+- **Low-level:** Low-level: none (small copy/move).
+- **Cost:** Cost: one move/copy of T.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one move/copy of T.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Ok`
+
+```cpp
+Option<T> Ok() && { return std::move(*this).OkOption(); }
+```
+
+- **What:** What: value as Option (Some on Ok, empty on Err).
+- **Low-level:** Low-level: none (small copy/move).
+- **Cost:** Cost: one move/copy of T.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one move/copy of T.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Err`
+
+```cpp
+Option<E> Err() const& { return ErrOption(); }
+```
+
+- **What:** What: error as Option (Some on Err, empty on Ok).
+- **Low-level:** Low-level: none (small copy/move).
+- **Cost:** Cost: one move/copy of E.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one move/copy of E.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Err`
+
+```cpp
+Option<E> Err() && { return std::move(*this).ErrOption(); }
+```
+
+- **What:** What: error as Option (Some on Err, empty on Ok).
+- **Low-level:** Low-level: none (small copy/move).
+- **Cost:** Cost: one move/copy of E.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one move/copy of E.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Filter`
+
+```cpp
+template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErrT&& make_err) const&;
+```
+
+- **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: one predicate + one error build on rejection.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one predicate + one error build on rejection.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Filter`
+
+```cpp
+template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErrT&& make_err) &&;
+```
+
+- **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+- **Low-level:** Low-level: none (direct call). The predicate observes (const T&).
+- **Cost:** Cost: one predicate + one error build on rejection.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one predicate + one error build on rejection.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Try`
+
+```cpp
+detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::current()) const& noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Try`
+
+```cpp
+detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::current()) & noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Try`
+
+```cpp
+detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::current()) && noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrPtr`
 
@@ -417,6 +860,12 @@ E* ErrPtr() noexcept { return reinterpret_cast<E*>(storage_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrPtr`
 
@@ -428,6 +877,12 @@ const E* ErrPtr() const noexcept { return reinterpret_cast<const E*>(storage_); 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::DestroyActive`
 
@@ -439,6 +894,12 @@ void DestroyActive() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Ok`
 
@@ -450,6 +911,12 @@ static constexpr Result Ok() noexcept { return Result(OkTag{}); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Err`
 
@@ -461,6 +928,12 @@ static Result Err(E err, std::source_location loc = std::source_location::curren
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Err`
 
@@ -472,6 +945,12 @@ static Result Err(E err, std::source_location = std::source_location::current())
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MakeOk`
 
@@ -483,6 +962,12 @@ static constexpr Result MakeOk() noexcept { return Result(OkTag{}); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MakeErr`
 
@@ -494,6 +979,12 @@ static Result MakeErr(E err, std::source_location loc = std::source_location::cu
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MakeErr`
 
@@ -505,6 +996,12 @@ static Result MakeErr(E err, std::source_location = std::source_location::curren
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::where`
 
@@ -516,17 +1013,29 @@ std::source_location where() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `fn::Result::__declspec`
+## `fn::Result::FromCoro`
 
 ```cpp
-__declspec(noinline) static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one resume + destroy, no allocation).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::IsOk`
 
@@ -538,6 +1047,12 @@ constexpr bool IsOk() const noexcept { return ok_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::IsErr`
 
@@ -549,6 +1064,12 @@ constexpr bool IsErr() const noexcept { return !ok_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Value`
 
@@ -560,6 +1081,12 @@ void Value() const noexcept { FN_ASSERT(ok_, ); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Error`
 
@@ -571,6 +1098,12 @@ E& Error() noexcept { FN_ASSERT(!ok_, ); return *ErrPtr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Error`
 
@@ -582,6 +1115,12 @@ const E& Error() const noexcept { FN_ASSERT(!ok_, ); return *ErrPtr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrOption`
 
@@ -593,6 +1132,12 @@ Option<E> ErrOption() const& noexcept(std::is_nothrow_copy_constructible_v<E>) r
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::ErrOption`
 
@@ -604,6 +1149,12 @@ Option<E> ErrOption() && noexcept(std::is_nothrow_move_constructible_v<E>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Map`
 
@@ -615,6 +1166,12 @@ template <typename FnT> auto Map(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Map`
 
@@ -626,6 +1183,12 @@ template <typename FnT> auto Map(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MapErr`
 
@@ -637,6 +1200,12 @@ template <typename FnT> auto MapErr(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::MapErr`
 
@@ -648,6 +1217,12 @@ template <typename FnT> auto MapErr(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::AndThen`
 
@@ -659,6 +1234,12 @@ template <typename FnT> auto AndThen(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::AndThen`
 
@@ -670,6 +1251,12 @@ template <typename FnT> auto AndThen(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::OrElse`
 
@@ -681,6 +1268,12 @@ template <typename FnT> auto OrElse(FnT&& fn) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::OrElse`
 
@@ -692,6 +1285,12 @@ template <typename FnT> auto OrElse(FnT&& fn) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Tap`
 
@@ -703,6 +1302,12 @@ template <typename FnT> const Result& Tap(FnT&& fn) const& noexcept(std::is_noth
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::Tap`
 
@@ -714,6 +1319,12 @@ template <typename FnT> Result&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invoc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::TapErr`
 
@@ -725,6 +1336,12 @@ template <typename FnT> const Result& TapErr(FnT&& fn) const& noexcept(std::is_n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Result::TapErr`
 
@@ -736,3 +1353,97 @@ template <typename FnT> Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_in
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Inspect`
+
+```cpp
+template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
+```
+
+- **What:** What: observe success without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Inspect`
+
+```cpp
+template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
+```
+
+- **What:** What: observe success without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::InspectErr`
+
+```cpp
+template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
+```
+
+- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::InspectErr`
+
+```cpp
+template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
+```
+
+- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Result::Try`
+
+```cpp
+detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::current()) const noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

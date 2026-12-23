@@ -10,6 +10,12 @@ template <class F> constexpr InspectorFieldKind FieldKindOf() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::inspect_detail::CopyName`
 
@@ -21,6 +27,12 @@ inline void CopyName(char *dst, size_t cap, std::string_view src) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::inspect_detail::RegisterInspectorPlugin`
 
@@ -32,6 +44,12 @@ inline void CopyName(char *dst, size_t cap, std::string_view src) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::inspect_detail::Inspector_RegisterPlugin`
 
@@ -43,6 +61,12 @@ api->Inspector_RegisterPlugin(plugin_name, instance);
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::inspect_detail::Hash`
 
@@ -54,6 +78,12 @@ const Hash32 plugin_hash = Hash(std::string_view(plugin_name));
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::inspect_detail::ForEachField`
 
@@ -65,3 +95,12 @@ fn::reflect::ForEachField(*instance, [&](auto fname, const auto &field) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

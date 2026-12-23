@@ -10,6 +10,29 @@ constexpr size_t size() const noexcept { return n_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::ArrayView::Len`
+
+```cpp
+constexpr size_t Len() const noexcept { return n_; }
+```
+
+- **What:** What: live element count, fn spelling.
+- **Low-level:** Low-level: header load, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::empty`
 
@@ -21,6 +44,29 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::ArrayView::At`
+
+```cpp
+Option<const T*> At(size_t i) const noexcept {
+```
+
+- **What:** What: checked element access, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::front`
 
@@ -32,6 +78,12 @@ constexpr const T &front() const noexcept { return ptr_[0]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::back`
 
@@ -43,6 +95,12 @@ constexpr const T &back() const noexcept { return ptr_[n_ - 1]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::begin`
 
@@ -54,6 +112,12 @@ constexpr const T *begin() const noexcept { return ptr_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::end`
 
@@ -65,6 +129,12 @@ constexpr const T *end() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::span`
 
@@ -76,6 +146,12 @@ constexpr std::span<const T> span() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArrayView::first`
 
@@ -87,6 +163,12 @@ constexpr ArrayView first(size_t m) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::size`
 
@@ -98,6 +180,29 @@ constexpr size_t size() const noexcept { return n_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Span::Len`
+
+```cpp
+constexpr size_t Len() const noexcept { return n_; }
+```
+
+- **What:** What: live element count, fn spelling.
+- **Low-level:** Low-level: header load, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::empty`
 
@@ -109,6 +214,29 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Span::At`
+
+```cpp
+Option<T*> At(size_t i) const noexcept {
+```
+
+- **What:** What: checked element access, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::front`
 
@@ -120,6 +248,12 @@ constexpr T &front() const noexcept { return ptr_[0]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::back`
 
@@ -131,6 +265,12 @@ constexpr T &back() const noexcept { return ptr_[n_ - 1]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::begin`
 
@@ -142,6 +282,12 @@ constexpr T *begin() const noexcept { return ptr_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::end`
 
@@ -153,6 +299,12 @@ constexpr T *end() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::span`
 
@@ -164,6 +316,12 @@ constexpr std::span<T> span() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::first`
 
@@ -175,6 +333,12 @@ constexpr Span first(size_t m) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span::subspan`
 
@@ -186,6 +350,12 @@ constexpr Span subspan(size_t off, size_t m) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::data`
 
@@ -197,6 +367,12 @@ constexpr T *data() noexcept { return items_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::data`
 
@@ -208,6 +384,12 @@ constexpr const T *data() const noexcept { return items_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::size`
 
@@ -219,6 +401,29 @@ static constexpr size_t size() noexcept { return N; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Array::Len`
+
+```cpp
+static constexpr size_t Len() noexcept { return N; }
+```
+
+- **What:** What: slot count, fn spelling of size().
+- **Low-level:** Low-level: constant, no host verbs.
+- **Cost:** Cost: free.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** free.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::empty`
 
@@ -230,6 +435,46 @@ static constexpr bool empty() noexcept { return false; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Array::At`
+
+```cpp
+Option<T*> At(size_t i) noexcept {
+```
+
+- **What:** What: checked element access, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Array::At`
+
+```cpp
+Option<const T*> At(size_t i) const noexcept {
+```
+
+- **What:** What: checked const element access, empty Option when out of range.
+- **Low-level:** Low-level: bounds compare, no host verbs.
+- **Cost:** Cost: O(1), no locks.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::front`
 
@@ -241,6 +486,12 @@ constexpr T &front() noexcept { return items_[0]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::front`
 
@@ -252,6 +503,12 @@ constexpr const T &front() const noexcept { return items_[0]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::back`
 
@@ -263,6 +520,12 @@ constexpr T &back() noexcept { return items_[N - 1]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::back`
 
@@ -274,6 +537,12 @@ constexpr const T &back() const noexcept { return items_[N - 1]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::begin`
 
@@ -285,6 +554,12 @@ constexpr T *begin() noexcept { return items_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::end`
 
@@ -296,6 +571,12 @@ constexpr T *end() noexcept { return items_ + N; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::begin`
 
@@ -307,6 +588,12 @@ constexpr const T *begin() const noexcept { return items_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::end`
 
@@ -318,6 +605,12 @@ constexpr const T *end() const noexcept { return items_ + N; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::AsSpan`
 
@@ -329,6 +622,12 @@ constexpr std::span<const T> AsSpan() const noexcept { return {items_, N}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::AsMutSpan`
 
@@ -340,6 +639,12 @@ constexpr std::span<T> AsMutSpan() noexcept { return {items_, N}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Array::Fill`
 
@@ -351,6 +656,12 @@ constexpr void Fill(const T &v) noexcept( std::is_nothrow_copy_assignable_v<T>) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ArraySmoke`
 
@@ -362,3 +673,12 @@ constexpr void Fill(const T &v) noexcept( std::is_nothrow_copy_assignable_v<T>) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

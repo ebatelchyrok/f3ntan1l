@@ -10,6 +10,12 @@ static constexpr U BitOf(E flag) noexcept { return static_cast<U>(flag); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumFlags::HasAny`
 
@@ -21,6 +27,12 @@ constexpr bool HasAny(EnumFlags o) const noexcept { return (mask_ & o.mask_) != 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumFlags::Set`
 
@@ -32,6 +44,12 @@ constexpr void Set(E flag) noexcept { mask_ |= BitOf(flag); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumFlags::Remove`
 
@@ -43,6 +61,12 @@ constexpr void Remove(E flag) noexcept { mask_ &= ~BitOf(flag); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumFlags::Toggle`
 
@@ -54,6 +78,12 @@ constexpr void Toggle(E flag) noexcept { mask_ ^= BitOf(flag); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumFlags::Clear`
 
@@ -65,6 +95,12 @@ constexpr void Clear() noexcept { mask_ = 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumFlags::Raw`
 
@@ -76,3 +112,12 @@ constexpr U Raw() const noexcept { return mask_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

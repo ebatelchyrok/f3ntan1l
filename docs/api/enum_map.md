@@ -10,6 +10,12 @@ static constexpr uint64_t Bit(E e) noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Insert`
 
@@ -21,6 +27,12 @@ constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Erase`
 
@@ -32,6 +44,12 @@ constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Contains`
 
@@ -43,6 +61,12 @@ constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Count`
 
@@ -54,6 +78,12 @@ constexpr size_t Count() const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Empty`
 
@@ -65,6 +95,12 @@ constexpr bool Empty() const noexcept { return bits_ == 0; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Clear`
 
@@ -76,6 +112,12 @@ constexpr void Clear() noexcept { bits_ = 0; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EnumSet::Raw`
 
@@ -87,3 +129,12 @@ constexpr uint64_t Raw() const noexcept { return bits_; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

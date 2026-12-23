@@ -10,6 +10,12 @@ inline bool BeginWindow(std::string_view label, bool *p_open = nullptr, UiWindow
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndWindow`
 
@@ -21,6 +27,12 @@ inline void EndWindow() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndChild`
 
@@ -32,6 +44,12 @@ inline void EndChild() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TreeNode`
 
@@ -43,6 +61,12 @@ inline bool TreeNode(std::string_view label) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TreePop`
 
@@ -54,6 +78,12 @@ inline void TreePop() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::CollapsingHeader`
 
@@ -65,6 +95,12 @@ inline bool CollapsingHeader(std::string_view label) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Text`
 
@@ -76,17 +112,29 @@ inline void Text(std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TextColored`
 
 ```cpp
-inline void TextColored(Color color, std::string_view text) noexcept {
+inline void TextColored(::dota::Color color, std::string_view text) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Separator`
 
@@ -98,6 +146,12 @@ inline void Separator() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SameLine`
 
@@ -109,6 +163,12 @@ inline void SameLine(float offset_x = 0.0f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::NewLine`
 
@@ -120,6 +180,12 @@ inline void NewLine() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Spacing`
 
@@ -131,6 +197,12 @@ inline void Spacing() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Checkbox`
 
@@ -142,6 +214,12 @@ inline UiResponse Checkbox(std::string_view label, bool *value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Checkbox`
 
@@ -153,6 +231,12 @@ inline UiResponse Checkbox(std::string_view label, bool &value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SliderInt`
 
@@ -164,6 +248,12 @@ inline UiResponse SliderInt(std::string_view label, int32_t *value, int32_t min_
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SliderInt`
 
@@ -175,6 +265,12 @@ inline UiResponse SliderInt(std::string_view label, int32_t &value, int32_t min_
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SliderFloat`
 
@@ -186,6 +282,12 @@ inline UiResponse SliderFloat(std::string_view label, float *value, float min_v,
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SliderFloat`
 
@@ -197,6 +299,12 @@ inline UiResponse SliderFloat(std::string_view label, float &value, float min_v,
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SliderDistance`
 
@@ -208,6 +316,12 @@ inline UiResponse SliderDistance(std::string_view label, Distance *value, Distan
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SliderDistance`
 
@@ -219,6 +333,12 @@ inline UiResponse SliderDistance(std::string_view label, Distance &value, Distan
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Combo`
 
@@ -230,6 +350,12 @@ inline UiResponse Combo(std::string_view label, int32_t *current, std::span<cons
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Combo`
 
@@ -241,6 +367,12 @@ inline UiResponse Combo(std::string_view label, int32_t &current, std::span<cons
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Combo`
 
@@ -252,6 +384,12 @@ inline UiResponse Combo(std::string_view label, int32_t &current, std::initializ
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputText`
 
@@ -263,6 +401,12 @@ inline UiResponse InputText(std::string_view label, char *out, size_t cap, size_
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputText`
 
@@ -274,28 +418,46 @@ template <size_t N> inline UiResponse InputText(std::string_view label, char (&o
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::ColorEdit`
 
 ```cpp
-inline UiResponse ColorEdit(std::string_view label, Color *color) noexcept {
+inline UiResponse ColorEdit(std::string_view label, ::dota::Color *color) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::ColorEdit`
 
 ```cpp
-inline UiResponse ColorEdit(std::string_view label, Color &color) noexcept {
+inline UiResponse ColorEdit(std::string_view label, ::dota::Color &color) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PlotLines`
 
@@ -307,6 +469,12 @@ inline void PlotLines(std::string_view label, std::span<const float> values) noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PushStyleVar`
 
@@ -318,6 +486,12 @@ inline bool PushStyleVar(UiStyleVar kind, float value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PopStyleVar`
 
@@ -329,17 +503,29 @@ inline void PopStyleVar() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PushStyleColor`
 
 ```cpp
-inline bool PushStyleColor(UiStyleColor kind, Color color) noexcept {
+inline bool PushStyleColor(UiStyleColor kind, ::dota::Color color) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PopStyleColor`
 
@@ -351,6 +537,12 @@ inline void PopStyleColor() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SetNextWindowPos`
 
@@ -362,6 +554,12 @@ inline void SetNextWindowPos(Vec2 pos) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SetNextWindowSize`
 
@@ -373,6 +571,12 @@ inline void SetNextWindowSize(Vec2 size) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::IsItemHovered`
 
@@ -384,6 +588,12 @@ inline bool IsItemHovered() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::IsItemClicked`
 
@@ -395,6 +605,12 @@ inline bool IsItemClicked() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::GetItemRect`
 
@@ -406,6 +622,12 @@ inline Rect GetItemRect() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::GetCursorScreenPos`
 
@@ -417,6 +639,12 @@ inline Vec2 GetCursorScreenPos() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::WantCaptureMouse`
 
@@ -428,6 +656,12 @@ inline bool WantCaptureMouse() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::WantCaptureKeyboard`
 
@@ -439,6 +673,12 @@ inline bool WantCaptureKeyboard() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PushId`
 
@@ -450,6 +690,12 @@ inline void PushId(std::string_view id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::PopId`
 
@@ -461,6 +707,12 @@ inline void PopId() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BeginTable`
 
@@ -472,6 +724,12 @@ inline bool BeginTable(std::string_view label, int32_t columns, UiTableFlags fla
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndTable`
 
@@ -483,6 +741,12 @@ inline void EndTable() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TableNextRow`
 
@@ -494,6 +758,12 @@ inline void TableNextRow() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TableNextColumn`
 
@@ -505,6 +775,12 @@ inline void TableNextColumn() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TableSetupColumn`
 
@@ -516,6 +792,12 @@ inline void TableSetupColumn(std::string_view label, uint32_t flags = 0, float w
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BeginMenuBar`
 
@@ -527,6 +809,12 @@ inline bool BeginMenuBar() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndMenuBar`
 
@@ -538,6 +826,12 @@ inline void EndMenuBar() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BeginMenu`
 
@@ -549,6 +843,12 @@ inline bool BeginMenu(std::string_view label, bool enabled = true) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndMenu`
 
@@ -560,6 +860,12 @@ inline void EndMenu() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Selectable`
 
@@ -571,6 +877,12 @@ inline UiResponse Selectable(std::string_view label, bool *selected) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Selectable`
 
@@ -582,6 +894,12 @@ inline UiResponse Selectable(std::string_view label, bool &selected) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::RadioButton`
 
@@ -593,6 +911,12 @@ inline UiResponse RadioButton(std::string_view label, bool active) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::DragInt`
 
@@ -604,6 +928,12 @@ inline UiResponse DragInt(std::string_view label, int32_t *value, float speed, i
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::DragInt`
 
@@ -615,6 +945,12 @@ inline UiResponse DragInt(std::string_view label, int32_t &value, float speed, i
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::DragFloat`
 
@@ -626,6 +962,12 @@ inline UiResponse DragFloat(std::string_view label, float *value, float speed, f
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::DragFloat`
 
@@ -637,6 +979,12 @@ inline UiResponse DragFloat(std::string_view label, float &value, float speed, f
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputInt`
 
@@ -648,6 +996,12 @@ inline UiResponse InputInt(std::string_view label, int32_t *value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputInt`
 
@@ -659,6 +1013,12 @@ inline UiResponse InputInt(std::string_view label, int32_t &value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputFloat`
 
@@ -670,6 +1030,12 @@ inline UiResponse InputFloat(std::string_view label, float *value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputFloat`
 
@@ -681,6 +1047,12 @@ inline UiResponse InputFloat(std::string_view label, float &value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndListBox`
 
@@ -692,6 +1064,12 @@ inline void EndListBox() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BeginTabBar`
 
@@ -703,6 +1081,12 @@ inline bool BeginTabBar(std::string_view id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndTabBar`
 
@@ -714,6 +1098,12 @@ inline void EndTabBar() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BeginTabItem`
 
@@ -725,6 +1115,12 @@ inline bool BeginTabItem(std::string_view label, bool *p_open = nullptr) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndTabItem`
 
@@ -736,6 +1132,12 @@ inline void EndTabItem() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::TextWrapped`
 
@@ -747,6 +1149,12 @@ inline void TextWrapped(std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BulletText`
 
@@ -758,6 +1166,12 @@ inline void BulletText(std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::LabelText`
 
@@ -769,6 +1183,12 @@ inline void LabelText(std::string_view label, std::string_view value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::BeginTooltip`
 
@@ -780,6 +1200,12 @@ inline bool BeginTooltip() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::EndTooltip`
 
@@ -791,6 +1217,12 @@ inline void EndTooltip() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SetTooltip`
 
@@ -802,6 +1234,12 @@ inline void SetTooltip(std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputTextMultiline`
 
@@ -813,6 +1251,12 @@ inline UiResponse InputTextMultiline(std::string_view label, char *out, size_t c
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::InputTextMultiline`
 
@@ -824,6 +1268,12 @@ template <size_t N> inline UiResponse InputTextMultiline(std::string_view label,
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::SeparatorText`
 
@@ -835,6 +1285,12 @@ inline void SeparatorText(std::string_view label) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Window::IsOpen`
 
@@ -846,6 +1302,12 @@ bool IsOpen() const noexcept { return opened_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Child::begun_`
 
@@ -857,6 +1319,12 @@ public: Child(std::string_view id, Vec2 size = {}) noexcept : begun_(BeginChild(
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::ListBox::opened_`
 
@@ -868,3 +1336,12 @@ public: explicit ListBox(std::string_view label, Vec2 size = {}) noexcept : open
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

@@ -10,6 +10,12 @@ inline void SetWorldLighting(Color ambient, Color shadow, float specular_power =
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::SetWeatherMode`
 
@@ -21,6 +27,12 @@ inline void SetWeatherMode(int32_t weather_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::SetWeatherMode`
 
@@ -32,6 +44,12 @@ inline void SetWeatherMode(WeatherMode mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::SetRiverPaint`
 
@@ -43,6 +61,12 @@ inline void SetRiverPaint(int32_t river_type) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::SetRiverPaint`
 
@@ -54,6 +78,12 @@ inline void SetRiverPaint(RiverPaintMode mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::ReplaceTreeModels`
 
@@ -65,6 +95,12 @@ inline void ReplaceTreeModels(std::string_view vmdl_path, float scale = 1.0f) no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::SetFogClip`
 
@@ -76,6 +112,12 @@ inline void SetFogClip(bool disable_white_fog, bool render_particles_in_fow, flo
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::BakedSurface::Invalidate`
 
@@ -87,6 +129,12 @@ void Invalidate() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::BakedSurface::Render`
 
@@ -98,6 +146,12 @@ template <typename BakeFn> void Render(Vec2 pos, BakeFn&& bake_commands, float o
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::BakedSurface::ApplyGaussianBlur`
 
@@ -109,6 +163,12 @@ void ApplyGaussianBlur(float radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::BlurScreenRect`
 
@@ -120,6 +180,12 @@ inline void BlurScreenRect(Vec2 min_pt, Vec2 max_pt, float strength = 4.0f) noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::PointInRing2D`
 
@@ -131,6 +197,12 @@ static bool PointInRing2D(const Ring& r, Vector pt) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::RingsOverlap2D`
 
@@ -142,6 +214,12 @@ static bool RingsOverlap2D(const Ring& a, const Ring& b) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::ConvexHullMerge2D`
 
@@ -153,6 +231,12 @@ static Ring ConvexHullMerge2D(const Ring& a, const Ring& b) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::FromCircle`
 
@@ -164,6 +248,12 @@ static WorldPolygon FromCircle(Vector center, float radius, int segments = 16) n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::FromCircle`
 
@@ -175,6 +265,12 @@ static WorldPolygon FromCircle(Vector center, Distance radius, int segments = 16
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::FromRect`
 
@@ -186,6 +282,12 @@ static WorldPolygon FromRect(Vector start, Vector end, float width) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::FromRect`
 
@@ -197,6 +299,12 @@ static WorldPolygon FromRect(Vector start, Vector end, Distance width) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::UnionWith`
 
@@ -208,6 +316,12 @@ WorldPolygon UnionWith(const WorldPolygon& other) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::Subtract`
 
@@ -219,6 +333,12 @@ WorldPolygon Subtract(const WorldPolygon& safe_zone) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::Contains2D`
 
@@ -230,6 +350,12 @@ bool Contains2D(Vector pt) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::PrimaryPoints`
 
@@ -241,6 +367,12 @@ std::span<const Vector> PrimaryPoints() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::Clear`
 
@@ -252,6 +384,12 @@ void Clear() noexcept { ring_count_ = 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldPolygon::Draw3D`
 
@@ -263,6 +401,12 @@ void Draw3D(Color border, Color fill, float thickness = 2.0f) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::TopBarHeroPortrait`
 
@@ -274,6 +418,12 @@ inline Rect TopBarHeroPortrait(int32_t player_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::TopBarUltimateIndicator`
 
@@ -285,6 +435,12 @@ inline Rect TopBarUltimateIndicator(int32_t player_id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::LowerHudAbilitySlot`
 
@@ -296,6 +452,12 @@ inline Rect LowerHudAbilitySlot(uint32_t slot_idx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::LowerHudInventorySlot`
 
@@ -307,6 +469,12 @@ inline Rect LowerHudInventorySlot(uint32_t slot_idx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::MinimapBounds`
 
@@ -318,6 +486,12 @@ inline Rect MinimapBounds() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::MinimapToWorld`
 
@@ -329,6 +503,12 @@ inline Vector MinimapToWorld(Vec2 screen_pt) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::scene::WorldToMinimap`
 
@@ -340,3 +520,12 @@ inline Vec2 WorldToMinimap(Vector world_pt) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

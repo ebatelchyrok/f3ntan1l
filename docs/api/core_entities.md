@@ -10,6 +10,12 @@ bool CanCastAtPos(WorldPos pos, Distance buffer) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CanCastOnUnit`
 
@@ -21,6 +27,12 @@ bool CanCastOnUnit(const CNPC &target, Distance buffer) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CastAtPredictedImpl`
 
@@ -32,6 +44,12 @@ bool CastAtPredictedImpl(const CNPC &target, Enum::OrderPriority prio, bool queu
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::h_`
 
@@ -43,6 +61,12 @@ constexpr explicit CAbilityBase(Handle h = {}) noexcept : h_(h) {} constexpr Han
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::RawAbility`
 
@@ -54,6 +78,12 @@ CAbility RawAbility() const noexcept { return CAbility(h_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Behavior`
 
@@ -65,6 +95,12 @@ Enum::AbilityBehavior Behavior() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::HasBehavior`
 
@@ -76,6 +112,46 @@ bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::CAbilityBase::Is`
+
+```cpp
+bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
+```
+
+- **What:** What: identity check for generated ability wrappers
+- **Low-level:** Low-level: same NameHash verb as CAbility::Is; no extra cost.
+- **Cost:** Low-level: same NameHash verb as CAbility::Is; no extra cost. Cost: no allocation, no locks.
+- **Thread:** Thread: any tick phase that may read entities.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any tick phase that may read entities.
+- **Price:** same NameHash verb as CAbility::Is; no extra cost.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::CAbilityBase::IsItem`
+
+```cpp
+bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
+```
+
+- **What:** What: identity check for generated item wrappers (items::Blink etc.
+- **Low-level:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
+- **Cost:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost. Cost: no allocation, no locks.
+- **Thread:** Thread: any tick phase that may read entities.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any tick phase that may read entities.
+- **Price:** same NameHash verb as CAbility::IsItem; no extra cost.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::EffectiveDamage`
 
@@ -87,6 +163,12 @@ Damage EffectiveDamage(const CNPC &target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Damage (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::EffectiveDisable`
 
@@ -98,6 +180,12 @@ Duration EffectiveDisable(const CNPC &target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Level`
 
@@ -109,6 +197,12 @@ int32_t Level() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsLearned`
 
@@ -120,6 +214,12 @@ bool IsLearned() const noexcept { return Level() > 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsReady`
 
@@ -131,6 +231,12 @@ bool IsReady() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsCastable`
 
@@ -142,6 +248,12 @@ bool IsCastable(float owner_mana = -1.0f) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsChannelling`
 
@@ -153,6 +265,12 @@ bool IsChannelling() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsInAbilityPhase`
 
@@ -164,6 +282,12 @@ bool IsInAbilityPhase() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsHidden`
 
@@ -175,6 +299,12 @@ bool IsHidden() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsToggled`
 
@@ -186,6 +316,12 @@ bool IsToggled() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::IsAutoCastEnabled`
 
@@ -197,6 +333,12 @@ bool IsAutoCastEnabled() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CanUpgrade`
 
@@ -208,6 +350,12 @@ bool CanUpgrade() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Upgrade`
 
@@ -219,6 +367,12 @@ void Upgrade(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cooldown`
 
@@ -230,6 +384,63 @@ Duration Cooldown() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::CAbilityBase::WithScepter`
+
+```cpp
+UpgradedAbility WithScepter() const noexcept {
+```
+
+- **What:** What: upgrade view with the scepter gain applied to this ability handle.
+- **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
+- **Cost:** Cost: no allocation; constant data.
+- **Thread:** Thread: any thread.
+- **Unit:** float
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; constant data.
+- **Source:** kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
+- **Since:** build 11300839
+
+## `dota::CAbilityBase::WithShard`
+
+```cpp
+UpgradedAbility WithShard() const noexcept {
+```
+
+- **What:** What: upgrade view with the shard gain applied to this ability handle.
+- **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
+- **Cost:** Cost: no allocation; constant data.
+- **Thread:** Thread: any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; constant data.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::CAbilityBase::Upgraded`
+
+```cpp
+bool Upgraded() const noexcept {
+```
+
+- **What:** What: whether the owner currently carries this ability's scepter/shard upgrade.
+- **Low-level:** Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
+- **Cost:** Cost: up to three verbs, no allocation.
+- **Thread:** Thread: any tick phase that may read entities.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any tick phase that may read entities.
+- **Price:** up to three verbs, no allocation.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CooldownTotal`
 
@@ -241,6 +452,12 @@ Duration CooldownTotal() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Charges`
 
@@ -252,6 +469,12 @@ int32_t Charges() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::MaxCharges`
 
@@ -263,6 +486,12 @@ int32_t MaxCharges() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::HasCharge`
 
@@ -274,6 +503,12 @@ bool HasCharge() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::ManaCost`
 
@@ -285,6 +520,12 @@ Mana ManaCost() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Mana (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CastRange`
 
@@ -296,6 +537,12 @@ Distance CastRange() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CastPoint`
 
@@ -307,6 +554,12 @@ Duration CastPoint() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::ChannelTime`
 
@@ -318,6 +571,12 @@ Duration ChannelTime() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Owner`
 
@@ -329,6 +588,12 @@ CNPC Owner() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cast`
 
@@ -340,6 +605,12 @@ void Cast(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cast`
 
@@ -351,6 +622,12 @@ void Cast(Enum::OrderPriority prio, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cast`
 
@@ -362,6 +639,12 @@ void Cast(WorldPos pos, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cast`
 
@@ -373,6 +656,12 @@ void Cast(WorldPos pos, Enum::OrderPriority prio, bool queue = false) const noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cast`
 
@@ -384,6 +673,12 @@ void Cast(const CNPC &target, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Cast`
 
@@ -395,6 +690,12 @@ void Cast(const CNPC &target, Enum::OrderPriority prio, bool queue = false) cons
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::CastSmart`
 
@@ -406,6 +707,12 @@ bool CastSmart(const CNPC &target, Enum::OrderPriority prio = Enum::OrderPriorit
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Judge`
 
@@ -417,6 +724,12 @@ CastReport Judge(const CNPC &caster) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::JudgeOn`
 
@@ -428,6 +741,12 @@ CastReport JudgeOn(const CNPC &caster, const CNPC &target, Distance buffer = kDe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::DealtTo`
 
@@ -439,6 +758,12 @@ DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::WillKill`
 
@@ -450,6 +775,12 @@ bool WillKill(const CNPC &caster, const CNPC &target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::AoeRadius`
 
@@ -461,6 +792,12 @@ float AoeRadius() const noexcept { return RawAbility().AoeRadius(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** —
+- **Source:** kv SpecialKey::Radius
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::DamageTypeOf`
 
@@ -472,6 +809,12 @@ Enum::DamageType DamageTypeOf() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** —
+- **Source:** offline fields::DamageType
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::TargetTeamOf`
 
@@ -483,6 +826,12 @@ Enum::TargetTeam TargetTeamOf() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::RawSpellDamage`
 
@@ -494,6 +843,12 @@ Damage RawSpellDamage() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Damage
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** —
+- **Source:** kv SpecialKey::Damage
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::Special`
 
@@ -505,6 +860,12 @@ template <SpecialKey Key> SpecialType<Key> Special(int32_t lvl = -1) const noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAbilityBase::ReadSpecial`
 
@@ -516,6 +877,12 @@ template <typename T> T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::special::get`
 
@@ -527,6 +894,12 @@ template <SpecialKey Key, typename ObjT> inline SpecialType<Key> get(const ObjT 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::special::CanTrigger`
 
@@ -538,6 +911,12 @@ bool CanTrigger() const noexcept { return IsCastable(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::special::Trigger`
 
@@ -549,6 +928,12 @@ void Trigger(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::special::Trigger`
 
@@ -560,6 +945,12 @@ void Trigger(Enum::OrderPriority prio, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedUnitAbility::CanCastOn`
 
@@ -571,6 +962,12 @@ bool CanCastOn(const CNPC &target, Distance buffer = kDefaultCastBuffer) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedUnitAbility::CastOn`
 
@@ -582,6 +979,12 @@ void CastOn(const CNPC &target, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedUnitAbility::CastOn`
 
@@ -593,6 +996,12 @@ void CastOn(const CNPC &target, Enum::OrderPriority prio, bool queue = false) co
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointAbility::CanCast`
 
@@ -604,6 +1013,12 @@ bool CanCast() const noexcept { return IsCastable(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointAbility::CanCastAt`
 
@@ -615,6 +1030,12 @@ bool CanCastAt(WorldPos pos, Distance buffer = kDefaultCastBuffer) const noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointAbility::CastAt`
 
@@ -626,6 +1047,12 @@ void CastAt(WorldPos pos, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointAbility::CastAt`
 
@@ -637,6 +1064,12 @@ void CastAt(WorldPos pos, Enum::OrderPriority prio, bool queue = false) const no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointAbility::CastAtPredicted`
 
@@ -648,6 +1081,12 @@ bool CastAtPredicted(const CNPC &target, Enum::OrderPriority prio = Enum::OrderP
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CanCast`
 
@@ -659,6 +1098,12 @@ bool CanCast() const noexcept { return IsCastable(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CanCastAt`
 
@@ -670,6 +1115,12 @@ bool CanCastAt(WorldPos pos, Distance buffer = kDefaultCastBuffer) const noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CanCastOn`
 
@@ -681,6 +1132,12 @@ bool CanCastOn(const CNPC &target, Distance buffer = kDefaultCastBuffer) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CastAt`
 
@@ -692,6 +1149,12 @@ void CastAt(WorldPos pos, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CastAt`
 
@@ -703,6 +1166,12 @@ void CastAt(WorldPos pos, Enum::OrderPriority prio, bool queue = false) const no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CastAtPredicted`
 
@@ -714,6 +1183,12 @@ bool CastAtPredicted(const CNPC &target, Enum::OrderPriority prio = Enum::OrderP
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CastOn`
 
@@ -725,6 +1200,12 @@ void CastOn(const CNPC &target, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTargetedPointOrUnitAbility::CastOn`
 
@@ -736,6 +1217,12 @@ void CastOn(const CNPC &target, Enum::OrderPriority prio, bool queue = false) co
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CToggleAbility::CanToggle`
 
@@ -747,6 +1234,12 @@ bool CanToggle() const noexcept { return IsCastable(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CToggleAbility::Toggle`
 
@@ -758,6 +1251,12 @@ void Toggle(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CToggleAbility::Toggle`
 
@@ -769,6 +1268,12 @@ void Toggle(Enum::OrderPriority prio, bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CVectorTargetAbility::CanCastVector`
 
@@ -780,6 +1285,12 @@ bool CanCastVector(WorldPos start, Distance buffer = kDefaultCastBuffer) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CVectorTargetAbility::CastVector`
 
@@ -791,6 +1302,12 @@ void CastVector(WorldPos start, Vec3 direction, bool queue = false) const noexce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CVectorTargetAbility::CastVector`
 
@@ -802,6 +1319,12 @@ void CastVector(WorldPos start, Vec3 direction, Enum::OrderPriority prio, bool q
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAutoCastAbility::ToggleAutoCast`
 
@@ -813,6 +1336,12 @@ void ToggleAutoCast(bool queue = false) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CAutoCastAbility::ToggleAutoCast`
 
@@ -824,6 +1353,12 @@ void ToggleAutoCast(Enum::OrderPriority prio, bool queue = false) const noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Charges`
 
@@ -835,6 +1370,12 @@ int32_t Charges() const noexcept { \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SecondaryCharges`
 
@@ -846,6 +1387,12 @@ int32_t SecondaryCharges() const noexcept { \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Slot`
 
@@ -857,6 +1404,12 @@ int32_t Slot() const noexcept { \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::InActiveSlot`
 
@@ -868,6 +1421,12 @@ bool InActiveSlot() const noexcept { return CItem(h_).InActiveSlot(); } \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::InBackpack`
 
@@ -879,6 +1438,12 @@ bool InBackpack() const noexcept { return CItem(h_).InBackpack(); } \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::InStash`
 
@@ -890,6 +1455,12 @@ bool InStash() const noexcept { return CItem(h_).InStash(); } \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::IsTPScrollSlot`
 
@@ -901,6 +1472,12 @@ bool IsTPScrollSlot() const noexcept { return CItem(h_).IsTPScrollSlot(); } \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::IsNeutralSlot`
 
@@ -912,6 +1489,12 @@ bool IsNeutralSlot() const noexcept { return CItem(h_).IsNeutralSlot(); } \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::IsItemEnabled`
 
@@ -923,6 +1506,12 @@ bool IsItemEnabled() const noexcept { \
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CBottle::RuneType`
 
@@ -934,6 +1523,12 @@ Enum::RuneType RuneType() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CBottle::HasRune`
 
@@ -945,6 +1540,12 @@ bool HasRune() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CBottle::IsEmpty`
 
@@ -956,6 +1557,12 @@ bool IsEmpty() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPowerTreads::Stat`
 
@@ -967,6 +1574,12 @@ Enum::Attribute Stat() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CVambrace::Stat`
 
@@ -978,6 +1591,12 @@ Enum::Attribute Stat() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTierToken::ChoicesInto`
 
@@ -989,6 +1608,12 @@ size_t ChoicesInto(std::span<ItemId> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTierToken::ChoicesValue`
 
@@ -1000,6 +1625,12 @@ fn::Vec<ItemId, 8> ChoicesValue() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTierToken::deprecated`
 
@@ -1011,6 +1642,12 @@ fn::Vec<ItemId, 8> ChoicesValue() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CDrunkenBrawler::State`
 
@@ -1022,6 +1659,12 @@ Enum::DrunkenBrawlerState State() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTower::AttackTarget`
 
@@ -1033,6 +1676,12 @@ CNPC AttackTarget() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CTower::HasBackdoorProtection`
 
@@ -1044,6 +1693,12 @@ bool HasBackdoorProtection() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AsDrunkenBrawler`
 
@@ -1055,6 +1710,12 @@ inline CDrunkenBrawler CAbility::AsDrunkenBrawler() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AsBottle`
 
@@ -1066,6 +1727,12 @@ inline CBottle CItem::AsBottle() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AsPowerTreads`
 
@@ -1077,6 +1744,12 @@ inline CPowerTreads CItem::AsPowerTreads() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AsVambrace`
 
@@ -1088,6 +1761,12 @@ inline CVambrace CItem::AsVambrace() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AsTierToken`
 
@@ -1099,6 +1778,12 @@ inline CTierToken CItem::AsTierToken() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AsTower`
 
@@ -1110,3 +1795,12 @@ inline CTower CNPC::AsTower() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

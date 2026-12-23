@@ -10,6 +10,12 @@ constexpr Enum::CampTier Tier() const noexcept { return static_cast<Enum::CampTi
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::CCamp::IsSmall`
 
@@ -21,6 +27,12 @@ constexpr bool IsSmall() const noexcept { return Tier() == Enum::CampTier::Small
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::CCamp::IsMedium`
 
@@ -32,6 +44,12 @@ constexpr bool IsMedium() const noexcept { return Tier() == Enum::CampTier::Medi
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::CCamp::IsLarge`
 
@@ -43,6 +61,12 @@ constexpr bool IsLarge() const noexcept { return Tier() == Enum::CampTier::Large
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::CCamp::IsAncient`
 
@@ -54,6 +78,12 @@ constexpr bool IsAncient() const noexcept { return Tier() == Enum::CampTier::Anc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::CCamp::DistanceTo`
 
@@ -65,6 +95,12 @@ Distance DistanceTo(Vector pt) const noexcept { return Distance{pos.Dist2D(pt)};
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::CCamp::DistanceTo`
 
@@ -76,6 +112,12 @@ Distance DistanceTo(CEntity ent) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::TeleportInfo::Remaining`
 
@@ -87,6 +129,12 @@ float Remaining() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::GetRoshanStatus`
 
@@ -98,6 +146,12 @@ inline RoshanStatus GetRoshanStatus() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::GetActiveTeleportsInto`
 
@@ -109,6 +163,12 @@ inline size_t GetActiveTeleportsInto(std::span<TeleportInfo> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::GetActiveTeleportsStream`
 
@@ -120,6 +180,12 @@ inline fn::Vec<TeleportInfo, 16> GetActiveTeleportsStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::deprecated`
 
@@ -131,6 +197,12 @@ inline fn::Vec<TeleportInfo, 16> GetActiveTeleportsStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::GetNeutralCampsInto`
 
@@ -142,6 +214,12 @@ inline size_t GetNeutralCampsInto(std::span<CCamp> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::GetNeutralCampsStream`
 
@@ -153,6 +231,12 @@ inline fn::Vec<CCamp, 32> GetNeutralCampsStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::monitors::deprecated`
 
@@ -164,3 +248,12 @@ inline fn::Vec<CCamp, 32> GetNeutralCampsStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

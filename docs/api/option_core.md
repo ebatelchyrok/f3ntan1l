@@ -10,6 +10,12 @@ template <typename T> constexpr OkValue<std::decay_t<T>> Ok(T&& val) noexcept( s
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Ok`
 
@@ -21,6 +27,12 @@ constexpr OkValue<void> Ok() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Err`
 
@@ -32,6 +44,12 @@ template <typename E> constexpr ErrValue<std::decay_t<E>> Err(E&& err, std::sour
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Ptr`
 
@@ -43,6 +61,12 @@ T* Ptr() noexcept { return reinterpret_cast<T*>(storage_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Ptr`
 
@@ -54,17 +78,29 @@ const T* Ptr() const noexcept { return reinterpret_cast<const T*>(storage_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `fn::Option::__declspec`
+## `fn::Option::FromCoro`
 
 ```cpp
-__declspec(noinline) static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
+FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: drain an Option coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one resume + destroy, no allocation).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Reset`
 
@@ -76,6 +112,12 @@ void Reset() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::HasValue`
 
@@ -87,6 +129,12 @@ constexpr bool HasValue() const noexcept { return has_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Value`
 
@@ -98,6 +146,12 @@ T& Value() noexcept { FN_ASSERT(has_, ); return *Ptr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Value`
 
@@ -109,6 +163,12 @@ const T& Value() const noexcept { FN_ASSERT(has_, ); return *Ptr(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::ValueOr`
 
@@ -120,6 +180,12 @@ T ValueOr(T fallback) const& noexcept(std::is_nothrow_copy_constructible_v<T>) r
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::ValueOr`
 
@@ -131,6 +197,12 @@ T ValueOr(T fallback) && noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Filter`
 
@@ -142,6 +214,12 @@ template <typename Pred> Option Filter(Pred&& pred) const&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Filter`
 
@@ -153,6 +231,12 @@ template <typename Pred> Option Filter(Pred&& pred) &&;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Map`
 
@@ -164,6 +248,12 @@ template <typename FnT> auto Map(FnT&& fn) const& -> Option<std::remove_cvref_t<
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Map`
 
@@ -175,6 +265,12 @@ template <typename FnT> auto Map(FnT&& fn) && -> Option<std::remove_cvref_t<std:
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::AndThen`
 
@@ -186,6 +282,12 @@ template <typename FnT> auto AndThen(FnT&& fn) const& noexcept( std::is_nothrow_
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::AndThen`
 
@@ -197,6 +299,12 @@ template <typename FnT> auto AndThen(FnT&& fn) && noexcept( std::is_nothrow_invo
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::OrElse`
 
@@ -208,6 +316,12 @@ template <typename FnT> Option OrElse(FnT&& fn) const& noexcept( std::is_nothrow
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::OrElse`
 
@@ -219,6 +333,12 @@ template <typename FnT> Option OrElse(FnT&& fn) && noexcept( std::is_nothrow_mov
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Tap`
 
@@ -230,6 +350,12 @@ template <typename FnT> const Option& Tap(FnT&& fn) const& noexcept(std::is_noth
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Option::Tap`
 
@@ -241,3 +367,97 @@ template <typename FnT> Option&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invoc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Option::Inspect`
+
+```cpp
+template <typename FnT> const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
+```
+
+- **What:** What: observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Option::Inspect`
+
+```cpp
+template <typename FnT> Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
+```
+
+- **What:** What: observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Option::Try`
+
+```cpp
+detail::OptTryConst<T> Try(std::source_location loc = std::source_location::current()) const& noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
+- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Option::Try`
+
+```cpp
+detail::OptTryMut<T> Try(std::source_location loc = std::source_location::current()) & noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
+- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Option::Try`
+
+```cpp
+detail::OptTryMove<T> Try(std::source_location loc = std::source_location::current()) && noexcept;
+```
+
+- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
+- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero (one pointer + source_location).
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

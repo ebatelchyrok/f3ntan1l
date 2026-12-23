@@ -10,6 +10,12 @@ template <typename A> constexpr void RequireStuns() noexcept {
 - **Low-level:** Low-level: static_assert over the Stuns<A> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::abilities::RequireHeals`
 
@@ -21,6 +27,12 @@ template <typename A> constexpr void RequireHeals() noexcept {
 - **Low-level:** Low-level: static_assert over the Heals<A> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::abilities::RequireAoE`
 
@@ -32,6 +44,12 @@ template <typename A> constexpr void RequireAoE() noexcept {
 - **Low-level:** Low-level: static_assert over the HasAoE<A> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::abilities::RequireDisables`
 
@@ -43,6 +61,12 @@ template <typename A> constexpr void RequireDisables() noexcept {
 - **Low-level:** Low-level: static_assert over the Disables<A> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::abilities::RequireNuke`
 
@@ -54,3 +78,12 @@ template <typename A> constexpr void RequireNuke() noexcept {
 - **Low-level:** Low-level: static_assert over the IsNuke<A> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

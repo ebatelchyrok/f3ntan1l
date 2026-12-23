@@ -10,6 +10,12 @@ static constexpr Hash32 kAbilityDamageKey = Hash();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::INuke::EffectiveDamage`
 
@@ -21,6 +27,12 @@ float EffectiveDamage(CNPC target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::INuke::EffectiveDamageTyped`
 
@@ -32,6 +44,12 @@ Damage EffectiveDamageTyped(CNPC target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Damage (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::INuke::TimeToImpact`
 
@@ -43,6 +61,12 @@ float TimeToImpact(Vector target_pos) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IDisable::EffectiveDuration`
 
@@ -54,6 +78,12 @@ float EffectiveDuration(CNPC target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IDisable::EffectiveDurationTyped`
 
@@ -65,6 +95,12 @@ Duration EffectiveDurationTyped(CNPC target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IShieldOrSave::AbsorbCapacity`
 
@@ -76,6 +112,12 @@ float AbsorbCapacity() const noexcept { return absorb_capacity; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IShieldOrSave::AbsorbCapacityTyped`
 
@@ -87,6 +129,12 @@ Health AbsorbCapacityTyped() const noexcept { return Health{static_cast<int32_t>
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Health (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IDisplacement::MaxReach`
 
@@ -98,6 +146,12 @@ float MaxReach() const noexcept { return max_reach; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IDisplacement::MaxReachTyped`
 
@@ -109,6 +163,12 @@ Distance MaxReachTyped() const noexcept { return Distance{max_reach}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IDisplacement::DodgesProjectiles`
 
@@ -120,6 +180,12 @@ bool DodgesProjectiles() const noexcept { return dodges_projectiles; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IHeal::EffectiveHeal`
 
@@ -131,6 +197,12 @@ float EffectiveHeal(CNPC target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IHeal::EffectiveHealTyped`
 
@@ -142,6 +214,12 @@ Health EffectiveHealTyped(CNPC target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Health (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IManaRestore::Amount`
 
@@ -153,6 +231,12 @@ float Amount() const noexcept { return base_mana; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IManaRestore::AmountTyped`
 
@@ -164,3 +248,12 @@ Mana AmountTyped() const noexcept { return Mana{base_mana}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Mana (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

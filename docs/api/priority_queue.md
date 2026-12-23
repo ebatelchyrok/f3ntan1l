@@ -10,6 +10,12 @@ void SiftUp(size_t i) {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::PriorityQueue::SiftDown`
 
@@ -21,6 +27,12 @@ void SiftDown(size_t i) {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::PriorityQueue::Size`
 
@@ -32,6 +44,12 @@ size_t Size() const noexcept { return h_.size(); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::PriorityQueue::Clear`
 
@@ -43,6 +61,12 @@ void Clear() { while (h_.size()) h_.Pop(); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::PriorityQueue::Push`
 
@@ -54,6 +78,12 @@ void Push(T v) {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::PriorityQueue::Top`
 
@@ -65,6 +95,12 @@ const T& Top() const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::PriorityQueue::Pop`
 
@@ -76,3 +112,12 @@ Option<T> Pop() {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

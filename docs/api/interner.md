@@ -10,6 +10,12 @@ bool Eq(const Span& s, std::string_view v) const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Interner::Rehash`
 
@@ -21,6 +27,12 @@ void Rehash(size_t cap) {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Interner::Intern`
 
@@ -32,6 +44,12 @@ uint32_t Intern(std::string_view v) {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Interner::Find`
 
@@ -43,6 +61,12 @@ uint32_t Find(std::string_view v) const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Interner::Name`
 
@@ -54,6 +78,12 @@ std::string_view Name(uint32_t id) const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Interner::Size`
 
@@ -65,3 +95,12 @@ size_t Size() const noexcept { return spans_.size(); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

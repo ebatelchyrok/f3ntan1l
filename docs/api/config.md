@@ -10,6 +10,12 @@ void Set(bool v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Toggle::PullFromWidget`
 
@@ -21,6 +27,12 @@ void PullFromWidget() noexcept { value = Get(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Toggle::Snapshot`
 
@@ -32,6 +44,12 @@ bool Snapshot() const noexcept { return Get(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Toggle::Restore`
 
@@ -43,6 +61,12 @@ void Restore(bool v) noexcept { Set(v); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::ToFloat`
 
@@ -54,6 +78,12 @@ static float ToFloat(const U &v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::FromFloat`
 
@@ -65,6 +95,12 @@ static U FromFloat(float f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::Get`
 
@@ -76,6 +112,12 @@ U Get() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::Set`
 
@@ -87,6 +129,12 @@ void Set(U v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::PullFromWidget`
 
@@ -98,6 +146,12 @@ void PullFromWidget() noexcept { value = Get(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::Snapshot`
 
@@ -109,6 +163,12 @@ Snap Snapshot() const noexcept { return {Get(), min_, max_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Slider::Restore`
 
@@ -120,6 +180,12 @@ void Restore(Snap s) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Key::IsActive`
 
@@ -131,6 +197,12 @@ bool IsActive() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Key::Snapshot`
 
@@ -142,6 +214,12 @@ State Snapshot() const noexcept { return {vk, mode}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Key::Restore`
 
@@ -153,6 +231,12 @@ void Restore(State s) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Choice::Get`
 
@@ -164,6 +248,12 @@ E Get() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Choice::Set`
 
@@ -175,6 +265,12 @@ void Set(E v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Choice::PullFromWidget`
 
@@ -186,6 +282,12 @@ void PullFromWidget() noexcept { value = Get(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Choice::Snapshot`
 
@@ -197,6 +299,12 @@ E Snapshot() const noexcept { return Get(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Choice::Restore`
 
@@ -208,6 +316,12 @@ void Restore(E v) noexcept { Set(v); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PriorityList::Order`
 
@@ -219,6 +333,12 @@ std::span<const Id> Order() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PriorityList::Size`
 
@@ -230,6 +350,12 @@ size_t Size() const noexcept { return count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PriorityList::PullFromWidget`
 
@@ -241,6 +367,12 @@ void PullFromWidget() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PriorityList::PushToWidget`
 
@@ -252,6 +384,12 @@ void PushToWidget() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PriorityList::Snapshot`
 
@@ -263,6 +401,12 @@ Snap Snapshot() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PriorityList::Restore`
 
@@ -274,6 +418,12 @@ void Restore(Snap s) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::ToHandle`
 
@@ -285,6 +435,12 @@ template <typename F> Handle ToHandle(const F &f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::EmitLog`
 
@@ -296,6 +452,12 @@ inline void EmitLog(uint8_t level, const char *prefix, std::string_view name, co
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Hash`
 
@@ -307,6 +469,12 @@ inline constexpr Hash32 kConfigBlobSalt = Hash();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Writer::Put`
 
@@ -318,6 +486,12 @@ void Put(const void *p, size_t len) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Writer::Put32`
 
@@ -329,6 +503,12 @@ void Put32(uint32_t v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Writer::PutHeader`
 
@@ -340,6 +520,12 @@ void PutHeader(uint32_t count) noexcept;
 - **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
 - **Cost:** Cost: 12 bytes, no allocations, no locks.
 - **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill).
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** 12 bytes, no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Writer::PutRecord`
 
@@ -351,6 +537,12 @@ void PutRecord(std::string_view name, uint32_t tag, const void *data, size_t siz
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::PutHeader`
 
@@ -362,6 +554,12 @@ inline void Writer::PutHeader(uint32_t count) noexcept {
 - **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
 - **Cost:** Cost: 12 bytes, no allocations, no locks.
 - **Thread:** Thread: any thread; single-threaded blob assembly (dry run, then fill).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** 12 bytes, no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::Read32`
 
@@ -373,6 +571,12 @@ inline bool Read32(const uint8_t *&p, const uint8_t *end, uint32_t &v) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::ParseBlob`
 
@@ -384,6 +588,12 @@ inline size_t ParseBlob(const void *blob, size_t size, Record *out, size_t cap) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::FindRecord`
 
@@ -395,17 +605,12 @@ inline const Record *FindRecord(const Record *recs, size_t n, std::string_view n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
-
-## `dota::config::SnapshotOf`
-
-```cpp
-template <typename F> auto SnapshotOf(const F &f) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::StashOne`
 
@@ -417,6 +622,12 @@ inline void StashOne(Writer &w, std::string_view path, uint32_t tag, const void 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::StashFields`
 
@@ -428,6 +639,12 @@ template <typename T> void StashFields(const T &obj, Writer &w, char *path, size
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::RestoreLeaf`
 
@@ -439,6 +656,12 @@ template <typename F> bool RestoreLeaf(F &field, const Record *r, std::string_vi
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::RestoreFields`
 
@@ -450,6 +673,12 @@ template <typename T> void RestoreFields(T &obj, const Record *recs, size_t n, c
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::LogDropped`
 
@@ -461,6 +690,12 @@ template <typename T> void LogDropped(const T &obj, const Record *recs, size_t n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::StashInstance`
 
@@ -472,6 +707,12 @@ template <typename T> bool StashInstance(const T &obj, std::string_view plugin) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::RestoreInstance`
 
@@ -483,6 +724,12 @@ template <typename T> bool RestoreInstance(T &obj, std::string_view plugin) noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BlobKey`
 
@@ -494,6 +741,12 @@ inline Hash32 BlobKey(std::string_view plugin) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::SavePersisted`
 
@@ -505,6 +758,12 @@ template <typename Cfg> bool SavePersisted(const Cfg &cfg, std::string_view plug
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::LoadPersisted`
 
@@ -516,6 +775,12 @@ template <typename Cfg> bool LoadPersisted(Cfg &cfg, std::string_view plugin) no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::SaveIfCfg`
 
@@ -527,6 +792,12 @@ template <typename T> bool SaveIfCfg(const T &obj, std::string_view plugin) noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::FieldLabel`
 
@@ -538,6 +809,12 @@ template <typename Cfg> std::string_view FieldLabel(Cfg &cfg, std::string_view f
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildField`
 
@@ -549,6 +826,12 @@ inline void BuildField(uint64_t group, std::string_view label, Toggle &f) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildField`
 
@@ -560,6 +843,12 @@ template <typename U> void BuildField(uint64_t group, std::string_view label, Sl
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildField`
 
@@ -571,6 +860,12 @@ inline void BuildField(uint64_t group, std::string_view label, Key &f) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildField`
 
@@ -582,6 +877,12 @@ template <typename E> void BuildField(uint64_t group, std::string_view label, Ch
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildField`
 
@@ -593,6 +894,12 @@ template <typename Id, size_t N> void BuildField(uint64_t group, std::string_vie
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildFields`
 
@@ -604,6 +911,12 @@ template <typename Cfg> void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group)
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::BuildMenu`
 
@@ -615,6 +928,12 @@ template <typename Cfg> uint64_t BuildMenu(Cfg &cfg, std::string_view plugin) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::config::WirePluginConfig`
 
@@ -626,3 +945,12 @@ template <typename T> void WirePluginConfig(T &inst, std::string_view plugin) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

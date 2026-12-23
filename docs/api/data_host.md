@@ -10,6 +10,12 @@ inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
 - **Low-level:** Low-level: Data_FindHeroSpec verb in bridge builds, db::FindHero in Direct builds; null when absent.
 - **Cost:** What: Looks up the static hero spec row for a hero id (base stats, attack shape, costs). Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Looks up the static hero spec row for a hero id (base stats, attack shape, costs).
+- **Source:** Data_FindHeroSpec db::FindHero db::HeroSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::FindAbility`
 
@@ -21,6 +27,12 @@ inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
 - **Low-level:** Low-level: Data_FindAbilitySpec verb in bridge builds, db::FindAbility in Direct builds; null when absent.
 - **Cost:** What: Looks up the static ability spec row for an ability id (behavior, damage, costs). Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Looks up the static ability spec row for an ability id (behavior, damage, costs).
+- **Source:** Data_FindAbilitySpec db::AbilitySpec db::FindAbility
+- **Since:** build 11300839
 
 ## `dota::host_data::FindItem`
 
@@ -32,6 +44,12 @@ inline const db::ItemSpec *FindItem(ItemId item) noexcept {
 - **Low-level:** Low-level: Data_FindItemSpec verb in bridge builds, db::FindItem in Direct builds; null when absent.
 - **Cost:** What: Looks up the static item spec row for an item id (cost, behavior, ranges). Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Looks up the static item spec row for an item id (cost, behavior, ranges).
+- **Source:** Data_FindItemSpec db::FindItem db::ItemSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::FindGlobal`
 
@@ -43,6 +61,12 @@ inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
 - **Low-level:** Low-level: Data_FindGlobalSpec verb in bridge builds, globals::FindGlobal in Direct builds; null when absent.
 - **Cost:** Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+- **Source:** Data_FindGlobalSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::LinkensPoppers`
 
@@ -54,6 +78,12 @@ inline std::span<const ItemId> LinkensPoppers() noexcept {
 - **Low-level:** Low-level: Data_LinkensPoppers verb returns a span over host .rdata; Direct builds use db::LinkensPoppers.
 - **Cost:** Cost: no allocation; one verb call, the span is not copied; it borrows host .rdata.
 - **Thread:** Thread: any thread; the span stays valid for the host lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call, the span is not copied; it borrows host .rdata.
+- **Source:** Data_LinkensPoppers db::LinkensPoppers
+- **Since:** build 11300839
 
 ## `dota::host_data::ItemCastRange`
 
@@ -65,6 +95,12 @@ inline float ItemCastRange(ItemId item) noexcept {
 - **Low-level:** Low-level: Data_ItemCastRange scalar verb; Direct builds read db::FindItem(...)->cast_range.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** float (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_ItemCastRange db::FindItem
+- **Since:** build 11300839
 
 ## `dota::host_data::FindThreat`
 
@@ -76,6 +112,12 @@ inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
 - **Low-level:** Low-level: Data_FindThreatSpec verb in bridge builds, db::FindThreat in Direct builds; null when absent.
 - **Cost:** Cost: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+- **Source:** Data_FindThreatSpec db::FindThreat db::ThreatSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::RecipesFor`
 
@@ -87,6 +129,12 @@ inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
 - **Low-level:** Low-level: Data_RecipesFor verb returns a span over host .rdata; Direct builds use db::RecipesFor.
 - **Cost:** Cost: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 - **Thread:** Thread: any thread; the span stays valid for the host lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+- **Source:** Data_RecipesFor db::RecipeSpec db::RecipesFor
+- **Since:** build 11300839
 
 ## `dota::host_data::ComponentsOf`
 
@@ -98,6 +146,12 @@ inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
 - **Low-level:** Low-level: first row of RecipesFor(item) (Data_RecipesFor verb); span into host .rdata.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; the span stays valid for the host lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_RecipesFor
+- **Since:** build 11300839
 
 ## `dota::host_data::TalentsFor`
 
@@ -109,6 +163,12 @@ inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
 - **Low-level:** Low-level: Data_TalentsFor verb returns a span over host .rdata; Direct builds use db::TalentsFor.
 - **Cost:** Cost: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 - **Thread:** Thread: any thread; the span stays valid for the host lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+- **Source:** Data_TalentsFor db::TalentsFor
+- **Since:** build 11300839
 
 ## `dota::host_data::HasTalent`
 
@@ -120,6 +180,12 @@ inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
 - **Low-level:** Low-level: Linear scan over TalentsFor(hero) (at most 8 entries).
 - **Cost:** Cost: no allocation; one TalentsFor verb call plus up to 8 compares.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one TalentsFor verb call plus up to 8 compares.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::host_data::FacetsFor`
 
@@ -131,6 +197,12 @@ inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
 - **Low-level:** Low-level: Data_FacetsFor verb returns a span over host .rdata; Direct builds use db::FacetsFor.
 - **Cost:** Cost: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 - **Thread:** Thread: any thread; the span stays valid for the host lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+- **Source:** Data_FacetsFor db::FacetsFor db::HeroFacetSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::FindFacet`
 
@@ -142,6 +214,12 @@ inline const db::HeroFacetSpec *FindFacet(HeroId hero, uint32_t name_hash) noexc
 - **Low-level:** Low-level: Data_FindFacet verb in bridge builds, db::FindFacet in Direct builds.
 - **Cost:** Cost: no allocation; one verb call; the pointer borrows host .rdata.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call; the pointer borrows host .rdata.
+- **Source:** Data_FindFacet db::FindFacet db::HeroFacetSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::GlobalCount`
 
@@ -153,6 +231,12 @@ inline std::size_t GlobalCount() noexcept {
 - **Low-level:** Low-level: Data_GlobalCount verb; Direct builds use globals::kGlobalCount.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable; the census is fixed for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_GlobalCount
+- **Since:** build 11300839
 
 ## `dota::host_data::ThreatCounterMask`
 
@@ -164,6 +248,12 @@ inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
 - **Low-level:** Low-level: FindThreat(buff)->counter_mask, i.e. one Data_FindThreatSpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindThreatSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::ItemSaveKinds`
 
@@ -175,6 +265,12 @@ inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
 - **Low-level:** Low-level: FindItem(item)->save_kinds, i.e. one Data_FindItemSpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindItemSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::ItemCost`
 
@@ -186,6 +282,12 @@ inline int32_t ItemCost(ItemId item) noexcept {
 - **Low-level:** Low-level: FindItem(item)->cost, i.e. one Data_FindItemSpec verb.
 - **Cost:** What: Returns the shop cost of an item in gold, 0 when unknown or the row is missing. Low-level: FindItem(item)->cost, i.e. one Data_FindItemSpec verb. Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Returns the shop cost of an item in gold, 0 when unknown or the row is missing.
+- **Source:** Data_FindItemSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::NeutralTier`
 
@@ -197,6 +299,12 @@ inline uint8_t NeutralTier(ItemId item) noexcept {
 - **Low-level:** Low-level: FindItem(item)->neutral_tier, i.e. one Data_FindItemSpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindItemSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::ItemPushDistance`
 
@@ -208,6 +316,12 @@ inline Distance ItemPushDistance(ItemId item) noexcept {
 - **Low-level:** Low-level: FindItem(item)->push_distance, i.e. one Data_FindItemSpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** Distance (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindItemSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::TetherBreakRange`
 
@@ -219,6 +333,12 @@ inline Distance TetherBreakRange(BuffId buff) noexcept {
 - **Low-level:** Low-level: FindThreat(buff)->tether_break_range, i.e. one Data_FindThreatSpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** Distance (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindThreatSpec
+- **Since:** build 11300839
 
 ## `dota::host_data::IsNuke`
 
@@ -230,6 +350,12 @@ inline bool IsNuke(AbilityId id) noexcept {
 - **Low-level:** Low-level: FindAbility(id) flags is_nuke or damage > 0, i.e. one Data_FindAbilitySpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindAbilitySpec
+- **Since:** build 11300839
 
 ## `dota::host_data::IsDisable`
 
@@ -241,6 +367,12 @@ inline bool IsDisable(AbilityId id) noexcept {
 - **Low-level:** Low-level: FindAbility(id)->is_stun_or_disable, i.e. one Data_FindAbilitySpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindAbilitySpec
+- **Since:** build 11300839
 
 ## `dota::host_data::IsSave`
 
@@ -252,3 +384,12 @@ inline bool IsSave(AbilityId id) noexcept {
 - **Low-level:** Low-level: FindAbility(id) flags is_heal/is_shield/is_mana_restore, i.e. one Data_FindAbilitySpec verb.
 - **Cost:** Cost: no allocation; one verb call.
 - **Thread:** Thread: any thread; host rows are immutable for the process lifetime.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one verb call.
+- **Source:** Data_FindAbilitySpec
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

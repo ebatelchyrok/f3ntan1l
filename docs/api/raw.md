@@ -10,6 +10,12 @@ constexpr std::string_view FaultName(FaultKind k) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Addr::As`
 
@@ -21,6 +27,12 @@ template <typename P> P As() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Module`
 
@@ -32,6 +44,12 @@ constexpr ModuleId Module(std::string_view lower_case_name) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ModuleView::Base`
 
@@ -43,6 +61,12 @@ Addr Base() const noexcept { return Addr{info.base}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ModuleView::Size`
 
@@ -54,6 +78,12 @@ uint32_t Size() const noexcept { return info.size; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ModuleView::Contains`
 
@@ -65,6 +95,12 @@ bool Contains(Addr a) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ModuleView::SectionCount`
 
@@ -76,6 +112,12 @@ uint32_t SectionCount() const noexcept { return info.section_count; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ModuleView::Section`
 
@@ -87,6 +129,12 @@ uint32_t SectionCount() const noexcept { return info.section_count; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ModuleInfo`
 
@@ -98,6 +146,12 @@ template <ReasonTag R> ::fn::Option<ModuleView> ModuleInfo(R, ModuleId module) n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ResolveRel32`
 
@@ -109,6 +163,12 @@ template <ReasonTag R> detail::Res<Addr> ResolveRel32(R reason, Addr at) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Detour::Install`
 
@@ -120,6 +180,12 @@ template <ReasonTag Why> [[nodiscard]] static detail::Res<Detour> Install(Why, A
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Detour::Original`
 
@@ -131,6 +197,12 @@ Fn Original() const noexcept { return orig_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Detour::Call`
 
@@ -142,6 +214,12 @@ R Call(Args... a) const { return orig_(std::forward<Args>(a)...); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Detour::Remove`
 
@@ -153,6 +231,12 @@ void Remove() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::VmtHook::Install`
 
@@ -164,6 +248,12 @@ template <ReasonTag Why> [[nodiscard]] static detail::Res<VmtHook> Install(Why, 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::VmtHook::Original`
 
@@ -175,6 +265,12 @@ Fn Original() const noexcept { return orig_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::VmtHook::Call`
 
@@ -186,6 +282,12 @@ R Call(void *self, Args... a) const {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::VmtHook::Remove`
 
@@ -197,6 +299,12 @@ void Remove() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Field`
 
@@ -205,9 +313,15 @@ template <schema::FieldId Id, ReasonTag R, typename T = typename schema::FieldTr
 ```
 
 - **What:** What: сырое поле схемы по типизированному id — то же, что хост и так наблюдает.
-- **Low-level:** Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos wire-конверсия); причина — в реестре хоста.
+- **Low-level:** Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos wire-конверсия, как у low::GetField); причина — в реестре хоста.
 - **Cost:** Cost: один верб Guard + одно чтение поля, без аллокаций.
 - **Thread:** Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** один верб Guard + одно чтение поля, без аллокаций.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Step`
 
@@ -216,9 +330,15 @@ template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept
 ```
 
 - **What:** What: ручной шаг задачи — продвинуть фрейм до следующего ожидания.
-- **Low-level:** Low-level: task.Step() внутри Unsafe_Guard-thunk; без верба Guard — отказ, не прямой вызов.
+- **Low-level:** Low-level: task.Step() внутри Unsafe_Guard-thunk (SEH-остров хоста +
 - **Cost:** Cost: один верб Guard сверх стоимости самого шага.
 - **Thread:** Thread: любой, где законен task.Step().
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** один верб Guard сверх стоимости самого шага.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Cancel`
 
@@ -227,9 +347,15 @@ template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexce
 ```
 
 - **What:** What: ручная отмена задачи с размоткой Defer-цепочки.
-- **Low-level:** Low-level: task.Cancel() внутри Unsafe_Guard-thunk; без верба Guard — отказ, не прямой вызов.
+- **Low-level:** Low-level: task.Cancel() внутри Unsafe_Guard-thunk (SEH-остров хоста +
 - **Cost:** Cost: один верб Guard сверх стоимости самой отмены.
 - **Thread:** Thread: любой, где законен task.Cancel().
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** один верб Guard сверх стоимости самой отмены.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::Table`
 
@@ -238,9 +364,15 @@ template <ReasonTag R> const dota::detail::CoreApiTable *Table(R) noexcept {
 ```
 
 - **What:** What: прямой доступ к X-таблице вербов — единственный легальный путь
-- **Low-level:** Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре).
-- **Cost:** Cost: один верб Guard на вызов (таблицу обычно кэшируют).
+- **Low-level:** Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре,
+- **Cost:** Cost: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 - **Thread:** Thread: как у вызываемого верба.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ledger::Count`
 
@@ -252,6 +384,12 @@ inline size_t Count() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::raw::ledger::At`
 
@@ -263,3 +401,12 @@ inline ::fn::Option<LedgerEntry> At(size_t index) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

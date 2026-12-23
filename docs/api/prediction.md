@@ -10,6 +10,12 @@ constexpr const LinearProjectileEventAbi &Raw() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::IsValid`
 
@@ -21,6 +27,12 @@ constexpr bool IsValid() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::HandleId`
 
@@ -32,6 +44,12 @@ constexpr uint32_t HandleId() const noexcept { return raw_.handle_id; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::Source`
 
@@ -43,6 +61,12 @@ CNPC Source() const noexcept { return CNPC(raw_.source); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::Ability`
 
@@ -54,6 +78,12 @@ CAbility Ability() const noexcept { return CAbility(raw_.ability); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::Origin`
 
@@ -65,6 +95,12 @@ constexpr Vector Origin() const noexcept { return raw_.origin; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::Velocity`
 
@@ -76,6 +112,12 @@ constexpr Vector Velocity() const noexcept { return raw_.velocity; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::Speed`
 
@@ -87,6 +129,12 @@ float Speed() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::MaxDist`
 
@@ -98,6 +146,12 @@ constexpr Distance MaxDist() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::FoWRadius`
 
@@ -109,6 +163,12 @@ constexpr Distance FoWRadius() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::LinearProjectile::EndPos`
 
@@ -120,6 +180,12 @@ Vector EndPos() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::TrackingInto`
 
@@ -131,6 +197,12 @@ inline size_t TrackingInto(std::span<TrackingProjectile> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::TrackingStream`
 
@@ -142,6 +214,12 @@ inline fn::Vec<TrackingProjectile, 128> TrackingStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::deprecated`
 
@@ -153,6 +231,12 @@ inline fn::Vec<TrackingProjectile, 128> TrackingStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::LinearInto`
 
@@ -164,6 +248,12 @@ inline size_t LinearInto(std::span<LinearProjectile> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::LinearStream`
 
@@ -175,6 +265,12 @@ inline fn::Vec<LinearProjectile, 128> LinearStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::deprecated`
 
@@ -186,6 +282,12 @@ inline fn::Vec<LinearProjectile, 128> LinearStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::IncomingToInto`
 
@@ -197,6 +299,12 @@ inline size_t IncomingToInto(CEntity target, std::span<TrackingProjectile> out) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::IncomingToStream`
 
@@ -208,6 +316,12 @@ inline fn::Vec<TrackingProjectile, 64> IncomingToStream(CEntity target) noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::deprecated`
 
@@ -219,6 +333,12 @@ inline fn::Vec<TrackingProjectile, 64> IncomingToStream(CEntity target) noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Projectiles::HasIncomingDisableOrNuke`
 
@@ -230,138 +350,267 @@ inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::AttackRecord`
+## `dota::Projectiles::CProjectile`
 
 ```cpp
-constexpr AttackRecord(const AttackEventAbi &abi) noexcept : raw_(abi) {} constexpr const AttackEventAbi &Raw() const noexcept { return raw_; }
+public: constexpr explicit CProjectile(Handle h) noexcept : h_(h) {} constexpr explicit CProjectile(const TrackingProjectile &p) noexcept : h_{static_cast<uint64_t>(p.Id())} {} constexpr explicit CProjectile(const LinearProjectile &p) noexc
+```
+
+- **What:** What: оборачивает host handle_id снаряда в ручку для Live<T>/Now<T>.
+- **Low-level:** Low-level: хранит Handle как есть; живость проверяется IsLive.
+- **Cost:** Cost: нет вербов при конструировании; тривиальное копирование.
+- **Thread:** Thread: любой; IsLive вызывать в игровом потоке в фазе чтения тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет вербов при конструировании; тривиальное копирование.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Projectiles::HandleId`
+
+```cpp
+constexpr uint32_t HandleId() const noexcept {
+```
+
+- **What:** What: сырой host handle_id, лежащий в основе ручки.
+- **Low-level:** Low-level: реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Projectiles::IsValid`
+
+```cpp
+constexpr bool IsValid() const noexcept { return h_.IsValid(); }
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::IsValid`
+## `dota::Projectiles::IsLive`
+
+```cpp
+bool IsLive() const noexcept {
+```
+
+- **What:** What: жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
+- **Low-level:** Low-level: presence-скан Projectiles::TrackingInto/LinearInto по
+- **Cost:** Cost: до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
+- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::AttackRecord::IsValid`
 
 ```cpp
 constexpr bool IsValid() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: есть ли у записи реальный атакующий или цель.
+- **Low-level:** Low-level: Handle::IsValid по raw_.source/raw_.target.
+- **Cost:** Cost: нет; чистое чтение полей.
+- **Thread:** Thread: любой.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение полей.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::Source`
+## `dota::AttackRecord::Source`
 
 ```cpp
 CNPC Source() const noexcept { return CNPC(raw_.source); }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: атакующий юнит как ручка CNPC.
+- **Low-level:** Low-level: обёртка над stored Handle; вербов нет.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::Target`
+## `dota::AttackRecord::Target`
 
 ```cpp
 CNPC Target() const noexcept { return CNPC(raw_.target); }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: цель атаки как ручка CNPC.
+- **Low-level:** Low-level: обёртка над stored Handle; вербов нет.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::StartTime`
+## `dota::AttackRecord::StartTime`
 
 ```cpp
 constexpr float StartTime() const noexcept { return raw_.start_time; }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: игровое время начала замаха.
+- **Low-level:** Low-level: поле raw_.start_time из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** float (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::AttackPoint`
+## `dota::AttackRecord::AttackPoint`
 
 ```cpp
 constexpr Duration AttackPoint() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: длительность точки атаки до урона/вылета снаряда.
+- **Low-level:** Low-level: поле raw_.attack_point из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** Duration (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::IsRanged`
+## `dota::AttackRecord::IsRanged`
 
 ```cpp
 constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: дальняя ли это атака (есть летящий снаряд).
+- **Low-level:** Low-level: флаг raw_.is_ranged из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::IsCrit`
+## `dota::AttackRecord::IsCrit`
 
 ```cpp
 constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: крит ли этот удар (для оценки урона).
+- **Low-level:** Low-level: флаг raw_.is_crit из AttackEventAbi.
+- **Cost:** Cost: нет; чистое чтение поля.
+- **Thread:** Thread: любой.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет; чистое чтение поля.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::ProjectileSpeed`
+## `dota::AttackRecord::ProjectileSpeed`
 
 ```cpp
 float ProjectileSpeed() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: скорость снаряда атаки; 0 для ближнего боя.
+- **Low-level:** Low-level: dist/flight по позициям Abi либо ProjectileSpeed источника, иначе kDefaultRangedSpeed.
+- **Cost:** Cost: до одного чтения CNPC-полей; без вербов.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Unit:** float (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** до одного чтения CNPC-полей; без вербов.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::EstimatedDamage`
+## `dota::AttackRecord::EstimatedDamage`
 
 ```cpp
 Damage EstimatedDamage() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: оценка урона этого удара с учётом крита.
+- **Low-level:** Low-level: поле raw_.damage либо EstimatedAttackDamageTo источника по цели.
+- **Cost:** Cost: чтение CNPC-полей/трейтов; без вербов.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Unit:** Damage (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** чтение CNPC-полей/трейтов; без вербов.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::LandingTime`
+## `dota::AttackRecord::LandingTime`
 
 ```cpp
 float LandingTime() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: игровое время попадания удара/прилёта снаряда.
+- **Low-level:** Low-level: raw_.impact_time либо start + point + dist/speed.
+- **Cost:** Cost: чтение CNPC-полей при фолбэке дистанции; без вербов.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Unit:** float (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** чтение CNPC-полей при фолбэке дистанции; без вербов.
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::Projectiles::RemainingTime`
+## `dota::AttackRecord::RemainingTime`
 
 ```cpp
 Duration RemainingTime() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: остаток времени до попадания; 0 если уже прилетело.
+- **Low-level:** Low-level: LandingTime минус NowGameTime, кламп снизу нулём.
+- **Cost:** Cost: один верб GameRules_GetGameTime; без аллокаций.
+- **Thread:** Thread: игровой поток в фазе чтения тика.
+- **Unit:** Duration (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** один верб GameRules_GetGameTime; без аллокаций.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::ActiveAttacksInto`
 
@@ -373,6 +622,12 @@ inline size_t ActiveAttacksInto(std::span<AttackRecord> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::ActiveAttacksStream`
 
@@ -384,6 +639,12 @@ inline fn::Vec<AttackRecord, 128> ActiveAttacksStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::deprecated`
 
@@ -395,6 +656,12 @@ inline fn::Vec<AttackRecord, 128> ActiveAttacksStream() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::IncomingAttacksOnInto`
 
@@ -406,6 +673,12 @@ inline size_t IncomingAttacksOnInto(CEntity target, std::span<AttackRecord> out)
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::IncomingAttacksOnStream`
 
@@ -417,6 +690,12 @@ inline fn::Vec<AttackRecord, 64> IncomingAttacksOnStream(CEntity target) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::deprecated`
 
@@ -428,6 +707,12 @@ inline fn::Vec<AttackRecord, 64> IncomingAttacksOnStream(CEntity target) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::IncomingDamage`
 
@@ -439,6 +724,12 @@ inline fn::Vec<AttackRecord, 64> IncomingAttacksOnStream(CEntity target) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Damage (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::PredictHP`
 
@@ -450,6 +741,12 @@ inline float PredictHP(const CNPC &target, Duration ahead) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::CanLastHitAfterTowerHit`
 
@@ -461,6 +758,12 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker, const CNPC &creep) noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::UnitsTargetingInto`
 
@@ -472,6 +775,12 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker, const CNPC &creep) noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::UnitsTargetingStream`
 
@@ -483,6 +792,12 @@ inline UnitStream<CNPC, 64> UnitsTargetingStream(const CNPC &unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::deprecated`
 
@@ -494,6 +809,12 @@ inline UnitStream<CNPC, 64> UnitsTargetingStream(const CNPC &unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::IsTargetedByTower`
 
@@ -505,6 +826,12 @@ inline bool IsTargetedByTower(const CNPC &unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::TriggerCreepAggro`
 
@@ -516,6 +843,12 @@ inline bool TriggerCreepAggro(const CNPC &me, const CNPC &enemy_hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::DropTowerAggro`
 
@@ -527,6 +860,12 @@ inline bool DropTowerAggro(const CNPC &me, const CNPC &allied_unit) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::AttackTracker::DropCreepAggro`
 
@@ -538,3 +877,12 @@ inline bool DropCreepAggro(const CNPC &me, const CNPC &allied_creep) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

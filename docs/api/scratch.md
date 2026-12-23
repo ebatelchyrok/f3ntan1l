@@ -10,6 +10,12 @@ constexpr const char* Describe(ScratchError e) noexcept {
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks, constexpr.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ErrorTraits::EmptyOption`
 
@@ -21,6 +27,12 @@ static constexpr ScratchError EmptyOption() noexcept { return ScratchError::Unav
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ErrorTraits::OutOfMemory`
 
@@ -32,6 +44,12 @@ static constexpr ScratchError OutOfMemory() noexcept { return ScratchError::OutO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchAllocSpan`
 
@@ -43,6 +61,12 @@ template <typename T> Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::DestroyAll`
 
@@ -54,6 +78,12 @@ void DestroyAll() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Reset`
 
@@ -65,6 +95,12 @@ void Reset() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Clear`
 
@@ -76,6 +112,12 @@ void Clear() noexcept { DestroyAll(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Reserve`
 
@@ -87,6 +129,12 @@ bool Reserve(size_t want) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Push`
 
@@ -98,6 +146,12 @@ bool Push(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Push`
 
@@ -109,6 +163,12 @@ bool Push(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Emplace`
 
@@ -120,6 +180,12 @@ template <typename... Args> T *Emplace(Args &&...args) noexcept( std::is_nothrow
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Pop`
 
@@ -131,6 +197,12 @@ bool Pop() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Data`
 
@@ -142,6 +214,12 @@ T *Data() noexcept { return data_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Data`
 
@@ -153,6 +231,12 @@ const T *Data() const noexcept { return data_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::AsSpan`
 
@@ -164,6 +248,12 @@ std::span<T> AsSpan() noexcept { return {data_, size_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::AsSpan`
 
@@ -175,6 +265,12 @@ std::span<const T> AsSpan() const noexcept { return {data_, size_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Size`
 
@@ -186,6 +282,12 @@ size_t Size() const noexcept { return size_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Capacity`
 
@@ -197,6 +299,12 @@ size_t Capacity() const noexcept { return cap_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::Empty`
 
@@ -208,6 +316,12 @@ bool Empty() const noexcept { return size_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ScratchVec::IsActive`
 
@@ -219,3 +333,12 @@ bool IsActive() const noexcept { return active_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

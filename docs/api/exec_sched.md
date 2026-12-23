@@ -10,6 +10,12 @@ constexpr const char* Describe(ExecError e) noexcept {
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks, constexpr.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Describe`
 
@@ -21,6 +27,12 @@ constexpr const char* Describe(CastError e) noexcept {
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks, constexpr.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Describe`
 
@@ -32,6 +44,12 @@ constexpr const char* Describe(OrderError e) noexcept {
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks, constexpr.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::ErrorTraits::EmptyOption`
 
@@ -43,6 +61,12 @@ static constexpr exec::CastError EmptyOption() noexcept { return exec::CastError
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::ErrorTraits::OutOfMemory`
 
@@ -54,6 +78,12 @@ static constexpr exec::CastError OutOfMemory() noexcept { return exec::CastError
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::ErrorTraits::EmptyOption`
 
@@ -65,6 +95,12 @@ static constexpr exec::OrderError EmptyOption() noexcept { return exec::OrderErr
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::ErrorTraits::OutOfMemory`
 
@@ -76,6 +112,12 @@ static constexpr exec::OrderError OutOfMemory() noexcept { return exec::OrderErr
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::WorkerPoolScheduler::Enqueue`
 
@@ -87,6 +129,12 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::WorkerPoolScheduler::EnqueueOwned`
 
@@ -98,6 +146,12 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t owner) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::WorkerPool`
 
@@ -109,6 +163,12 @@ constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::GameTickScheduler::Enqueue`
 
@@ -120,6 +180,12 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::GameTickScheduler::EnqueueOwned`
 
@@ -131,6 +197,12 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t owner) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::GameTick`
 
@@ -142,6 +214,12 @@ constexpr GameTickScheduler GameTick() noexcept { return {}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::LaneScheduler::Enqueue`
 
@@ -153,6 +231,12 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::LaneScheduler::EnqueueOwned`
 
@@ -164,6 +248,12 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t owner) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::LanePool`
 
@@ -175,6 +265,12 @@ template <Lane L> constexpr LaneScheduler<L> LanePool() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::SnapshotScheduler::Enqueue`
 
@@ -186,6 +282,12 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::SnapshotScheduler::EnqueueOwned`
 
@@ -197,6 +299,12 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t owner) 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Snapshot`
 
@@ -208,3 +316,80 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::exec::InlineExec::Enqueue`
+
+```cpp
+static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
+```
+
+- **What:** What: run fn(ctx) on the calling thread, synchronously.
+- **Low-level:** Low-level: direct call, no host verb.
+- **Cost:** Cost: one call, no allocations, no locks.
+- **Thread:** What: run fn(ctx) on the calling thread, synchronously. Thread: caller thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one call, no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::exec::InlineExec::EnqueueOwned`
+
+```cpp
+static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t) noexcept {
+```
+
+- **What:** What: owner-token overload; the token is ignored, dispatch stays inline.
+- **Low-level:** Low-level: direct call, no host verb.
+- **Cost:** Cost: one call, no allocations, no locks.
+- **Thread:** Thread: caller thread, any tick phase.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** caller thread, any tick phase.
+- **Price:** one call, no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::exec::ReplayExec::Enqueue`
+
+```cpp
+void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
+```
+
+- **What:** What: append fn(ctx) to the queue; inline fallback when storage is
+- **Low-level:** Low-level: masked-index stores on the shared word, no host verb.
+- **Cost:** Cost: O(1), no allocations, no locks.
+- **Thread:** Thread: the single enqueuer thread; never concurrent with another
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::exec::ReplayExec::Drain`
+
+```cpp
+uint32_t Drain() noexcept {
+```
+
+- **What:** What: run queued continuations FIFO, including arrivals during the
+- **Low-level:** Low-level: plain loads/stores on the shared word, no host verb.
+- **Cost:** Cost: O(n) in queued tasks, no allocations, no locks.
+- **Thread:** Thread: the single drainer thread; never concurrent with Enqueue.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(n) in queued tasks, no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

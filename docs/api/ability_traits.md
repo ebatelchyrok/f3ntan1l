@@ -10,6 +10,12 @@ constexpr Target TargetOf(Enum::AbilityBehavior behavior) noexcept {
 - **Low-level:** Low-level: none (pure over Enum::AbilityBehavior bits).
 - **Cost:** Cost: O(1) bit tests; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1) bit tests; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::SpecOf`
 
@@ -21,6 +27,12 @@ constexpr const db::AbilitySpec* SpecOf(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** db::AbilitySpec
+- **Since:** build 11300839
 
 ## `dota::traits::TargetOfAbility`
 
@@ -32,6 +44,12 @@ constexpr Target TargetOfAbility(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::TargetOfItem`
 
@@ -43,6 +61,12 @@ constexpr Target TargetOfItem(ItemId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::AcceptsUnitTarget`
 
@@ -54,6 +78,12 @@ constexpr bool AcceptsUnitTarget(Enum::AbilityBehavior behavior) noexcept {
 - **Low-level:** Low-level: none (pure over Enum::AbilityBehavior bits).
 - **Cost:** Cost: O(1); free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1); free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::AcceptsPointTarget`
 
@@ -65,6 +95,12 @@ constexpr bool AcceptsPointTarget(Enum::AbilityBehavior behavior) noexcept {
 - **Low-level:** Low-level: none (pure over Enum::AbilityBehavior bits).
 - **Cost:** Cost: O(1); free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1); free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::DamageTypeOf`
 
@@ -76,6 +112,12 @@ constexpr Enum::DamageType DamageTypeOf(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** offline fields::DamageType
+- **Since:** build 11300839
 
 ## `dota::traits::PiercesImmunityOf`
 
@@ -87,6 +129,12 @@ constexpr bool PiercesImmunityOf(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::IsChannelledAbility`
 
@@ -98,6 +146,12 @@ constexpr bool IsChannelledAbility(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::HasScepterUpgradeOf`
 
@@ -109,6 +163,12 @@ constexpr bool HasScepterUpgradeOf(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::HasShardUpgradeOf`
 
@@ -120,6 +180,12 @@ constexpr bool HasShardUpgradeOf(AbilityId id) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::traits::ItemSavesAs`
 
@@ -131,3 +197,12 @@ constexpr bool ItemSavesAs(ItemId id, Enum::SaveKind kind) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr table).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

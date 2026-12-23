@@ -10,6 +10,12 @@
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::ItemsInto`
 
@@ -21,6 +27,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::InSlot`
 
@@ -32,6 +44,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::InActiveSlot`
 
@@ -43,6 +61,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::HasSlot`
 
@@ -54,6 +78,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Count`
 
@@ -65,6 +95,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Charges`
 
@@ -76,6 +112,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::SecondaryCharges`
 
@@ -87,6 +129,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::ById`
 
@@ -98,6 +146,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Has`
 
@@ -109,6 +163,12 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Get`
 
@@ -120,6 +180,12 @@ template <typename ItemT> [[nodiscard]] fn::Option<ItemT> Get(bool include_backp
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Has`
 
@@ -131,6 +197,12 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Active`
 
@@ -142,6 +214,12 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Low-level:** Low-level: iterates slots 0..5 via the inventory schema reads.
 - **Cost:** Cost: no allocation (inline SmallVec of 6); up to six slot reads.
 - **Thread:** Thread: game thread, tick phase that may read entities.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities.
+- **Price:** no allocation (inline SmallVec of 6); up to six slot reads.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::TotalCharges`
 
@@ -153,6 +231,12 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Value`
 
@@ -164,6 +248,12 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Gold (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CInventory::Find`
 
@@ -175,6 +265,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::Resolve`
 
@@ -186,6 +282,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::Get`
 
@@ -197,6 +299,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::GameTime`
 
@@ -208,6 +316,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::DotaTime`
 
@@ -219,6 +333,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::Ping`
 
@@ -230,6 +350,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::Tick`
 
@@ -241,6 +367,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::State`
 
@@ -252,6 +384,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::Mode`
 
@@ -263,6 +401,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::IsDaytime`
 
@@ -274,6 +418,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::IsNight`
 
@@ -285,6 +435,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::TimeOfDay`
 
@@ -296,6 +452,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::Paused`
 
@@ -307,6 +469,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::FrameTime`
 
@@ -318,6 +486,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::NextBountyRuneIn`
 
@@ -329,6 +503,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::NextPowerRuneIn`
 
@@ -340,6 +520,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::NextLotusIn`
 
@@ -351,6 +537,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::NextWisdomIn`
 
@@ -362,6 +554,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::MatchId`
 
@@ -373,6 +571,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::RuneCycle`
 
@@ -384,6 +588,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::StartingGold`
 
@@ -395,6 +605,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::GoldPerTick`
 
@@ -406,6 +622,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::GoldTickTime`
 
@@ -417,6 +639,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::GameStartTime`
 
@@ -428,6 +656,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::ActiveTeam`
 
@@ -439,6 +673,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::HeroPickState`
 
@@ -450,6 +690,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::ServerHeroPickState`
 
@@ -461,6 +707,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::ServerGameState`
 
@@ -472,6 +724,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::CreepsEnabled`
 
@@ -483,6 +741,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::InCinematicMode`
 
@@ -494,6 +758,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::FreeCourierMode`
 
@@ -505,6 +775,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::GamePausedFlag`
 
@@ -516,6 +792,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PausingPlayerId`
 
@@ -527,6 +809,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::UnpausingPlayerId`
 
@@ -538,6 +826,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PausesRemaining`
 
@@ -549,6 +843,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::LastPauseTime`
 
@@ -560,6 +860,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PausesRemainingInto`
 
@@ -571,6 +877,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::HeroPickStateRaw`
 
@@ -582,6 +894,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::HeroPickPhase`
 
@@ -593,6 +911,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::HeroPickStateTransitionTime`
 
@@ -604,6 +928,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AllDraftPhase`
 
@@ -615,6 +945,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AllDraftRadiantFirst`
 
@@ -626,6 +962,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AbilityDraftPhase`
 
@@ -637,6 +979,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AbilityDraftRound`
 
@@ -648,6 +996,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AbilityDraftAdvanceSteps`
 
@@ -659,6 +1013,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AbilityDraftPlayerTracker`
 
@@ -670,6 +1030,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::AbilityDraftCurrentPlayerPicked`
 
@@ -681,6 +1047,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::IsPlayerDraft`
 
@@ -692,6 +1064,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PlayerDraftPhase`
 
@@ -703,6 +1081,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PlayerDraftPick`
 
@@ -714,6 +1098,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PlayerDraftActiveTeam`
 
@@ -725,6 +1115,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PlayerDraftChooseTime`
 
@@ -736,6 +1132,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::PlayerDraftTimeBank`
 
@@ -747,6 +1149,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CGameRules::DecodeMatchVote`
 
@@ -758,6 +1166,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::Resolve`
 
@@ -769,6 +1183,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::Get`
 
@@ -780,6 +1200,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::Player`
 
@@ -791,6 +1217,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::LocalPlayer`
 
@@ -802,6 +1234,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::PlayersInto`
 
@@ -813,6 +1251,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::PlayerCount`
 
@@ -824,6 +1268,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::Hero`
 
@@ -835,6 +1285,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::LocalPlayerID`
 
@@ -846,6 +1302,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::Stats`
 
@@ -857,6 +1319,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::Summary`
 
@@ -868,6 +1336,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::NumPlayers`
 
@@ -879,6 +1353,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::NumTeamPlayers`
 
@@ -890,6 +1370,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::HaveAllPlayersJoined`
 
@@ -901,6 +1387,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::GetPlayerCountForTeam`
 
@@ -912,6 +1404,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::IsValidTeamPlayerID`
 
@@ -923,6 +1421,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::GetNthPlayerIDOnTeam`
 
@@ -934,6 +1438,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::IsHeroSelected`
 
@@ -945,6 +1455,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::WhoSelectedHero`
 
@@ -956,6 +1472,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::GetNumCouriersForTeam`
 
@@ -967,6 +1489,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::GetNthCourierForTeam`
 
@@ -978,6 +1506,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::SwapWillingness`
 
@@ -989,6 +1523,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::NameSymbol`
 
@@ -1000,6 +1540,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::PrimaryEventIndex`
 
@@ -1011,6 +1557,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::InventoryUpdated`
 
@@ -1022,6 +1574,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::EventPlayerInfo`
 
@@ -1033,6 +1591,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::EventNpcReplaced`
 
@@ -1044,6 +1608,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerResource::WasDataUpdateCreated`
 
@@ -1055,6 +1625,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::Resolve`
 
@@ -1066,6 +1642,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::Local`
 
@@ -1077,6 +1659,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::PlayerID`
 
@@ -1088,6 +1676,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::AssignedHero`
 
@@ -1099,6 +1693,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::AssignedHeroEntity`
 
@@ -1110,6 +1710,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::HeroAssigned`
 
@@ -1121,6 +1727,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::MinimapMove`
 
@@ -1132,6 +1744,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::CenterTime`
 
@@ -1143,6 +1761,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::AutoPurchaseItems`
 
@@ -1154,6 +1778,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::SelectedControlGroup`
 
@@ -1165,6 +1795,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::Actions`
 
@@ -1176,6 +1812,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::PingAllowance`
 
@@ -1187,6 +1829,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::LastPingTime`
 
@@ -1198,6 +1846,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::TeleportRequiresHalt`
 
@@ -1209,6 +1863,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::ChannelRequiresHalt`
 
@@ -1220,6 +1880,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::UsingCameraMan`
 
@@ -1231,6 +1897,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::WeatherType`
 
@@ -1242,6 +1914,12 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CPlayerController::SelectedUnitsInto`
 
@@ -1253,6 +1931,12 @@ size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Inventory`
 
@@ -1264,3 +1948,12 @@ inline CInventory CNPC::Inventory() const noexcept { return CInventory(h_); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

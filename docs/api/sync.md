@@ -10,6 +10,29 @@ inline WorkerTag OnWorker() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `fn::Mutex::CurrentTask`
+
+```cpp
+static uint64_t CurrentTask() noexcept {
+```
+
+- **What:** What: handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
+- **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
+- **Cost:** Cost: один предикат + верб при захвате/освобождении, без локов и аллокаций.
+- **Thread:** Thread: воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** один предикат + верб при захвате/освобождении, без локов и аллокаций.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Mutex::Lock`
 
@@ -21,6 +44,12 @@ void Lock(WorkerTag) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Mutex::TryLock`
 
@@ -32,17 +61,29 @@ bool TryLock() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Mutex::Unlock`
 
 ```cpp
-void Unlock() noexcept { flag_.clear(std::memory_order_release); }
+void Unlock() noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Mutex::YieldCount`
 
@@ -54,6 +95,12 @@ uint64_t YieldCount() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::AtomicCell::Load`
 
@@ -65,6 +112,12 @@ T Load() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::AtomicCell::Store`
 
@@ -76,6 +129,12 @@ void Store(T v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::AtomicCell::CompareExchange`
 
@@ -87,6 +146,12 @@ bool CompareExchange(T& expected, T desired) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::AtomicCell::WideDst`
 
@@ -98,6 +163,12 @@ private: volatile int64_t* WideDst() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::AtomicCell::WideDst128`
 
@@ -109,6 +180,12 @@ __int128* WideDst128() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Once::CallOnce`
 
@@ -120,6 +197,12 @@ template <typename Fn> bool CallOnce(Fn&& fn) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Once::TryCallOnce`
 
@@ -131,6 +214,12 @@ template <typename Fn> bool TryCallOnce(Fn&& fn) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Once::IsDone`
 
@@ -142,3 +231,12 @@ bool IsDone() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

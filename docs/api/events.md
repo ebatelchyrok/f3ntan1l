@@ -10,6 +10,12 @@ constexpr Handle Entity() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::Count`
 
@@ -21,6 +27,12 @@ constexpr uint8_t Count() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::Empty`
 
@@ -32,6 +44,12 @@ constexpr bool Empty() const noexcept { return Count() == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::Raw`
 
@@ -43,6 +61,12 @@ constexpr const GameEventExAbi *Raw() const noexcept { return ev_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::As`
 
@@ -54,6 +78,12 @@ template <typename PayloadView> PayloadView As() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::Has`
 
@@ -65,6 +95,12 @@ constexpr bool Has(GameEventKey key) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::Int`
 
@@ -76,6 +112,12 @@ fn::Option<int64_t> Int(GameEventKey key) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::Float`
 
@@ -87,6 +129,12 @@ fn::Option<float> Float(GameEventKey key) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::StringHash`
 
@@ -98,6 +146,12 @@ fn::Option<Hash32> StringHash(GameEventKey key) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::TypeOf`
 
@@ -109,6 +163,12 @@ fn::Option<GameEventKeyType> TypeOf(GameEventKey key) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GameEventView::FindSlot`
 
@@ -120,6 +180,12 @@ private: constexpr const GameEventValueAbi *FindSlot(GameEventKey key) const noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::BoundGameEventKey::FindGameEventKey`
 
@@ -131,6 +197,12 @@ static constexpr const GameEventKeySpec *kSpec = FindGameEventKey(E, K);
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GetInt`
 
@@ -142,6 +214,12 @@ template <GameEventId E, GameEventKey K> fn::Option<int64_t> GetInt(GameEventVie
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GetFloat`
 
@@ -153,6 +231,12 @@ template <GameEventId E, GameEventKey K> fn::Option<float> GetFloat(GameEventVie
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::GetStringHash`
 
@@ -164,6 +248,12 @@ template <GameEventId E, GameEventKey K> fn::Option<Hash32> GetStringHash(GameEv
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::From`
 
@@ -175,6 +265,12 @@ template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::CopyRecent`
 
@@ -186,6 +282,12 @@ inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::FindRecent`
 
@@ -197,6 +299,12 @@ inline bool FindRecent(GameEventId event, GameEventExAbi *out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::ForEachRecent`
 
@@ -208,6 +316,12 @@ inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakeValue`
 
@@ -219,6 +333,12 @@ inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v, GameEventKeyType
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakeInt`
 
@@ -230,6 +350,12 @@ inline GameEventValueAbi MakeInt(GameEventKey key, int32_t v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakeBool`
 
@@ -241,6 +367,12 @@ inline GameEventValueAbi MakeBool(GameEventKey key, bool v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakeFloat`
 
@@ -252,6 +384,12 @@ inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakeStringHash`
 
@@ -263,6 +401,12 @@ inline GameEventValueAbi MakeStringHash(GameEventKey key, Hash32 v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakePlayer`
 
@@ -274,6 +418,12 @@ inline GameEventValueAbi MakePlayer(GameEventKey key, int32_t player_id) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::MakeUInt64`
 
@@ -285,6 +435,12 @@ inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::Fire`
 
@@ -296,6 +452,12 @@ inline bool Fire(GameEventId id, CEntity entity, std::span<const GameEventValueA
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::Fire`
 
@@ -307,6 +469,12 @@ inline bool Fire(GameEventId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::ListenSince`
 
@@ -318,6 +486,12 @@ inline size_t ListenSince(std::span<GameEventExAbi> out, uint64_t &cursor) noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::Listen`
 
@@ -329,6 +503,12 @@ inline void Listen(uint64_t &cursor, const fn::Fn<void(GameEventView)> &visitor)
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::Listen`
 
@@ -340,6 +520,12 @@ inline void Listen(GameEventId event, uint64_t &cursor, const fn::Fn<void(GameEv
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::events::ListenAs`
 
@@ -351,3 +537,12 @@ template <typename PayloadView> inline void ListenAs(uint64_t &cursor, const fn:
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

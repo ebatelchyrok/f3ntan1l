@@ -10,6 +10,12 @@ constexpr void put(char c) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FormatFloat`
 
@@ -21,6 +27,12 @@ constexpr size_t FormatFloat(float v, int precision, std::span<char> out) noexce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::Append`
 
@@ -32,6 +44,12 @@ StrBuf& Append(std::string_view sv) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::AppendUInt`
 
@@ -43,6 +61,12 @@ StrBuf& AppendUInt(uint64_t val) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::AppendInt`
 
@@ -54,6 +78,12 @@ StrBuf& AppendInt(int64_t val) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::AppendFloatFmt`
 
@@ -65,6 +95,12 @@ StrBuf& AppendFloatFmt(float val, int precision = 2) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::AppendFloat`
 
@@ -76,6 +112,12 @@ StrBuf& AppendFloat(float val, int decimals = 2) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::Format`
 
@@ -87,6 +129,12 @@ template <typename... Args> StrBuf& Format(const char* fmt, Args... args) noexce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::Clear`
 
@@ -98,6 +146,12 @@ void Clear() noexcept { len_ = 0; trunc_ = false; buf_[0] = ; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::Truncated`
 
@@ -109,6 +163,12 @@ constexpr bool Truncated() const noexcept { return trunc_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::Empty`
 
@@ -120,6 +180,12 @@ constexpr bool Empty() const noexcept { return len_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::Size`
 
@@ -131,6 +197,12 @@ constexpr size_t Size() const noexcept { return len_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::View`
 
@@ -142,6 +214,12 @@ constexpr std::string_view View() const noexcept { return {buf_, len_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StrBuf::CStr`
 
@@ -153,6 +231,12 @@ constexpr const char* CStr() const noexcept { return buf_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FormatValue`
 
@@ -164,6 +248,12 @@ template <typename Sink> void FormatValue(Sink &sb, int, bool v) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FormatValue`
 
@@ -175,6 +265,12 @@ template <typename Sink> void FormatValue(Sink &sb, int, char v) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FormatValue`
 
@@ -186,6 +282,12 @@ template <typename Sink> void FormatValue(Sink &sb, int, std::string_view v) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FormatValue`
 
@@ -197,6 +299,12 @@ template <typename Sink> void FormatValue(Sink &sb, int, const char *v) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EmitFmtAt`
 
@@ -208,6 +316,12 @@ template <typename Sink> void EmitFmtAt(Sink &, int, size_t) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EmitFmtAt`
 
@@ -219,6 +333,12 @@ template <typename Sink, typename First, typename... Rest> void EmitFmtAt(Sink &
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::AppendFmt`
 
@@ -230,6 +350,12 @@ template <typename Sink, typename... A> void AppendFmt(Sink &sb, FmtString<std::
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Fmt`
 
@@ -241,6 +367,12 @@ template <size_t N, typename... A> StrBuf<N> Fmt(FmtString<std::type_identity_t<
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Str::Append`
 
@@ -252,6 +384,12 @@ void Append(std::string_view sv) {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Str::View`
 
@@ -263,6 +401,12 @@ std::string_view View() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Str::CStr`
 
@@ -274,6 +418,12 @@ const char* CStr() const noexcept { return chars_.Size() > 0 ? chars_.begin() : 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Str::Size`
 
@@ -285,3 +435,12 @@ size_t Size() const noexcept { return chars_.Size() > 0 ? chars_.Size() - 1 : 0;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

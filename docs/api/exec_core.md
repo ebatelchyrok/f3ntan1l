@@ -10,6 +10,12 @@ inline constexpr detail::JustSender<void> Just() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Just`
 
@@ -21,39 +27,63 @@ template <typename T> constexpr auto Just(T&& val) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Schedule`
 
 ```cpp
-template <detail::IsScheduler Sched> constexpr auto Schedule(Sched sched) noexcept {
+template <::fn::Executor Sched> constexpr auto Schedule(Sched sched) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::ContinuesOn`
 
 ```cpp
-template <detail::IsScheduler Sched> constexpr auto ContinuesOn(Sched sched) noexcept {
+template <::fn::Executor Sched> constexpr auto ContinuesOn(Sched sched) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::ContinuesOn`
 
 ```cpp
-template <typename Sender, detail::IsScheduler Sched> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
+template <typename Sender, ::fn::Executor Sched> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Then`
 
@@ -65,6 +95,12 @@ template <typename Fn> constexpr auto Then(Fn&& fn) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::Then`
 
@@ -76,6 +112,12 @@ template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cv
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::SyncWait`
 
@@ -87,6 +129,12 @@ template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::ReleaseState`
 
@@ -98,6 +146,12 @@ void ReleaseState() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::Start`
 
@@ -109,6 +163,12 @@ template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::Start`
 
@@ -120,6 +180,12 @@ template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::IsPending`
 
@@ -131,6 +197,12 @@ bool IsPending() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::IsReady`
 
@@ -142,6 +214,12 @@ bool IsReady() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::TakeResult`
 
@@ -153,6 +231,12 @@ Option<Result<T, E>> TakeResult() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::exec::AsyncSlot::Cancel`
 
@@ -164,3 +248,12 @@ void Cancel() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

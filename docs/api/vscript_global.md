@@ -10,6 +10,12 @@ inline constexpr bool IsServer() noexcept { return false; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsDedicatedServer`
 
@@ -21,6 +27,12 @@ inline constexpr bool IsDedicatedServer() noexcept { return false; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::PrintLinkedConsoleMessage`
 
@@ -32,6 +44,12 @@ inline void PrintLinkedConsoleMessage(std::string_view message, std::string_view
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::DebugDrawBox`
 
@@ -43,6 +61,12 @@ inline void DebugDrawBox(Vec3 origin, Vec3 mins, Vec3 maxs, int32_t r, int32_t g
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::DebugDrawBox`
 
@@ -54,6 +78,12 @@ inline void DebugDrawBox(Vec3 origin, Vec3 mins, Vec3 maxs, int32_t r, int32_t g
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::DebugDrawBoxDirection`
 
@@ -65,6 +95,12 @@ inline void DebugDrawBoxDirection(Vec3 center, Vec3 mins, Vec3 maxs, Vec3 forwar
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::DebugDrawBoxDirection`
 
@@ -76,6 +112,12 @@ inline void DebugDrawBoxDirection(Vec3 center, Vec3 mins, Vec3 maxs, Vec3 forwar
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::DebugDrawText`
 
@@ -87,6 +129,12 @@ inline void DebugDrawText(Vec3 origin, std::string_view text, bool view_check, D
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::DebugDrawText`
 
@@ -98,3 +146,12 @@ inline void DebugDrawText(Vec3 origin, std::string_view text, bool view_check, f
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

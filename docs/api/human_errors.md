@@ -10,6 +10,12 @@ template <typename T> constexpr void RequireDistance(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, Distance>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireDuration`
 
@@ -21,6 +27,12 @@ template <typename T> constexpr void RequireDuration(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, Duration>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireSameUnits`
 
@@ -32,6 +44,12 @@ template <typename A, typename B> constexpr void RequireSameUnits(const A &, con
 - **Low-level:** Low-level: static_assert over UnitQuantity<A/B> and same decayed type.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequirePercent`
 
@@ -43,6 +61,12 @@ template <typename T> constexpr void RequirePercent(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, Percent>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireGold`
 
@@ -54,6 +78,12 @@ template <typename T> constexpr void RequireGold(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, Gold>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireAbilityId`
 
@@ -65,6 +95,12 @@ template <typename T> constexpr void RequireAbilityId(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, AbilityId>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireItemId`
 
@@ -76,6 +112,12 @@ template <typename T> constexpr void RequireItemId(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, ItemId>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireBuffId`
 
@@ -87,6 +129,12 @@ template <typename T> constexpr void RequireBuffId(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, BuffId>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireDomainId`
 
@@ -98,6 +146,12 @@ template <typename T> constexpr void RequireDomainId() noexcept {
 - **Low-level:** Low-level: static_assert over the DomainId<T> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireSameDomainId`
 
@@ -109,6 +163,12 @@ template <typename A, typename B> constexpr void RequireSameDomainId(const A &, 
 - **Low-level:** Low-level: static_assert over DomainId<A/B> and same decayed type.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireOrderTarget`
 
@@ -120,6 +180,12 @@ template <typename T> constexpr void RequireOrderTarget(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over the OrderTarget<T> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireGameThread`
 
@@ -131,6 +197,12 @@ template <typename Sched> constexpr void RequireGameThread() noexcept {
 - **Low-level:** Low-level: static_assert over the GameThreadScheduler<Sched> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** What: guard: fails compilation unless Sched can emit orders (game thread). Low-level: static_assert over the GameThreadScheduler<Sched> concept. Thread: any for the guard itself (constant-evaluated); the guarded verb needs a game-thread scheduler with kCanEmitOrders.
+- **Unit:** void (тип возврата)
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireVecPolicy`
 
@@ -142,6 +214,12 @@ template <typename P> constexpr void RequireVecPolicy() noexcept {
 - **Low-level:** Low-level: static_assert over the VecMemPolicy<P> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireOwnedStorage`
 
@@ -153,6 +231,12 @@ template <typename T> constexpr void RequireOwnedStorage() noexcept {
 - **Low-level:** Low-level: static_assert over !ShortView<T>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequirePluginState`
 
@@ -164,6 +248,12 @@ template <typename T> constexpr void RequirePluginState() noexcept {
 - **Low-level:** Low-level: static_assert over the PluginState<T> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireReloadableState`
 
@@ -175,6 +265,12 @@ template <typename T> constexpr void RequireReloadableState() noexcept {
 - **Low-level:** Low-level: static_assert over the ReloadableState<T> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireConfigField`
 
@@ -186,6 +282,12 @@ template <typename T> constexpr void RequireConfigField() noexcept {
 - **Low-level:** Low-level: static_assert over the ConfigField<T> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequirePriorityId`
 
@@ -197,6 +299,12 @@ template <typename I> constexpr void RequirePriorityId() noexcept {
 - **Low-level:** Low-level: static_assert over DomainId<I>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireSliderUnit`
 
@@ -208,6 +316,12 @@ template <typename U> constexpr void RequireSliderUnit() noexcept {
 - **Low-level:** Low-level: static_assert over the SliderUnit<U> concept.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireDamage`
 
@@ -219,6 +333,12 @@ template <typename T> constexpr void RequireDamage(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, Damage>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::RequireSpeed`
 
@@ -230,3 +350,12 @@ template <typename T> constexpr void RequireSpeed(const T &) noexcept {
 - **Low-level:** Low-level: static_assert over std::is_same_v<T, Speed>.
 - **Cost:** Cost: compile time only, no runtime code.
 - **Thread:** Thread: any; constant-evaluated.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** compile time only, no runtime code.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

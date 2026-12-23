@@ -10,6 +10,12 @@ inline QAngle Angles() noexcept { return State().angles; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Distance`
 
@@ -21,6 +27,12 @@ inline float Distance() noexcept { return State().distance; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Fov`
 
@@ -32,6 +44,12 @@ inline float Fov() noexcept { return State().fov; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetDistance`
 
@@ -43,6 +61,12 @@ inline void SetDistance(float dist) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetDistance`
 
@@ -54,6 +78,12 @@ inline void SetDistance(::dota::Distance dist) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetFloat`
 
@@ -65,6 +95,12 @@ inline void SetDistance(::dota::Distance dist) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetInt`
 
@@ -76,6 +112,12 @@ inline int32_t GetInt(Hash32 cvar_hash, int32_t fallback = 0) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetBool`
 
@@ -87,6 +129,12 @@ inline bool GetBool(Hash32 cvar_hash, bool fallback = false) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetString`
 
@@ -98,6 +146,12 @@ inline std::string_view GetString(Hash32 cvar_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::deprecated`
 
@@ -109,6 +163,12 @@ inline std::string_view GetString(Hash32 cvar_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::deprecated`
 
@@ -120,6 +180,12 @@ inline std::string_view GetString(Hash32 cvar_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::deprecated`
 
@@ -131,6 +197,12 @@ inline std::string_view GetString(Hash32 cvar_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::deprecated`
 
@@ -142,6 +214,12 @@ inline std::string_view GetString(Hash32 cvar_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Exists`
 
@@ -153,6 +231,12 @@ inline bool Exists(Hash32 cvar_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetFloat`
 
@@ -164,6 +248,12 @@ inline bool SetFloat(Hash32 cvar_hash, float value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetInt`
 
@@ -175,6 +265,12 @@ inline bool SetInt(Hash32 cvar_hash, int32_t value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetBool`
 
@@ -186,6 +282,12 @@ inline bool SetBool(Hash32 cvar_hash, bool value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetString`
 
@@ -197,6 +299,12 @@ inline bool SetString(Hash32 cvar_hash, std::string_view value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::HasChildCommand`
 
@@ -208,6 +316,12 @@ inline bool HasChildCommand(Hash32 parent_hash, Hash32 child_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Exists`
 
@@ -219,6 +333,12 @@ inline bool Exists(Enum::ConVarId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetFloat`
 
@@ -230,6 +350,12 @@ inline bool SetFloat(Enum::ConVarId id, float value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetInt`
 
@@ -241,6 +367,12 @@ inline bool SetInt(Enum::ConVarId id, int32_t value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetBool`
 
@@ -252,6 +384,12 @@ inline bool SetBool(Enum::ConVarId id, bool value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetFloat`
 
@@ -263,6 +401,12 @@ inline float GetFloat(Enum::ConVarId id, float fallback = 0.0f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetInt`
 
@@ -274,6 +418,12 @@ inline int32_t GetInt(Enum::ConVarId id, int32_t fallback = 0) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetBool`
 
@@ -285,6 +435,12 @@ inline bool GetBool(Enum::ConVarId id, bool fallback = false) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetString`
 
@@ -296,6 +452,12 @@ inline std::string_view GetString(Enum::ConVarId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::HasChildCommand`
 
@@ -307,6 +469,12 @@ inline bool HasChildCommand(Enum::ConVarId parent, Enum::ConVarId child) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Count`
 
@@ -318,6 +486,12 @@ inline size_t Count() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::EnumerateInto`
 
@@ -329,6 +503,12 @@ inline size_t EnumerateInto(std::span<ConVarInfoAbi> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetTier`
 
@@ -340,6 +520,12 @@ inline size_t EnumerateInto(std::span<ConVarInfoAbi> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetTier`
 
@@ -351,6 +537,12 @@ inline bool SetTier(Enum::PermissionTier tier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsMaxed`
 
@@ -362,6 +554,12 @@ inline bool IsMaxed() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsSvCheatsEnabled`
 
@@ -373,6 +571,12 @@ inline bool IsSvCheatsEnabled() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::CanWriteConVars`
 
@@ -384,6 +588,12 @@ inline bool CanWriteConVars() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsPanelVisible`
 
@@ -395,6 +605,12 @@ inline bool CanWriteConVars() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetPanelRect`
 
@@ -406,6 +622,12 @@ inline Rect GetPanelRect(Hash32 panel_id_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsShopOpen`
 
@@ -417,6 +639,12 @@ inline bool IsShopOpen() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsScoreboardOpen`
 
@@ -428,6 +656,12 @@ inline bool IsScoreboardOpen() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsChatOpen`
 
@@ -439,6 +673,12 @@ inline bool IsChatOpen() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::HudPanelId`
 
@@ -450,6 +690,12 @@ inline Hash32 HudPanelId(HudPanel panel) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Visible`
 
@@ -461,6 +707,12 @@ inline bool Visible(HudPanel panel) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Bounds`
 
@@ -472,6 +724,12 @@ inline Rect Bounds(HudPanel panel) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::Parent`
 
@@ -483,6 +741,12 @@ Panel Parent() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::Child`
 
@@ -494,6 +758,12 @@ Panel Child(Hash32 name) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::ChildCount`
 
@@ -505,6 +775,12 @@ size_t ChildCount() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::ChildAt`
 
@@ -516,6 +792,12 @@ Panel ChildAt(size_t index) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::Visible`
 
@@ -527,6 +809,12 @@ bool Visible() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::Bounds`
 
@@ -538,6 +826,12 @@ Rect Bounds() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::Text`
 
@@ -549,6 +843,12 @@ fn::StrBuf<96> Text() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Panel::SetText`
 
@@ -560,6 +860,12 @@ void SetText(std::string_view text) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Find`
 
@@ -571,6 +877,12 @@ inline Panel Find(Hash32 id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Find`
 
@@ -582,6 +894,12 @@ inline Panel Find(HudPanel panel) noexcept { return Find(HudPanelId(panel)); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Chat`
 
@@ -593,6 +911,12 @@ inline Panel Find(HudPanel panel) noexcept { return Find(HudPanelId(panel)); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Overhead`
 
@@ -604,6 +928,12 @@ inline void Overhead(Handle unit, Hash32 alert, int32_t value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Text`
 
@@ -615,6 +945,12 @@ inline void Text(uint32_t codepoint, uint16_t vk = 0) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Game`
 
@@ -626,6 +962,12 @@ inline void Game(Hash32 name, Handle entity, int32_t n = 0, float f = 0.0f) noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Gesture`
 
@@ -637,6 +979,12 @@ inline void Gesture(Handle unit, int32_t activity, float rate = 1.0f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentChat`
 
@@ -648,6 +996,12 @@ inline size_t RecentChat(ChatLineEvent *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentOverhead`
 
@@ -659,6 +1013,12 @@ inline size_t RecentOverhead(OverheadEvent *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentText`
 
@@ -670,6 +1030,12 @@ inline size_t RecentText(TextInputEvent *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentGame`
 
@@ -681,6 +1047,12 @@ inline size_t RecentGame(GameEventAbi *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentGesture`
 
@@ -692,6 +1064,12 @@ inline size_t RecentGesture(GestureEvent *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentSpawned`
 
@@ -703,6 +1081,12 @@ inline size_t RecentSpawned(Handle *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RecentDying`
 
@@ -714,6 +1098,12 @@ inline size_t RecentDying(Handle *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GroundHeight`
 
@@ -725,6 +1115,12 @@ inline size_t RecentDying(Handle *out, size_t max_count) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SnapToGround`
 
@@ -736,6 +1132,12 @@ inline WorldPos SnapToGround(WorldPos pos) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::HasLineOfSight`
 
@@ -747,6 +1149,12 @@ inline bool HasLineOfSight(WorldPos a, WorldPos b, bool ignore_trees = false) no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsHighGround`
 
@@ -758,6 +1166,12 @@ inline bool IsHighGround(WorldPos pos, float threshold_z = 256.0f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::HasHeightAdvantage`
 
@@ -769,6 +1183,12 @@ inline bool HasHeightAdvantage(WorldPos attacker_pos, WorldPos target_pos, float
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RayCastWorld`
 
@@ -780,6 +1200,12 @@ inline RayCastResultAbi RayCastWorld(WorldPos origin, Vec3 dir, Distance max_dis
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::InterfaceStatus`
 
@@ -791,6 +1217,12 @@ inline RayCastResultAbi RayCastWorld(WorldPos origin, Vec3 dir, Distance max_dis
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::AcquireInterface`
 
@@ -802,6 +1234,12 @@ inline void *AcquireInterface(Hash32 interface_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::CallByHash`
 
@@ -813,6 +1251,12 @@ inline bool CallByHash(Hash32 interface_hash, Hash32 method_hash, const void *ar
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Global`
 
@@ -824,6 +1268,12 @@ inline void *Global(Hash32 global_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Resource`
 
@@ -835,6 +1285,12 @@ inline void *Resource(Hash32 resource_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::ResolveOffsetByHash`
 
@@ -846,6 +1302,12 @@ inline void *Resource(Hash32 resource_hash) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetStatic`
 
@@ -857,6 +1319,12 @@ inline bool GetStatic(Hash32 mod_hash, Hash32 class_hash, Hash32 field_hash, voi
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindConVar`
 
@@ -868,6 +1336,12 @@ inline bool GetStatic(Hash32 mod_hash, Hash32 class_hash, Hash32 field_hash, voi
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindCommand`
 
@@ -879,6 +1353,12 @@ inline bool FindCommand(const char *name, bool allow_hidden, uint32_t &out_handl
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::CommandBase`
 
@@ -890,6 +1370,12 @@ inline void *CommandBase(uint16_t handle) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Find`
 
@@ -901,6 +1387,12 @@ inline void *CommandBase(uint16_t handle) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindSafe`
 
@@ -912,6 +1404,12 @@ inline std::string_view FindSafe(const char *token) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindToken`
 
@@ -923,6 +1421,12 @@ inline std::string_view FindToken(const char *token) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Language`
 
@@ -934,6 +1438,12 @@ inline std::string_view Language() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::RawButtonState`
 
@@ -945,6 +1455,12 @@ inline std::string_view Language() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::CursorPosition`
 
@@ -956,6 +1472,12 @@ inline bool CursorPosition(float &out_x, float &out_y, void *hwnd = nullptr) noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::CursorBias`
 
@@ -967,6 +1489,12 @@ inline bool CursorBias(void *&out_hwnd, int32_t &out_x, int32_t &out_y, int32_t 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetCursorBias`
 
@@ -978,6 +1506,12 @@ inline bool SetCursorBias(void *hwnd, float x, float y, float scale_x, float sca
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindSystem`
 
@@ -989,6 +1523,12 @@ inline bool FindSystem(const char *name, bool allow_missing, void *&out_collecti
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::CreateCollection`
 
@@ -1000,6 +1540,12 @@ inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::SetQuickBuy`
 
@@ -1011,6 +1557,12 @@ inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsPanelVisible`
 
@@ -1022,6 +1574,12 @@ inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::GetPanelRect`
 
@@ -1033,6 +1591,12 @@ inline Rect GetPanelRect(Enum::PanelId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Ping`
 
@@ -1044,6 +1608,12 @@ inline Rect GetPanelRect(Enum::PanelId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::DrawCircle`
 
@@ -1055,6 +1625,12 @@ inline void DrawCircle(Vector world_pos, Color col, float size = 6.0f) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::Line`
 
@@ -1066,6 +1642,12 @@ inline void Line(Vector from, Vector to, Color col, float thickness = 2.0f) noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::DrawHeroIcon`
 
@@ -1077,6 +1659,12 @@ inline void DrawHeroIcon(HeroId hero_id, Vector world_pos, Color col = Color::Wh
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::IsCursorOnMinimap`
 
@@ -1088,6 +1676,12 @@ inline bool IsCursorOnMinimap() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::WorldToMinimap`
 
@@ -1099,6 +1693,12 @@ inline Vec2 WorldToMinimap(Vector world_pos) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::MinimapToWorld`
 
@@ -1110,6 +1710,12 @@ inline Vector MinimapToWorld(Vec2 screen_pt) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindToken`
 
@@ -1121,6 +1727,12 @@ inline Vector MinimapToWorld(Vec2 screen_pt) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindAbilityName`
 
@@ -1132,6 +1744,12 @@ inline std::string_view FindAbilityName(AbilityId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindItemName`
 
@@ -1143,6 +1761,12 @@ inline std::string_view FindItemName(ItemId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindNpcName`
 
@@ -1154,6 +1778,12 @@ inline std::string_view FindNpcName(HeroId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Input::FindNpcName`
 
@@ -1165,6 +1795,12 @@ inline std::string_view FindNpcName(UnitClassId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Chat::PrintClient`
 
@@ -1176,6 +1812,12 @@ inline void PrintClient(std::string_view channel, std::string_view text) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Chat::Say`
 
@@ -1187,6 +1829,12 @@ inline void Say(std::string_view channel, std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Chat::PrintClient`
 
@@ -1198,6 +1846,12 @@ inline void PrintClient(Enum::ChatChannel channel, std::string_view text) noexce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Chat::Say`
 
@@ -1209,6 +1863,12 @@ inline void Say(Enum::ChatChannel channel, std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Chat::Roll`
 
@@ -1220,6 +1880,12 @@ inline void Roll(int32_t min_val, int32_t max_val) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Chat::Flip`
 
@@ -1231,3 +1897,12 @@ inline void Flip() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

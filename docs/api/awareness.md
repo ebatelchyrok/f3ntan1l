@@ -10,6 +10,12 @@ constexpr Duration TimeSinceSeen() const noexcept { return Duration{fow_duration
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::awareness::LastSeenInfo::MaxPossibleRadius`
 
@@ -21,6 +27,12 @@ constexpr Distance MaxPossibleRadius() const noexcept { return Distance{max_reac
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::awareness::LastSeenInfo::Hero`
 
@@ -32,6 +44,12 @@ constexpr CHero Hero() const noexcept { return CHero(hero); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::awareness::LastSeen`
 
@@ -43,6 +61,12 @@ inline fn::Option<LastSeenInfo> LastSeen(CEntity hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::awareness::EstimatedCooldown`
 
@@ -54,6 +78,12 @@ inline Duration EstimatedCooldown(CAbility abil) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::awareness::IsConfirmedRealHero`
 
@@ -65,6 +95,12 @@ inline bool IsConfirmedRealHero(CEntity hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::awareness::IsSuspectedIllusion`
 
@@ -76,3 +112,12 @@ inline bool IsSuspectedIllusion(CEntity hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

@@ -10,6 +10,12 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::WaitSeconds::Connect`
 
@@ -21,6 +27,12 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::WaitDuration::Connect`
 
@@ -32,6 +44,12 @@ template <typename Rcvr> auto Connect(Rcvr rcvr) const& noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::WaitUntil::Connect`
 
@@ -43,6 +61,12 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::WaitUntil::Connect`
 
@@ -54,6 +78,12 @@ template <typename Rcvr> requires std::is_copy_constructible_v<Pred> Op<Rcvr> Co
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::WaitUntil`
 
@@ -65,6 +95,12 @@ template <typename Pred> WaitUntil(Pred, float = 5.0f) -> WaitUntil<std::decay_t
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::WaitUntil`
 
@@ -76,6 +112,12 @@ template <typename Pred> WaitUntil(Pred, Duration) -> WaitUntil<std::decay_t<Pre
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CastSender::Connect`
 
@@ -87,6 +129,12 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CastSender::Connect`
 
@@ -98,6 +146,12 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CastVerified`
 
@@ -109,6 +163,12 @@ inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::CastVerified`
 
@@ -120,6 +180,12 @@ inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::SetStopToken`
 
@@ -131,6 +197,46 @@ void SetStopToken(fn::StopToken t) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::SetStopReason`
+
+```cpp
+void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
+```
+
+- **What:** What: inject the owner's reason slot so a parked frame carries it.
+- **Low-level:** Low-level: pointer store into the promise, no verbs.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::StopReasonCode`
+
+```cpp
+uint8_t StopReasonCode(uint8_t dflt) const noexcept {
+```
+
+- **What:** What: raw cancellation-reason code from the owner's cancel source
+- **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Step`
 
@@ -142,6 +248,12 @@ bool Step() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Cancel`
 
@@ -153,6 +265,12 @@ void Cancel() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::IsRunning`
 
@@ -164,6 +282,12 @@ bool IsRunning() const noexcept { return coro_ && !coro_.done(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::IsDone`
 
@@ -175,6 +299,12 @@ bool IsDone() const noexcept { return coro_ && coro_.done(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Result`
 
@@ -186,6 +316,12 @@ const fn::Option<T>& Result() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Release`
 
@@ -197,6 +333,46 @@ HandleType Release() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::ChildAwaiter::SiteFile`
+
+```cpp
+const char* SiteFile() const noexcept { return site_file_; }
+```
+
+- **What:** What: файл пользовательского co_await (заголовок при прямом пути).
+- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::ChildAwaiter::SiteLine`
+
+```cpp
+uint32_t SiteLine() const noexcept { return site_line_; }
+```
+
+- **What:** What: строка пользовательского co_await.
+- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::ChildAwaiter::await_ready`
 
@@ -208,17 +384,29 @@ bool await_ready() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::ChildAwaiter::await_suspend`
 
 ```cpp
-template <typename Promise> void await_suspend(std::coroutine_handle<Promise> h) noexcept {
+template <typename Promise> std::coroutine_handle<> await_suspend( std::coroutine_handle<Promise> h) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::ChildAwaiter::await_resume`
 
@@ -230,6 +418,12 @@ T await_resume() noexcept(std::is_nothrow_move_constructible_v<T> || std::is_not
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Completed`
 
@@ -241,6 +435,12 @@ static Task Completed(T val) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::SetStopToken`
 
@@ -252,6 +452,46 @@ void SetStopToken(fn::StopToken t) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::SetStopReason`
+
+```cpp
+void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
+```
+
+- **What:** What: inject the owner's reason slot so a parked frame carries it.
+- **Low-level:** Low-level: pointer store into the promise, no verbs.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::StopReasonCode`
+
+```cpp
+uint8_t StopReasonCode(uint8_t dflt) const noexcept {
+```
+
+- **What:** What: raw cancellation-reason code from the owner's cancel source
+- **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Step`
 
@@ -263,6 +503,12 @@ bool Step() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Cancel`
 
@@ -274,6 +520,12 @@ void Cancel() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::IsRunning`
 
@@ -285,6 +537,12 @@ bool IsRunning() const noexcept { return coro_ && !coro_.done(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::IsDone`
 
@@ -296,6 +554,12 @@ bool IsDone() const noexcept { return coro_ && coro_.done(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Release`
 
@@ -307,6 +571,46 @@ HandleType Release() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::ChildAwaiter::SiteFile`
+
+```cpp
+const char* SiteFile() const noexcept { return site_file_; }
+```
+
+- **What:** What: файл пользовательского co_await (заголовок при прямом пути).
+- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Task::ChildAwaiter::SiteLine`
+
+```cpp
+uint32_t SiteLine() const noexcept { return site_line_; }
+```
+
+- **What:** What: строка пользовательского co_await.
+- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::ChildAwaiter::await_ready`
 
@@ -318,28 +622,46 @@ bool await_ready() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::ChildAwaiter::await_suspend`
 
 ```cpp
-template <typename Promise> void await_suspend(std::coroutine_handle<Promise> h) noexcept {
+template <typename Promise> std::coroutine_handle<> await_suspend( std::coroutine_handle<Promise> h) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::ChildAwaiter::await_resume`
 
 ```cpp
-void await_resume() noexcept {} };
+void await_resume() noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::Task::Completed`
 
@@ -351,3 +673,29 @@ static Task Completed() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::Await`
+
+```cpp
+template <typename T> typename Task<T>::ChildAwaiter Await( Task<T> &&t, std::source_location loc = std::source_location::current()) noexcept {
+```
+
+- **What:** What: co_await-адаптер с точкой вызова (точный AsyncFrame, R-16).
+- **Low-level:** Low-level: ChildAwaiter с source_location вызывающего, ни во что не lowers.
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: owning thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1).
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

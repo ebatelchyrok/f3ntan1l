@@ -12,6 +12,7 @@
   python3 tools/f3n.py explain <КОД>
   python3 tools/f3n.py doctor
   python3 tools/f3n.py ps --input <снимок.json>
+  python3 tools/f3n.py docs --check
   python3 tools/f3n.py watch --src <obj> --dest <obj> [--once] [--run CMD --cycle-out FILE]
 
 Глобальный флаг --json (до или после подкоманды) даёт машинный вывод
@@ -137,6 +138,104 @@ _STR_CALL = (
     re.compile(r'\b(GetItem|GetAbility|GetModifier|Special)\s*\(\s*"'),
     "строковые доменные вызовы запрещены, используйте FNV-1a enum-id (AGENTS.md §2)",
 )
+
+
+# SAM-222 (plan_v3 U-13): каждый пример из документации — тест.
+# Проверяются только канонические запреты AGENTS.md §2/§3 (те же паттерны,
+# что _preflight для плагинов) и баланс скобок: сниппеты — фрагменты,
+# а не полные TU, поэтому полного compile нет. Полная компилируемость
+# покрыта сборкой plugins/*.cpp в CI (build-test): cookbook-эталоны —
+# это те же sam63_* плагины.
+DOCS_EXAMPLE_FILES = ("docs/cookbook.md", "docs/plugin-authoring.md",
+                      "docs/paradigms.md")
+
+
+def _lint_text(text: str, label: str, base: int = 0) -> list[str]:
+    """Findings of the AGENTS.md §2/§3 bans in text (1-based from base)."""
+    findings: list[str] = []
+    for rx, msg in _PREFLIGHT:
+        for n, line in enumerate(_strip_code(text).splitlines(), 1):
+            if rx.search(line):
+                findings.append(f"{label}:{base + n}: {msg}")
+    rx, msg = _STR_CALL
+    for n, line in enumerate(
+            _strip_code(text, keep_strings=True).splitlines(), 1):
+        if rx.search(line):
+            findings.append(f"{label}:{base + n}: {msg}")
+    return findings
+
+
+def _check_balance(text: str, label: str, base: int = 0) -> list[str]:
+    """Unbalanced ()[]{} in code without comments/literals."""
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack: list[tuple[str, int]] = []
+    for n, line in enumerate(_strip_code(text).splitlines(), 1):
+        for ch in line:
+            if ch in "([{":
+                stack.append((ch, n))
+            elif ch in ")]}":
+                if not stack or stack[-1][0] != pairs[ch]:
+                    return [f"{label}:{base + n}: unbalanced {ch}"]
+                stack.pop()
+    if stack:
+        return [f"{label}:{base + stack[-1][1]}: unclosed {stack[-1][0]}"]
+    return []
+
+
+def _docs_examples(root: Path) -> tuple[list[tuple[str, int, str]], list[str]]:
+    """[(rel, first_code_line, cpp)] + unreadable-file findings."""
+    out: list[tuple[str, int, str]] = []
+    missing: list[str] = []
+    for name in DOCS_EXAMPLE_FILES:
+        try:
+            text = (root / name).read_text(encoding="utf-8")
+        except OSError as e:
+            missing.append(f"{name}: cannot read ({e})")
+            continue
+        for m in re.finditer(r"```cpp\n(.*?)```", text, re.S):
+            first = text.count("\n", 0, m.start(1)) + 1
+            out.append((name, first, m.group(1)))
+    return out, missing
+
+
+def _check_docs_dir(root: Path) -> list[str]:
+    """Example findings under root (no page-freshness; see cmd_docs)."""
+    findings: list[str] = []
+    blocks, missing = _docs_examples(root)
+    findings.extend(missing)
+    for rel, first, code in blocks:
+        findings.extend(_check_balance(code, rel, first - 1))
+        findings.extend(_lint_text(code, rel, first - 1))
+    return findings
+
+
+def cmd_docs(args: argparse.Namespace) -> int:
+    as_json = getattr(args, "json", False)
+    if not getattr(args, "check", False):
+        return _fail("F3N_USAGE", "usage: f3n docs --check", as_json,
+                      "проверка примеров и свежести страниц API")
+    findings = _check_docs_dir(REPO)
+    try:
+        import api_docs as _ad
+        for name in _ad.check_fresh(_ad.collect()):
+            findings.append(f"docs/api/{name}: stale, "
+                            "run python tools/api_docs.py --gen")
+    except (ImportError, OSError) as e:
+        findings.append(f"docs/api: freshness unreadable ({e})")
+    if findings:
+        if as_json:
+            _emit({"ok": False, "findings": findings}, True)
+        else:
+            print(f"f3n docs --check FAIL: {len(findings)} finding(s):")
+            for f in findings:
+                print("  " + f)
+        return 1
+    if as_json:
+        _emit({"ok": True,
+               "hint": "examples canonical, api pages fresh"}, True)
+    else:
+        print("ok f3n docs --check: examples canonical, api pages fresh")
+    return 0
 
 
 def _emit(payload: dict, as_json: bool) -> None:
@@ -483,21 +582,11 @@ def cmd_new(args: argparse.Namespace) -> int:
 
 def _preflight(src: Path) -> list[str]:
     """Static source checks; returns finding texts (empty = clean)."""
-    findings: list[str] = []
     try:
         text = src.read_text(encoding="utf-8")
     except OSError as e:
         return [f"cannot read {src}: {e}"]
-    stripped = _strip_code(text)
-    for rx, msg in _PREFLIGHT:
-        for n, line in enumerate(stripped.splitlines(), 1):
-            if rx.search(line):
-                findings.append(f"{src.name}:{n}: {msg}")
-    rx, msg = _STR_CALL
-    for n, line in enumerate(_strip_code(text, keep_strings=True).splitlines(), 1):
-        if rx.search(line):
-            findings.append(f"{src.name}:{n}: {msg}")
-    return findings
+    return _lint_text(text, src.name)
 
 
 # Капы враждебного объекта из host/src/coff_loader.cpp (single source —
@@ -1538,6 +1627,31 @@ def self_test() -> int:
           _cxx_floor_status("clang version 14.0.0") is True)
     check("cxx-floor-unknown", _cxx_floor_status("") is None)
 
+    # docs: broken examples fail, clean pass (freshness covered by api_docs).
+    with tempfile.TemporaryDirectory() as td:
+        droo = Path(td)
+        (droo / "docs").mkdir()
+        for name in DOCS_EXAMPLE_FILES:
+            (droo / name).write_text("", encoding="utf-8")
+        check("docs-clean", _check_docs_dir(droo) == [])
+        (droo / DOCS_EXAMPLE_FILES[0]).write_text(
+            "bad\n```cpp\nvoid f() {\n```\n", encoding="utf-8")
+        check("docs-unbalanced", _check_docs_dir(droo) != [])
+        (droo / DOCS_EXAMPLE_FILES[0]).write_text(
+            "bad\n```cpp\n#include <vector>\nstd::vector<int> v;\n```\n",
+            encoding="utf-8")
+        check("docs-banned", _check_docs_dir(droo) != [])
+        (droo / DOCS_EXAMPLE_FILES[0]).write_text(
+            'bad\n```cpp\nauto x = GetItem("blink");\n```\n',
+            encoding="utf-8")
+        check("docs-strcall", _check_docs_dir(droo) != [])
+        (droo / "docs" / "cookbook.md").unlink()
+        check("docs-missing", _check_docs_dir(droo) != [])
+    # real tree: examples canonical (pages freshness is api_docs' gate;
+    # here only examples, so a stale page never fails this probe).
+    check("docs-tree-examples", _check_docs_dir(REPO) == [],
+          "; ".join(_check_docs_dir(REPO)[:3]))
+
     # ps parses and renders a host snapshot.
     snap = json.dumps({"plugins": [{"name": "demo", "state": "running", "loaded": True,
                                     "faulted": False, "fault_code": 0, "widgets": 1,
@@ -1601,6 +1715,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(p)
     p.add_argument("--input", default=None)
 
+    p = sub.add_parser("docs", help="doc examples as tests (U-13)")
+    _add_json(p)
+    p.add_argument("--check", action="store_true",
+                   help="lint examples + api-pages freshness")
+
     p = sub.add_parser("watch", help="hot-reload file sync (U-07)")
     _add_json(p)
     p.add_argument("--src", default=None)
@@ -1640,6 +1759,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_doctor(args)
     if args.cmd == "ps":
         return cmd_ps(args)
+    if args.cmd == "docs":
+        return cmd_docs(args)
     if args.cmd == "watch":
         return cmd_watch(args)
     ap.print_usage(sys.stderr)

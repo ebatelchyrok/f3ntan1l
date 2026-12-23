@@ -1,0 +1,77 @@
+{
+  "ir_version": "1.0.0",
+  "note": "SAM-222 page enrichment (plan_v3 U-12/D-22). Member-IR encoding, validated by tools/ir/ir.py::check_member. KV specials have no schema offset: offset/size are 0 here, authoritative offsets live in the engine dump. 'match' is a page-join hint (qualified-name substring); 'game_ref' is the displayed data token.",
+  "classes": [
+    {
+      "name": "kv_ability_specials",
+      "module": "scripts/npc/npc_abilities.txt",
+      "fields": [
+        {
+          "name": "At",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "unit": "float",
+          "thread_level": "Any",
+          "source": "kv",
+          "game_ref": "SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)",
+          "match": "values::At",
+          "doc": "KV special at level; static_assert proofs in ability_values.hpp"
+        },
+        {
+          "name": "RawSpellDamage",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "unit": "Damage",
+          "thread_level": "Game",
+          "source": "kv",
+          "game_ref": "SpecialKey::Damage",
+          "match": "RawSpellDamage",
+          "doc": "AbilitySpecial Damage as typed Damage"
+        },
+        {
+          "name": "AoeRadius",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "unit": "Distance",
+          "thread_level": "Game",
+          "source": "kv",
+          "game_ref": "SpecialKey::Radius",
+          "match": "AoeRadius",
+          "doc": "AbilitySpecial Radius as typed Distance"
+        },
+        {
+          "name": "HealthCost",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "unit": "Health",
+          "thread_level": "Game",
+          "source": "kv",
+          "game_ref": "SpecialKey::HealthCost",
+          "match": "HealthCost",
+          "doc": "AbilitySpecial HealthCost as typed Health"
+        }
+      ]
+    },
+    {
+      "name": "schema_ability_fields",
+      "module": "server",
+      "fields": [
+        {
+          "name": "DamageType",
+          "type": "uint32_t",
+          "offset": 0,
+          "size": 0,
+          "thread_level": "Game",
+          "source": "offline",
+          "game_ref": "fields::DamageType",
+          "match": "DamageTypeOf",
+          "doc": "Schema damage-type field via generated spec tables"
+        }
+      ]
+    }
+  ]
+}

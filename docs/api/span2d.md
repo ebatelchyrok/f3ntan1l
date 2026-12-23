@@ -10,6 +10,12 @@ constexpr size_t Width() const noexcept { return w_; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span2D::Height`
 
@@ -21,6 +27,12 @@ constexpr size_t Height() const noexcept { return h_; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span2D::Contains`
 
@@ -32,6 +44,12 @@ constexpr bool Contains(size_t x, size_t y) const noexcept { return x < w_ && y 
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span2D::At`
 
@@ -43,6 +61,12 @@ constexpr T* At(size_t x, size_t y) const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span2D::Row`
 
@@ -54,6 +78,12 @@ constexpr T* Row(size_t y) const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Span2D::Sub`
 
@@ -65,3 +95,12 @@ constexpr Span2D Sub(size_t x, size_t y, size_t w, size_t h) const noexcept {
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

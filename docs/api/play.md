@@ -10,6 +10,12 @@ constexpr bool DidIssue() const noexcept { return next != NextCast::Cannot; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::LaneOf`
 
@@ -21,6 +27,12 @@ inline LaneId LaneOf(Vector pos) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::InCone`
 
@@ -32,6 +44,12 @@ inline bool InCone(const CNPC &from, Vector point, AngleDeg half, Distance range
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::InConeOf`
 
@@ -43,6 +61,12 @@ inline bool InConeOf(const CNPC &from, const CEntity &target, AngleDeg half, Dis
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::Lead`
 
@@ -54,6 +78,12 @@ inline Vector Lead(const CNPC &target, Duration travel) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::RankOf`
 
@@ -65,6 +95,12 @@ inline DispelRank RankOf(const CAbility &spell) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::When`
 
@@ -76,6 +112,12 @@ inline Arrival When(const CAbility &spell, const CNPC &caster, const CNPC &targe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::Fight`
 
@@ -87,6 +129,12 @@ inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::MatchesRole`
 
@@ -98,6 +146,12 @@ inline bool MatchesRole(const CAbility &spell, SpellRole role) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::BestSpell`
 
@@ -109,6 +163,12 @@ inline fn::Option<CAbility> BestSpell(const CNPC &caster, const CNPC &target, Sp
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::Commit`
 
@@ -120,6 +180,12 @@ inline CastStep Commit(const CAbility &spell, const CNPC &caster, const CNPC &ta
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::RankOf`
 
@@ -131,6 +197,12 @@ template <typename Spell> inline DispelRank RankOf(const Spell &spell) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::When`
 
@@ -142,6 +214,12 @@ template <typename Spell> inline Arrival When(const Spell &spell, const CNPC &ca
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::play::Commit`
 
@@ -153,3 +231,12 @@ template <typename Spell> inline CastStep Commit(const Spell &spell, const CNPC 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

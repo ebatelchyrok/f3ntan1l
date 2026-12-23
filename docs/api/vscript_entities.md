@@ -10,6 +10,12 @@ inline bool CanBeUsedOutOfInventory(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAbilityTargetFlags`
 
@@ -21,6 +27,12 @@ inline int32_t GetAbilityTargetFlags(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAbilityTargetType`
 
@@ -32,6 +44,12 @@ inline int32_t GetAbilityTargetType(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAbilityType`
 
@@ -43,6 +61,12 @@ inline int32_t GetAbilityType(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetBackswingTime`
 
@@ -54,6 +78,12 @@ inline Duration GetBackswingTime(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetChannelStartTime`
 
@@ -65,6 +95,12 @@ inline Duration GetChannelStartTime(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCursorTarget`
 
@@ -76,6 +112,12 @@ inline CEntity GetCursorTarget(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCursorTargetingNothing`
 
@@ -87,6 +129,12 @@ inline bool GetCursorTargetingNothing(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetHeroLevelRequiredToUpgrade`
 
@@ -98,6 +146,12 @@ inline int32_t GetHeroLevelRequiredToUpgrade(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetInitialCharges`
 
@@ -109,6 +163,12 @@ inline int32_t GetInitialCharges(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetMaxLevel`
 
@@ -120,6 +180,12 @@ inline int32_t GetMaxLevel(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetModifierValue`
 
@@ -131,6 +197,12 @@ inline float GetModifierValue(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetModifierValueBonus`
 
@@ -142,6 +214,12 @@ inline float GetModifierValueBonus(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetPurchaseTime`
 
@@ -153,6 +231,12 @@ inline Duration GetPurchaseTime(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetShareability`
 
@@ -164,6 +248,12 @@ inline int32_t GetShareability(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetStolenActivityModifier`
 
@@ -175,6 +265,12 @@ inline int32_t GetStolenActivityModifier(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetUpgradeRecommended`
 
@@ -186,6 +282,12 @@ inline bool GetUpgradeRecommended(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsActivated`
 
@@ -197,6 +299,12 @@ inline bool IsActivated(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsAlertableItem`
 
@@ -208,6 +316,12 @@ inline bool IsAlertableItem(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsCastOnPickup`
 
@@ -219,6 +333,12 @@ inline bool IsCastOnPickup(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsCombinable`
 
@@ -230,6 +350,12 @@ inline bool IsCombinable(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsDroppable`
 
@@ -241,6 +367,12 @@ inline bool IsDroppable(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsKillable`
 
@@ -252,6 +384,12 @@ inline bool IsKillable(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsPermanent`
 
@@ -263,6 +401,12 @@ inline bool IsPermanent(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsPurchasable`
 
@@ -274,6 +418,12 @@ inline bool IsPurchasable(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsSharedWithTeammates`
 
@@ -285,6 +435,12 @@ inline bool IsSharedWithTeammates(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsStackable`
 
@@ -296,6 +452,12 @@ inline bool IsStackable(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsStealable`
 
@@ -307,6 +469,12 @@ inline bool IsStealable(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsStolen`
 
@@ -318,6 +486,12 @@ inline bool IsStolen(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::ProcsMagicStick`
 
@@ -329,6 +503,12 @@ inline bool ProcsMagicStick(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::RefCountsModifiers`
 
@@ -340,6 +520,12 @@ inline bool RefCountsModifiers(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::RequiresCharges`
 
@@ -351,6 +537,12 @@ inline bool RequiresCharges(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::ShouldUseResources`
 
@@ -362,6 +554,12 @@ inline bool ShouldUseResources(const CAbility &ability) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::StacksWithOtherOwners`
 
@@ -373,6 +571,12 @@ inline bool StacksWithOtherOwners(const CItem &item) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetClass`
 
@@ -384,6 +588,12 @@ inline std::string_view GetClass(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetElapsedTime`
 
@@ -395,6 +605,12 @@ inline Duration GetElapsedTime(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetLastAppliedTime`
 
@@ -406,6 +622,12 @@ inline Duration GetLastAppliedTime(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Duration (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetSerialNumber`
 
@@ -417,6 +639,12 @@ inline int32_t GetSerialNumber(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAttributes`
 
@@ -428,6 +656,12 @@ inline int32_t GetAttributes(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAuraRadius`
 
@@ -439,6 +673,12 @@ inline Distance GetAuraRadius(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAuraSearchFlags`
 
@@ -450,6 +690,12 @@ inline int32_t GetAuraSearchFlags(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAuraSearchTeam`
 
@@ -461,6 +707,12 @@ inline int32_t GetAuraSearchTeam(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAuraSearchType`
 
@@ -472,6 +724,12 @@ inline int32_t GetAuraSearchType(const CModifier &modifier) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetPrimaryStatValue`
 
@@ -483,6 +741,12 @@ inline float GetPrimaryStatValue(const CHero &hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetBaseManaRegen`
 
@@ -494,6 +758,12 @@ inline float GetBaseManaRegen(const CHero &hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetNumItemsInStash`
 
@@ -505,6 +775,12 @@ inline int32_t GetNumItemsInStash(const CHero &hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetRespawnsDisabled`
 
@@ -516,6 +792,12 @@ inline bool GetRespawnsDisabled(const CHero &hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsReincarnating`
 
@@ -527,6 +809,12 @@ inline bool IsReincarnating(const CHero &hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::HasAnyAvailableInventorySpace`
 
@@ -538,6 +826,12 @@ inline bool HasAnyAvailableInventorySpace(const CHero &hero) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAbsScale`
 
@@ -549,6 +843,12 @@ inline float GetAbsScale(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAngles`
 
@@ -560,6 +860,12 @@ inline QAngle GetAngles(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::EyeAngles`
 
@@ -571,6 +877,12 @@ inline QAngle EyeAngles(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAnglesAsVector`
 
@@ -582,6 +894,12 @@ inline Vec3 GetAnglesAsVector(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAngularVelocity`
 
@@ -593,6 +911,12 @@ inline Vec3 GetAngularVelocity(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetLocalAngularVelocity`
 
@@ -604,6 +928,12 @@ inline Vec3 GetLocalAngularVelocity(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetBoundingMaxs`
 
@@ -615,6 +945,12 @@ inline Vec3 GetBoundingMaxs(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetBoundingMins`
 
@@ -626,6 +962,12 @@ inline Vec3 GetBoundingMins(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetBounds`
 
@@ -637,6 +979,12 @@ inline EntityBounds GetBounds(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCenter`
 
@@ -648,6 +996,12 @@ inline Vec3 GetCenter(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetForwardVector`
 
@@ -659,6 +1013,12 @@ inline Vec3 GetForwardVector(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetRightVector`
 
@@ -670,6 +1030,12 @@ inline Vec3 GetRightVector(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetUpVector`
 
@@ -681,6 +1047,12 @@ inline Vec3 GetUpVector(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetLocalAngles`
 
@@ -692,6 +1064,12 @@ inline QAngle GetLocalAngles(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetLocalOrigin`
 
@@ -703,6 +1081,12 @@ inline Vec3 GetLocalOrigin(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetLocalScale`
 
@@ -714,6 +1098,12 @@ inline float GetLocalScale(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetModelScale`
 
@@ -725,6 +1115,12 @@ inline float GetModelScale(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsNPC`
 
@@ -736,6 +1132,12 @@ inline bool IsNPC(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsPlayer`
 
@@ -747,6 +1149,12 @@ inline bool IsPlayer(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::TransformPointEntityToWorld`
 
@@ -758,6 +1166,12 @@ inline Vec3 TransformPointEntityToWorld(const CEntity &entity, Vec3 point) noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::TransformPointWorldToEntity`
 
@@ -769,6 +1183,12 @@ inline Vec3 TransformPointWorldToEntity(const CEntity &entity, Vec3 point) noexc
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCycle`
 
@@ -780,6 +1200,12 @@ inline float GetCycle(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsSequenceFinished`
 
@@ -791,3 +1217,12 @@ inline bool IsSequenceFinished(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

@@ -10,6 +10,12 @@ constexpr const char* Describe(ParseError e) noexcept {
 - **Low-level:** Low-level: pure switch, no host verbs.
 - **Cost:** Cost: no allocations, no locks, constexpr.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks, constexpr.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ErrorTraits::EmptyOption`
 
@@ -21,6 +27,12 @@ static constexpr ParseError EmptyOption() noexcept { return ParseError::Empty; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::ErrorTraits::OutOfMemory`
 
@@ -32,6 +44,12 @@ static constexpr ParseError OutOfMemory() noexcept { return ParseError::Overflow
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::TrimLeft`
 
@@ -43,6 +61,12 @@ constexpr std::string_view TrimLeft(std::string_view s, std::string_view chars =
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::TrimRight`
 
@@ -54,6 +78,12 @@ constexpr std::string_view TrimRight(std::string_view s, std::string_view chars 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Trim`
 
@@ -65,6 +95,12 @@ constexpr std::string_view Trim(std::string_view s, std::string_view chars = ) n
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::StartsWith`
 
@@ -76,6 +112,12 @@ constexpr bool StartsWith(std::string_view s, std::string_view prefix) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::EndsWith`
 
@@ -87,6 +129,12 @@ constexpr bool EndsWith(std::string_view s, std::string_view suffix) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::Split`
 
@@ -98,3 +146,12 @@ template <typename Visit> inline void Split(std::string_view s, char delim, Visi
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

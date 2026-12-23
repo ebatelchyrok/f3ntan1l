@@ -10,6 +10,14 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( uint32_t ability_h
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::values::FindRow`
 
 ```cpp
 constexpr const ability_specials::AbilitySpecialRow* FindRow( AbilityId ability, SpecialKey key) noexcept {
@@ -19,6 +27,14 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( AbilityId ability,
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::values::FindRow`
 
 ```cpp
 constexpr const ability_specials::AbilitySpecialRow* FindRow( ItemId item, SpecialKey key) noexcept {
@@ -28,6 +44,12 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( ItemId item, Speci
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one constexpr binary search; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::values::SampleRun`
 
@@ -39,6 +61,12 @@ constexpr float SampleRun(ability_specials::PoolSpan span, uint32_t level, const
 - **Low-level:** Low-level: none (pure over generated constexpr pool).
 - **Cost:** Cost: O(1); free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** float (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1); free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::values::Resolve`
 
@@ -50,6 +78,12 @@ constexpr float Resolve(const ability_specials::AbilitySpecialRow* row, uint32_t
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: O(1) span samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** float (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1) span samples; free at runtime after const-eval.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::values::At`
 
@@ -61,6 +95,14 @@ constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** float
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one binary search + O(1) samples; free at runtime after const-eval.
+- **Source:** kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
+- **Since:** build 11300839
+
+## `dota::values::At`
 
 ```cpp
 constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
@@ -70,6 +112,12 @@ constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** float
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one binary search + O(1) samples; free at runtime after const-eval.
+- **Source:** kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
+- **Since:** build 11300839
 
 ## `dota::values::AtGains`
 
@@ -81,6 +129,14 @@ constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level, Gains
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** float
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one binary search + O(1) samples; free at runtime after const-eval.
+- **Source:** kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
+- **Since:** build 11300839
+
+## `dota::values::AtGains`
 
 ```cpp
 constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level, Gains gains) noexcept {
@@ -90,3 +146,12 @@ constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level, Gains gains
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+- **Unit:** float
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one binary search + O(1) samples; free at runtime after const-eval.
+- **Source:** kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

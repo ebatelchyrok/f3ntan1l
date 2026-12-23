@@ -10,6 +10,12 @@ void Clear() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::TrackSlot::Push`
 
@@ -21,6 +27,12 @@ void Push(float t, Vec3 pos) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::TrackSlot::Oldest`
 
@@ -32,6 +44,12 @@ const Sample& Oldest() const noexcept { return samples[head]; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::TrackSlot::Newest`
 
@@ -43,6 +61,12 @@ const Sample& Newest() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::FindSlot`
 
@@ -54,6 +78,12 @@ TrackSlot* FindSlot(uint64_t unit_raw) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::FindSlot`
 
@@ -65,6 +95,12 @@ const TrackSlot* FindSlot(uint64_t unit_raw) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::FindOrAllocSlot`
 
@@ -76,6 +112,12 @@ TrackSlot* FindOrAllocSlot(uint64_t unit_raw) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::Reset`
 
@@ -87,6 +129,12 @@ void Reset() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::SampleUnit`
 
@@ -98,6 +146,12 @@ void SampleUnit(const CNPC& unit, float now_time) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SmoothedVelocity::PredictPos`
 
@@ -109,6 +163,12 @@ Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::GlobalVelocityTracker`
 
@@ -120,6 +180,12 @@ inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::PredictPos`
 
@@ -131,6 +197,12 @@ inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::DiscReachPoint`
 
@@ -142,6 +214,12 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::ItemSaveKinds`
 
@@ -153,6 +231,12 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::ItemPushDistance`
 
@@ -164,6 +248,12 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::TetherBreakRange`
 
@@ -175,6 +265,12 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::WillTetherBreak`
 
@@ -186,6 +282,12 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::ThreatCounterMask`
 
@@ -197,6 +299,12 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SaveCounters`
 
@@ -208,6 +316,12 @@ inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::EvaluateCycloneLaunch`
 
@@ -219,6 +333,12 @@ constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_re
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::SaveFireWindow::Contains`
 
@@ -230,6 +350,12 @@ constexpr bool Contains(float rem_sec) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::ComputeSaveFireWindow`
 
@@ -241,6 +367,12 @@ constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::PerThreatLockTable::ClampTtl`
 
@@ -252,6 +384,12 @@ static constexpr float ClampTtl(float ttl_sec) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::PerThreatLockTable::Clear`
 
@@ -263,6 +401,12 @@ void Clear() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::PickSafeEscapeDest`
 
@@ -274,6 +418,12 @@ void Clear() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::TurnThenSelfPush`
 
@@ -285,6 +435,12 @@ inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_orig
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::InvulnPrediction::WillEvade`
 
@@ -296,6 +452,12 @@ constexpr bool WillEvade() const noexcept { return status != InvulnStatus::Safe;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::prediction::EvaluateArrivalWatchdog`
 
@@ -307,3 +469,12 @@ constexpr WatchdogResult EvaluateArrivalWatchdog( float now_time, float initial_
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

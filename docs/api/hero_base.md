@@ -10,6 +10,12 @@ static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
 - **Low-level:** Low-level: db::FindHero binary search over constexpr kHeroes, evaluated at compile time.
 - **Cost:** Cost: zero at runtime; no allocation, no verbs.
 - **Thread:** Thread: any thread; constant data.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** zero at runtime; no allocation, no verbs.
+- **Source:** db::FindHero db::HeroSpec
+- **Since:** build 11300839
 
 ## `dota::HeroOf::Talents`
 
@@ -21,6 +27,12 @@ fn::SmallVec<AbilityId, 8> Talents() const noexcept {
 - **Low-level:** Low-level: db::TalentsFor span copied into a SmallVec; no verbs.
 - **Cost:** Cost: no allocation (inline SmallVec of 8); no locks.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation (inline SmallVec of 8); no locks.
+- **Source:** db::TalentsFor
+- **Since:** build 11300839
 
 ## `dota::HeroOf::TalentAt`
 
@@ -32,17 +44,63 @@ fn::Option<AbilityId> TalentAt(int level) const noexcept {
 - **Low-level:** Low-level: db::TalentsFor + TalentIsLearned (ability level reads).
 - **Cost:** Cost: no allocation; at most two level reads.
 - **Thread:** Thread: game thread, tick phase that may read entities.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities.
+- **Price:** no allocation; at most two level reads.
+- **Source:** db::TalentsFor
+- **Since:** build 11300839
 
 ## `dota::HeroOf::Talent`
 
 ```cpp
-template <typename Talent> bool Talent() const noexcept {
+template <typename TalentT> bool Talent() const noexcept {
 ```
 
-- **What:** What: Typed check: is the talent type T (talents::X) learned on this hero.
-- **Low-level:** Low-level: TalentIsLearned(T::kId).
+- **What:** What: Same typed check under the historical name.
+- **Low-level:** Low-level: Has<Talent> after the same [SAM181-E01] guards, so a
 - **Cost:** Cost: no allocation; one level read.
 - **Thread:** Thread: game thread, tick phase that may read entities.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities.
+- **Price:** no allocation; one level read.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::HeroOf::TalentTierOf`
+
+```cpp
+static constexpr int TalentTierOf(AbilityId talent) noexcept {
+```
+
+- **What:** What: Unlock level of a talent id for this hero (10/15/20/25, else 0).
+- **Low-level:** Low-level: constexpr scan of at most 8 table entries; no verbs.
+- **Cost:** Cost: no allocation; constant data.
+- **Thread:** Thread: any thread; static table data.
+- **Unit:** int (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; constant data.
+- **Source:** db::TalentsFor
+- **Since:** build 11300839
+
+## `dota::HeroOf::TalentTier`
+
+```cpp
+template <typename Talent> static constexpr int TalentTier() noexcept {
+```
+
+- **What:** What: Unlock level of the talent type T for this hero (10/15/20/25).
+- **Low-level:** Low-level: TalentTierOf(T::kId).
+- **Cost:** Cost: no allocation; constant data.
+- **Thread:** Thread: any thread; static table data.
+- **Unit:** int (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; constant data.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::HeroOf::Facets`
 
@@ -54,6 +112,12 @@ fn::SmallVec<FacetId, 8> Facets() const noexcept {
 - **Low-level:** Low-level: db::FacetsFor span copied into a SmallVec; no verbs.
 - **Cost:** Cost: no allocation (inline SmallVec of 8); no locks.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation (inline SmallVec of 8); no locks.
+- **Source:** db::FacetsFor
+- **Since:** build 11300839
 
 ## `dota::HeroOf::Facet`
 
@@ -65,6 +129,12 @@ fn::Option<FacetId> Facet() const noexcept {
 - **Low-level:** Low-level: GetFacetID schema read mapped through db::FacetsFor.
 - **Cost:** Cost: no allocation; one schema read.
 - **Thread:** Thread: game thread, tick phase that may read entities.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities.
+- **Price:** no allocation; one schema read.
+- **Source:** db::FacetsFor
+- **Since:** build 11300839
 
 ## `dota::HeroOf::Roles`
 
@@ -76,6 +146,12 @@ HeroRoles Roles() const noexcept {
 - **Low-level:** Low-level: db::FindHeroRoles lookup over constexpr kHeroRoles; no verbs.
 - **Cost:** Cost: no allocation; binary search by hero id.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; binary search by hero id.
+- **Source:** db::FindHeroRoles
+- **Since:** build 11300839
 
 ## `dota::HeroOf::RoleLevel`
 
@@ -87,6 +163,12 @@ uint8_t RoleLevel(HeroRole role) const noexcept {
 - **Low-level:** Low-level: db::FindHeroRoles lookup, bit index into role_levels.
 - **Cost:** Cost: no allocation; binary search.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; binary search.
+- **Source:** db::FindHeroRoles
+- **Since:** build 11300839
 
 ## `dota::HeroOf::Complexity`
 
@@ -98,6 +180,12 @@ int Complexity() const noexcept {
 - **Low-level:** Low-level: db::FindHeroRoles lookup.
 - **Cost:** Cost: no allocation; binary search.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** int (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; binary search.
+- **Source:** db::FindHeroRoles
+- **Since:** build 11300839
 
 ## `dota::HeroOf::BaseMoveSpeed`
 
@@ -109,6 +197,12 @@ Speed BaseMoveSpeed() const noexcept {
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** Speed (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one table read.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::HeroOf::BaseAttackRange`
 
@@ -120,6 +214,12 @@ Distance BaseAttackRange() const noexcept {
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** Distance (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one table read.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::HeroOf::BaseVisionDay`
 
@@ -131,6 +231,12 @@ Distance BaseVisionDay() const noexcept {
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** Distance (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one table read.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::HeroOf::BaseVisionNight`
 
@@ -142,3 +248,12 @@ Distance BaseVisionNight() const noexcept {
 - **Low-level:** Low-level: reads kSpec; no verbs.
 - **Cost:** Cost: no allocation; one table read.
 - **Thread:** Thread: any thread; static table data.
+- **Unit:** Distance (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one table read.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

@@ -10,6 +10,12 @@ inline bool AreWeatherEffectsDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAlwaysShowPlayerInventory`
 
@@ -21,6 +27,12 @@ inline bool GetAlwaysShowPlayerInventory(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAlwaysShowPlayerNames`
 
@@ -32,6 +44,12 @@ inline bool GetAlwaysShowPlayerNames(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetAnnouncerDisabled`
 
@@ -43,6 +61,12 @@ inline bool GetAnnouncerDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCameraDistanceOverride`
 
@@ -54,6 +78,12 @@ inline float GetCameraDistanceOverride(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCustomBackpackCooldownPercent`
 
@@ -65,6 +95,12 @@ inline float GetCustomBackpackCooldownPercent(const CEntity &game_mode) noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCustomBackpackSwapCooldown`
 
@@ -76,6 +112,12 @@ inline float GetCustomBackpackSwapCooldown(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCustomGlyphCooldown`
 
@@ -87,6 +129,12 @@ inline float GetCustomGlyphCooldown(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCustomScanCooldown`
 
@@ -98,6 +146,12 @@ inline float GetCustomScanCooldown(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetFixedRespawnTime`
 
@@ -109,6 +163,12 @@ inline float GetFixedRespawnTime(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetFogOfWarDisabled`
 
@@ -120,6 +180,12 @@ inline bool GetFogOfWarDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetGoldSoundDisabled`
 
@@ -131,6 +197,12 @@ inline bool GetGoldSoundDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetMaximumAttackSpeed`
 
@@ -142,6 +214,12 @@ inline int32_t GetMaximumAttackSpeed(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetMinimumAttackSpeed`
 
@@ -153,6 +231,12 @@ inline int32_t GetMinimumAttackSpeed(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetRecommendedItemsDisabled`
 
@@ -164,6 +248,12 @@ inline bool GetRecommendedItemsDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetRespawnTimeScale`
 
@@ -175,6 +265,12 @@ inline float GetRespawnTimeScale(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** float (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetStashPurchasingDisabled`
 
@@ -186,6 +282,12 @@ inline bool GetStashPurchasingDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetStickyItemDisabled`
 
@@ -197,6 +299,12 @@ inline bool GetStickyItemDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetTopBarTeamValuesOverride`
 
@@ -208,6 +316,12 @@ inline bool GetTopBarTeamValuesOverride(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetTopBarTeamValuesVisible`
 
@@ -219,6 +333,12 @@ inline bool GetTopBarTeamValuesVisible(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetTowerBackdoorProtectionEnabled`
 
@@ -230,6 +350,12 @@ inline bool GetTowerBackdoorProtectionEnabled(const CEntity &game_mode) noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetUseCustomHeroLevels`
 
@@ -241,6 +367,12 @@ inline bool GetUseCustomHeroLevels(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsBuybackEnabled`
 
@@ -252,6 +384,12 @@ inline bool IsBuybackEnabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsDaynightCycleDisabled`
 
@@ -263,6 +401,12 @@ inline bool IsDaynightCycleDisabled(const CEntity &game_mode) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCustomGameDifficulty`
 
@@ -274,6 +418,12 @@ inline int32_t GetCustomGameDifficulty(const CGameRules &rules) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetCustomGameTeamMaxPlayers`
 
@@ -285,6 +435,12 @@ inline int32_t GetCustomGameTeamMaxPlayers(const CGameRules &rules, int32_t team
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetGameModeEntity`
 
@@ -296,6 +452,12 @@ inline CEntity GetGameModeEntity(const CGameRules &rules) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetMatchSignoutComplete`
 
@@ -307,6 +469,12 @@ inline bool GetMatchSignoutComplete(const CGameRules &rules) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetWeatherWindDirection`
 
@@ -318,6 +486,12 @@ inline Vec3 GetWeatherWindDirection(const CGameRules &rules) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsHeroRespawnEnabled`
 
@@ -329,6 +503,12 @@ inline bool IsHeroRespawnEnabled(const CGameRules &rules) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsTemporaryNight`
 
@@ -340,6 +520,12 @@ inline bool IsTemporaryNight(const CGameRules &rules) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetRenderColor`
 
@@ -351,6 +537,12 @@ inline Vec3 GetRenderColor(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetRenderAlpha`
 
@@ -362,6 +554,12 @@ inline int32_t GetRenderAlpha(const CEntity &entity) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsPlayingBack`
 
@@ -373,6 +571,12 @@ inline bool IsPlayingBack(const CEntity &scene) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsGrabbable`
 
@@ -384,6 +588,12 @@ inline bool IsGrabbable(const CEntity &panel) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::IsEnabled`
 
@@ -395,6 +605,12 @@ inline bool IsEnabled(const CEntity &obstruction) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetSubquest`
 
@@ -406,6 +622,12 @@ inline CEntity GetSubquest(const CEntity &quest, int32_t index) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::vscript::GetSubquestByName`
 
@@ -417,3 +639,12 @@ inline CEntity GetSubquestByName(const CEntity &quest, std::string_view name) no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

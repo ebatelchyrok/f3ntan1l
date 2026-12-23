@@ -10,6 +10,12 @@ static constexpr size_t size() noexcept { return N; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString::empty`
 
@@ -21,6 +27,12 @@ static constexpr bool empty() noexcept { return N == 0; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString::data`
 
@@ -32,6 +44,12 @@ constexpr const char* data() const noexcept { return value; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString::c_str`
 
@@ -43,6 +61,12 @@ constexpr const char* c_str() const noexcept { return value; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString::View`
 
@@ -54,6 +78,12 @@ constexpr std::string_view View() const noexcept { return {value, N}; }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString::Fnv32`
 
@@ -65,6 +95,12 @@ constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations beyond the container policy, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString::Fnv64`
 
@@ -76,6 +112,12 @@ constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `fn::FixedString`
 
@@ -87,3 +129,12 @@ template <size_t N> FixedString(const char (&)[N]) -> FixedString<N - 1>;
 - **Low-level:** Low-level: pure header code, no host verbs.
 - **Cost:** Cost: no allocations, no locks.
 - **Thread:** Thread: any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

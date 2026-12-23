@@ -10,6 +10,12 @@ template <typename SpellT> inline CastError ReadyOrWhy(const SpellT &spell, cons
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::CanCastOn`
 
@@ -21,6 +27,12 @@ template <typename SpellT> inline fn::Result<bool, CastError> CanCastOn(const Sp
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::BestByOption`
 
@@ -32,6 +44,12 @@ template <typename T, size_t Cap, typename ScoreFn> inline fn::Option<T> BestByO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::BestByOption`
 
@@ -43,6 +61,12 @@ template <typename T, size_t Cap, typename ScoreFn> inline fn::Option<T> BestByO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::InRangeOf`
 
@@ -54,6 +78,12 @@ inline bool InRangeOf(const CNPC &me, Vector pos, Distance range) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::InRangeOf`
 
@@ -65,6 +95,12 @@ inline bool InRangeOf(const CNPC &me, const CEntity &other, Distance range) noex
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ExactScoreOf`
 
@@ -76,6 +112,12 @@ inline fn::Option<int32_t> ExactScoreOf(Enum::TeamNum team) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ExactScoreOf`
 
@@ -87,6 +129,12 @@ inline fn::Option<int32_t> ExactScoreOf(const Team &team) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ExactHeroKillsOf`
 
@@ -98,6 +146,12 @@ inline fn::Option<int32_t> ExactHeroKillsOf(Enum::TeamNum team) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ExactTowerKillsOf`
 
@@ -109,6 +163,12 @@ inline fn::Option<int32_t> ExactTowerKillsOf(Enum::TeamNum team) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ExactBarracksKillsOf`
 
@@ -120,6 +180,12 @@ inline fn::Option<int32_t> ExactBarracksKillsOf(Enum::TeamNum team) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** int32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::BreakShield`
 
@@ -131,6 +197,12 @@ inline play::CastStep BreakShield(CHero me, const CNPC &target, Enum::OrderPrior
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::OrbwalkTick`
 
@@ -142,6 +214,12 @@ inline combat::Orbwalker::Action OrbwalkTick(OrbwalkerState &walker, CHero hero,
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::DirectAttack`
 
@@ -153,6 +231,12 @@ inline void DirectAttack(CNPC me, const CNPC &target, Enum::OrderPriority prio =
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::DirectMove`
 
@@ -164,6 +248,12 @@ inline void DirectMove(CNPC me, Vector pos, Enum::OrderPriority prio = Enum::Ord
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ArbitratedAttack`
 
@@ -175,6 +265,12 @@ inline bool ArbitratedAttack(CEntity issuer, CEntity target, Hash32 tag = 0) noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ArbitratedMove`
 
@@ -186,6 +282,12 @@ inline bool ArbitratedMove(CEntity issuer, Vector pos, Hash32 tag = 0) noexcept 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::WorldCircle`
 
@@ -197,6 +299,12 @@ inline void WorldCircle(Vector center, Distance radius, Color col, float thickne
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::WorldLine`
 
@@ -208,6 +316,12 @@ inline void WorldLine(Vector a, Vector b, Color col, float thickness = 1.5f) noe
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ScreenText`
 
@@ -219,6 +333,12 @@ inline void ScreenText(Vec2 pos, std::string_view text, Color col, float size = 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::ScreenPosOf`
 
@@ -230,6 +350,12 @@ inline fn::Option<Vec2> ScreenPosOf(Vector world) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::MinimapLine`
 
@@ -241,6 +367,12 @@ inline void MinimapLine(Vector from, Vector to, Color col, float thickness = 2.0
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::MinimapDot`
 
@@ -252,6 +384,12 @@ inline void MinimapDot(Vector at, Color col, float size = 6.0f) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::HeroesInto`
 
@@ -263,6 +401,12 @@ inline size_t HeroesInto(std::span<CHero> out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::HeroesValue`
 
@@ -274,6 +418,12 @@ inline UnitStream<CHero, 32> HeroesValue() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::human::EnemiesInto`
 
@@ -285,3 +435,12 @@ inline size_t EnemiesInto(CNPC me, std::span<CNPC> out, Distance radius) noexcep
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

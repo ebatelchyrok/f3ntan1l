@@ -10,6 +10,12 @@ template <typename Pred, typename Apply> UnitStream &WhereTracked(Pred &&pred, A
 - **Low-level:** Low-level: Where() plus FilterSpec apply; flips fuse_ok_ back when it was set.
 - **Cost:** Cost: O(1) bookkeeping, no allocation.
 - **Thread:** Thread: any; pure chain builder.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1) bookkeeping, no allocation.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Fused`
 
@@ -21,6 +27,12 @@ public: bool Fused() const noexcept { return fuse_ok_; }
 - **Low-level:** Low-level: reads fuse_ok_.
 - **Cost:** Cost: O(1) field read.
 - **Thread:** Thread: any.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1) field read.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Spec`
 
@@ -32,6 +44,12 @@ const FilterSpec &Spec() const noexcept { return spec_; }
 - **Low-level:** Low-level: reads spec_.
 - **Cost:** Cost: O(1) field read.
 - **Thread:** Thread: any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1) field read.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::FilterSnapshotRows`
 
@@ -43,6 +61,12 @@ size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows, size_t 
 - **Low-level:** Low-level: simd::SnapshotFilterRows (host AVX2/SSE2 verb, else grid, else SSE2).
 - **Cost:** Cost: no allocation; one pass over columns.
 - **Thread:** Thread: any; reads a tick snapshot, emits nothing.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation; one pass over columns.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::FilterSnapshot`
 
@@ -54,17 +78,29 @@ fn::FrameSpan<uint32_t> FilterSnapshot(const SnapshotView &snap, std::span<uint3
 - **Low-level:** Low-level: FilterSnapshotRows plus tick-bound fn::FrameSpan.
 - **Cost:** Cost: no allocation beyond the caller buffer.
 - **Thread:** Thread: tick-bound result; emits nothing.
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** no allocation beyond the caller buffer.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::MinOptionBy`
 
 ```cpp
-template <typename ScoreFn> nx::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+template <typename ScoreFn> fn::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Push`
 
@@ -76,6 +112,12 @@ bool Push(TUnit u) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Overflowed`
 
@@ -87,6 +129,12 @@ bool Overflowed() const noexcept { return overflowed_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::EnemiesOf`
 
@@ -98,6 +146,12 @@ UnitStream &EnemiesOf(CEntity me) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::AlliesOf`
 
@@ -109,6 +163,12 @@ UnitStream &AlliesOf(CEntity me) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Enemies`
 
@@ -120,6 +180,12 @@ inline UnitStream &Enemies() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Allies`
 
@@ -131,6 +197,12 @@ inline UnitStream &Allies() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::InRadius`
 
@@ -142,6 +214,12 @@ UnitStream &InRadius(Vector center, float radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::InRadius`
 
@@ -153,6 +231,12 @@ UnitStream &InRadius(Vector center, Distance radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::InRadiusOf`
 
@@ -164,6 +248,12 @@ UnitStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::ExcludeIllusions`
 
@@ -175,6 +265,12 @@ UnitStream &ExcludeIllusions() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Exclude`
 
@@ -186,6 +282,12 @@ UnitStream &Exclude(CEntity other) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Alive`
 
@@ -197,6 +299,12 @@ UnitStream &Alive() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::NotDormant`
 
@@ -208,6 +316,12 @@ UnitStream &NotDormant() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::VisibleToEnemies`
 
@@ -219,6 +333,12 @@ UnitStream &VisibleToEnemies() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::CanBeAttacked`
 
@@ -230,6 +350,12 @@ UnitStream &CanBeAttacked() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Stunned`
 
@@ -241,6 +367,12 @@ UnitStream &Stunned() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Channeling`
 
@@ -252,6 +384,12 @@ UnitStream &Channeling() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::BelowHealthPct`
 
@@ -263,6 +401,12 @@ UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::WithBuff`
 
@@ -274,6 +418,12 @@ template <typename BuffT> UnitStream &WithBuff() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::WithoutBuff`
 
@@ -285,6 +435,12 @@ template <typename BuffT> UnitStream &WithoutBuff() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Where`
 
@@ -296,72 +452,114 @@ template <typename Pred> UnitStream &Where(Pred &&pred) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::First`
 
 ```cpp
-nx::Option<TUnit> First() const noexcept {
+fn::Option<TUnit> First() const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::ClosestTo`
 
 ```cpp
-nx::Option<TUnit> ClosestTo(Vector pt) const noexcept {
+fn::Option<TUnit> ClosestTo(Vector pt) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::ClosestTo`
 
 ```cpp
-nx::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
+fn::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::LowestHP`
 
 ```cpp
-nx::Option<TUnit> LowestHP() const noexcept {
+fn::Option<TUnit> LowestHP() const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::LowestEffectiveHP`
 
 ```cpp
-nx::Option<TUnit> LowestEffectiveHP( Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
+fn::Option<TUnit> LowestEffectiveHP( Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::HighestBounty`
 
 ```cpp
-nx::Option<TUnit> HighestBounty() const noexcept {
+fn::Option<TUnit> HighestBounty() const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::BestBy`
 
@@ -373,6 +571,12 @@ template <typename ScoreFn> std::optional<TUnit> BestBy(ScoreFn &&score_fn) cons
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::MinBy`
 
@@ -384,17 +588,29 @@ template <typename ScoreFn> TUnit MinBy(ScoreFn &&score_fn) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::ToVec`
 
 ```cpp
-nx::TempVec<TUnit> ToVec() const {
+fn::TempVec<TUnit> ToVec() const {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Collect`
 
@@ -406,6 +622,12 @@ std::span<const TUnit> Collect() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Data`
 
@@ -417,6 +639,12 @@ const TUnit *Data() const noexcept { return items_.data(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Data`
 
@@ -428,6 +656,12 @@ TUnit *Data() noexcept { return items_.data(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::AsSpan`
 
@@ -439,6 +673,12 @@ std::span<const TUnit> AsSpan() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::AsMutSpan`
 
@@ -450,6 +690,12 @@ std::span<TUnit> AsMutSpan() noexcept { return {items_.data(), count_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::begin`
 
@@ -461,6 +707,12 @@ auto begin() const noexcept { return items_.begin(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::end`
 
@@ -472,6 +724,12 @@ auto end() const noexcept { return items_.begin() + count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Size`
 
@@ -483,6 +741,12 @@ size_t Size() const noexcept { return count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::Empty`
 
@@ -494,6 +758,12 @@ bool Empty() const noexcept { return count_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::UnitStream::par`
 
@@ -505,6 +775,12 @@ ParQuery<TUnit, IdentityPred<TUnit>> par() const noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::ExtractPos`
 
@@ -516,17 +792,29 @@ static Vector ExtractPos(const T &obj) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::MinOptionBy`
 
 ```cpp
-template <typename ScoreFn> nx::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
+template <typename ScoreFn> fn::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Push`
 
@@ -538,6 +826,12 @@ bool Push(const T &obj) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Overflowed`
 
@@ -549,6 +843,12 @@ bool Overflowed() const noexcept { return overflowed_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Where`
 
@@ -560,6 +860,12 @@ template <typename Pred> ObjectStream &Where(Pred &&pred) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::InRadius`
 
@@ -571,6 +877,12 @@ ObjectStream &InRadius(Vector center, float radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::InRadius`
 
@@ -582,6 +894,12 @@ ObjectStream &InRadius(Vector center, Distance radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::InRadiusOf`
 
@@ -593,39 +911,63 @@ ObjectStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::ClosestTo`
 
 ```cpp
-nx::Option<T> ClosestTo(Vector pt) const noexcept {
+fn::Option<T> ClosestTo(Vector pt) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::ClosestTo`
 
 ```cpp
-nx::Option<T> ClosestTo(CEntity ref) const noexcept {
+fn::Option<T> ClosestTo(CEntity ref) const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::First`
 
 ```cpp
-nx::Option<T> First() const noexcept {
+fn::Option<T> First() const noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Collect`
 
@@ -637,6 +979,12 @@ std::span<const T> Collect() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Data`
 
@@ -648,6 +996,12 @@ const T *Data() const noexcept { return items_.data(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Data`
 
@@ -659,6 +1013,12 @@ T *Data() noexcept { return items_.data(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::AsSpan`
 
@@ -670,6 +1030,12 @@ std::span<const T> AsSpan() const noexcept { return {items_.data(), count_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::AsMutSpan`
 
@@ -681,6 +1047,12 @@ std::span<T> AsMutSpan() noexcept { return {items_.data(), count_}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::begin`
 
@@ -692,6 +1064,12 @@ auto begin() const noexcept { return items_.begin(); }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::end`
 
@@ -703,6 +1081,12 @@ auto end() const noexcept { return items_.begin() + count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Size`
 
@@ -714,6 +1098,12 @@ size_t Size() const noexcept { return count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::Empty`
 
@@ -725,6 +1115,12 @@ bool Empty() const noexcept { return count_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ObjectStream::par`
 
@@ -736,3 +1132,12 @@ ParQuery<T, IdentityPred<T>> par() const noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

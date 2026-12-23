@@ -10,6 +10,12 @@ inline constexpr TopicId OnUpdate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -21,6 +27,12 @@ inline constexpr TopicId OnDraw = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -32,6 +44,12 @@ inline constexpr TopicId OnModifierCreate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -43,6 +61,12 @@ inline constexpr TopicId OnModifierDestroy = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -54,6 +78,12 @@ inline constexpr TopicId OnParticleCreate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -65,6 +95,12 @@ inline constexpr TopicId OnPrepareUnitOrders = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -76,6 +112,12 @@ inline constexpr TopicId OnOrderIntercept = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -87,6 +129,12 @@ inline constexpr TopicId OnPrepareStructuredOrder = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -98,6 +146,12 @@ inline constexpr TopicId OnTeleportChanged = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -109,6 +163,12 @@ inline constexpr TopicId OnRoshanChanged = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -120,6 +180,12 @@ inline constexpr TopicId OnFocusFire = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -131,6 +197,12 @@ inline constexpr TopicId OnFoWCampActivity = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -142,6 +214,12 @@ inline constexpr TopicId OnLinearProjectileCreate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -153,6 +231,12 @@ inline constexpr TopicId OnLinearProjectileDestroy = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -164,6 +248,12 @@ inline constexpr TopicId OnTrackingProjectile = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -175,6 +265,12 @@ inline constexpr TopicId OnAttackStart = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -186,6 +282,12 @@ inline constexpr TopicId OnEntityCreate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -197,6 +299,12 @@ inline constexpr TopicId OnEntityDestroy = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -208,6 +316,12 @@ inline constexpr TopicId OnGameSound = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -219,6 +333,12 @@ inline constexpr TopicId OnGameStateChange = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -230,6 +350,12 @@ inline constexpr TopicId OnFrame = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -241,6 +367,12 @@ inline constexpr TopicId OnUpdateEx = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -252,6 +384,12 @@ inline constexpr TopicId OnNpcSpawned = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -263,6 +401,12 @@ inline constexpr TopicId OnNpcDying = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -274,6 +418,12 @@ inline constexpr TopicId OnSetDormant = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -285,6 +435,12 @@ inline constexpr TopicId OnUnitAnimation = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -296,6 +452,12 @@ inline constexpr TopicId OnUnitAnimationEnd = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -307,6 +469,12 @@ inline constexpr TopicId OnUnitAddGesture = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -318,6 +486,12 @@ inline constexpr TopicId OnModifierUpdate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -329,6 +503,12 @@ inline constexpr TopicId OnEntityHurt = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -340,6 +520,12 @@ inline constexpr TopicId OnEntityKilled = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -351,6 +537,12 @@ inline constexpr TopicId OnParticleUpdate = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -362,6 +554,12 @@ inline constexpr TopicId OnParticleDestroy = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -373,6 +571,12 @@ inline constexpr TopicId OnKeyEvent = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -384,6 +588,12 @@ inline constexpr TopicId OnGameEnd = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -395,6 +605,12 @@ inline constexpr TopicId OnUnitInventoryUpdated = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -406,6 +622,12 @@ inline constexpr TopicId OnChat = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -417,6 +639,12 @@ inline constexpr TopicId OnOverhead = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -428,6 +656,12 @@ inline constexpr TopicId OnTextInput = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -439,6 +673,12 @@ inline constexpr TopicId OnGameEvent = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Topic::Hash64Str`
 
@@ -450,28 +690,80 @@ inline constexpr TopicId OnGameEventEx = Hash64Str();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::ui::Icon::Topic::CMenuWidget`
+## `dota::ui::Icon::Topic::Hash64Str`
 
 ```cpp
-public: constexpr CMenuWidget(uint64_t id = 0) noexcept : Base(id) {} ValT Get() const noexcept {
+inline constexpr TopicId OnModeChanged = Hash64Str();
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::ui::Icon::Topic::Set`
+## `dota::ui::Icon::Topic::Hash64Str`
+
+```cpp
+inline constexpr TopicId OnServiceLost = Hash64Str();
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::ui::Icon::Topic::IsLifecycleTopic`
+
+```cpp
+constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
+```
+
+- **What:** What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
+- **Low-level:** exactly these). Receiving them is not middleware, so the host allows them Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
+- **Cost:** Cost: O(1) compares; no allocation, no locks, constexpr-evaluable.
+- **Thread:** Thread: any thread, any tick phase; no shared state.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase; no shared state.
+- **Price:** O(1) compares; no allocation, no locks, constexpr-evaluable.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::ui::Icon::CMenuWidget::Set`
 
 ```cpp
 void Set(ValT v) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: writes the widget value into the host (switch/slider/picker).
+- **Low-level:** Low-level: Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
+- **Cost:** Cost: one host verb per call; no allocations, no locks.
+- **Thread:** Thread: game tick; do not call from worker threads.
+- **Unit:** void (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** one host verb per call; no allocations, no locks.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuCombo::Set`
 
@@ -483,6 +775,12 @@ void Set(EnumT v) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::Base`
 
@@ -494,6 +792,12 @@ public: constexpr CMenuMultiSelect(uint64_t id = 0, std::span<const IdT> item_id
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::Mask`
 
@@ -505,6 +809,12 @@ uint64_t Mask() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::SetMask`
 
@@ -516,6 +826,12 @@ void SetMask(uint64_t mask) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::IsSelectedIndex`
 
@@ -527,6 +843,12 @@ bool IsSelectedIndex(size_t idx) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::IsSelected`
 
@@ -538,6 +860,12 @@ bool IsSelected(IdT id) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::SetSelectedIndex`
 
@@ -549,6 +877,12 @@ void SetSelectedIndex(size_t idx, bool on) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::SetSelected`
 
@@ -560,6 +894,12 @@ void SetSelected(IdT id, bool on) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::Count`
 
@@ -571,6 +911,12 @@ constexpr size_t Count() const noexcept { return count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuMultiSelect::Items`
 
@@ -582,6 +928,12 @@ constexpr std::span<const IdT> Items() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuPriorityList::Order`
 
@@ -593,6 +945,12 @@ fn::Vec<IdT, 64> Order() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuPriorityList::SetOrder`
 
@@ -604,6 +962,12 @@ void SetOrder(std::span<const IdT> order) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuPriorityList::SetOrder`
 
@@ -615,6 +979,12 @@ void SetOrder(std::initializer_list<IdT> order) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuText::Set`
 
@@ -626,6 +996,12 @@ void Set(std::string_view text) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuText::Matches`
 
@@ -637,6 +1013,12 @@ bool Matches() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::MenuSync::Follow`
 
@@ -648,6 +1030,12 @@ bool Follow(const DstW &dst, const SrcW &src, bool invert = false) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::MenuSync::Refresh`
 
@@ -659,6 +1047,12 @@ void Refresh() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::MenuSync::Size`
 
@@ -670,6 +1064,12 @@ uint8_t Size() const noexcept { return count_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::MenuSync::Empty`
 
@@ -681,6 +1081,12 @@ bool Empty() const noexcept { return count_ == 0; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::Slider`
 
@@ -692,6 +1098,12 @@ CMenuSliderInt Slider(std::string_view name, int32_t min_v, int32_t max_v, int32
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::Slider`
 
@@ -703,6 +1115,12 @@ CMenuSliderFloat Slider(std::string_view name, float min_v, float max_v, float d
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::SliderDistance`
 
@@ -714,6 +1132,12 @@ CMenuSliderFloat SliderDistance(std::string_view name, Distance min_v, Distance 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::SliderDuration`
 
@@ -725,6 +1149,12 @@ CMenuSliderFloat SliderDuration(std::string_view name, Duration min_v, Duration 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::ColorPicker`
 
@@ -736,6 +1166,12 @@ CMenuColorPicker ColorPicker(std::string_view name, Color def, std::string_view 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::MultiSelect`
 
@@ -747,6 +1183,12 @@ template <typename IdT = uint32_t> CMenuMultiSelect<IdT> MultiSelect(std::string
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::MultiSelect`
 
@@ -758,6 +1200,12 @@ template <typename IdT = uint32_t> CMenuMultiSelect<IdT> MultiSelect(std::string
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::PriorityList`
 
@@ -769,6 +1217,12 @@ template <typename IdT = uint32_t> CMenuPriorityList<IdT> PriorityList(std::stri
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::PriorityList`
 
@@ -780,6 +1234,12 @@ template <typename IdT = uint32_t> CMenuPriorityList<IdT> PriorityList(std::stri
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::Filter`
 
@@ -791,6 +1251,12 @@ void Filter(std::string_view query) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuGroup::Button`
 
@@ -802,6 +1268,12 @@ CMenuButton Button(std::string_view name) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuTab::Create`
 
@@ -813,6 +1285,12 @@ CMenuTab Create(std::string_view sub_tab) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::CMenuTab::CreateGroup`
 
@@ -824,6 +1302,12 @@ CMenuGroup CreateGroup(std::string_view group_name) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Create`
 
@@ -835,6 +1319,12 @@ inline CMenuTab Create(std::string_view first_tab, std::string_view section, std
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::SetTheme`
 
@@ -846,6 +1336,12 @@ inline void SetTheme(ThemeSlot slot, Color color) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Theme`
 
@@ -857,6 +1353,12 @@ inline Color Theme(ThemeSlot slot) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Hash`
 
@@ -868,6 +1370,12 @@ inline Color Theme(ThemeSlot slot) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::StorageKey`
 
@@ -879,6 +1387,12 @@ constexpr Hash32 StorageKey(std::string_view profile) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Save`
 
@@ -890,6 +1404,12 @@ inline bool Save(std::string_view profile = ) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Load`
 
@@ -901,6 +1421,12 @@ inline bool Load(std::string_view profile = ) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Hash`
 
@@ -912,6 +1438,12 @@ inline constexpr Hash32 kConfigKeySalt = Hash();
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Read`
 
@@ -923,6 +1455,12 @@ template <typename T> inline bool Read(Hash32 key, T &out) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Write`
 
@@ -934,6 +1472,12 @@ template <typename T> inline bool Write(Hash32 key, const T &value) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Var::EnsureInit`
 
@@ -945,6 +1489,12 @@ void EnsureInit() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Var::path_`
 
@@ -956,6 +1506,12 @@ public: constexpr Var(std::string_view path, T def, T min_v = T{}, T max_v = T{}
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::Var::Id`
 
@@ -967,6 +1523,12 @@ uint64_t Id() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint64_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::Menu::KeyBind::EnsureInit`
 
@@ -978,6 +1540,46 @@ void EnsureInit() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::ui::Icon::SoundHeardNear`
+
+```cpp
+inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float radius_units) noexcept {
+```
+
+- **What:** What: слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции).
+- **Low-level:** Low-level: чистая арифметика позиций, без вербов хоста.
+- **Cost:** Cost: ноль, без аллокаций.
+- **Thread:** Thread: любой поток, любая фаза тика.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** ноль, без аллокаций.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::ui::Icon::SoundHeardNear`
+
+```cpp
+inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius_units) noexcept {
+```
+
+- **What:** What: domain-вариант предиката слышимости (декодированное событие + позиция).
+- **Low-level:** Low-level: чистая арифметика позиций, без вербов хоста.
+- **Cost:** Cost: ноль, без аллокаций.
+- **Thread:** Thread: любой поток, любая фаза тика.
+- **Unit:** bool (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** ноль, без аллокаций.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::PluginBase::OnLoad`
 
@@ -989,6 +1591,12 @@ public: bool OnLoad() { return true; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::ui::Icon::PluginBase::OnUnload`
 
@@ -1000,25 +1608,46 @@ void OnUnload() {} };
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::ui::Icon::DotaPluginEntry`
+## `DotaPluginEntry`
 
 ```cpp
-} DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \ return ::dota::detail::RegisterPluginImpl<PluginClass>( \ api, out_cb, PluginNameStr, PriorityVal, \ [](PluginClass *
+DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
-## `dota::ui::Icon::DotaPluginEntry`
+## `DotaPluginEntry`
 
 ```cpp
-} DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \ return ::dota::detail::RegisterPluginImpl<ScriptClass>( \ api, out_cb, #ScriptClass, 500, [](ScriptClass *inst, int32
+DOTA_EXPORT_ATTR bool DotaPluginEntry( \ const ::dota::detail::CoreApiTable *api, \ ::dota::PluginCallbacks *out_cb) { \
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*

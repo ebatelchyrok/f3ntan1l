@@ -10,6 +10,12 @@ inline SnapshotView Snapshot() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World::SnapshotAcquire`
 
@@ -21,6 +27,12 @@ inline SnapshotView Snapshot() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World_SnapshotAcquire`
 
@@ -32,6 +44,12 @@ inline SnapshotView World_SnapshotAcquire() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotView::IsValid`
 
@@ -43,6 +61,12 @@ bool IsValid() const noexcept { return has_tick; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotView::Size`
 
@@ -54,6 +78,12 @@ size_t Size() const noexcept { return cols.count; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotView::Tick`
 
@@ -65,6 +95,12 @@ uint32_t Tick() const noexcept { return tick; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotView::IsExpired`
 
@@ -76,6 +112,12 @@ bool IsExpired() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotView::Release`
 
@@ -87,6 +129,12 @@ void Release() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotView::Snapshot`
 
@@ -98,6 +146,12 @@ private: friend SnapshotView World::Snapshot() noexcept;
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World::Snapshot`
 
@@ -109,6 +163,12 @@ inline SnapshotView Snapshot() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World::World_SnapshotAcquire`
 
@@ -120,6 +180,12 @@ inline SnapshotView Snapshot() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World::SnapshotAcquire`
 
@@ -131,6 +197,12 @@ inline SnapshotView Snapshot() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World::SnapshotRelease`
 
@@ -142,6 +214,12 @@ inline SnapshotView Snapshot() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::World::AssertSnapshotReadable`
 
@@ -153,6 +231,12 @@ inline SnapshotView Snapshot() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::MeasureSnapshotCost`
 
@@ -164,6 +248,80 @@ inline SnapshotCost MeasureSnapshotCost(const SnapshotView& snap, size_t grid_ce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::MeasureSnapshotColumns`
+
+```cpp
+inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
+```
+
+- **What:** What: раскладывает байты снимка по колонкам (для строки профиля на колонку).
+- **Low-level:** Low-level: чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
+- **Cost:** Cost: O(1), без аллокаций и локов.
+- **Thread:** Thread: любой; вид должен быть валиден на вызывающем потоке.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), без аллокаций и локов.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::SnapshotChangeReport::changed_fraction`
+
+```cpp
+double changed_fraction() const noexcept {
+```
+
+- **What:** What: доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
+- **Low-level:** Low-level: чистое деление полей отчёта, вербов не вызывает.
+- **Cost:** Cost: O(1), без аллокаций и локов.
+- **Thread:** Thread: любой.
+- **Unit:** double (тип возврата)
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), без аллокаций и локов.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::CountSnapshotChanges`
+
+```cpp
+inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev, const SnapshotView& cur) noexcept {
+```
+
+- **What:** What: считает изменившиеся ячейки между двумя видами (поэлементное !=).
+- **Low-level:** Low-level: прямое чтение SoA-буферов обоих видов, вербов не вызывает.
+- **Cost:** Cost: O(rows) сравнений, без аллокаций и локов.
+- **Thread:** Thread: любой; оба вида должны быть валидны на вызывающем потоке.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(rows) сравнений, без аллокаций и локов.
+- **Source:** —
+- **Since:** build 11300839
+
+## `dota::PlanSnapshotChunks`
+
+```cpp
+inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes, size_t chunk_bytes) noexcept {
+```
+
+- **What:** What: считает куски/таблицу/фрагментацию для заданного размера куска.
+- **Low-level:** Low-level: чистая целочисленная арифметика, вербов не вызывает.
+- **Cost:** Cost: O(1), без аллокаций и локов.
+- **Thread:** Thread: любой.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(1), без аллокаций и локов.
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotScheduler::Enqueue`
 
@@ -175,6 +333,12 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** void (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SnapshotPool`
 
@@ -186,6 +350,12 @@ constexpr SnapshotScheduler SnapshotPool() noexcept { return {}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::IsWorkerThread`
 
@@ -197,6 +367,12 @@ inline bool IsWorkerThread() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::Measure`
 
@@ -208,6 +384,12 @@ static Bounds Measure(const SoAEntityView& cols) noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::Build`
 
@@ -219,6 +401,12 @@ bool Build(const SoAEntityView& cols, std::span<uint32_t> heads, std::span<uint3
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::BuildPar`
 
@@ -230,6 +418,12 @@ bool BuildPar(const SoAEntityView& cols, std::span<uint32_t> heads, std::span<ui
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::IsBuilt`
 
@@ -241,6 +435,12 @@ bool IsBuilt() const noexcept { return built_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** bool (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::GetBounds`
 
@@ -252,6 +452,12 @@ Bounds GetBounds() const noexcept { return bounds_; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::RowsInRadius`
 
@@ -263,6 +469,12 @@ size_t RowsInRadius(Vec3 center, float radius, std::span<uint32_t> out) const no
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::InRadius`
 
@@ -274,6 +486,12 @@ size_t InRadius(Vec3 center, float radius, std::span<Handle> out) const noexcept
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::CountInRadius`
 
@@ -285,6 +503,12 @@ size_t CountInRadius(Vec3 center, float radius) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::ForEachRowInRadius`
 
@@ -296,6 +520,12 @@ public: template <typename EmitFn> size_t ForEachRowInRadius(Vec3 center, float 
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::CellX`
 
@@ -307,6 +537,12 @@ private: uint32_t CellX(float x) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::CellY`
 
@@ -318,6 +554,12 @@ uint32_t CellY(float y) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
 
 ## `dota::SpatialGrid::CellOf`
 
@@ -329,3 +571,12 @@ uint32_t CellOf(float x, float y) const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+- **Unit:** uint32_t (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** build 11300839
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · изменения (`python tools/changelog.py --docs-out docs/api/CHANGES.md`). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).*
