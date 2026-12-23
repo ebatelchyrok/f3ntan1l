@@ -10,6 +10,7 @@
 #include <dota/context.hpp>
 #include <dota/decide.hpp>
 #include <dota/thinking.hpp>
+#include <dota/tree_search.hpp>
 #include <dota/utility.hpp>
 #include <dota/voigame.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
@@ -30388,6 +30389,326 @@ bool RunSuiteSam233() {
   return true;
 }
 
+// ==================== SUITE SAM-240: tree search (MCTS + minimax) ============
+// plan_v3 I-12 (MCTS/UCT, minimax/expectiminimax с отсечением), I-15
+// (детерминизм при том же сиде), I-21 (перенос дерева между тиками, кэш
+// оценок). Эталонная игрушка: дуэль, где Cast убивает (120 hp против нюка
+// 135 после резиста), а Move — нет; известный оптимум — Cast.
+
+sim::World Sam240Duel() noexcept {
+  sim::World w;
+  sim::Unit a = Sam228Melee(1u, 0.0f, 2u);
+  a.abilities[0] = Sam228Nuke();
+  (void)w.AddUnit(a);
+  sim::Unit v = Sam228Melee(2u, 400.0f, 3u);
+  v.hp = 120.0f;
+  v.max_hp = 1000.0f;
+  v.magic_resist = 0.25f;
+  (void)w.AddUnit(v);
+  return w;
+}
+
+sim::SearchConfig Sam240Cfg(sim::EnemyPolicy policy, uint32_t samples) noexcept {
+  sim::SearchConfig cfg;
+  cfg.horizon = Duration{2.0f};
+  cfg.max_nodes = sim::kMaxCandidates;
+  cfg.seed = 7u;
+  cfg.deadline_sec = 0.0;
+  cfg.refine_fidelity = sim::Fidelity::Normal;
+  cfg.enemy.policy = policy;
+  cfg.enemy.samples = samples;
+  cfg.scores.terms[0] = sim::ScoreTerm{sim::ScoreKill, 1.0f};
+  cfg.scores.terms[1] = sim::ScoreTerm{sim::ScoreHpLeft, 0.2f};
+  cfg.scores.count = 2u;
+  cfg.ctx.target = 1u;
+  cfg.ctx.me = 0u;
+  cfg.ctx.target_hp_before = 120.0f;
+  cfg.ctx.own[0] = 0u;
+  cfg.ctx.own_count = 1u;
+  cfg.goal = sim::GoalTargetDead;
+  return cfg;
+}
+
+bool RunSuiteSam240() {
+  std::printf("[Suite SAM-240] MCTS + minimax over world branch, reuse...\\n");
+
+  // 1. Layout: тривиально копируемые value-типы; пустое состояние — без Best.
+  {
+    static_assert(std::is_trivially_copyable_v<tree::TreeCfg>);
+    static_assert(std::is_trivially_copyable_v<tree::TreeBest>);
+    static_assert(std::is_trivially_copyable_v<tree::Mcts>);
+    static_assert(std::is_trivially_copyable_v<tree::Minimax>);
+    CHECK(!tree::MctsBest(tree::Mcts{}).has);
+    CHECK(!tree::MinimaxBest(tree::Minimax{}).has);
+    tree::Mcts empty_mcts{};
+    tree::Minimax empty_minimax{};
+    CHECK(!tree::MctsStep(empty_mcts, 4u));
+    CHECK(!tree::MinimaxStep(empty_minimax, 4u));
+  }
+
+  // 2. MCTS: известный оптимум — Cast (убивает), Move — нет.
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::Mcts st = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    CHECK(st.arm_count == 2u);
+    for (int i = 0; i < 20; ++i)
+      tree::MctsStep(st, 1u);
+    const tree::TreeBest b = tree::MctsBest(st);
+    CHECK(b.has && b.plan.count == 1u);
+    CHECK(b.plan.steps[0].kind == sim::PlanStepKind::Cast);
+    // Кэш: две руки — две симуляции, остальные 18 визитов — попадания.
+    CHECK(st.evals == 2u && st.hits == 18u);
+  }
+
+  // 3. Minimax: оптимум во всех режимах врага; Perfect режет (pruned > 0),
+  // итог совпадает с полным перебором (тот же Cast).
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    const tree::EnemyMode modes[3] = {tree::EnemyMode::Model, tree::EnemyMode::Random,
+                                      tree::EnemyMode::Perfect};
+    for (int mi = 0; mi < 3; ++mi) {
+      tree::TreeCfg tcfg{};
+      tcfg.enemy_mode = modes[mi];
+      const sim::EnemyPolicy pol =
+          modes[mi] == tree::EnemyMode::Model ? sim::EnemyPolicy::Likely : sim::EnemyPolicy::Sampled;
+      tree::Minimax st = tree::InitMinimax(root, p, Sam240Cfg(pol, 3u), tcfg);
+      CHECK(!tree::MinimaxStep(st, 10000u));
+      const tree::TreeBest b = tree::MinimaxBest(st);
+      CHECK(b.has && b.plan.count == 1u);
+      CHECK(b.plan.steps[0].kind == sim::PlanStepKind::Cast);
+    }
+    // Perfect на глубине 1: Cast — 3 симуляции, Move — 1 + срез двух
+    // оставшихся сэмплов (значение уже не побьёт alpha).
+    tree::TreeCfg one{};
+    one.max_depth = 1u;
+    one.enemy_mode = tree::EnemyMode::Perfect;
+    tree::Minimax cut = tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), one);
+    CHECK(!tree::MinimaxStep(cut, 10000u));
+    CHECK(tree::MinimaxBest(cut).has);
+    CHECK(cut.best_plan.steps[0].kind == sim::PlanStepKind::Cast);
+    CHECK(cut.evals == 4u && cut.pruned == 2u);
+  }
+
+  // 4. Детерминизм: тот же сид — тот же план и те же счётчики.
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::TreeCfg tcfg{};
+    tcfg.enemy_mode = tree::EnemyMode::Perfect;
+    tree::Mcts a = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), tcfg);
+    tree::Mcts b = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), tcfg);
+    // Perfect при samples=3 стоит 3 узла за визит: бюджет 3 даёт настоящий
+    // визит (бюджет 1 — пустой шаг без единой прокрутки).
+    for (int i = 0; i < 20; ++i) {
+      tree::MctsStep(a, 3u);
+      tree::MctsStep(b, 3u);
+    }
+    CHECK(tree::MctsBest(a).has && tree::MctsBest(b).has);
+    CHECK(a.evals == 6u && b.evals == 6u);
+    CHECK(tree::MctsBest(a).plan.steps[0].kind == tree::MctsBest(b).plan.steps[0].kind);
+    CHECK_NEAR(tree::MctsBest(a).value, tree::MctsBest(b).value, 1e-6f);
+    CHECK(a.evals == b.evals && a.hits == b.hits);
+    tree::Minimax x =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), tcfg);
+    tree::Minimax y =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 3u), tcfg);
+    CHECK(!tree::MinimaxStep(x, 10000u));
+    CHECK(!tree::MinimaxStep(y, 10000u));
+    CHECK_NEAR(tree::MinimaxBest(x).value, tree::MinimaxBest(y).value, 1e-6f);
+    CHECK(x.evals == y.evals && x.pruned == y.pruned);
+  }
+
+  // 5. Anytime + лимиты: Best после первого узла; max_nodes режет расход.
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::Mcts m = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    CHECK(tree::MctsStep(m, 1u));
+    CHECK(tree::MctsBest(m).has && m.evals == 1u);
+    m.cfg.max_nodes = 1u;
+    CHECK(!tree::MctsStep(m, 100u));
+    CHECK(m.evals == 1u && tree::MctsBest(m).has);
+    tree::Minimax s =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    CHECK(tree::MinimaxStep(s, 1u));
+    CHECK(tree::MinimaxBest(s).has && s.evals == 1u);
+    s.cfg.max_nodes = 1u;
+    CHECK(!tree::MinimaxStep(s, 100u));
+    CHECK(s.evals == 1u && tree::MinimaxBest(s).has);
+    tree::Minimax z =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    CHECK(!tree::MinimaxStep(z, 0u));
+    CHECK(!tree::MinimaxBest(z).has && z.evals == 0u);
+  }
+
+  // 5b. uct_c<=0 клемпится к дефолту: иначе насыщенный while висит (UCB с
+  // c<=0 не берёт отстающую руку, а возврат true ждёт её визита).
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::TreeCfg bad{};
+    bad.uct_c = 0.0f;
+    tree::Mcts m = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), bad);
+    CHECK(m.tcfg.uct_c == tree::kDefaultUctC);
+    int guard = 0;
+    while (tree::MctsStep(m, 1u) && guard < 100)
+      ++guard;
+    CHECK(tree::MctsBest(m).has && m.evals == 2u);
+    CHECK(m.best_plan.steps[0].kind == sim::PlanStepKind::Cast);
+    // Публичная мутация между тиками тоже реклемпится.
+    m.tcfg.uct_c = -1.0f;
+    tree::MctsNextTick(m, root);
+    tree::MctsStep(m, 1u);
+    CHECK(m.tcfg.uct_c == tree::kDefaultUctC);
+  }
+
+  // 6. Повтор между тиками (I-21): тёплый тик дешевле пересчёта с нуля.
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    opts[0].options[1] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::Mcts m = tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    for (int i = 0; i < 40; ++i)
+      tree::MctsStep(m, 1u);
+    const uint64_t m_cold = m.evals;
+    const float m_val = tree::MctsBest(m).value;
+    tree::MctsNextTick(m, root);
+    CHECK(!tree::MctsBest(m).has && m.evals == 0u);
+    CHECK(m.arm_visits[0] > 0u && m.arm_visits[1] > 0u);
+    for (int i = 0; i < 4; ++i)
+      tree::MctsStep(m, 1u);
+    CHECK(m.evals == 0u && m.hits == 4u);
+    CHECK(tree::MctsBest(m).has);
+    CHECK(tree::MctsBest(m).plan.steps[0].kind == sim::PlanStepKind::Cast);
+    tree::Minimax s =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+    CHECK(!tree::MinimaxStep(s, 10000u));
+    const uint64_t s_cold = s.evals;
+    const float s_val = tree::MinimaxBest(s).value;
+    tree::MinimaxNextTick(s, root);
+    CHECK(!tree::MinimaxStep(s, 10000u));
+    CHECK(s.evals == 0u && s.hits == 6u);
+    CHECK(tree::MinimaxBest(s).plan.steps[0].kind == sim::PlanStepKind::Cast);
+    CHECK_NEAR(tree::MinimaxBest(s).value, s_val, 1e-6f);
+    std::printf("[BENCH sam240_reuse] mcts cold_evals=%llu warm_evals=%llu "
+                "minimax cold_evals=%llu warm_evals=%llu\\n",
+                static_cast<unsigned long long>(m_cold), static_cast<unsigned long long>(m.evals),
+                static_cast<unsigned long long>(s_cold), static_cast<unsigned long long>(s.evals));
+    CHECK(m_cold > 0u && s_cold > 0u);
+    CHECK_NEAR(tree::MctsBest(m).value, m_val, 1e-4f);
+    // Чужой корень: частичный шаг оставляет фронт работ и валидный ответ;
+    // таблица при этом не инвалидируется (база ключей без хеша корня).
+    sim::World moved = Sam240Duel();
+    if (sim::Unit *e = moved.Mutable(1u))
+      e->pos = Vec3{250.0f, 0.0f, 0.0f};
+    const uint64_t base_before = s.key_base;
+    tree::MinimaxNextTick(s, moved);
+    CHECK(s.key_base == base_before);
+    CHECK(tree::MinimaxStep(s, 3u));
+    CHECK(tree::MinimaxBest(s).has);
+    CHECK(s.evals > 0u);
+  }
+
+  // 7. Истёкший срок: поиск останавливается, ответ остаётся; NextTick
+  // с новым сроком перевооружает поиск (как в sim_search 6d).
+  {
+    if (fn::HasClock()) {
+      sim::World root = Sam240Duel();
+      sim::UnitOptions opts[1]{};
+      opts[0].count = 2u;
+      opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+      opts[0].options[1] =
+          sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex, Vec3{200.0f, 0.0f, 0.0f}, 0u};
+      const uint32_t own[] = {0u};
+      sim::SearchParams p{own, 1u, 2u, opts};
+      tree::Mcts m =
+          tree::InitMcts(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+      CHECK(tree::MctsStep(m, 1u));
+      m.deadline_at = fn::NowSeconds() - 1.0;
+      CHECK(!tree::MctsStep(m, 4u));
+      CHECK(tree::MctsBest(m).has);
+      tree::MctsNextTick(m, root);
+      CHECK(tree::MctsStep(m, 1u));
+      tree::Minimax s =
+          tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Likely, 1u), tree::TreeCfg{});
+      CHECK(tree::MinimaxStep(s, 1u));
+      s.deadline_at = fn::NowSeconds() - 1.0;
+      CHECK(!tree::MinimaxStep(s, 4u));
+      CHECK(tree::MinimaxBest(s).has);
+      tree::MinimaxNextTick(s, root);
+      CHECK(tree::MinimaxStep(s, 1u));
+    }
+  }
+
+  // 8. Широкое пространство (>64 записей кэша): 8 комбинаций x Random(9) =
+  // 72 листа; чанки по 40 узлов завершаются за два шага, Best — Cast.
+  {
+    sim::World root = Sam240Duel();
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 8u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    for (uint32_t k = 1u; k < 8u; ++k)
+      opts[0].options[k] = sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex,
+                                         Vec3{200.0f + static_cast<float>(k), 0.0f, 0.0f},
+                                         0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    tree::TreeCfg one{};
+    one.max_depth = 1u;
+    one.enemy_mode = tree::EnemyMode::Random;
+    tree::Minimax st =
+        tree::InitMinimax(root, p, Sam240Cfg(sim::EnemyPolicy::Sampled, 9u), one);
+    CHECK(st.combos == 8u);
+    int guard = 0;
+    while (tree::MinimaxStep(st, 40u) && guard < 1000)
+      ++guard;
+    CHECK(st.depth_done == 1u);
+    CHECK(st.evals == 72u);
+    CHECK(tree::MinimaxBest(st).has);
+    CHECK(st.best_plan.steps[0].kind == sim::PlanStepKind::Cast);
+  }
+
+  std::printf("[Suite SAM-240] PASSED\\n");
+  return true;
+}
+
 // SAM-178: две ступеньки для end-to-end теста Extension (реестр + вызов).
 static uint32_t Sam178StepA(uint32_t x) noexcept { return x + 1; }
 static uint32_t Sam178StepB(uint32_t x) noexcept { return x * 2; }
@@ -45983,6 +46304,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam241();
   ok = ok && RunSuiteSam242(host);
   ok = ok && RunSuiteSam235();
+  ok = ok && RunSuiteSam240();
   ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteSam239(host);
   ok = ok && RunSuiteQ197(host, api);
