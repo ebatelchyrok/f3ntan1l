@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 namespace dota::decide {
@@ -69,6 +70,14 @@ struct Nth<I, T, Ts...> {
   using Type = typename Nth<I - 1, Ts...>::Type;
 };
 
+// Все ли типы пакета фактов различны (дубль дал бы неоднозначный Slot<F>).
+template <typename... Ts> struct AreUnique;
+template <> struct AreUnique<> : std::true_type {};
+template <typename T, typename... Rest>
+struct AreUnique<T, Rest...>
+    : std::bool_constant<((!std::is_same_v<T, Rest>) && ...) &&
+                         AreUnique<Rest...>::value> {};
+
 } // namespace detail
 
 // Порог уверенности: ниже — факт считается протухшим (Get пуст).
@@ -87,6 +96,9 @@ inline constexpr uint64_t kReasonBlocked = 2;
 template <typename... Fs> class Board : private detail::Slot<Fs>... {
   static_assert(sizeof...(Fs) > 0,
                 "decide::Board needs at least one fact type");
+  static_assert(detail::AreUnique<Fs...>::value,
+                "decide::Board fact types must be unique "
+                "(a duplicate would make the Slot<F> base ambiguous)");
 
 public:
   // What: параметры одной публикации факта (время, источник, уверенность,
@@ -152,13 +164,35 @@ public:
     return detail::DecayConf(s.conf, now - s.updated, s.ttl) <= kMinConf;
   }
 
+  // What: кем записан факт (источник последней публикации; валиден
+  // What: только если факт жив — см. has у MetaAt/MetaOf, иначе мусор).
+  // Low-level: чтение слота, вербов нет.
+  // Cost: O(1).
+  // Thread: любая стадия своего тика.
+  template <typename F> Source SourceOf() const noexcept {
+    const detail::Slot<F> &s = *this;
+    return static_cast<Source>(s.source);
+  }
+
+  // What: время последней публикации факта (валидно только для живого
+  // What: факта; фильтр «что изменилось после T» — поверх MetaAt).
+  // Low-level: чтение слота, вербов нет.
+  // Cost: O(1).
+  // Thread: любая стадия своего тика.
+  template <typename F> float UpdatedAt() const noexcept {
+    const detail::Slot<F> &s = *this;
+    return s.updated;
+  }
+
   // What: число фактов доски (порядок объявления — порядок обхода).
   // Low-level: sizeof...(Fs), вербов нет.
   // Cost: нет (константа сборки).
   // Thread: любая.
   size_t FactCount() const noexcept { return sizeof...(Fs); }
 
-  // What: метаданные одного факта (индекс в порядке объявления).
+  // What: метаданные одного факта (индекс в порядке объявления):
+  // What: has согласован с Get (протухший — false), плюс источник,
+  // What: время записи и живая уверенность для запросов по доске.
   // Low-level: чисто данные, вербов нет.
   // Cost: нет.
   // Thread: любая.
@@ -166,9 +200,12 @@ public:
     size_t index = 0;
     bool has = false;
     float conf = 0.0f;
+    Source source = Source::Perceive;
+    float updated = 0.0f;
   };
 
-  // What: метаданные i-го факта (порядок объявления; детерминировано).
+  // What: метаданные i-го факта (порядок объявления; детерминировано;
+  // What: вне диапазона — has=false с эхом запрошенного индекса).
   // Low-level: чтение слота, вербов нет.
   // Cost: O(N) по числу фактов.
   // Thread: любая стадия своего тика.
@@ -183,10 +220,13 @@ public:
 private:
   template <typename F> FactMeta MetaOf(float now) const noexcept {
     const detail::Slot<F> &s = *this;
+    const float live =
+        s.has ? detail::DecayConf(s.conf, now - s.updated, s.ttl) : 0.0f;
     FactMeta m{};
-    m.has = s.has;
-    m.conf = s.has ? detail::DecayConf(s.conf, now - s.updated, s.ttl)
-                   : 0.0f;
+    m.has = live > kMinConf;
+    m.conf = live;
+    m.source = static_cast<Source>(s.source);
+    m.updated = s.updated;
     return m;
   }
 
@@ -198,6 +238,7 @@ private:
   FactMeta MetaAtImpl(size_t i, float now,
                       std::index_sequence<Is...>) const noexcept {
     FactMeta out{};
+    out.index = i;
     ([&] {
       if (Is == i) {
         out = MetaOf<typename detail::Nth<Is, Fs...>::Type>(now);
@@ -209,17 +250,9 @@ private:
   }
 };
 
-// What: типизированная цель слоя (I-01/I-02): желаемое значение факта F
-// What: плюс приоритет; верхний слой ставит цель нижнему записью на доску.
-// Low-level: чисто данные, вербов нет.
-// Cost: нет.
-// Thread: любая.
-template <typename F> struct Goal {
-  typename F::Value want{};
-  float priority = 0.0f;
-};
-
-// What: оценка варианта (I-09/I-18): число и уверенность в нём.
+// What: оценка варианта (I-09/I-18): число и уверенность в нём;
+// What: Choose сравнивает только value, confidence — для гейтов автора
+// What: поверх выбора (порог/взвешивание — в коде вызывателя, не здесь).
 // Low-level: чисто данные, вербов нет.
 // Cost: нет.
 // Thread: любая.
@@ -237,7 +270,9 @@ struct Scored {
   Score score{};
 };
 
-// What: настройка выбора: порог-Require, текущий вариант и гистерезис.
+// What: настройка выбора: порог-Require, текущий вариант и гистерезис
+// What: (current_score — legacy: Choose берёт живой скор текущего
+// What: варианта из opts этого тика и поле игнорирует).
 // Low-level: чисто данные, вербов нет.
 // Cost: нет.
 // Thread: любая.
@@ -260,8 +295,11 @@ struct Pick {
 };
 
 // What: выбор варианта (I-09): максимум оценки не ниже min_score;
-// What: равенство — первому по порядку; гистерезис держит текущий.
-// Low-level: линейный проход по массиву автора, вербов нет.
+// What: равенство — первому по порядку; гистерезис держит текущий,
+// What: чей живой скор взят из opts этого тика (нет в opts либо ниже
+// What: порога — удержать нечего, побеждает лучший; stale current_score
+// What: из cfg игнорируется, иначе держится уже мёртвый вариант).
+// Low-level: два линейных прохода по массиву автора, вербов нет.
 // Cost: O(N) без аллокаций.
 // Thread: стадия решения своего тика.
 inline Pick Choose(const Scored *first, const Scored *last,
@@ -279,10 +317,18 @@ inline Pick Choose(const Scored *first, const Scored *last,
   if (!found)
     return Pick{false, 0, 0.0f,
                 first == last ? kReasonEmpty : kReasonBlocked};
-  if (best.action != cfg.current &&
-      cfg.current_score >= cfg.min_score &&
-      best.score.value < cfg.current_score + cfg.hysteresis)
-    return Pick{true, cfg.current, cfg.current_score, 0};
+  bool has_cur = false;
+  float cur_fresh = 0.0f;
+  for (const Scored *it = first; it != last; ++it) {
+    if (it->action == cfg.current && it->score.value >= cfg.min_score &&
+        (!has_cur || it->score.value > cur_fresh)) {
+      has_cur = true;
+      cur_fresh = it->score.value;
+    }
+  }
+  if (has_cur && best.action != cfg.current &&
+      best.score.value < cur_fresh + cfg.hysteresis)
+    return Pick{true, cfg.current, cur_fresh, 0};
   return Pick{true, best.action, best.score.value, 0};
 }
 
@@ -415,6 +461,22 @@ public:
     return board_->template Confidence<F>(now_);
   }
 
+  // What: кем записан факт (запрос по источнику — поверх MetaAt доски).
+  // Low-level: Board::SourceOf, вербов нет.
+  // Cost: O(1).
+  // Thread: стадия решения своего тика.
+  template <typename F> Source SourceOf() const noexcept {
+    return board_->template SourceOf<F>();
+  }
+
+  // What: время последней публикации факта.
+  // Low-level: Board::UpdatedAt, вербов нет.
+  // Cost: O(1).
+  // Thread: стадия решения своего тика.
+  template <typename F> float UpdatedAt() const noexcept {
+    return board_->template UpdatedAt<F>();
+  }
+
   // What: время тика, для которого принимается решение.
   // Low-level: чтение поля, вербов нет.
   // Cost: нет.
@@ -452,7 +514,9 @@ struct FoeSight {
   float dist = 0.0f;
 };
 
-// Факты восприятия: ближайший видимый враг, их число и оценка угрозы.
+// Факты восприятия: ближайший видимый враг, их число и оценка угрозы,
+// плюс собственное состояние (доля HP и позиция — решение читает факты,
+// а не мир напрямую).
 struct NearestFoe {
   using Value = FoeSight;
 };
@@ -462,38 +526,50 @@ struct FoeCount {
 struct Threat {
   using Value = float;
 };
+struct SelfHp {
+  using Value = float;
+};
+struct SelfPos {
+  using Value = Vector;
+};
 // Готовая к касту способность (нет публикации — нечего кастовать).
 struct CanCast {
   using Value = CAbility;
 };
 
 // What: восприятие (I-04): видимые враги -> факты; невидимые протухают
-// What: сами по ttl (последнее известное + падающая уверенность = оценка).
+// What: сами по ttl (последнее известное + падающая уверенность = оценка);
+// What: без состоявшегося восприятия (битый me) ничего не публикуется.
 // Low-level: Entities::Heroes + DistanceTo/HealthPct/Pos (схема, не RVA).
 // Cost: O(H) по числу героев, без аллокаций.
 // Thread: стадия восприятия игрового тика (чтение мира).
 template <typename B>
 void ObserveFoes(PerceiveCtx<B> &ctx, CHero me, Distance max_dist,
                  float ttl_secs = 2.0f) noexcept {
+  static_assert(std::is_base_of<detail::Slot<NearestFoe>, B>::value &&
+                    std::is_base_of<detail::Slot<FoeCount>, B>::value &&
+                    std::is_base_of<detail::Slot<Threat>, B>::value,
+                "ObserveFoes: Board must declare NearestFoe, FoeCount "
+                "and Threat facts");
+  if (!me || max_dist.units <= 0.0f)
+    return;
   uint32_t n = 0;
   FoeSight best{};
   bool found = false;
-  if (me && max_dist.units > 0.0f) {
-    for (const CHero &foe : ::dota::Entities::Heroes()
-                                 .EnemiesOf(me)
-                                 .Alive()
-                                 .NotDormant()) {
-      const float d = me.DistanceTo(foe).units;
-      if (d > max_dist.units)
-        continue;
-      ++n;
-      if (!found || d < best.dist) {
-        best.foe = foe.Id();
-        best.pos = foe.Pos().ValueOr(Vector{});
-        best.hp_frac = foe.HealthPct();
-        best.dist = d;
-        found = true;
-      }
+  for (const CHero &foe : ::dota::Entities::Heroes()
+                               .EnemiesOf(me)
+                               .Alive()
+                               .NotDormant()) {
+    const float d = me.DistanceTo(foe).units;
+    if (d > max_dist.units)
+      continue;
+    ++n;
+    if (!found || d < best.dist) {
+      best.foe = foe.Id();
+      best.pos = foe.Pos().ValueOr(Vector{});
+      best.hp_frac = foe.HealthPct();
+      best.dist = d;
+      found = true;
     }
   }
   if (found) {

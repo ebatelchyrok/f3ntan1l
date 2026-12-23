@@ -43619,6 +43619,14 @@ bool RunSuiteSam229(const HostBindings &host) {
         2u, {120.0f, decide::Source::Strategy, 0.8f, 0.0f});
     CHECK_NEAR(b.Confidence<decide::FoeCount>(1.0e6f), 0.8f, 1e-5f);
     CHECK(b.Get<decide::FoeCount>(1.0e6f).ValueOr(99u) == 2u);
+    // Источник и время последней записи читаются напрямую и через MetaAt;
+    // протухший факт виден в метаданных как has=false (как и в Get).
+    CHECK(b.SourceOf<decide::Threat>() == decide::Source::Decide);
+    CHECK(b.UpdatedAt<decide::Threat>() == 120.0f);
+    const auto stale = b.MetaAt(0, 200.0f);
+    CHECK(!stale.has && stale.index == 0);
+    CHECK(stale.updated == 120.0f);
+    CHECK_NEAR(stale.conf, 0.0f, 1e-5f);
   }
 
   // 2. Запросы детерминированы: порядок публикации не влияет на результат,
@@ -43643,6 +43651,13 @@ bool RunSuiteSam229(const HostBindings &host) {
     CHECK(m0.index == 0 && m0.has);
     CHECK(m1.index == 1 && m1.has);
     CHECK_NEAR(m0.conf, 0.5f, 1e-5f);
+    // Запрос по источнику: метаданные несут источник и время записи;
+    // индекс вне диапазона отдаётся эхом (не «факт 0 отсутствует»).
+    CHECK(m0.source == decide::Source::Perceive);
+    CHECK(m0.updated == 100.0f);
+    CHECK(a.SourceOf<decide::FoeCount>() == decide::Source::Perceive);
+    const auto oob = a.MetaAt(7, 105.0f);
+    CHECK(!oob.has && oob.index == 7);
   }
 
   // 3. Слои изолированы типами: из восприятия нельзя предложить ордер,
@@ -43670,6 +43685,13 @@ bool RunSuiteSam229(const HostBindings &host) {
     for (size_t i = buf.Size(); i < decide::OrderBuf::kCap; ++i)
       CHECK(buf.Push(first));
     CHECK(!buf.Push(second));
+    // Стадия решения тоже видит источник/время фактов (не только доска).
+    {
+      decide::OrderBuf dbuf{};
+      decide::DecideCtx<B> dc(b, 200.0f, dbuf);
+      CHECK(dc.SourceOf<decide::Threat>() == decide::Source::Perceive);
+      CHECK(dc.UpdatedAt<decide::Threat>() == 200.0f);
+    }
     CHECK(buf.Size() == decide::OrderBuf::kCap);
     decide::Order seen[8]{};
     size_t seen_n = 0;
@@ -43683,7 +43705,7 @@ bool RunSuiteSam229(const HostBindings &host) {
   }
 
   // 4. Выбор: максимум, tiebreak — первому, Require режет всех, гистерезис
-  // держит текущий вариант.
+  // держит текущий только по живому скору из opts (stale из cfg игнорируется).
   {
     const decide::Scored opts[3] = {
         {11, decide::Score{0.2f, 1.0f}},
@@ -43698,15 +43720,38 @@ bool RunSuiteSam229(const HostBindings &host) {
     CHECK(!p.has && p.reason == decide::kReasonBlocked);
     p = decide::Choose(opts, opts, cfg);
     CHECK(!p.has && p.reason == decide::kReasonEmpty);
+    // Гистерезис держит текущий по живому скору: 0.85 + 0.1 держит 11
+    // против 0.9; stale current_score на удержание не влияет.
+    const decide::Scored close[2] = {
+        {11, decide::Score{0.85f, 1.0f}},
+        {22, decide::Score{0.9f, 1.0f}},
+    };
     cfg.min_score = 0.0f;
     cfg.current = 11;
-    cfg.current_score = 0.85f;
+    cfg.current_score = 0.0f;
     cfg.hysteresis = 0.1f;
-    p = decide::Choose(opts, opts + 3, cfg);
+    p = decide::Choose(close, close + 2, cfg);
     CHECK(p.has && p.action == 11 && p.score == 0.85f);
     cfg.hysteresis = 0.04f;
-    p = decide::Choose(opts, opts + 3, cfg);
-    CHECK(p.has && p.action == 22);
+    p = decide::Choose(close, close + 2, cfg);
+    CHECK(p.has && p.action == 22 && p.score == 0.9f);
+    // Фантом из ревью: текущего варианта нет в opts — stale 0.9 не держит,
+    // побеждает живой лучший (2, 0.8), а не мёртвый (1, 0.9).
+    const decide::Scored gone[3] = {
+        {1, decide::Score{0.0f, 1.0f}},
+        {2, decide::Score{0.8f, 1.0f}},
+        {3, decide::Score{0.5f, 1.0f}},
+    };
+    cfg.min_score = 0.0f;
+    cfg.current = 1;
+    cfg.current_score = 0.9f;
+    cfg.hysteresis = 0.15f;
+    p = decide::Choose(gone, gone + 3, cfg);
+    CHECK(p.has && p.action == 2 && p.score == 0.8f);
+    // Текущий в opts, но ниже порога Require — удержать нечего.
+    cfg.min_score = 0.5f;
+    p = decide::Choose(gone, gone + 3, cfg);
+    CHECK(p.has && p.action == 2 && p.score == 0.8f);
   }
 
   // 5. MockWorld-сценарий теми же стадиями, что в плагине: видит врага ->
@@ -43779,6 +43824,18 @@ bool RunSuiteSam229(const HostBindings &host) {
     size_t seen2 = 0;
     decide::Flush(buf2, [&](const decide::Order &) { ++seen2; });
     CHECK(seen2 == 0);
+
+    // Битый герой — восприятия не было: доска пуста, а не «ноль врагов».
+    {
+      using Brain0 =
+          decide::Board<decide::NearestFoe, decide::FoeCount, decide::Threat>;
+      Brain0 b0{};
+      decide::PerceiveCtx<Brain0> pc0(b0, 400.0f);
+      decide::ObserveFoes(pc0, CHero{}, Distance{900.0f});
+      CHECK(!b0.Get<decide::FoeCount>(400.0f).HasValue());
+      CHECK(b0.Expired<decide::FoeCount>(400.0f));
+      CHECK(!b0.Get<decide::NearestFoe>(400.0f).HasValue());
+    }
   }
 
   std::printf("[Suite SAM-229] PASSED\n");
