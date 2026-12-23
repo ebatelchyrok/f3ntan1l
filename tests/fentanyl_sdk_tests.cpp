@@ -9,6 +9,7 @@
 #include <dota/context.hpp>
 #include <dota/decide.hpp>
 #include <dota/thinking.hpp>
+#include <dota/utility.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
@@ -43994,6 +43995,393 @@ bool RunSuiteSam235() {
   return true;
 }
 
+// SAM-239 [План v3][В6-8]: utility-выбор (кривые, веса, нормализация,
+// объяснение) и планировщики GOAP/HTN (anytime, реплан). Чистая логика —
+// без хоста; хвост — тот же конвейер, что в plugins/sam239_utility.cpp,
+// на MockWorld (признаки из мира -> кривые/веса -> выбор с объяснением,
+// GOAP-план каста -> приказ через Flush, HTN-Gank из состояния мира).
+namespace sam239 {
+// Скорер сьюты = скорер плагина: t0 — готовность (вес 0.8, identity),
+// t1 — угроза/уязвимость (вес 0.2, кусочно-линейная с изломом в 0.5).
+dota::utility::Scorer MakeScorer() noexcept {
+  using namespace dota::utility;
+  Scorer s{};
+  Curve id{};
+  id.Push(0.0f, 0.0f);
+  id.Push(1.0f, 1.0f);
+  Curve soft{};
+  soft.Push(0.0f, 0.0f);
+  soft.Push(0.5f, 0.25f);
+  soft.Push(1.0f, 1.0f);
+  s.Push(0.8f, id);
+  s.Push(0.2f, soft);
+  return s;
+}
+// GOAP-маршрут сьюты = маршрут плагина: AB+BC (мост цел) против AD+DC.
+dota::utility::GoapDomain MakeRoute() noexcept {
+  using namespace dota::utility;
+  constexpr uint32_t kA = 1u << 0;
+  constexpr uint32_t kB = 1u << 1;
+  constexpr uint32_t kC = 1u << 2;
+  constexpr uint32_t kD = 1u << 3;
+  constexpr uint32_t kBridge = 1u << 4;
+  GoapDomain d{};
+  d.Add(GoapAction{1, kA | kBridge, kA | kBridge, kA | kB, kB, 1.0f});
+  d.Add(GoapAction{2, kB, kB, kB | kC, kC, 1.0f});
+  d.Add(GoapAction{3, kA, kA, kA | kD, kD, 2.0f});
+  d.Add(GoapAction{4, kD, kD, kD | kC, kC, 2.0f});
+  return d;
+}
+// HTN-ганк сьюты = ганк плагина: m0 через Disable, запасной m1 — в лоб.
+dota::utility::HtnDomain MakeGank() noexcept {
+  using namespace dota::utility;
+  HtnDomain d{};
+  d.AddPrim(HtnPrim{2, 0, 0, 1u << 0, 1u << 0, 0.0f, 0.0f, 1.0f});
+  d.AddPrim(HtnPrim{3, 1u << 0, 1u << 0, 1u << 1, 1u << 1, 100.0f, 100.0f,
+                    1.0f});
+  d.AddPrim(HtnPrim{4, (1u << 0) | (1u << 1), (1u << 0) | (1u << 1), 1u << 2,
+                    1u << 2, 0.0f, 0.0f, 1.0f});
+  d.AddPrim(HtnPrim{4, 1u << 0, 1u << 0, 1u << 2, 1u << 2, 0.0f, 0.0f, 3.0f});
+  HtnMethod m0{};
+  m0.for_task = 1;
+  m0.subtasks[0] = 2;
+  m0.subtasks[1] = 3;
+  m0.subtasks[2] = 4;
+  m0.nsub = 3;
+  d.AddMethod(m0);
+  HtnMethod m1{};
+  m1.for_task = 1;
+  m1.subtasks[0] = 2;
+  m1.subtasks[1] = 4;
+  m1.nsub = 2;
+  d.AddMethod(m1);
+  return d;
+}
+} // namespace sam239
+
+bool RunSuiteSam239(const HostBindings &host) {
+  using namespace dota::utility;
+  std::printf("[Suite SAM-239] utility / GOAP / HTN...\\n");
+
+  // 1. Кривые: кламп концами, линейные сегменты, неупорядоченный Push —
+  // отказ, переполнение — отказ, пустая кривая — нейтральный 0.
+  {
+    static_assert(std::is_trivially_copyable_v<Curve>);
+    static_assert(std::is_trivially_copyable_v<Scorer>);
+    static_assert(std::is_trivially_copyable_v<GoapPlan>);
+    static_assert(std::is_trivially_copyable_v<HtnPlan>);
+    Curve c{};
+    CHECK(c.Eval(0.5f) == 0.0f);
+    CHECK(c.Push(0.0f, 0.0f));
+    CHECK(c.Push(0.5f, 0.25f));
+    CHECK(c.Push(1.0f, 1.0f));
+    CHECK(!c.Push(0.2f, 9.0f)); // x назад — отказ
+    CHECK(c.Push(2.0f, 2.0f));
+    CHECK(!c.Push(3.0f, 3.0f)); // кап — отказ
+    CHECK(c.Size() == 4u);
+    CHECK(c.Eval(-1.0f) == 0.0f);
+    CHECK(c.Eval(2.0f) == 2.0f);
+    CHECK_NEAR(c.Eval(0.25f), 0.125f, 1e-6f);
+    CHECK_NEAR(c.Eval(0.75f), 0.625f, 1e-6f);
+  }
+
+  // 2. Utility: веса и нормализация; выбор детерминирован (максимум,
+  // равенство — первому); Require режет; гистерезис держит живой вариант;
+  // объяснение: победитель, второй, margin и «почему не X».
+  {
+    const Scorer s = sam239::MakeScorer();
+    CHECK(s.Size() == 2u);
+    CHECK_NEAR(s.TermValue(0, 0.9f), 0.72f, 1e-6f);
+    CHECK_NEAR(s.TermValue(1, 0.5f), 0.05f, 1e-6f);
+    CHECK(s.TermValue(7, 1.0f) == 0.0f);
+    UtilOption opts[3]{};
+    opts[0].action = 1; // Retreat: {low_hp, 1-hp}
+    opts[0].feats[0] = 0.0f;
+    opts[0].feats[1] = 0.15f;
+    opts[1].action = 2; // Cast: {готов, угроза}
+    opts[1].feats[0] = 1.0f;
+    opts[1].feats[1] = 0.3733333f;
+    opts[2].action = 3; // Attack: {угроза есть, угроза}
+    opts[2].feats[0] = 0.9f;
+    opts[2].feats[1] = 0.3733333f;
+    UtilScored sc[3]{};
+    ScoreOptions(s, opts, sc, 3);
+    CHECK_NEAR(sc[0].raw, 0.015f, 1e-4f);
+    CHECK_NEAR(sc[1].parts[0], 0.8f, 1e-6f);
+    CHECK_NEAR(sc[1].raw, 0.8373333f, 1e-4f);
+    CHECK_NEAR(sc[2].raw, 0.7573333f, 1e-4f);
+    NormalizeMinMax(sc, sc + 3);
+    CHECK(sc[0].norm == 0.0f);
+    CHECK(sc[1].norm == 1.0f);
+    CHECK_NEAR(sc[2].norm, 0.90272f, 1e-4f);
+    UtilChooseCfg cfg{};
+    cfg.min_score = 0.5f;
+    UtilPick p = ChooseUtil(sc, sc + 3, cfg);
+    CHECK(p.has && p.action == 2 && p.score == 1.0f);
+    CHECK(p.runner_up == 3);
+    CHECK_NEAR(p.margin, 1.0f - sc[2].norm, 1e-6f);
+    CHECK_NEAR(p.parts[0], 0.8f, 1e-6f);
+    CHECK_NEAR(p.parts[1], sc[1].parts[1], 1e-7f);
+    const auto d_attack = DeficitVsWinner(sc, sc + 3, 3);
+    CHECK(d_attack.HasValue());
+    CHECK_NEAR(d_attack.Value(), p.margin, 1e-6f);
+    CHECK_NEAR(DeficitVsWinner(sc, sc + 3, 1).ValueOr(-1.0f), 1.0f, 1e-6f);
+    CHECK(!DeficitVsWinner(sc, sc + 3, 999).HasValue());
+    CHECK(!DeficitVsWinner(sc, sc, 2).HasValue());
+    // Детерминизм: повтор от тех же входов — тот же итог.
+    UtilScored sc2[3]{};
+    ScoreOptions(s, opts, sc2, 3);
+    NormalizeMinMax(sc2, sc2 + 3);
+    const UtilPick p2 = ChooseUtil(sc2, sc2 + 3, cfg);
+    CHECK(p2.has && p2.action == p.action && p2.score == p.score &&
+          p2.runner_up == p.runner_up && p2.margin == p.margin);
+    // Гистерезис держит живую атаку против каста (+0.2), без него — каст.
+    cfg.current = 3;
+    cfg.hysteresis = 0.2f;
+    CHECK(ChooseUtil(sc, sc + 3, cfg).action == 3);
+    cfg.hysteresis = 0.05f;
+    CHECK(ChooseUtil(sc, sc + 3, cfg).action == 2);
+    // Пусто и заблокировано — причины как в decide::Choose.
+    CHECK(!ChooseUtil(sc, sc, cfg).has);
+    CHECK(ChooseUtil(sc, sc, cfg).reason == kReasonEmpty);
+    cfg.min_score = 2.0f;
+    cfg.current = 0;
+    const UtilPick blocked = ChooseUtil(sc, sc + 3, cfg);
+    CHECK(!blocked.has && blocked.reason == kReasonBlocked);
+    // Все равные — всем 1.0, побеждает первый.
+    UtilScored eq[2]{{{7, 0.5f, 0.0f, {}}, {8, 0.5f, 0.0f, {}}}};
+    NormalizeMinMax(eq, eq + 2);
+    CHECK(eq[0].norm == 1.0f && eq[1].norm == 1.0f);
+    cfg.min_score = 0.0f;
+    CHECK(ChooseUtil(eq, eq + 2, cfg).action == 7);
+  }
+
+  // 3. GOAP: эталонный маршрут оптимален (AB+BC, цена 2, а не AC за 5);
+  // детерминирован; anytime по бюджету: 2 раскрытия — тот же путь как
+  // префикс, 1 — пустой префикс; реплан при потере моста — маршрут в обход.
+  {
+    GoapDomain d = sam239::MakeRoute();
+    CHECK(d.Size() == 4u);
+    CHECK(d.Find(2) != nullptr && d.Find(2)->cost == 1.0f);
+    CHECK(d.Find(999) == nullptr);
+    GoapAction dup{1, 0, 0, 0, 0, 1.0f};
+    CHECK(!d.Add(dup)); // id занят
+    GoapAction neg{9, 0, 0, 0, 0, -1.0f};
+    CHECK(!d.Add(neg)); // отрицательная цена
+    constexpr uint32_t kInit = (1u << 0) | (1u << 4);
+    constexpr uint32_t kGoal = 1u << 2;
+    GoapCfg cfg{};
+    GoapPlan plan = PlanGoap(kInit, kGoal, kGoal, d, cfg);
+    CHECK(plan.complete && plan.nsteps == 2);
+    CHECK(plan.steps[0] == 1 && plan.steps[1] == 2);
+    CHECK(plan.cost == 2.0f);
+    CHECK(plan.expansions > 0);
+    CHECK(ValidateGoap(plan, kInit, d).ok);
+    CHECK(!NeedsGoapReplan(plan, kInit, d));
+    // Детерминизм: повтор — те же шаги и цена.
+    const GoapPlan again = PlanGoap(kInit, kGoal, kGoal, d, cfg);
+    CHECK(again.complete && again.nsteps == plan.nsteps &&
+          again.steps[0] == plan.steps[0] &&
+          again.steps[1] == plan.steps[1] && again.cost == plan.cost);
+    // Anytime: урезанный бюджет — тот же путь как неполный префикс.
+    GoapCfg tiny{};
+    tiny.max_expansions = 2;
+    const GoapPlan prefix = PlanGoap(kInit, kGoal, kGoal, d, tiny);
+    CHECK(!prefix.complete && prefix.nsteps == 2 &&
+          prefix.steps[0] == 1 && prefix.steps[1] == 2);
+    tiny.max_expansions = 1;
+    const GoapPlan stub = PlanGoap(kInit, kGoal, kGoal, d, tiny);
+    CHECK(!stub.complete && stub.nsteps == 0);
+    // Цель в init — пустой полный план без раскрытий.
+    const GoapPlan done = PlanGoap(kGoal, kGoal, kGoal, d, cfg);
+    CHECK(done.complete && done.nsteps == 0 && done.expansions == 0);
+    // Недостижимая цель — честный неполный план.
+    const GoapPlan lost = PlanGoap(kInit, 1u << 7, 1u << 7, d, cfg);
+    CHECK(!lost.complete);
+    // Мир изменился (мост рухнул): первое предусловие бито — реплан в обход.
+    constexpr uint32_t kBridgeless = 1u << 0;
+    const GoapCheck bad = ValidateGoap(plan, kBridgeless, d);
+    CHECK(!bad.ok && bad.fail_at == 0);
+    CHECK(NeedsGoapReplan(plan, kBridgeless, d));
+    const GoapPlan detour = PlanGoap(kBridgeless, kGoal, kGoal, d, cfg);
+    CHECK(detour.complete && detour.nsteps == 2);
+    CHECK(detour.steps[0] == 3 && detour.steps[1] == 4);
+    CHECK(detour.cost == 4.0f);
+    CHECK(ValidateGoap(detour, kBridgeless, d).ok);
+  }
+
+  // 4. HTN: разложение ганка с маны 200 — через Disable; с маны 50 —
+  // откат на запасной метод; реплан при потере маны; бюджет и глубина.
+  {
+    HtnDomain d = sam239::MakeGank();
+    CHECK(d.SizePrims() == 4u && d.SizeMethods() == 2u);
+    HtnState rich{0, 200.0f};
+    HtnCfg cfg{};
+    HtnPlan plan = DecomposeHtn(1, rich, d, cfg);
+    CHECK(plan.complete && plan.nsteps == 3);
+    CHECK(plan.steps[0] == 2 && plan.steps[1] == 3 && plan.steps[2] == 4);
+    CHECK(plan.cost == 3.0f);
+    CHECK_NEAR(plan.mana_left, 100.0f, 1e-6f);
+    CHECK(!plan.parallelizable); // методы упорядоченные
+    CHECK(ValidateHtn(plan, rich, d).ok);
+    CHECK(!NeedsHtnReplan(plan, rich, d));
+    const HtnPlan again = DecomposeHtn(1, rich, d, cfg);
+    CHECK(again.complete && again.nsteps == plan.nsteps &&
+          again.steps[1] == 3 && again.cost == plan.cost);
+    // Мана потрачена: Disable неприменим — запасной метод в лоб.
+    HtnState poor{0, 50.0f};
+    const HtnCheck bad = ValidateHtn(plan, poor, d);
+    CHECK(!bad.ok && bad.fail_at == 1);
+    CHECK(NeedsHtnReplan(plan, poor, d));
+    const HtnPlan fallback = DecomposeHtn(1, poor, d, cfg);
+    CHECK(fallback.complete && fallback.nsteps == 2);
+    CHECK(fallback.steps[0] == 2 && fallback.steps[1] == 4);
+    CHECK(fallback.cost == 4.0f);
+    CHECK_NEAR(fallback.mana_left, 50.0f, 1e-6f);
+    // Бюджет 0 — честный пустой префикс; рекурсия режется глубиной.
+    HtnCfg none{};
+    none.max_expansions = 0;
+    const HtnPlan stub = DecomposeHtn(1, rich, d, none);
+    CHECK(!stub.complete && stub.nsteps == 0);
+    HtnDomain loop{};
+    HtnPrim lp{10, 0, 0, 0, 0, 0.0f, 0.0f, 1.0f};
+    CHECK(loop.AddPrim(lp));
+    HtnMethod rec{};
+    rec.for_task = 9;
+    rec.subtasks[0] = 9;
+    rec.nsub = 1;
+    CHECK(loop.AddMethod(rec));
+    HtnMethod base{};
+    base.for_task = 9;
+    base.subtasks[0] = 10;
+    base.nsub = 1;
+    CHECK(loop.AddMethod(base));
+    const HtnPlan unrolled = DecomposeHtn(9, rich, loop, cfg);
+    CHECK(unrolled.complete && unrolled.nsteps == 1 &&
+          unrolled.steps[0] == 10);
+    // Частичный порядок: независимые подзадачи — parallelizable.
+    HtnDomain par{};
+    CHECK(par.AddPrim(HtnPrim{21, 0, 0, 1u << 5, 1u << 5, 0, 0, 1.0f}));
+    CHECK(par.AddPrim(HtnPrim{22, 0, 0, 1u << 6, 1u << 6, 0, 0, 1.0f}));
+    HtnMethod mu{};
+    mu.for_task = 20;
+    mu.subtasks[0] = 21;
+    mu.subtasks[1] = 22;
+    mu.nsub = 2;
+    mu.unordered = true;
+    CHECK(par.AddMethod(mu));
+    const HtnPlan pp = DecomposeHtn(20, rich, par, cfg);
+    CHECK(pp.complete && pp.parallelizable);
+    HtnDomain seq{};
+    CHECK(seq.AddPrim(HtnPrim{21, 0, 0, 1u << 5, 1u << 5, 0, 0, 1.0f}));
+    CHECK(seq.AddPrim(HtnPrim{22, 0, 0, 1u << 5, 1u << 5, 0, 0, 1.0f}));
+    HtnMethod ms = mu;
+    CHECK(seq.AddMethod(ms));
+    const HtnPlan ps = DecomposeHtn(20, rich, seq, cfg);
+    CHECK(ps.complete && !ps.parallelizable);
+  }
+
+  // 5. MockWorld-конвейер как в plugins/sam239_utility.cpp: признаки из
+  // мира -> кривые/веса -> выбор с объяснением; GOAP-план каста; HTN-ганк
+  // из состояния мира; первый шаг — приказом через Flush.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 300.0f);
+    const CHero me(Handle{s.hero});
+    const CHero foe(Handle{s.enemy_hero});
+    CHECK(me && me.IsAlive() && foe);
+    using Brain =
+        decide::Board<decide::NearestFoe, decide::FoeCount, decide::Threat,
+                      decide::SelfHp, decide::CanCast>;
+    Brain b{};
+    decide::PerceiveCtx<Brain> pc(b, 300.0f);
+    decide::ObserveFoes(pc, me, Distance{900.0f});
+    pc.Publish<decide::SelfHp>(me.HealthPct(), 1.0f, 0.5f);
+    auto ab = me.FindAbility(
+        [](const CAbility &a) noexcept { return a.IsReady(); });
+    if (ab.HasValue())
+      pc.Publish<decide::CanCast>(ab.Value(), 1.0f, 0.5f);
+    const auto sight = b.Get<decide::NearestFoe>(300.0f);
+    CHECK(sight.HasValue());
+    const float threat =
+        b.Get<decide::Threat>(300.0f).ValueOr(-1.0f);
+    CHECK(threat > 0.3f);
+    const bool can = b.Get<decide::CanCast>(300.0f).HasValue();
+    CHECK(can);
+    const float hp = b.Get<decide::SelfHp>(300.0f).ValueOr(0.0f);
+    CHECK(hp > 0.8f);
+    const Scorer scorer = sam239::MakeScorer();
+    UtilOption opts[3]{};
+    opts[0].action = 1;
+    opts[0].feats[0] = hp < 0.35f ? 1.0f : 0.0f;
+    opts[0].feats[1] = 1.0f - hp;
+    opts[1].action = 2;
+    opts[1].feats[0] = (can && threat > 0.3f) ? 1.0f : 0.0f;
+    opts[1].feats[1] = threat;
+    opts[2].action = 3;
+    opts[2].feats[0] = threat > 0.1f ? 0.9f : 0.0f;
+    opts[2].feats[1] = threat;
+    UtilScored sc[3]{};
+    ScoreOptions(scorer, opts, sc, 3);
+    NormalizeMinMax(sc, sc + 3);
+    UtilChooseCfg cfg{};
+    cfg.min_score = 0.5f;
+    const UtilPick pick = ChooseUtil(sc, sc + 3, cfg);
+    CHECK(pick.has && pick.action == 2); // каст: готов и угроза выше порога
+    CHECK(pick.runner_up == 3);
+    CHECK(pick.margin > 0.05f);
+    CHECK_NEAR(pick.parts[0], 0.8f, 1e-6f);
+    // GOAP-план каста из битов мира: подойти (MoveIn) и ударить (StrikeG).
+    constexpr uint32_t kNear = 1u << 0;
+    constexpr uint32_t kCan = 1u << 1;
+    constexpr uint32_t kHit = 1u << 2;
+    GoapDomain cast{};
+    CHECK(cast.Add(GoapAction{11, 0, 0, kNear, kNear, 1.0f}));
+    CHECK(cast.Add(GoapAction{12, kNear | kCan, kNear | kCan, kHit, kHit,
+                              1.0f}));
+    const float dist = me.DistanceTo(foe).units;
+    const uint32_t init = (dist < 300.0f ? kNear : 0u) | (can ? kCan : 0u);
+    CHECK(init == kCan); // 420: не вплотную, но каст готов
+    const GoapPlan gplan = PlanGoap(init, kHit, kHit, cast, GoapCfg{});
+    CHECK(gplan.complete && gplan.nsteps == 2);
+    CHECK(gplan.steps[0] == 11 && gplan.steps[1] == 12);
+    // Первый шаг — приказом через обычный Flush (единственный выход в вербы).
+    decide::OrderBuf buf{};
+    decide::Order step{};
+    step.reason = gplan.steps[0];
+    if (gplan.steps[0] == 11) {
+      step.kind = decide::Order::Kind::Move;
+      step.point = sight.Value().pos;
+    } else {
+      step.kind = decide::Order::Kind::Cast;
+      step.target = sight.Value().foe;
+    }
+    CHECK(buf.Push(step));
+    size_t flushed = 0;
+    decide::Order seen{};
+    decide::Flush(buf, [&](const decide::Order &o) noexcept {
+      seen = o;
+      ++flushed;
+    });
+    CHECK(flushed == 1 && seen.kind == decide::Order::Kind::Move);
+    // Кулдаун сорвал предусловие: реплан честно сообщает о недостижимости.
+    const GoapCheck stale = ValidateGoap(gplan, 0u, cast);
+    CHECK(!stale.ok && stale.fail_at == 1);
+    const GoapPlan rego = PlanGoap(0u, kHit, kHit, cast, GoapCfg{});
+    CHECK(!rego.complete && rego.nsteps == 0); // без Can цель недостижима
+    // HTN-ганк из состояния мира: маны хватает — полный план через Disable.
+    HtnDomain gank = sam239::MakeGank();
+    HtnState ws{0u, me.Mana().ValueOr(0.0f)};
+    if (dist < 300.0f)
+      ws.facts |= kNear;
+    const HtnPlan hplan = DecomposeHtn(1, ws, gank, HtnCfg{});
+    CHECK(hplan.complete && hplan.nsteps == 3 && hplan.steps[1] == 3);
+    CHECK(ValidateHtn(hplan, ws, gank).ok);
+  }
+
+  std::printf("[Suite SAM-239] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -44210,6 +44598,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam244(host);
   ok = ok && RunSuiteSam229(host);
   ok = ok && RunSuiteSam235();
+  ok = ok && RunSuiteSam239(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam202(host, api);
