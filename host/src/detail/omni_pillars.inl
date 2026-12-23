@@ -480,6 +480,12 @@ bool Net_RequestGC(uint32_t emsg_id, const void* req, size_t req_size, void* res
 }
 
 void Net_IssueStructuredOrder(const dota::StructuredOrderAbi& ord, int32_t priority) {
+    // SAM-220 (plan_v3 K-15): void-вербы дропаются в Demo/Spectate/Menu/Lobby
+    // целиком — до OnPrepareStructuredOrder, иначе prepare-подписчики
+    // сработают и замутят ордер, который Order_Submit ниже всё равно дропнет.
+    if (!dota::coff::ModeAllowsOrders(host::GetModuleManager().GetHostMode())) {
+        return;
+    }
     dota::StructuredOrderAbi mutable_ord = ord;
     if (host::GetEventBus().Publish(dota::Hash64Str("OnPrepareStructuredOrder"), &mutable_ord, sizeof(mutable_ord)) ==
         dota::Enum::Flow::Consume) {

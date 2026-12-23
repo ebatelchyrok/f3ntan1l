@@ -8,6 +8,7 @@
 #include "dota/data_host.hpp"
 #include "dota/detail/api_verbs_gen.hpp"
 #include "dota/live.hpp"
+#include "dota/net.hpp"
 #include "dota/player_economy.hpp"
 #include "dota/prediction.hpp"
 #include "dota/q.hpp"
@@ -321,6 +322,15 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Thread: game thread.
     ::dota::timers::Timers Timers() const noexcept {
         return ::dota::timers::Timers{};
+    }
+    // What: сеть и задержки как данные (O-22/§24.36): g.Net().OrderLatency(),
+    // g.Net().Ping(), g.Net().TickRate() — Estimate с доверием; глаголы
+    // ордеров вне Match/Test недоступны (см. coff::ModeAllowsOrders).
+    // Low-level: stateless net::NetRef, вербы — внутри каждого замера.
+    // Cost: ноль; без аллокаций.
+    // Thread: любой поток, любая фаза тика (как сам net::NetRef).
+    ::dota::net::NetRef Net() const noexcept {
+        return ::dota::net::NetRef{};
     }
     // What: live heroes as Live<CHero> (SAM-197 single query engine).
     // Low-level: ::dota::q::Heroes, one fused pass, no allocation.

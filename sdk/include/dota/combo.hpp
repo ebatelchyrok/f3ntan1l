@@ -86,6 +86,23 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
   return plan;
 }
 
+// What: сколько заклинаний пула готово без учёта цели (§24.12).
+// Low-level: CAbility::Ready (State() уже включает проверку маны),
+// без новых вербов. Цель, дистанцию и суммарную ману пула считает
+// PlanCombo через JudgeOn — ReadyCount лишь быстрая оценка.
+// Cost: чтения состояния; без аллокаций.
+// Thread: game thread, любая фаза чтения сущностей.
+inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
+  if (!me || !me.IsAlive())
+    return 0;
+  size_t n = 0;
+  for (const CAbility &spell : pool) {
+    if (spell && spell.Ready())
+      ++n;
+  }
+  return n;
+}
+
 // Issue every step of a plan built by PlanCombo. Pops Linken's first when a
 // unit-target step is shielded and a popper is available; aborts (false) on
 // the first step that is no longer castable.

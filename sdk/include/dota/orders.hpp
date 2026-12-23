@@ -162,6 +162,10 @@ enum class OrderError : uint8_t {
                   // publish (Acked); Started/Done need a host Note* that never came
   Stale,          // SAM-204 M-07: target/issuer changed between decision and
                   // send (optimistic world-version check in OrderCtx::CheckFresh)
+  NoAck,          // SAM-209 M-03: Sent but never Acked within the expected
+                  // confirmation window (default 3x median latency, see
+                  // dota::order_pipe::LatencyEstimator); the intent is
+                  // retried by reconcilers (Y-12), never by hand re-send
 };
 // What: human-readable text for the error value (static string, never null).
 // Low-level: pure switch, no host verbs.
@@ -184,6 +188,7 @@ constexpr const char *Describe(OrderError e) noexcept {
   case OrderError::Internal: return "internal SDK failure";
   case OrderError::Timeout: return "stage wait timed out";
   case OrderError::Stale: return "target or issuer changed since the decision";
+  case OrderError::NoAck: return "ack never arrived within the expected window";
   }
   return "unknown OrderError";
 }

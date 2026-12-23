@@ -2483,6 +2483,13 @@ new-plugin name:
 # just docs-check
 docs-check:
     python tools/api_docs.py --check
+# SAM-223 (plan_v3 U-24/B4-7): locale completeness gate. locale/en.json must
+# cover every user.*/a11y.*/telemetry.* key in sdk/include/dota (CI red on
+# gaps); other languages may lag (warning + English fallback at runtime).
+# just locales-check
+locales-check:
+    python tools/check_locales.py --self-test
+    python tools/check_locales.py --check
 # SAM-164 (plan_v3 K-05): verb-descriptor snapshot gate (X rows +
 # [Group:] banners + DOTA_VERB annotations). Stdlib-only python,
 # seconds; self-test proves the gate is not blind.

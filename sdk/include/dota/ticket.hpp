@@ -81,6 +81,10 @@ constexpr int StateRank(TicketState s) noexcept {
 
 } // namespace detail_ticket
 
+// Порог просрочки подтверждения M-03: Acked ждут три медианы задержки
+// (оценка — LatencyEstimator в dota/order_pipeline.hpp), дальше — NoAck.
+inline constexpr float kNoAckOverdueFactor = 3.0f;
+
 // Designated-init данные приказа (третий слой): те же поля, что у
 // orders::OrderBuilder, плюс ключ идемпотентности (key уходит в транспорт
 // как tag_hash) и локальные метки origin/channel (M-02/M-04: в транспорт V1
@@ -264,8 +268,10 @@ public:
   // Thread: игровой.
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
-        channel_(o.channel_), disarmed_(o.disarmed_),
-        pipe_passed_(o.pipe_passed_), bound_(o.bound_) {
+        channel_(o.channel_), expected_ack_(o.expected_ack_),
+        disarmed_(o.disarmed_), pipe_passed_(o.pipe_passed_),
+        bound_(o.bound_), observe_only_(o.observe_only_),
+        limit_wait_(o.limit_wait_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -281,9 +287,12 @@ public:
       state_ = o.state_;
       fail_ = o.fail_;
       channel_ = o.channel_;
+      expected_ack_ = o.expected_ack_;
       disarmed_ = o.disarmed_;
       pipe_passed_ = o.pipe_passed_;
       bound_ = o.bound_;
+      observe_only_ = o.observe_only_;
+      limit_wait_ = o.limit_wait_;
       o.state_ = TicketState::Done;
       o.disarmed_ = true;
     }
@@ -349,6 +358,38 @@ public:
     channel_ = d;
     return *this;
   }
+  // What: ожидаемое время подтверждения (M-03): сколько ждать Acked после
+  // Sent до NoAck. Ставит конвейер из оценки задержки (ApplyExpectedAck) или
+  // автор вручную; действует только до отправки, в транспорт не уходит.
+  // Low-level: поле, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  Ticket &ExpectAck(Duration d) noexcept {
+    if (state_ == TicketState::Queued) {
+      expected_ack_ = d;
+    } else {
+      FN_ASSERT(false, "Ticket::ExpectAck after send is ignored");
+    }
+    return *this;
+  }
+  // What: ожидаемое время подтверждения (см. ExpectAck): ноль — оценка ещё
+  // не ставилась; порог просрочки — три медианы (см. kNoAckOverdueFactor).
+  // Low-level: поле, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  Duration ExpectedAck() const noexcept { return expected_ack_; }
+  // What: истёк ли срок ожидания подтверждения (M-03): время с отправки
+  // больше ожидаемого, умноженного на kNoAckOverdueFactor. Ручного повтора
+  // нет: просрочку фиксирует NoteNoAck, повтор — за сверщиками (Y-12).
+  // Low-level: сравнение float, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool Overdue(Duration elapsed_since_sent) const noexcept {
+    if (expected_ack_.seconds <= 0.0f)
+      return false;
+    return elapsed_since_sent.seconds >
+           expected_ack_.seconds * kNoAckOverdueFactor;
+  }
   // What: принять нормализованную спеку из конвейера (SAM-204 M-06):
   // конвейер владеет приказом после BindTicket, тикет везёт его копию.
   // Действует только до отправки (потом — игнор с FN_ASSERT, как Priority).
@@ -375,11 +416,40 @@ public:
   // Cost: ноль.
   // Thread: игровой.
   void NoteBound() noexcept { bound_ = true; }
+  // What: отметить режим наблюдения M-20 (ставит RunObserved после полного
+  // прогона конвейера): тикет прошёл все стадии и записан в журнал, но в
+  // движок не уйдёт — EnsureSent откажет Failed(Vetoed) вместо отправки.
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteObserveOnly() noexcept { observe_only_ = true; }
+  // What: стоит ли режим наблюдения (тикет в журнале, отправки не будет).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool IsObserveOnly() const noexcept { return observe_only_; }
   // What: прошёл ли тикет конвейер (защёлка NotePipePassed).
   // Low-level: флаг, без вербов.
   // Cost: ноль.
   // Thread: any.
   bool IsPipePassed() const noexcept { return pipe_passed_; }
+  // What: звено EngineLimit отложило ордер до следующего окна (M-09): флаг
+  // ставит хост через ctx.ticket, когда Admit отказал; после отправки/
+  // отказа ожидание кончилось и флаг не читается (см. WaitingOnEngineLimit).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteLimitWait() noexcept {
+    if (state_ == TicketState::Queued)
+      limit_wait_ = true;
+  }
+  // What: ждёт ли ордер окна EngineLimit прямо сейчас (видно в профайлере).
+  // Low-level: флаг + состояние, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  bool WaitingOnEngineLimit() const noexcept {
+    return limit_wait_ && state_ == TicketState::Queued;
+  }
 
   // What: отправить намерение, если ещё Queued (идемпотентно).
   // Полный путь — привязать тикет к OrderCtx (BindTicket) и прогнать
@@ -388,7 +458,9 @@ public:
   // ставит NotePipePassed. Привязанный тикет без прогона (bound, но не
   // pipe-passed — забыли RunOrderPipeline) отказывает Failed(Vetoed): сырой
   // ордер в обход validate/normalize/dedupe/звеньев/прав не уходит, в том
-  // числе из деструктора. Непривязанный тикет стадий дедупа/звеньев/прав не
+  // числе из деструктора. Режим наблюдения (NoteObserveOnly от RunObserved)
+  // отказывает Failed(Vetoed): конвейер пройден, журнал записан, отправки нет.
+  // Непривязанный тикет стадий дедупа/звеньев/прав не
   // проходит (им нужен контекст хоста), но ToBuilder всегда валидирует форму
   // и финитность координат — местный префикс нормализации.
   // Low-level: OrderSpec::ToBuilder + Orders_SubmitTagged, без вербов сверх.
@@ -397,6 +469,10 @@ public:
   void EnsureSent() noexcept {
     if (state_ != TicketState::Queued)
       return;
+    if (observe_only_) {
+      NoteFailed(orders::OrderError::Vetoed);
+      return;
+    }
     if (bound_ && !pipe_passed_) {
       NoteFailed(orders::OrderError::Vetoed);
       return;
@@ -491,6 +567,15 @@ public:
       fail_ = e;
     }
   }
+  // What: отметить просрочку подтверждения (M-03): Sent без Acked за
+  // kNoAckOverdueFactor от ожидаемого — Failed(NoAck). Терминалы не трогает.
+  // Low-level: поля, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  void NoteNoAck() noexcept {
+    if (state_ == TicketState::Sent)
+      NoteFailed(orders::OrderError::NoAck);
+  }
   // What: отметить перебитие приказом с большим приоритетом.
   // Low-level: поля, без вербов.
   // Cost: ноль.
@@ -547,9 +632,12 @@ private:
   TicketState state_ = TicketState::Queued;
   orders::OrderError fail_ = orders::OrderError::NoBridge;
   Duration channel_ = Duration{0.0f};
+  Duration expected_ack_ = Duration{0.0f};
   bool disarmed_ = false;
   bool pipe_passed_ = false;
   bool bound_ = false;
+  bool observe_only_ = false; // M-20: прогон был наблюдением, отправки нет
+  bool limit_wait_ = false;
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).

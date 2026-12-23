@@ -459,6 +459,11 @@ bool Planner_SubmitIntent(dota::Handle unit, uint8_t channel_mask,
                           const dota::OrderEvent &order) {
   if (channel_mask == 0)
     return false;
+  // SAM-220 (plan_v3 K-15): в Demo/Spectate/Menu/Lobby глаголы ордеров
+  // недоступны — отказ до мутаций claims/preempt, иначе Order_Submit ниже
+  // дропнет ордер, а заявки останутся захваченными.
+  if (!dota::coff::ModeAllowsOrders(host::GetModuleManager().GetHostMode()))
+    return false;
   std::vector<uint64_t> preempted_now;
   {
     std::lock_guard<std::mutex> lock(host::g_Ind.mtx);
