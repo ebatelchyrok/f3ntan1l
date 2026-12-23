@@ -18,6 +18,7 @@ none
 
 ## Commits
 
+- 5eb49492b 2026-12-23 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты
 - 87bbf6a8a 2026-12-23 [SAM-222] CI fix 3: build + tests (windows, msvc), codegen + header gates (linux
 - 2c0a26447 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
 - d5b210ac6 2026-12-23 [SAM-222] Review fix 3
