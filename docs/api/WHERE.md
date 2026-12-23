@@ -403,6 +403,36 @@ pages with signatures: `docs/api/<header>.md`.
 | `dota::attack::CycleOf` | `sdk/include/dota/battlefield.hpp` | фазы цикла атаки юнита (точка, интервал, снаряд, дальность). |
 | `dota::attack::KillWindow` | `sdk/include/dota/map_farm.hpp` | когда моя следующая атака убьёт крипа (0 — бью сейчас). |
 | `dota::attack::LandsAfter` | `sdk/include/dota/battlefield.hpp` | время от начала замаха до попадания по цели на дистанции. |
+| `dota::belief::BestIntent` | `sdk/include/dota/belief.hpp` | индекс argmax (ничья — меньший enum: Unknown бьёт ничью, |
+| `dota::belief::CooldownBelief::Clear` | `sdk/include/dota/belief.hpp` | сбросить убеждение (способность изучена заново/герой сменился). |
+| `dota::belief::CooldownBelief::Has` | `sdk/include/dota/belief.hpp` | есть ли наблюдённый каст. |
+| `dota::belief::CooldownBelief::ObserveCast` | `sdk/include/dota/belief.hpp` | записать видимый каст (момент + полный откат из спец-значений). |
+| `dota::belief::CooldownBelief::Predict` | `sdk/include/dota/belief.hpp` | предсказать остаток отката (I-30): остаток > 0 — не готова |
+| `dota::belief::EventTimer::Clear` | `sdk/include/dota/belief.hpp` | сбросить таймер (событие больше не отслеживается). |
+| `dota::belief::EventTimer::Has` | `sdk/include/dota/belief.hpp` | есть ли наблюдённое событие. |
+| `dota::belief::EventTimer::ObserveEvent` | `sdk/include/dota/belief.hpp` | записать наблюдённое событие (забор руны, падение Рошана). |
+| `dota::belief::EventTimer::Predict` | `sdk/include/dota/belief.hpp` | предсказать время до следующего события (I-30): остаток > 0 — |
+| `dota::belief::EventTimer::SetPeriod` | `sdk/include/dota/belief.hpp` | задать период спавна (типизированный; <= 0 — «период неизвестен»). |
+| `dota::belief::Ghost::Age` | `sdk/include/dota/belief.hpp` | возраст убеждения в секундах (0 без наблюдений и при сбросе часов). |
+| `dota::belief::Ghost::Clear` | `sdk/include/dota/belief.hpp` | сбросить убеждение (юнит подтверждён мёртвым/нерелевантным). |
+| `dota::belief::Ghost::Has` | `sdk/include/dota/belief.hpp` | есть ли хоть одно наблюдение. |
+| `dota::belief::Ghost::Observe` | `sdk/include/dota/belief.hpp` | записать наблюдение скаляра (виден: позиция/состояние + доверие). |
+| `dota::belief::GhostInterval` | `sdk/include/dota/belief.hpp` | окно скалярного убеждения [v - hw, v + hw] (I-06), где |
+| `dota::belief::GhostSample` | `sdk/include/dota/belief.hpp` | равномерная выборка скаляра из окна (I-12: Sample для ветвей). |
+| `dota::belief::Hash` | `sdk/include/dota/belief.hpp` | provenance-метка намерений (источник смеси правил, не трекинга). |
+| `dota::belief::Hash` | `sdk/include/dota/belief.hpp` | provenance-метка оценок убеждений (та же роль, что predict::kModelLinear). |
+| `dota::belief::Hash` | `sdk/include/dota/belief.hpp` | provenance-метка предсказанных таймеров (наблюдение + период). |
+| `dota::belief::IntentFilter::Best` | `sdk/include/dota/belief.hpp` | лидирующее намерение сглаженной истории. |
+| `dota::belief::IntentFilter::Clear` | `sdk/include/dota/belief.hpp` | сбросить историю (матч/герой сменился). |
+| `dota::belief::IntentFilter::Has` | `sdk/include/dota/belief.hpp` | есть ли хоть одно обновление. |
+| `dota::belief::IntentFilter::Margin` | `sdk/include/dota/belief.hpp` | отрыв лидера от второго (мера уверенности модели, I-14: |
+| `dota::belief::IntentFilter::Scores` | `sdk/include/dota/belief.hpp` | текущее сглаженное распределение (пусто — все нули). |
+| `dota::belief::IntentFilter::Update` | `sdk/include/dota/belief.hpp` | подмешать новое наблюдение (alpha — вес нового, 0..1 с зажимом). |
+| `dota::belief::RespawnBelief::Clear` | `sdk/include/dota/belief.hpp` | сбросить убеждение (ошибка наблюдения/герой выкуплен). |
+| `dota::belief::RespawnBelief::Has` | `sdk/include/dota/belief.hpp` | есть ли наблюдённая смерть. |
+| `dota::belief::RespawnBelief::ObserveDeath` | `sdk/include/dota/belief.hpp` | записать видимую смерть (момент + длительность возрождения). |
+| `dota::belief::RespawnBelief::Predict` | `sdk/include/dota/belief.hpp` | предсказать остаток возрождения (I-30): остаток > 0 — мёртв |
+| `dota::belief::UnknownTimer` | `sdk/include/dota/belief.hpp` | неизвестный таймер одной строкой (нет наблюдений). |
 | `dota::clones::IncomingFactor` | `sdk/include/dota/battlefield.hpp` | множитель входящего урона юнита (иллюзии получают больше). |
 | `dota::clones::KindOf` | `sdk/include/dota/battlefield.hpp` | кто перед нами по данным игры: герой, иллюзия, призванный, клон. |
 | `dota::clones::OutgoingFactor` | `sdk/include/dota/battlefield.hpp` | множитель исходящего урона юнита (иллюзии бьют слабее). |
@@ -479,6 +509,31 @@ pages with signatures: `docs/api/<header>.md`.
 | `dota::damage::PredictHeal` | `sdk/include/dota/damage.hpp` | прогноз лечения как значение с доверием — симметрия Predict |
 | `dota::damage::RawHealAmount` | `sdk/include/dota/damage.hpp` | плоская величина лечения способности (план v3 A-06, heal-сторона |
 | `dota::death::KeepsBuyback` | `sdk/include/dota/macro_play.hpp` | останется ли выкуп после покупки на сумму cost (план §24.18). |
+| `dota::decide::Board::Confidence` | `sdk/include/dota/decide.hpp` | текущая уверенность факта с учётом устаревания (0 — нет/протух). |
+| `dota::decide::Board::Expired` | `sdk/include/dota/decide.hpp` | протух ли факт (не писали либо уверенность не выше kMinConf). |
+| `dota::decide::Board::FactCount` | `sdk/include/dota/decide.hpp` | число фактов доски (порядок объявления — порядок обхода). |
+| `dota::decide::Board::Get` | `sdk/include/dota/decide.hpp` | живое значение факта (пусто, если не писали или протух). |
+| `dota::decide::Board::MetaAt` | `sdk/include/dota/decide.hpp` | метаданные i-го факта (порядок объявления; детерминировано; |
+| `dota::decide::Board::MetaAtImpl` | `sdk/include/dota/decide.hpp` | развернуть пакет фактов и взять i-й (первое совпадение индекса). |
+| `dota::decide::Board::MetaOf` | `sdk/include/dota/decide.hpp` | метаданные одного факта по типу (для перечисления MetaAt). |
+| `dota::decide::Board::Publish` | `sdk/include/dota/decide.hpp` | записать факт типа F (необъявленный тип не соберётся). |
+| `dota::decide::Board::SourceOf` | `sdk/include/dota/decide.hpp` | кем записан факт (источник последней публикации; валиден |
+| `dota::decide::Board::UpdatedAt` | `sdk/include/dota/decide.hpp` | время последней публикации факта (валидно только для живого |
+| `dota::decide::Choose` | `sdk/include/dota/decide.hpp` | выбор варианта (I-09): максимум оценки не ниже min_score; |
+| `dota::decide::DecideCtx::Confidence` | `sdk/include/dota/decide.hpp` | уверенность факта с учётом устаревания. |
+| `dota::decide::DecideCtx::Get` | `sdk/include/dota/decide.hpp` | живое значение факта (пусто — нет или протух). |
+| `dota::decide::DecideCtx::Now` | `sdk/include/dota/decide.hpp` | время тика, для которого принимается решение. |
+| `dota::decide::DecideCtx::Propose` | `sdk/include/dota/decide.hpp` | предложить приказ (единственный выход стадии решения). |
+| `dota::decide::DecideCtx::SourceOf` | `sdk/include/dota/decide.hpp` | кем записан факт (запрос по источнику — поверх MetaAt доски). |
+| `dota::decide::DecideCtx::UpdatedAt` | `sdk/include/dota/decide.hpp` | время последней публикации факта. |
+| `dota::decide::Flush` | `sdk/include/dota/decide.hpp` | слить очередь заявок в вербы через колбэк вызывателя (единственная |
+| `dota::decide::ObserveFoes` | `sdk/include/dota/decide.hpp` | восприятие (I-04): видимые враги -> факты; невидимые протухают |
+| `dota::decide::OrderBuf::At` | `sdk/include/dota/decide.hpp` | i-я заявка (порядок предложений решения). |
+| `dota::decide::OrderBuf::Clear` | `sdk/include/dota/decide.hpp` | очистить очередь (после Flush или отмены плана). |
+| `dota::decide::OrderBuf::Push` | `sdk/include/dota/decide.hpp` | добавить заявку (false — очередь полна). |
+| `dota::decide::OrderBuf::Size` | `sdk/include/dota/decide.hpp` | число заявок в очереди. |
+| `dota::decide::PerceiveCtx::Now` | `sdk/include/dota/decide.hpp` | время тика, для которого собираются факты. |
+| `dota::decide::PerceiveCtx::Publish` | `sdk/include/dota/decide.hpp` | опубликовать факт (источник по умолчанию — восприятие). |
 | `dota::dodge::IncomingCount` | `sdk/include/dota/fight_items.hpp` | число угроз, попадающих в меня за окно (снаряды + атаки, §24.13). |
 | `dota::dodge::WorthDodging` | `sdk/include/dota/fight_items.hpp` | стоит ли тратить средство уклонения (порог — доля max HP, §24.13). |
 | `dota::draft::SpecOf` | `sdk/include/dota/macro_play.hpp` | статическая строка героя для оценки состава (план §24.21). |
@@ -724,6 +779,7 @@ pages with signatures: `docs/api/<header>.md`.
 | `dota::mind::RuleSet::SetFact` | `sdk/include/dota/mind.hpp` | выставить факт (первая установка и смена — грязные правила). |
 | `dota::mind::RuleSet::SetFact` | `sdk/include/dota/mind.hpp` | выставить факт по хэшу (false — не объявлен). |
 | `dota::mind::RuleSet::SetFactAt` | `sdk/include/dota/mind.hpp` | выставить слот факта по индексу (общее тело двух SetFact). |
+| `dota::mind::RuleSet::Trace` | `sdk/include/dota/mind.hpp` | трасса узла (общий формат Y-23; общий инспектор styles::StyleNodeOf |
 | `dota::mind::RuleSet::TraceSize` | `sdk/include/dota/mind.hpp` | число записей в кольце трассы узла (не больше kTraceCap). |
 | `dota::mind::RuleSet::TraceTotal` | `sdk/include/dota/mind.hpp` | всего записей за жизнь узла (кольцо хранит последние). |
 | `dota::mind::RuleSet::TriggerOf` | `sdk/include/dota/mind.hpp` | триггер on правила (0 — любое событие/без триггера). |
@@ -1037,6 +1093,14 @@ pages with signatures: `docs/api/<header>.md`.
 | `dota::sim::World::Version` | `sdk/include/dota/sim.hpp` | версия мутаций (dev-сторож borrow-правила: чтение ветви сверяет |
 | `dota::sim::float` | `sdk/include/dota/sim_search.hpp` | подключаемая функция оценки ветви (W-08): число, выше — лучше. |
 | `dota::stack::PullTime` | `sdk/include/dota/map_farm.hpp` | время подхода героя к центру лагеря (геометрия, без магии). |
+| `dota::styles::CanIssueOrders` | `sdk/include/dota/styles.hpp` | разрешены ли форме приказы (только игровая дорожка; Y-20). |
+| `dota::styles::CanNest` | `sdk/include/dota/styles.hpp` | структурное вложение (отмена outer через Defer-гард гасит inner). |
+| `dota::styles::Describe` | `sdk/include/dota/styles.hpp` | имя стиля для инспектора и choose-style (статика, никогда null). |
+| `dota::styles::LaneOf` | `sdk/include/dota/styles.hpp` | дорожка формы (индекс — underlying Style). |
+| `dota::styles::PureByConstruction` | `sdk/include/dota/styles.hpp` | чиста ли форма по построению (копируется в ветвь без условий). |
+| `dota::styles::ReloadRule` | `sdk/include/dota/styles.hpp` | инвариант перезагрузки одной строкой для инспектора/документации. |
+| `dota::styles::StyleCanIssueOrders` | `sdk/include/dota/styles.hpp` | разрешены ли форме стиля приказы (свёртка LaneOf; Y-20). |
+| `dota::styles::StyleNodeOf` | `sdk/include/dota/styles.hpp` | строка инспектора из живой формы (последняя запись её Node). |
 | `dota::survive::WillSurvive` | `sdk/include/dota/fight_items.hpp` | проживу ли под этим уроном окно (план §24.24). |
 | `dota::svc::MailboxReceive::Connect` | `sdk/include/dota/bricks.hpp` | связать приём с получателем (rvalue-сендер). |
 | `dota::svc::MailboxReceive::Connect` | `sdk/include/dota/bricks.hpp` | связать приём с получателем (константный доступ). |
@@ -1064,6 +1128,20 @@ pages with signatures: `docs/api/<header>.md`.
 | `dota::sys::ev::UpTo` | `sdk/include/dota/systems.hpp` | Up<N> policy — at most n events per tick, the rest is a loss counter. |
 | `dota::tags_detail::FindStateSource` | `sdk/include/dota/buff_types.hpp` | reference source row for a buff id, or null when no row names it. |
 | `dota::tags_detail::SourceStates` | `sdk/include/dota/buff_types.hpp` | states the reference row attributes to a buff (empty when unknown). |
+| `dota::think::CautiousScore` | `sdk/include/dota/thinking.hpp` | осторожная оценка варианта (I-09: MeanVariance с λ): среднее минус |
+| `dota::think::CheckRobust` | `sdk/include/dota/thinking.hpp` | проверка устойчивости решения к шуму входов (I-10): probes прогонов |
+| `dota::think::ChooseCautious` | `sdk/include/dota/thinking.hpp` | выбор с учётом риска (I-09): отсев ниже min_mean/min_worst |
+| `dota::think::Evaluator::Evaluate` | `sdk/include/dota/thinking.hpp` | оценить кандидата (пустой — 0). |
+| `dota::think::Mix::Evaluate` | `sdk/include/dota/thinking.hpp` | взвешенная сумма слагаемых (пустые fn пропущены при Push). |
+| `dota::think::Mix::Push` | `sdk/include/dota/thinking.hpp` | добавить слагаемое (false — смесь полна). |
+| `dota::think::Mix::Size` | `sdk/include/dota/thinking.hpp` | число слагаемых в смеси. |
+| `dota::think::Thinking::Clear` | `sdk/include/dota/thinking.hpp` | очистить таблицу кандидатов и оценки целиком. |
+| `dota::think::Thinking::Current` | `sdk/include/dota/thinking.hpp` | лучший ответ прямо сейчас (I-19): валиден после первого узла, |
+| `dota::think::Thinking::Push` | `sdk/include/dota/thinking.hpp` | добавить кандидата (false — таблица полна). |
+| `dota::think::Thinking::Reset` | `sdk/include/dota/thinking.hpp` | сбросить оценки, оставив кандидатов (новый тик — свежие базы |
+| `dota::think::Thinking::Size` | `sdk/include/dota/thinking.hpp` | число кандидатов в таблице. |
+| `dota::think::Thinking::Step` | `sdk/include/dota/thinking.hpp` | оценить до budget неоценённых кандидатов (I-19): каждый узел — |
+| `dota::think::float` | `sdk/include/dota/thinking.hpp` | подключаемая оценка кандидата автором (I-18): число, выше — лучше; |
 | `dota::traits::AcceptsPointTarget` | `sdk/include/dota/ability_traits.hpp` | true when the behavior flags accept a point target. |
 | `dota::traits::AcceptsUnitTarget` | `sdk/include/dota/ability_traits.hpp` | true when the behavior flags accept a unit target. |
 | `dota::traits::DamageTypeOf` | `sdk/include/dota/ability_traits.hpp` | damage type of an ability; unknown ids read as zero (no damage). |

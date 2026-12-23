@@ -258,6 +258,21 @@ def _sdk_names():
                         types.add(m.group(1))
                         types_ns.add("::".join(
                             [n for n, _ in ns_stack] + [m.group(1)]))
+                    # SAM-222 fix: `using buffs::X;` внутри `namespace dota::modifiers`
+                    # (канонический неймспейс из tags.hpp) вводит X в dota::modifiers;
+                    # парсер классов этого не видит, поэтому регистрируем вручную.
+                    # `using namespace`/`using enum`/`using X::X` (наследование
+                    # конструкторов) — не типы в текущем неймспейсе, пропускаем.
+                    for m in re.finditer(r"using\s+([\w:]+)\s*;", code):
+                        target = m.group(1)
+                        if target in ("namespace", "enum"):
+                            continue
+                        segs = target.split("::")
+                        if len(segs) < 2 or segs[-1] == segs[-2]:
+                            continue
+                        types.add(segs[-1])
+                        types_ns.add("::".join(
+                            [n for n, _ in ns_stack] + [segs[-1]]))
                 depth += code.count("{") - code.count("}")
                 while ns_stack and ns_stack[-1][1] >= depth:
                     ns_stack.pop()
@@ -1899,6 +1914,9 @@ def self_test() -> int:
             'bad\n```cpp\nauto x = GetItem("blink");\n```\n',
             encoding="utf-8")
         check("docs-strcall", _check_docs_dir(droo) != [])
+        # SAM-222 fix: сбросить временный файл с заведомо плохим примером —
+        # иначе его находка роняет все последующие семантические пробы.
+        (droo / DOCS_EXAMPLE_FILES[0]).write_text("", encoding="utf-8")
         # Semantic probes go to a semantic file (cookbook): an unknown
         # call, an unknown type and a string-into-number all fail, while a
         # snippet over real SDK names passes (no false positives).

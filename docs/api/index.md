@@ -30,6 +30,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/automation.hpp` | 19 | 0 |
 | `sdk/include/dota/awareness.hpp` | 7 | 0 |
 | `sdk/include/dota/battlefield.hpp` | 13 | 13 |
+| `sdk/include/dota/belief.hpp` | 30 | 30 |
 | `sdk/include/dota/bricks.hpp` | 14 | 14 |
 | `sdk/include/dota/buff_types.hpp` | 2 | 2 |
 | `sdk/include/dota/build.hpp` | 2 | 0 |
@@ -44,6 +45,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/core_objects.hpp` | 115 | 1 |
 | `sdk/include/dota/damage.hpp` | 11 | 5 |
 | `sdk/include/dota/data_host.hpp` | 23 | 23 |
+| `sdk/include/dota/decide.hpp` | 25 | 25 |
 | `sdk/include/dota/dx.hpp` | 70 | 0 |
 | `sdk/include/dota/dx_combo.hpp` | 4 | 0 |
 | `sdk/include/dota/engine_io.hpp` | 112 | 0 |
@@ -74,7 +76,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/match_objects.hpp` | 78 | 0 |
 | `sdk/include/dota/menu_and_callbacks.hpp` | 97 | 4 |
 | `sdk/include/dota/middleware.hpp` | 35 | 35 |
-| `sdk/include/dota/mind.hpp` | 57 | 57 |
+| `sdk/include/dota/mind.hpp` | 58 | 58 |
 | `sdk/include/dota/monitors.hpp` | 15 | 0 |
 | `sdk/include/dota/nav.hpp` | 40 | 40 |
 | `sdk/include/dota/nav_anim.hpp` | 13 | 0 |
@@ -115,10 +117,12 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/snapshot.hpp` | 34 | 4 |
 | `sdk/include/dota/spaces.hpp` | 6 | 0 |
 | `sdk/include/dota/special.hpp` | 10 | 10 |
+| `sdk/include/dota/styles.hpp` | 8 | 8 |
 | `sdk/include/dota/systems.hpp` | 29 | 29 |
 | `sdk/include/dota/tactical_intelligence.hpp` | 28 | 0 |
 | `sdk/include/dota/tags.hpp` | 7 | 7 |
 | `sdk/include/dota/talent_bonus.hpp` | 2 | 2 |
+| `sdk/include/dota/thinking.hpp` | 14 | 14 |
 | `sdk/include/dota/threat.hpp` | 1 | 0 |
 | `sdk/include/dota/ticket.hpp` | 63 | 63 |
 | `sdk/include/dota/traits.hpp` | 15 | 0 |
@@ -214,4 +218,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 5035 functions, 1834 documented.
+Total: 5113 functions, 1912 documented.

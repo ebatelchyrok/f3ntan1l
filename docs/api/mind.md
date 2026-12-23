@@ -357,6 +357,23 @@ uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 - **Source:** —
 - **Since:** build 11300839
 
+## `dota::mind::RuleSet::Trace`
+
+```cpp
+const fn::Node &Trace() const noexcept { return node_; }
+```
+
+- **What:** What: трасса узла (общий формат Y-23; общий инспектор styles::StyleNodeOf
+- **Low-level:** Low-level: доступ к Node, без вербов.
+- **Cost:** Cost: нет.
+- **Thread:** Thread: owning thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** нет.
+- **Source:** —
+- **Since:** build 11300839
+
 ## `dota::mind::RuleSet::DeclareImpl`
 
 ```cpp
