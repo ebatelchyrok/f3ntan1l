@@ -556,7 +556,14 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # (Health/MaxHealth -> Hp/MaxHp renames offset the HasLinkensProtected
 # verb-keep comment); omni ratio steady at ~2.30x); re-measured via this
 # tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11869897
+# SAM-216 review fix 1 (B3-24 breaking-removal release): 11869897 ->
+# 11870622 (+725 at 88 files; only closure members changed:
+# abi_autogen.hpp +721 for the mandated kCurrentApiVersion 0x001E'000D ->
+# 0x001E'000E breaking-removal bump + justification comment, entities.hpp
+# +4 for the Ready() -> IsReady() review renames; no new header enters
+# the closure, omni ratio steady at ~2.30x); re-measured via this tool's
+# output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11870622
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes
