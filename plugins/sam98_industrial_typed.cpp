@@ -128,6 +128,13 @@ public:
     void OnUpdate() {
         ::dota::profiler::ScopedZone profile_zone;
 
+        // SAM-212: один шаг в тик — в начале OnUpdate, как Step() в оригинале.
+        // Идущая orbwalk-корутина шагает и при нуле врагов в радиусе
+        // (WaitTicks тает, цель перепроверяется в цикле корутины), новая
+        // стартует только из скана ниже через EnsureRunning (adopt+step).
+        if (orbwalk_.IsRunning())
+            orbwalk_.Tick();
+
         GameTime now_g = Clocks::Game();
         EngineTime now_e = Clocks::Engine();
         // SAM-98 gap: часы Game/Engine и dota::Duration не унифицированы (P1-D1),
@@ -158,12 +165,10 @@ public:
             if (count < scratch.size()) {
                 scratch[count++] = enemy.Pos().ValueOr(Vector{});
             }
-            if (!me.IsAlive() || !enemy.IsAlive()) continue;
-            // Один шаг в тик: новая задача стартует (adopt+step), идущая шагает.
-            if (!orbwalk_.IsRunning())
+            if (!orbwalk_.IsRunning()) {
+                if (!me.IsAlive() || !enemy.IsAlive()) continue;
                 orbwalk_.EnsureRunning(RunOrbwalkMicro(me, enemy));
-            else
-                orbwalk_.Tick();
+            }
         }
 
         if (auto* srv = const_cast<GuardTelemetryService*>(SDK::UseVersioned<GuardTelemetryService>(SemVer{1, 1, 0}))) {

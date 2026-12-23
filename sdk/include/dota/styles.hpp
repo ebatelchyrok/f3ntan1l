@@ -84,6 +84,9 @@ constexpr const char *Describe(Style s) noexcept {
 // Размещение форм по дорожкам (plan_v3 Y-20). Ордера — только с игрового
 // потока: Think/Script/On/Chart/Tree/Actor тикают на Game; чистые пересчёты
 // (Rx/Systems без ордеров, Elm, Rules) хост вправе перенести на Worker.
+// Некомпилируемость ордера на Worker — делом глаголов GameCtx (Q): они не
+// принимают WorkerCtx; таблица ниже — размещение по умолчанию, а запрет —
+// в типах контекста, не в строке таблицы.
 // What: дорожка формы по умолчанию.
 // Low-level: чтение таблицы, без вербов.
 // Cost: нет.
@@ -109,14 +112,33 @@ constexpr Lane LaneOf(Style s) noexcept {
   return kStyleLane[static_cast<size_t>(s)];
 }
 
+// What: разрешены ли форме приказы (только игровая дорожка; Y-20).
+// Low-level: сравнение дорожки, без вербов.
+// Cost: нет.
+// Thread: любой.
+constexpr bool CanIssueOrders(Lane lane) noexcept {
+  return lane == Lane::Game;
+}
+
+// What: разрешены ли форме стиля приказы (свёртка LaneOf; Y-20).
+// Low-level: чтение таблицы + сравнение, без вербов.
+// Cost: нет.
+// Thread: любой.
+constexpr bool StyleCanIssueOrders(Style s) noexcept {
+  return CanIssueOrders(LaneOf(s));
+}
+
 // Вложение парадигм (plan_v3 Y-19): строка — внешняя форма, столбец —
 // внутренняя. Порядок столбцов — порядок Style. Источник строк: состояние
 // автомата держит дерево/корутину/актор; узел дерева ждёт корутину, правило
-// или подавтомат; сигнал собирается из результата задачи или поля актора;
-// правило берёт сигналы как факты; система оборачивает Think/правило на
-// сущность; актор обрабатывает сообщение автоматом или Elm-обновлением;
-// скрипт ждёт сигнал, почту или узел (co_await кирпичей, Y-06).
-// What: можно ли структурно вложить inner в outer (отмена outer гасит inner).
+// или подавтомат; сигнал собирается из результата любой парадигмы (AsSignal
+// из Task или поля — строка Rx полна по Y-19); правило берёт сигналы как
+// факты; система оборачивает Think/правило на сущность; актор обрабатывает
+// сообщение автоматом или Elm-обновлением; скрипт ждёт сигнал, почту или
+// узел (co_await кирпичей, Y-06).
+// What: можно ли структурно вложить inner в outer. Таблица — разрешение;
+// гашение inner при отмене outer — обязанность владельца (не тикать inner
+// вне активного outer, Defer-гард поверх), а не механизм матрицы.
 // Low-level: чтение битовой матрицы, без вербов.
 // Cost: нет.
 // Thread: любой.
@@ -131,8 +153,8 @@ inline constexpr bool kCanNest[kStyleCount][kStyleCount] = {
     {false, true, false, false, true, false, false, false, true, true},
     // Tree: узел ждёт Script, правило, подавтомат Chart.
     {false, true, false, true, false, false, false, false, false, true},
-    // Rx: сигнал публикуется из результата Script или поля Actor.
-    {false, true, false, false, false, false, false, false, true, false},
+    // Rx: AsSignal из результата любой парадигмы (Y-19: Task, поле, узел).
+    {true, true, true, true, true, true, true, true, true, true},
     // Systems: Think на сущность (AsSystem), правило на сущность.
     {true, false, false, false, false, false, false, false, false, true},
     // Elm: чистое обновление, форм не держит (лист для ветвей W).
@@ -168,7 +190,13 @@ constexpr bool PureByConstruction(Style s) noexcept {
 // (trivially copyable, без указателей в text/rdata старого модуля),
 // переживает K-перезагрузку через dota::HotState<T>; сигналы пересчитываются
 // заново, несовместимый тип состояния стартует с начального с записью в
-// журнал. StyleNode ниже удовлетворяет этому сам: только скаляры.
+// журнал. Путь по формам: Chart::Save/Restore и Tree::Save/Restore
+// (spec-checked: чужой снимок отвергается, рантайм стартует заново),
+// RuleSet — memcpy тривиально копируемого состояния, Elm — копия State,
+// Rx — пересчёт Computed/Effect заново, Actor — drain + replay почты на
+// свежей таблице, Script — Stop + EnsureRunning с начального кадра,
+// Think/On/Systems — состояния нет (подписки — RAII хоста).
+// StyleNode ниже удовлетворяет этому сам: только скаляры.
 // What: инвариант перезагрузки одной строкой для инспектора/документации.
 // Low-level: статика, без вербов.
 // Cost: нет.

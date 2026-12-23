@@ -8,7 +8,8 @@ Creates, from the §3.1 form (Plugin<T>, Config, Think/Orders):
                            tests/fentanyl_sdk_tests.cpp at the
                            SAM-130 marker lines (include + main() call)
 
-Usage: python3 tools/new_plugin.py <name> [--style=<style>]   (name: [a-z][a-z0-9_]*)
+Usage: python3 tools/new_plugin.py <name> [--style <style>|--style=<style>]
+  (name: [a-z][a-z0-9_]*)
 Styles (SAM-212, данные для `f3n new --style`): think script on chart tree rx systems elm actor rules.
 """
 
@@ -203,14 +204,28 @@ STYLE_SNIPPETS = {
 
 
 def main(argv):
-    args = [a for a in argv[1:] if not a.startswith("--style=")]
+    # SAM-212: обе формы флага (docs/choose-style.md обещает пробел):
+    # `--style=on` и `--style on`.
+    args = []
     style = None
-    for a in argv[1:]:
+    style_missing_value = False
+    it = iter(argv[1:])
+    for a in it:
         if a.startswith("--style="):
             style = a[len("--style="):]
-    if len(args) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", args[0]):
-        print("usage: new_plugin.py <name> [--style=think|script|on|chart|tree|"
-              "rx|systems|elm|actor|rules]   (name: [a-z][a-z0-9_]*)",
+        elif a == "--style":
+            try:
+                style = next(it)
+            except StopIteration:
+                style_missing_value = True
+        else:
+            args.append(a)
+    if (len(args) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", args[0])
+            or style_missing_value):
+        print("usage: new_plugin.py <name> [--style <style>|--style=<style>]",
+              file=sys.stderr)
+        print("  styles: think|script|on|chart|tree|rx|systems|elm|actor|rules"
+              "   (name: [a-z][a-z0-9_]*)",
               file=sys.stderr)
         return 2
     if style is not None and style not in STYLE_SNIPPETS:

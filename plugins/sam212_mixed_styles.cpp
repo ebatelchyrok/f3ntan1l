@@ -74,7 +74,10 @@ class Sam212MixedStyles {
   bool armed_ = false;
   uint32_t tick_ = 0;
   int fires_ = 0;
-  styles::StyleNode snapshot_[3]{};
+  // Строк в общем инспекторе ровно 3 (Chart, Tree, Rules) — именованная
+  // константа вместо магического числа (AGENTS.md §2).
+  static constexpr size_t kSnapshotRows = 3;
+  styles::StyleNode snapshot_[kSnapshotRows]{};
 
   void Snapshot() noexcept {
     snapshot_[0] =
@@ -115,7 +118,11 @@ public:
       return;
     ++tick_;
     // Демо-маршрут вложенности: тик 3k+1 — видим врага (Farm→Fight),
-    // тик 3k+2 — просели (Fight→Retreat), иначе событие kNoEvent.
+    // тик 3k+2 — просели (Fight→Retreat), тик 3k — тишина (kNoEvent,
+    // стоим). Полный цикл — 6 тиков: Retreat→Farm тоже ждёт EvSee,
+    // поэтому Fight держится 1 тик, Retreat — 2, Farm — 3
+    // (t1 Fight, t2–t3 Retreat, t4–t6 Farm, t7 снова Fight).
+    // Каденс закреплён тестом блока 12 (Ticks + строки инспектора).
     uint64_t ev = fn::chart::kNoEvent;
     if (tick_ % 3 == 1)
       ev = fn::TypeId<EvSee212>();
@@ -136,14 +143,16 @@ public:
   // Low-level: константа, без вербов.
   // Cost: нет.
   // Thread: любой.
-  size_t SnapshotSize() const noexcept { return 3; }
+  size_t SnapshotSize() const noexcept { return kSnapshotRows; }
 
   // What: i-я строка снимка (порядок: Chart, Tree, Rules).
   // Low-level: чтение слота, без вербов.
   // Cost: нет.
   // Thread: owning thread.
   const styles::StyleNode &SnapshotAt(size_t i) const noexcept {
-    return snapshot_[i < 3 ? i : 0];
+    FN_ASSERT(i < kSnapshotRows, "Sam212MixedStyles::SnapshotAt: индекс вне "
+                                 "строк инспектора (Chart, Tree, Rules)");
+    return snapshot_[i < kSnapshotRows ? i : 0];
   }
 
   // What: тиков OnUpdate прошло (каденс демо-маршрута в тестах).
