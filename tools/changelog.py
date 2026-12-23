@@ -25,6 +25,10 @@ otherwise flake the gate daily). `--check` fails hard on a stale or
 missing copy; regenerate with `--out build/CHANGES.md --docs-out
 docs/api/CHANGES.md` and commit. No readable base (shallow clone without
 origin/dev) skips the freshness part like the breaking part does.
+Carrier commits touching only the published copy are excluded from the
+commit list: they carry no changelog signal, and listing them would make
+regenerate→commit→check unsatisfiable (fresh output would always name
+its own carrier commit).
 
 Usage:
   python tools/changelog.py [--out build/CHANGES.md]
@@ -222,15 +226,60 @@ def render(base: str | None, commits: list[str], added: list[str],
     return "\n".join(out)
 
 
+# Сгенерированная копия — артефакт, а не изменение: коммит, трогающий только
+# её, changelog-сигнала не несёт.
+COPY_PATHS = ("docs/api/CHANGES.md",)
+
+
+def commit_lines(out: str) -> list[str]:
+    """Entries of `git log --format=COMMIT:… --name-only` minus copy carriers.
+
+    A non-merge entry whose file list is non-empty and lies entirely in
+    COPY_PATHS only republishes the copy, so it is dropped: otherwise
+    regenerate→commit→check could never go green, because fresh output
+    always names its own carrier commit. Merges (several parents) and
+    entries with no file list (empty commits, merges without -m) are kept:
+    exclusion applies only where the log proves the carrier is copy-only.
+    """
+    commits: list[str] = []
+    cur: str | None = None
+    cur_merge = False
+    cur_files: list[str] = []
+    def flush() -> None:
+        if cur is None:
+            return
+        if cur_merge or not cur_files or any(
+                f not in COPY_PATHS for f in cur_files):
+            commits.append(cur)
+    for line in out.splitlines():
+        if line.startswith("COMMIT:"):
+            flush()
+            parts = line[len("COMMIT:"):].split("\x00")
+            head = parts[0] if len(parts) > 0 else ""
+            date = parts[1] if len(parts) > 1 else ""
+            subj = parts[2] if len(parts) > 2 else ""
+            parents = parts[3].split() if len(parts) > 3 else []
+            cur = f"{head} {date} {subj}".rstrip()
+            cur_merge = len(parents) > 1
+            cur_files = []
+        elif line.strip():
+            cur_files.append(line.strip())
+    flush()
+    return commits
+
+
 def collect() -> tuple[str | None, list[str], dict[str, str], dict[str, str]]:
     """(base, commits, current verbs, base verbs)."""
     rev = base_rev()
     if rev is None:
         return None, [], parse_verbs(BRIDGE.read_text(encoding="utf-8")), {}
-    commits_out = git(["log", f"{rev}..HEAD", "--format=%h %ad %s",
-                       "--date=short"]) or ""
+    commits_out = git(["log", f"{rev}..HEAD",
+                       "--format=COMMIT:%h%x00%ad%x00%s%x00%p",
+                       "--date=short", "--name-only"]) or ""
     # Без обрезки: тихий [:200] прятал историю при неверной базе.
-    commits = [c for c in commits_out.splitlines() if c.strip()]
+    # Носители копии (только docs/api/CHANGES.md) отфильтровываются в
+    # commit_lines, иначе check после коммита копии всегда stale.
+    commits = commit_lines(commits_out)
     base_text = base_bridge_text(rev)
     if base_text is None:
         return rev, commits, parse_verbs(BRIDGE.read_text(encoding="utf-8")), {}
@@ -420,6 +469,20 @@ def self_test() -> int:
               "uncovered-named", "removed+changed without coverage are flagged")
         check(find_missing(parse_verbs(new), parse_verbs(old), olds) == [],
               "all-covered")
+        # Носитель копии (только docs/api/CHANGES.md) исключается, обычное
+        # изменение и мерж — нет: иначе regenerate→commit→check невыполним.
+        log = ("COMMIT:aaa1111\x002026-12-23\x00real work\x00\n"
+               "sdk/include/dota/x.hpp\n"
+               "COMMIT:bbb2222\x002026-12-23\x00regen copy\x00\n"
+               "docs/api/CHANGES.md\n"
+               "COMMIT:ccc3333\x002026-12-23\x00merge dev\x00p1 p2\n"
+               "COMMIT:ddd4444\x002026-12-23\x00mixed\x00\n"
+               "docs/api/CHANGES.md\n"
+               "sdk/include/dota/y.hpp\n")
+        check(commit_lines(log) == ["aaa1111 2026-12-23 real work",
+                                    "ccc3333 2026-12-23 merge dev",
+                                    "ddd4444 2026-12-23 mixed"],
+              "log-carrier-excluded", str(commit_lines(log)))
         text = render("abc123", ["deadbee 2026-12-15 demo"], added,
                       removed, changed, {"Heroes_Gone": ren.name,
                                          "Heroes_Sig": ren2.name})
