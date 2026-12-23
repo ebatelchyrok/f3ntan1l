@@ -18,7 +18,7 @@ public:
     CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive())
       return;
-    if (auto lion = World::Me<heroes::Lion>()) {
+    if (auto lion = ::dota::Heroes::GetLocal().As<heroes::Lion>()) {
       // Эталон K6: типизированный класс героя и спешлы без строк и ID.
       abilities::LionFingerOfDeath finger = lion->FingerOfDeath();
       if (!finger)

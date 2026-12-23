@@ -156,7 +156,7 @@ inline size_t ModifiersOf(CNPC unit, std::span<Node> out) noexcept {
 // Cost: one verb plus the type-hash verb; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 inline Node CasterOf(CModifier mod) noexcept {
-  const CNPC caster = mod.GetCaster();
+  const CNPC caster = mod.Caster();
   if (!caster)
     return Node{};
   return MakeUnitNode(caster);
@@ -168,7 +168,7 @@ inline Node CasterOf(CModifier mod) noexcept {
 // Cost: one verb plus the type-hash verb; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 inline Node AbilityOf(CModifier mod) noexcept {
-  const CAbility ability = mod.GetAbility();
+  const CAbility ability = mod.Ability();
   if (!ability)
     return Node{};
   return MakeAbilityNode(ability);
@@ -179,7 +179,7 @@ inline Node AbilityOf(CModifier mod) noexcept {
 // Cost: one verb plus the type-hash verb; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 inline Node ParentOf(CModifier mod) noexcept {
-  const CNPC parent = mod.GetParent();
+  const CNPC parent = mod.Parent();
   if (!parent)
     return Node{};
   return MakeUnitNode(parent);

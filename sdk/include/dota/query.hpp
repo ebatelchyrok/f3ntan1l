@@ -1406,21 +1406,9 @@ inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
 
 namespace World {
 
-[[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
-             "V3-24, see docs/api_migration.md")]]
-inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
-
-// What: Local hero as an untyped handle (short sugar over LocalHero()).
-// Low-level: Heroes::GetLocal, same verb as LocalHero().
-// Cost: one verb per call; no allocation, no locks.
-// Thread: game thread, any tick phase that may read entities.
-[[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
-             "V3-24, see docs/api_migration.md")]]
-inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
-
 // What: Local hero narrowed to a generated hero type (heroes::Lion, ...);
 // empty when there is no local hero or you are on another hero.
-// Low-level: LocalHero() plus the runtime-name-hash check of As<HeroT>().
+// Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
 // NOTE (SAM-198 fix 4): [[deprecated]] sits after the template-head —
@@ -1433,48 +1421,6 @@ inline fn::Option<HeroT> Me() noexcept {
   if (!me)
     return {};
   return me.As<HeroT>();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Heroes()/dota::q; removal in V3-24")]]
-inline UnitStream<CHero, 32> Heroes() noexcept {
-  return ::dota::Entities::Heroes();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> Creeps() noexcept {
-  return ::dota::Entities::Creeps();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
-  return ::dota::Entities::LaneCreeps();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
-  return ::dota::Entities::NeutralCreeps();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> Towers() noexcept {
-  return ::dota::Entities::Towers();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> Buildings() noexcept {
-  return ::dota::Entities::Buildings();
-}
-
-template <typename UnitT, size_t Cap = 64>
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<UnitT, Cap> OfClass() noexcept {
-  return ::dota::Entities::OfClass<UnitT, Cap>();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64>
-ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
-  return ::dota::Entities::ControllableUnits(role_mask);
 }
 
 namespace detail_q {
@@ -1553,11 +1499,6 @@ inline ObjectStream<CThinker, 64> Thinkers() noexcept {
 inline ObjectStream<CWard, 64> Wards() noexcept {
   return detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetWards : nullptr);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CCourier, 32> Couriers() noexcept {
-  return ::dota::Entities::Couriers();
 }
 
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]

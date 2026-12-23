@@ -98,7 +98,9 @@ class IndustrialShowcase {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = Clocks::Engine();
+        last_heartbeat_et_ = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
+                                                ? detail::g_Api->Clock_GetEngineTime()
+                                                : 0.0f);
         return true;
     }
 
@@ -111,8 +113,10 @@ public:
         ::dota::profiler::ScopedZone profile_zone;
         if (orbwalk_.IsRunning()) orbwalk_.Step();
 
-        GameTime now_g = Clocks::Game();
-        EngineTime now_e = Clocks::Engine();
+        GameTime now_g = GameTime(GameRules::GetGameTime());
+        EngineTime now_e = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
+                                              ? detail::g_Api->Clock_GetEngineTime()
+                                              : 0.0f);
         if ((now_e - last_heartbeat_et_).seconds >= ShowcaseConfig::kHeartbeatPeriod.seconds) {
             last_heartbeat_et_ = now_e;
         }
@@ -127,11 +131,14 @@ public:
         auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
-        for (CHero enemy : World::EnemyHeroes()
-                               | query::Alive
-                               | query::Visible
-                               | query::RealHeroes
-                               | query::Within(my_pos, ShowcaseConfig::kEnemyScanRadius.units)) {
+        for (CHero enemy : ::dota::Entities::Heroes()
+                                .EnemiesOf(me)
+                                .Alive()
+                                .NotDormant()
+                                .ExcludeIllusions()
+                                // RealHeroes без клонов: в UnitStream фильтра клонов нет.
+                                .Where([](const CHero &h) { return !h.IsClone(); })
+                                .InRadiusOf(me, ShowcaseConfig::kEnemyScanRadius)) {
             if (count < scratch.size()) {
                 scratch[count++] = enemy.Pos().ValueOr(Vector{});
             }
@@ -158,7 +165,11 @@ public:
 
     void OnDraw() {
         ::dota::profiler::ScopedZone profile_zone;
-        for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
+        for (CHero enemy : ::dota::Entities::Heroes()
+                                .EnemiesOf(::dota::Heroes::GetLocal())
+                                .Alive()
+                                .ExcludeIllusions()
+                                .Where([](const CHero &h) { return !h.IsClone(); })) {
             WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {
                 ui::LayoutBox slot = ui::ResolveAnchor(ui::HudAnchor::TopBarHeroSlot, enemy.PlayerID());

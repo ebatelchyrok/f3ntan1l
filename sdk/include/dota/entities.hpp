@@ -2508,7 +2508,7 @@ private:
       CItem it = GetItemById(static_cast<Hash32>(id), true);
       if (!it)
         continue;
-      if (it.Ready())
+      if (it.IsReady())
         return it;
       if (!fallback)
         fallback = it;
@@ -3325,7 +3325,7 @@ public:
     const float mana = Mana().ValueOr(0.0f);
     for (ItemId id : host_data::LinkensPoppers()) {
       CItem it = GetItemById(static_cast<Hash32>(id), true);
-      if (!it || !it.InActiveSlot() || !it.Ready())
+      if (!it || !it.InActiveSlot() || !it.IsReady())
         continue;
       if (it.ManaCost() > mana)
         continue;

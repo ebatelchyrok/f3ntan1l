@@ -117,7 +117,15 @@ namespace dota::detail {
 // как в dev); состав дерева отличается от ОБЕИХ родительских
 // 0x001E'000B/0x001E'000C -> 0x001E'000D; группы Jobs 30.4 +
 // Memory 30.2 + Runtime 30.1.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Du;
+// SAM-216 (plan_v3 B3-24, волна 3): удалены старые имена SDK-поверхности —
+// CEntity::Health/MaxHealth (единственные имена Hp()/MaxHp),
+// World::LocalHero/Me/Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/
+// Buildings/OfClass/ControllableUnits/Couriers (канон Entities/GetLocal);
+// вызовы GetOwner/GetAbility/GetCaster/GetParent/Clocks:: переведены на
+// Owner()/Ability()/Caster()/Parent()/GameRules-вербы. Вербы хоста не
+// менялись (состав и порядок таблицы те же, пин 0x768DEC4A при 602);
+// слово версии — след ломающего удаления -> 0x001E'000E.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Eu;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.

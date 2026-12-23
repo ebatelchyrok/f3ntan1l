@@ -156,7 +156,7 @@ public:
         if (!me_opt) return;
         heroes::Tinker me = *me_opt;
 
-        float now_t = Clocks::Game().value;
+        float now_t = GameRules::GetGameTime();
         if (!ui_enable_.IsActive() || !me.IsAlive()) {
             fsm_ = FSMState::Return;
             has_spot_ = false;

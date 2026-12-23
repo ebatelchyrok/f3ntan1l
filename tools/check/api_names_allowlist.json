@@ -194,8 +194,6 @@
       "World::": 1
     },
     "plugins/industrial_showcase.cpp": {
-      "World::": 2,
-      "Clocks::": 3,
       "FrameArena::": 1,
       "OrderBuilder": 2,
       "SubmitAsync": 2,
@@ -206,9 +204,6 @@
     },
     "plugins/safe_auto_farmer.cpp": {
       "World::": 10
-    },
-    "plugins/sam63_lion_combo.cpp": {
-      "World::": 1
     },
     "plugins/sam63_map_aware.cpp": {
       "World::": 1
@@ -227,17 +222,10 @@
     "plugins/sam76_sugar_reference.cpp": {
       "World::": 4
     },
-    "plugins/sam91_lion_typed.cpp": {
-      "World::": 1
-    },
     "plugins/sam98_industrial_typed.cpp": {
       "World::": 1,
-      "Clocks::": 3,
       "FrameArena::": 1,
       "OrderBuilder": 2
-    },
-    "plugins/tinker_brain.cpp": {
-      "Clocks::": 1
     },
     "plugins/tinker_typed_controller.cpp": {
       "World::": 1

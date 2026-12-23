@@ -3092,7 +3092,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(courier && courier.State() == Enum::CourierState::DeliveringItems &&
         courier.IsFlying());
   // m_hOwnerEntity is a 4-byte wire CHandle.
-  CHECK(CNPC(Handle{s.courier}).GetOwner().Id() == Handle{s.hero});
+  CHECK(CNPC(Handle{s.courier}).Owner().Id() == Handle{s.hero});
   courier.DeliverItems();
 
   CHECK(TeamActions::CanUseGlyph());
@@ -32741,15 +32741,16 @@ bool RunSuiteSam198(const HostBindings &host,
   // Баланс квоты на входе (как в SAM-192): выгрузка обязана вернуть его же.
   const size_t quota0 = api->Crt_GetQuotaUsedBytes();
 
-  // 1. Алиасы A-25 — та же семантика, что Get*-оригиналы (моки null-safe).
+  // 1. Канон A-25 — короткие имена без Get (Get*-оригиналы удалены в В3-24;
+  // короткие читают те же вербы: сверка с сырым вербом, моки null-safe).
   {
     dota::CEntity e{};
-    CHECK(e.Owner() == e.GetOwner());
+    CHECK(e.Owner().Id() == api->Entity_GetOwner(e.Id()));
     dota::CModifier m{};
-    CHECK(m.Name() == m.GetName());
-    CHECK(m.Ability() == m.GetAbility());
-    CHECK(m.Caster() == m.GetCaster());
-    CHECK(m.Parent() == m.GetParent());
+    CHECK(m.Name() == api->Modifier_GetName(m.Id()));
+    CHECK(m.Ability().Id() == api->Modifier_GetAbility(m.Id()));
+    CHECK(m.Caster().Id() == api->Modifier_GetCaster(m.Id()));
+    CHECK(m.Parent().Id() == api->Modifier_GetParent(m.Id()));
     dota::CAbility ab{};
     CHECK(ab.Ready() == ab.IsReady());
   }
@@ -38477,7 +38478,7 @@ bool RunSuiteSam232(const HostBindings &host) {
     // Позитив: у курьера omni-мока владелец проставлен (m_hOwnerEntity).
     const CNPC courier(Handle{s.courier});
     CHECK(courier);
-    CHECK(courier.GetOwner().Id() == lina.Id());
+    CHECK(courier.Owner().Id() == lina.Id());
     CHECK(micro::IsControlledBy(courier, lina));
     CHECK(!micro::IsControlledBy(courier, foe));
     CHECK(sam232rec::Check(15, 215));
@@ -38806,7 +38807,7 @@ bool RunSuiteSam238(const HostBindings &host) {
     CHECK(c.State() == Enum::CourierState::DeliveringItems);
     CHECK(c.IsFlying());
     CHECK(c.RespawnRemaining().seconds == 0.0f);
-    CHECK(c.GetOwner().Id() == lina.Id());
+    CHECK(c.Owner().Id() == lina.Id());
     CHECK(Couriers::AlliedStream().Size() == 1u);
     CHECK(Couriers::Local().Id() == c.Id());
     const Vector home{0.0f, 0.0f, 128.0f};

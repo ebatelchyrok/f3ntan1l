@@ -114,7 +114,9 @@ class Sam98IndustrialTyped {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = Clocks::Engine();
+        last_heartbeat_et_ = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
+                                                ? detail::g_Api->Clock_GetEngineTime()
+                                                : 0.0f);
         return true;
     }
 
@@ -135,8 +137,10 @@ public:
         if (orbwalk_.IsRunning())
             orbwalk_.Tick();
 
-        GameTime now_g = Clocks::Game();
-        EngineTime now_e = Clocks::Engine();
+        GameTime now_g = GameTime(GameRules::GetGameTime());
+        EngineTime now_e = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
+                                              ? detail::g_Api->Clock_GetEngineTime()
+                                              : 0.0f);
         // SAM-98 gap: часы Game/Engine и dota::Duration не унифицированы (P1-D1),
         // проекция в Duration один раз здесь, сравнение ниже типизированное.
         const Duration since_heartbeat{(now_e - last_heartbeat_et_).seconds};

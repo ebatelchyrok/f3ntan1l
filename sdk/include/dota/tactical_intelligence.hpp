@@ -903,7 +903,7 @@ inline bool ExecuteItemSave(
 }
 
 inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_origin) noexcept {
-    if (!me || !me.IsAlive() || !push_item || !push_item.Ready()) {
+    if (!me || !me.IsAlive() || !push_item || !push_item.IsReady()) {
         co_return false;
     }
     auto safe = PickSafeEscapeDest(me, threat_origin, Distance{600.0f});
@@ -919,7 +919,7 @@ inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_orig
             },
             Duration{0.22f});
     }
-    if (!me || !me.IsAlive() || !me.CanUseItems() || !push_item || !push_item.Ready()) {
+    if (!me || !me.IsAlive() || !me.CanUseItems() || !push_item || !push_item.IsReady()) {
         co_return false;
     }
     push_item.CastTarget(me, Enum::OrderPriority::EscapeMove);

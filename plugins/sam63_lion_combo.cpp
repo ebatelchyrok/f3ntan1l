@@ -44,7 +44,7 @@ public:
   void OnUnload() {}
 
   void OnUpdate() {
-    auto lion = World::Me<heroes::Lion>();
+    auto lion = ::dota::Heroes::GetLocal().As<heroes::Lion>();
     if (!lion || !lion->IsAlive())
       return;
     CHero me = *lion;
