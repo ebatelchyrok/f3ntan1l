@@ -42846,11 +42846,13 @@ bool RunSuiteSam212(const HostBindings &host,
     // Тик Think: решение принято и отложено, ордеров нет.
     dota::PhaseBeacon::SetCurrent(dota::TickPhase::Think);
     api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    sc.Poll();
     CHECK(sc.ExpectNoOrder());
     CHECK(plug->PendingSize() == 1u);
     // Тик Orders: ровно один AttackTarget по ближнему врагу.
     dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
     api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    sc.Poll();
     CHECK(sc.ExpectOrder(dota::Enum::UnitOrder::AttackTarget,
                          dota::Handle{sc.EnemyRaw()}));
     CHECK(plug->PendingSize() == 0u);
@@ -42862,6 +42864,7 @@ bool RunSuiteSam212(const HostBindings &host,
     api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
     dota::PhaseBeacon::SetCurrent(dota::TickPhase::Orders);
     api->Hook_Publish(dota::Topic::OnUpdate, nullptr, 0);
+    sc.Poll();
     CHECK(sc.ExpectNoOrder());
     dota::PhaseBeacon::SetCurrent(saved_phase);
     CHECK(dota::styles::LaneOf(Style::Think) == dota::styles::Lane::Game);
