@@ -436,13 +436,13 @@ constexpr IntentScores ScoreIntents(const IntentFeatures &f,
   const float near_h = cfg.near_horizon > 0.0f ? cfg.near_horizon : 1.0f;
   float miss = f.missing_sec / miss_h;
   miss = miss < 0.0f ? 0.0f : (miss > 1.0f ? 1.0f : miss);
-  float near = 1.0f - f.dist_to_ally / near_h;
-  near = near < 0.0f ? 0.0f : (near > 1.0f ? 1.0f : near);
+  float nearness = 1.0f - f.dist_to_ally / near_h;
+  nearness = nearness < 0.0f ? 0.0f : (nearness > 1.0f ? 1.0f : nearness);
   float toward = (f.approach + 1.0f) * 0.5f;
   toward = toward < 0.0f ? 0.0f : (toward > 1.0f ? 1.0f : toward);
   const float away = 1.0f - toward;
   const float seen = 1.0f - miss;
-  const float far = 1.0f - near;
+  const float farness = 1.0f - nearness;
   float early = 1.0f - f.game_min / cfg.early_span;
   early = early < 0.0f ? 0.0f : (early > 1.0f ? 1.0f : early);
   float late = (f.game_min - cfg.late_start) / cfg.late_span;
@@ -453,18 +453,18 @@ constexpr IntentScores ScoreIntents(const IntentFeatures &f,
   IntentScores s{};
   s.p[static_cast<size_t>(Intent::Unknown)] = cfg.unknown_base;
   s.p[static_cast<size_t>(Intent::Farm)] =
-      cfg.farm_seen * seen + cfg.farm_early * early + cfg.farm_far * far;
+      cfg.farm_seen * seen + cfg.farm_early * early + cfg.farm_far * farness;
   s.p[static_cast<size_t>(Intent::Push)] =
-      cfg.push_near * near + cfg.push_alone * alone + cfg.push_late * late;
+      cfg.push_near * nearness + cfg.push_alone * alone + cfg.push_late * late;
   s.p[static_cast<size_t>(Intent::Gank)] =
       cfg.gank_missing * miss + cfg.gank_approach * toward +
-      cfg.gank_near * near + (f.has_initiation ? cfg.gank_init : 0.0f) +
+      cfg.gank_near * nearness + (f.has_initiation ? cfg.gank_init : 0.0f) +
       (f.night ? cfg.gank_night : 0.0f);
   s.p[static_cast<size_t>(Intent::Roshan)] =
-      cfg.rosh_late * late + cfg.rosh_missing * miss + cfg.rosh_far * far;
+      cfg.rosh_late * late + cfg.rosh_missing * miss + cfg.rosh_far * farness;
   s.p[static_cast<size_t>(Intent::Retreat)] =
       cfg.retreat_away * away * seen + cfg.retreat_seen * seen +
-      cfg.retreat_far * far;
+      cfg.retreat_far * farness;
   float total = 0.0f;
   for (size_t i = 0; i < kIntentCount; ++i)
     total += s.p[i];
