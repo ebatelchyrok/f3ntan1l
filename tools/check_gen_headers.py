@@ -550,7 +550,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # net.hpp/live.hpp/hero_base.hpp/threat.hpp, generator-faithful
 # enum_strings.gen.hpp without MSVC-only struct :: qualification);
 # re-measured via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11869568
+# SAM-222 (plan_v3 B4-6/U-12): 11869568 -> 11874668 (+5100 at 88 files,
+# comment-only: Unit/Thread-level/Phase/Price/Source doc blocks on
+# data_host.hpp host_data accessors + hero_base.hpp + special.hpp +
+# core_entities.hpp, required by the api-docs completeness gate; no new
+# headers enter the closure, omni ratio steady at ~2.30x); re-measured
+# via this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11874668
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

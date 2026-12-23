@@ -117,6 +117,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/snapshot.hpp` | 34 | 4 |
 | `sdk/include/dota/spaces.hpp` | 6 | 0 |
 | `sdk/include/dota/special.hpp` | 10 | 10 |
+| `sdk/include/dota/squad.hpp` | 20 | 20 |
 | `sdk/include/dota/styles.hpp` | 8 | 8 |
 | `sdk/include/dota/systems.hpp` | 29 | 29 |
 | `sdk/include/dota/tactical_intelligence.hpp` | 28 | 0 |
@@ -218,4 +219,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 5113 functions, 1912 documented.
+Total: 5133 functions, 1932 documented.

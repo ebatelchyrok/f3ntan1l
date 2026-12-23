@@ -1092,6 +1092,26 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::sim::World::UnknownCount` | `sdk/include/dota/sim.hpp` | число применений неизвестных механик в ветви. |
 | `dota::sim::World::Version` | `sdk/include/dota/sim.hpp` | версия мутаций (dev-сторож borrow-правила: чтение ветви сверяет |
 | `dota::sim::float` | `sdk/include/dota/sim_search.hpp` | подключаемая функция оценки ветви (W-08): число, выше — лучше. |
+| `dota::squad::AssignTargets` | `sdk/include/dota/squad.hpp` | жадное назначение целей по приоритету M (I-24): юниты идут от |
+| `dota::squad::Describe` | `sdk/include/dota/squad.hpp` | человекочитаемый текст политики перепланирования (статическая строка). |
+| `dota::squad::Describe` | `sdk/include/dota/squad.hpp` | человекочитаемый текст состояния сценария (статическая строка). |
+| `dota::squad::PlanWatch::Disarm` | `sdk/include/dota/squad.hpp` | разоружение: Observe становится no-op до следующего Expect. |
+| `dota::squad::PlanWatch::Diverged` | `sdk/include/dota/squad.hpp` | расходится ли план с фактом прямо сейчас. |
+| `dota::squad::PlanWatch::Expect` | `sdk/include/dota/squad.hpp` | поставить ожидание: цель и дедлайн-тик (сторож взведён, Ok). |
+| `dota::squad::PlanWatch::Observe` | `sdk/include/dota/squad.hpp` | сверить факт с ожиданием: цель потеряна (!target_ok) или дедлайн |
+| `dota::squad::PlanWatch::ReplanNow` | `sdk/include/dota/squad.hpp` | перепланирование выполнено вызывателем: новое ожидание, сторож |
+| `dota::squad::PlanWatch::Replans` | `sdk/include/dota/squad.hpp` | число насчитанных перепланирований (починки Repair включены). |
+| `dota::squad::PlanWatch::SetPolicy` | `sdk/include/dota/squad.hpp` | политика перепланирования (period — окно Repair и период Periodic, |
+| `dota::squad::PlanWatch::Status` | `sdk/include/dota/squad.hpp` | статус после последнего Observe (до первого — Ok невзведённого). |
+| `dota::squad::PlanWatch::Target` | `sdk/include/dota/squad.hpp` | ожидаемая цель (handle из Expect/ReplanNow). |
+| `dota::squad::Scenario::At` | `sdk/include/dota/squad.hpp` | индекс текущего шага (после Done — n_, после Aborted — шаг аборта). |
+| `dota::squad::Scenario::Name` | `sdk/include/dota/squad.hpp` | имя сценария (Hash64 из конструктора). |
+| `dota::squad::Scenario::Reset` | `sdk/include/dota/squad.hpp` | сбросить в Idle (шаги и имя сохраняются, курсор в ноль). |
+| `dota::squad::Scenario::Start` | `sdk/include/dota/squad.hpp` | стартовать при выполненном условии входа (иначе — Idle, false). |
+| `dota::squad::Scenario::State` | `sdk/include/dota/squad.hpp` | текущее состояние сценария. |
+| `dota::squad::Scenario::Step` | `sdk/include/dota/squad.hpp` | id текущего шага (0 — шагов нет или сценарий завершён). |
+| `dota::squad::Scenario::StepCount` | `sdk/include/dota/squad.hpp` | число шагов сценария. |
+| `dota::squad::Scenario::Tick` | `sdk/include/dota/squad.hpp` | тик выполнения: abort — сразу Aborted (важнее шага); step_done — |
 | `dota::stack::PullTime` | `sdk/include/dota/map_farm.hpp` | время подхода героя к центру лагеря (геометрия, без магии). |
 | `dota::styles::CanIssueOrders` | `sdk/include/dota/styles.hpp` | разрешены ли форме приказы (только игровая дорожка; Y-20). |
 | `dota::styles::CanNest` | `sdk/include/dota/styles.hpp` | структурное вложение (отмена outer через Defer-гард гасит inner). |
