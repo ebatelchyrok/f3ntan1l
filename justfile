@@ -1362,6 +1362,22 @@ fn-budget-check:
     # 16682 (new fn/bricks.hpp 12116 + signal.hpp 7876 -> 12442 SignalUntil
     # sender; disjoint files, T0 lean 88354 / T1 294374 exact, tier/dota
     # edges unchanged); re-pinned to fact.
+    # SAM-202 (plan v3 B3-14 statecharts + BT in host): all 1438862 =
+    # 1362239 (dev pin) + 76623 (new fn/chart.hpp + fn/bt.hpp +
+    # fn/type_hash.hpp, с гардами review-раунда; disjoint files,
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-202 review round 1 (this branch): all 1438862 + 9908
+    # (chart.hpp 35060 -> 42640: Validate parent/initial/region checks +
+    # per-region event phase + Restore hardening; bt.hpp 40342 -> 42670:
+    # Validate cycle DFS + default + depth guards + bool board dump;
+    # T0 lean 88354 / T1 294374 unchanged, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-202 review fix 2 (this branch): all 1448770 + 10029
+    # (chart.hpp 42640 -> 51021: initial-obligatory, dead/mixed transitions,
+    # reachability; bt.hpp 42670 -> 44324: Save root-param;
+    # T0 lean 88354 / T1 294374 unchanged, tier/dota edges unchanged);
+    # re-pinned to fact.
     # SAM-204 (plan v3 B3-4 order pipeline): all 1362870 = 1362239 (dev pin)
     # + 631 (manifest.hpp 17496 -> 18127: order_links field + BadOrderLinks;
     # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
@@ -1377,7 +1393,18 @@ fn-budget-check:
     # CheckManifestLinks gate); docs/fn_tiers.json regenerated -
     # carries the same fact; T0 lean 88354 exact, T1 294371 re-pinned
     # to fact (was headroom 294374), tier/dota edges unchanged).
-    $allmax = 1369519
+    # Merge SAM-202 + dev SAM-204 (this merge, union): all 1476357 =
+    # 1369519 (dev pin: SAM-204 manifest 24779) + 106838 (SAM-202-only
+    # disjoint files: chart 60011 + bt 45606 + type_hash 1221; SAM-202 pin
+    # 1458799 predates review-fix-2 file growth, union measured from disk)
+    # measured on the merged tree (exact; T0 lean 88354 / T1 294371 carry
+    # both sides exact, tier/dota edges unchanged); re-pinned to fact.
+    # SAM-202 review fix 3 (round 3): all 1476357 -> 1480517 (+4160:
+    # chart 60011 -> 63022 (depth-ordered ExitScope + Restore engaged-check),
+    # bt 45606 -> 46755 (Retry Idle/Cancelled diagnosis + cursor range check);
+    # docs/fn_tiers.json regenerated - carries the same fact; T0 lean 88354
+    # / T1 294371 unchanged, tier/dota edges unchanged).
+    $allmax = 1480517
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
