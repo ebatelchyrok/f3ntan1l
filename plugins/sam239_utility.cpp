@@ -293,9 +293,9 @@ public:
       o.reason = pick.action;
       if (last_htn_.complete && last_htn_.nsteps > 0) {
         uint32_t exec_at = 0;
-        const bool near = (ws.facts & kSam239Near) != 0;
+        const bool is_near = (ws.facts & kSam239Near) != 0;
         while (exec_at < last_htn_.nsteps &&
-               last_htn_.steps[exec_at] == kSam239Approach && near)
+               last_htn_.steps[exec_at] == kSam239Approach && is_near)
           ++exec_at;
         const uint64_t first = exec_at < last_htn_.nsteps
                                    ? last_htn_.steps[exec_at]
