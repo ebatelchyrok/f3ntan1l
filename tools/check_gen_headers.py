@@ -570,7 +570,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # abi_autogen.hpp documents the non-removed remainder set; no new header
 # enters the closure, omni ratio steady at ~2.30x); re-measured via this
 # tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11871068
+# SAM-216 review fix 3 (B3-24 breaking-removal release): 11871068 ->
+# 11871252 (+184 at 88 files; only closure members changed: arena_soa.hpp,
+# context.hpp, query.hpp, snapshot.hpp, abi_autogen.hpp review wording on
+# the removed World::/getter names; no new header enters the closure, omni
+# ratio steady at ~2.30x); re-measured via this tool's output, re-pinned
+# to fact.
+CLOSURE_BYTES_PIN = 11871252
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

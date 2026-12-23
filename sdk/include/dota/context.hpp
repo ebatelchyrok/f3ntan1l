@@ -79,8 +79,9 @@ template <typename HeroT> inline Live<HeroT> Me() noexcept {
 // [SAM187-B21] via PanicReport and drops the verb); ctx.Post<fn::Game>(fn)
 // enqueues fn on the game tick, ctx.Defer<fn::Worker>(fn) on the pool (both
 // return an fn::JoinHandle, APC/DPC-style). The static
-// World::/Clocks::/FrameArena:: surface stays for this wave and is marked for
-// wave-3 removal in its own headers; new code takes a context instead.
+// World::/Clocks::/FrameArena:: surface was cut down in wave 3 (SAM-216):
+// the deleted names are gone, the remainder is marked in its own headers;
+// new code takes a context instead.
 namespace detail {
 
 // 0 means moved-from/dead; every fresh context starts live.

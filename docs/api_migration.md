@@ -1,8 +1,17 @@
 # API migration: контексты вместо статиков (SAM-198, план v3 B3-2)
 
-Старое → новое для кодмода (`f3n migrate`). Удаление старых имён — в В3-24;
-до этого старые формы работают, новые формы предпочтительны. Линтер
-`tools/check/api_names.py` (рецепт `just api-names-check`, шаг CI
+Старое → новое для кодмода (`f3n migrate`). Волна 3 (SAM-216, В3-24)
+выполнена: удалены `World::LocalHero/Me/Me<T>/Heroes/Creeps/LaneCreeps/
+NeutralCreeps/Towers/Buildings/Couriers/OfClass/ControllableUnits/Snapshot/
+EnemyHeroes()`, `CEntity::Health/MaxHealth`, `CEntity::GetOwner`,
+`CModifier::GetAbility/GetCaster/GetParent/GetName` (отмечены «Удалено в
+В3-24» ниже); остались deprecated/ручной остаток — `dota::Clocks`,
+`Watchdog::SetBudgetUs`, `orders::OrderBuilder/SubmitAsync`, `FrameArena`,
+`World::SoA/Trees/TempTrees/TreesInRadius/Runes/DroppedItems/Thinkers/Wards/
+Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors` (трекер —
+`docs/sam216_manual_remainder.md`). Гейт удаления —
+`python tools/codemod_sam216.py --check` (рецепт `just codemod-216-check`).
+Линтер `tools/check/api_names.py` (рецепт `just api-names-check`, шаг CI
 «api naming rules (A-25)») проверяет правила A-25 на `sdk/include/dota`.
 
 ## Точки входа плагина
@@ -18,11 +27,11 @@
 
 | Старое | Новое | Примечание |
 |---|---|---|
-| `World::LocalHero()` / `World::Me()` | `g.Me()` | `GameCtx` из колбэка |
-| `World::Heroes()` / `Creeps()` / `Towers()` / `Buildings()` / `OfClass()` / `ControllableUnits()` | `g.Heroes()` / `g.Units()` / `g.Creeps()` / `dota::q::*` | Старое уже `[[deprecated]]`, удаление в В3-24 |
-| `World::Trees()` / `Runes()` / `Wards()` / `DroppedItems()` / `Thinkers()` / `Couriers()` / `Watchers()` / `LotusPools()` / `WisdomShrines()` / `TwinGates()` / `Tormentors()` | `g.Items()` / `g.Runes()` / `dota::q::*` | То же |
-| `World::Snapshot()` / `SnapshotAcquire()` | получение — пока статик; чтение — `g.SnapHeroes(snap)` / `SnapUnits` / `SnapCreeps` / `SnapItems` / `SnapRunes` | Снимок строит запрос, дальше — методы контекста |
-| `World::SoA()` / `World::EnemyHeroes()` | `dota::q::Heroes()` / `g.Heroes()` | Удаление в В3-24 |
+| `World::LocalHero()` / `World::Me()` | `::dota::Heroes::GetLocal()` | Удалено в В3-24 (кодмод SAM-216) |
+| `World::Heroes()` / `Creeps()` / `Towers()` / `Buildings()` / `OfClass()` / `ControllableUnits()` | `::dota::Entities::Heroes()` / `Units()` / `Creeps()` / `dota::q::*` | Удалено в В3-24 (кодмод SAM-216) |
+| `World::Trees()` / `Runes()` / `Wards()` / `DroppedItems()` / `Thinkers()` / `Couriers()` / `Watchers()` / `LotusPools()` / `WisdomShrines()` / `TwinGates()` / `Tormentors()` | `::dota::Entities::Couriers()` / `g.Items()` / `g.Runes()` / `dota::q::*` | `Couriers()` удалён в В3-24; остальное — ручной остаток (трекер `docs/sam216_manual_remainder.md`) |
+| `World::Snapshot()` / `SnapshotAcquire()` | `SnapshotAcquire()`; чтение — `g.SnapHeroes(snap)` / `SnapUnits` / `SnapCreeps` / `SnapItems` / `SnapRunes` | `World::Snapshot()` удалён в В3-24 (то же тело) |
+| `World::SoA()` / `World::EnemyHeroes()` | `dota::q::Heroes()` / `g.Heroes()` | `EnemyHeroes()` удалён в В3-24 (вызовов не было); `SoA` — ручной остаток |
 | `Clocks::Game()` | `dota::ctx::Time()` / `GameRules::GetGameTime()` сегодня → `g.Now()` в В3-24 | Игровое время; метод контекста пока не заведён |
 | `Clocks::Engine()` / `Clocks::Real()` | `GameRules::GetEngineTime()` / вербы часов пула | Разные часы не смешиваются |
 | `FrameArena::AllocSpan<T>()` / `Reset()` / `UsedBytes()` | `dota::ScratchScope` RAII сегодня → `g.Tick().Alloc<T>()` в В3-24 | Арена тика; метод контекста пока не заведён |
@@ -42,11 +51,11 @@
 
 | Старое | Новое | Примечание |
 |---|---|---|
-| `GetOwner()` | `Owner()` | `CEntity` |
-| `GetAbility()` / `GetCaster()` / `GetParent()` | `Ability()` / `Caster()` / `Parent()` | `CModifier` |
-| `GetName()` | `Name()` | `CModifier` (у остальных уже есть) |
+| `GetOwner()` | `Owner()` | Удалено в В3-24 (`CEntity`) |
+| `GetAbility()` / `GetCaster()` / `GetParent()` | `Ability()` / `Caster()` / `Parent()` | Удалено в В3-24 (`CModifier`) |
+| `GetName()` | `Name()` | Удалено в В3-24 (`CModifier`; у остальных уже есть) |
 | `IsReady()` | `Ready()` | `CAbility`; `IsReady` остаётся до В3-24 |
-| `Health()` / `MaxHealth()` | `Hp()` / `MaxHp()` | Уже есть; `Health` — долг до В3-24 |
+| `Health()` / `MaxHealth()` | `Hp()` / `MaxHp()` | Удалено в В3-24 (`CEntity`; единственные имена — `Hp()`/`MaxHp()`) |
 | `GetX()` (прочие геттеры) | `X()` | По одному понятию одно имя; см. линтёр |
 | `sdk::` / `nx::` квалификации | `dota::` / `fn::` | `nx::` остаётся тонким алиасом |
 | `Mod::`, `legacy::`, `fn::on` | `BuffId` / `HasBuff<>` / `dota::Status` | Удалены; линтёр запрещает (`dota::buffs` — канонический сгенерированный неймспейс, разрешён) |
