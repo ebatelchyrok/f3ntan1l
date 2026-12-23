@@ -7,6 +7,7 @@
 #include <dota/coff_caps.hpp>
 #include <dota/columns.hpp>
 #include <dota/context.hpp>
+#include <dota/decide.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
@@ -43571,6 +43572,202 @@ bool RunSuiteSam214() {
   return true;
 }
 
+// SAM-229 [План v3][В6-2]: язык решений, слои, доска знаний, восприятие.
+// Факт устаревает по правилу; запросы детерминированы; слои изолированы
+// типами (у PerceiveCtx нет выхода к ордерам); сквозной MockWorld-сценарий
+// идёт теми же функциями, что пример-плагин plugins/sam229_decide.cpp.
+bool RunSuiteSam229(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-229] decision language / board / layers...\n");
+
+  // 1. Факт устаревает по правилу (линейная кривая conf 1 -> 0 за ttl).
+  {
+    decide::Board<decide::Threat, decide::FoeCount> b{};
+    CHECK(b.FactCount() == 2);
+    CHECK(b.Expired<decide::Threat>(100.0f));
+    CHECK(!b.Get<decide::Threat>(100.0f).HasValue());
+    b.Publish<decide::Threat>(
+        0.75f, {100.0f, decide::Source::Perceive, 1.0f, 10.0f});
+    CHECK(!b.Expired<decide::Threat>(100.0f));
+    CHECK_NEAR(b.Confidence<decide::Threat>(105.0f), 0.5f, 1e-5f);
+    CHECK(b.Get<decide::Threat>(105.0f).HasValue());
+    CHECK(b.Expired<decide::Threat>(110.0f));
+    CHECK(!b.Get<decide::Threat>(110.0f).HasValue());
+    // Перепубликация освежает значение и время.
+    b.Publish<decide::Threat>(
+        0.25f, {120.0f, decide::Source::Decide, 1.0f, 10.0f});
+    const auto v = b.Get<decide::Threat>(120.0f);
+    CHECK(v.HasValue() && v.Value() == 0.25f);
+    // ttl <= 0 — статическое знание: не устаревает никогда.
+    b.Publish<decide::FoeCount>(
+        2u, {120.0f, decide::Source::Strategy, 0.8f, 0.0f});
+    CHECK_NEAR(b.Confidence<decide::FoeCount>(1.0e6f), 0.8f, 1e-5f);
+    CHECK(b.Get<decide::FoeCount>(1.0e6f).ValueOr(99u) == 2u);
+  }
+
+  // 2. Запросы детерминированы: порядок публикации не влияет на результат,
+  // перечисление идёт в порядке объявления фактов.
+  {
+    decide::Board<decide::Threat, decide::FoeCount> a{};
+    decide::Board<decide::Threat, decide::FoeCount> c{};
+    a.Publish<decide::FoeCount>(
+        2u, {100.0f, decide::Source::Perceive, 1.0f, 10.0f});
+    a.Publish<decide::Threat>(
+        0.5f, {100.0f, decide::Source::Perceive, 1.0f, 10.0f});
+    c.Publish<decide::Threat>(
+        0.5f, {100.0f, decide::Source::Perceive, 1.0f, 10.0f});
+    c.Publish<decide::FoeCount>(
+        2u, {100.0f, decide::Source::Perceive, 1.0f, 10.0f});
+    CHECK(a.Get<decide::Threat>(105.0f).ValueOr(-1.0f) ==
+          c.Get<decide::Threat>(105.0f).ValueOr(-2.0f));
+    CHECK(a.Get<decide::FoeCount>(105.0f).ValueOr(99u) ==
+          c.Get<decide::FoeCount>(105.0f).ValueOr(98u));
+    const auto m0 = a.MetaAt(0, 105.0f);
+    const auto m1 = a.MetaAt(1, 105.0f);
+    CHECK(m0.index == 0 && m0.has);
+    CHECK(m1.index == 1 && m1.has);
+    CHECK_NEAR(m0.conf, 0.5f, 1e-5f);
+  }
+
+  // 3. Слои изолированы типами: из восприятия нельзя предложить ордер,
+  // у решения нет чтения мира; единственный выход — Flush.
+  {
+    using B = decide::Board<decide::Threat>;
+    static_assert(!requires(decide::PerceiveCtx<B> &c,
+                                     decide::Order o) { c.Propose(o); });
+    static_assert(!requires(decide::DecideCtx<B> &c,
+                                     decide::Order o) { c.Emit(o); });
+    static_assert(requires(decide::DecideCtx<B> &c,
+                                    decide::Order o) { c.Propose(o); });
+    B b{};
+    decide::PerceiveCtx<B> pc(b, 200.0f);
+    pc.Publish<decide::Threat>(0.6f, 1.0f, 10.0f);
+    CHECK(b.Get<decide::Threat>(200.0f).ValueOr(-1.0f) == 0.6f);
+    // Очередь: порядок предложений сохраняется, переполнение — явный отказ.
+    decide::OrderBuf buf{};
+    decide::Order first{};
+    first.reason = 7;
+    decide::Order second{};
+    second.reason = 8;
+    CHECK(buf.Push(first));
+    CHECK(buf.Push(second));
+    for (size_t i = buf.Size(); i < decide::OrderBuf::kCap; ++i)
+      CHECK(buf.Push(first));
+    CHECK(!buf.Push(second));
+    CHECK(buf.Size() == decide::OrderBuf::kCap);
+    decide::Order seen[8]{};
+    size_t seen_n = 0;
+    decide::Flush(buf, [&](const decide::Order &o) {
+      if (seen_n < 8)
+        seen[seen_n++] = o;
+    });
+    CHECK(seen_n == decide::OrderBuf::kCap);
+    CHECK(seen[0].reason == 7 && seen[1].reason == 8);
+    CHECK(buf.Size() == 0);
+  }
+
+  // 4. Выбор: максимум, tiebreak — первому, Require режет всех, гистерезис
+  // держит текущий вариант.
+  {
+    const decide::Scored opts[3] = {
+        {11, decide::Score{0.2f, 1.0f}},
+        {22, decide::Score{0.9f, 0.8f}},
+        {33, decide::Score{0.9f, 0.5f}},
+    };
+    decide::ChooseCfg cfg{};
+    decide::Pick p = decide::Choose(opts, opts + 3, cfg);
+    CHECK(p.has && p.action == 22 && p.score == 0.9f);
+    cfg.min_score = 0.95f;
+    p = decide::Choose(opts, opts + 3, cfg);
+    CHECK(!p.has && p.reason == decide::kReasonBlocked);
+    p = decide::Choose(opts, opts, cfg);
+    CHECK(!p.has && p.reason == decide::kReasonEmpty);
+    cfg.min_score = 0.0f;
+    cfg.current = 11;
+    cfg.current_score = 0.85f;
+    cfg.hysteresis = 0.1f;
+    p = decide::Choose(opts, opts + 3, cfg);
+    CHECK(p.has && p.action == 11 && p.score == 0.85f);
+    cfg.hysteresis = 0.04f;
+    p = decide::Choose(opts, opts + 3, cfg);
+    CHECK(p.has && p.action == 22);
+  }
+
+  // 5. MockWorld-сценарий теми же стадиями, что в плагине: видит врага ->
+  // ордер Attack; враг уничтожен -> последнее известное живёт до ttl,
+  // затем протухает и ордеров нет.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 300.0f);
+    const CHero me(Handle{s.hero});
+    const CHero foe0(Handle{s.enemy_hero});
+    using Brain =
+        decide::Board<decide::NearestFoe, decide::FoeCount, decide::Threat>;
+    Brain b{};
+
+    decide::PerceiveCtx<Brain> pc(b, 300.0f);
+    decide::ObserveFoes(pc, me, Distance{900.0f});
+    const auto sight = b.Get<decide::NearestFoe>(300.0f);
+    CHECK(sight.HasValue());
+    CHECK(sight.Value().foe == foe0.Id());
+    CHECK_NEAR(sight.Value().dist, 420.0f, 1e-3f);
+    CHECK(b.Get<decide::FoeCount>(300.0f).ValueOr(99u) == 1u);
+    CHECK_NEAR(b.Confidence<decide::Threat>(300.0f),
+               (1.0f - 420.0f / 900.0f) * 0.7f, 1e-3f);
+
+    decide::OrderBuf buf{};
+    decide::DecideCtx<Brain> dc(b, 300.0f, buf);
+    const bool known = dc.Get<decide::NearestFoe>().HasValue();
+    const decide::Scored atk[2] = {
+        {1, decide::Score{known ? 0.8f : 0.0f, 1.0f}},
+        {2, decide::Score{0.1f, 1.0f}},
+    };
+    decide::ChooseCfg cfg{};
+    cfg.min_score = 0.5f;
+    const decide::Pick pick = decide::Choose(atk, atk + 2, cfg);
+    CHECK(pick.has && pick.action == 1);
+    decide::Order o{};
+    o.kind = decide::Order::Kind::Attack;
+    o.target = sight.Value().foe;
+    o.reason = pick.action;
+    CHECK(dc.Propose(o));
+    decide::Order seen{};
+    size_t seen_n = 0;
+    decide::Flush(buf, [&](const decide::Order &e) {
+      seen = e;
+      ++seen_n;
+    });
+    CHECK(seen_n == 1);
+    CHECK(seen.kind == decide::Order::Kind::Attack);
+    CHECK(seen.target == foe0.Id());
+
+    // Враг уничтожен: счётчик тут же 0, последний видимый — ещё жив.
+    host.MockDestroyEntity(s.enemy_hero);
+    decide::PerceiveCtx<Brain> pc2(b, 301.0f);
+    decide::ObserveFoes(pc2, me, Distance{900.0f});
+    CHECK(b.Get<decide::FoeCount>(301.0f).ValueOr(99u) == 0u);
+    CHECK(b.Get<decide::NearestFoe>(301.0f).HasValue());
+    // За ttl (2 с) факт протух: решения без фактов, ордеров нет.
+    decide::PerceiveCtx<Brain> pc3(b, 310.0f);
+    decide::ObserveFoes(pc3, me, Distance{900.0f});
+    CHECK(!b.Get<decide::NearestFoe>(310.0f).HasValue());
+    CHECK(b.Expired<decide::NearestFoe>(310.0f));
+    decide::OrderBuf buf2{};
+    decide::DecideCtx<Brain> dc2(b, 310.0f, buf2);
+    const bool known2 = dc2.Get<decide::NearestFoe>().HasValue();
+    const decide::Scored atk2[1] = {
+        {1, decide::Score{known2 ? 0.8f : 0.0f, 1.0f}},
+    };
+    const decide::Pick pick2 = decide::Choose(atk2, atk2 + 1, cfg);
+    CHECK(!pick2.has);
+    size_t seen2 = 0;
+    decide::Flush(buf2, [&](const decide::Order &) { ++seen2; });
+    CHECK(seen2 == 0);
+  }
+
+  std::printf("[Suite SAM-229] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -43785,6 +43982,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam232(host);
   ok = ok && RunSuiteSam238(host);
   ok = ok && RunSuiteSam244(host);
+  ok = ok && RunSuiteSam229(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam202(host, api);
