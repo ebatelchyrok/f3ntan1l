@@ -102,7 +102,7 @@ public:
     decide::DecideCtx<Sam229Brain> dc(brain_, now, orders_);
     const auto foe = dc.Get<decide::NearestFoe>();
     const float hp = me.HealthPct();
-    const float threat = dc.Confidence<decide::Threat>();
+    const float threat = dc.Get<decide::Threat>().ValueOr(0.0f);
     const bool can = dc.Get<decide::CanCast>().HasValue();
     decide::Scored opts[3];
     size_t n = 0;

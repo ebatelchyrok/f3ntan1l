@@ -43727,8 +43727,9 @@ bool RunSuiteSam229(const HostBindings &host) {
     CHECK(sight.Value().foe == foe0.Id());
     CHECK_NEAR(sight.Value().dist, 420.0f, 1e-3f);
     CHECK(b.Get<decide::FoeCount>(300.0f).ValueOr(99u) == 1u);
-    CHECK_NEAR(b.Confidence<decide::Threat>(300.0f),
+    CHECK_NEAR(b.Get<decide::Threat>(300.0f).ValueOr(-1.0f),
                (1.0f - 420.0f / 900.0f) * 0.7f, 1e-3f);
+    CHECK_NEAR(b.Confidence<decide::Threat>(300.0f), 1.0f, 1e-5f);
 
     decide::OrderBuf buf{};
     decide::DecideCtx<Brain> dc(b, 300.0f, buf);
