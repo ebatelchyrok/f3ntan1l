@@ -550,7 +550,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # net.hpp/live.hpp/hero_base.hpp/threat.hpp, generator-faithful
 # enum_strings.gen.hpp without MSVC-only struct :: qualification);
 # re-measured via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11869568
+# SAM-216 (plan_v3 B3-24): 11869568 -> 11869897 (+329 at 88 files; only
+# closure members changed: core_entities.hpp gains canonical
+# CAbilityBase::Ready() for generated wrappers (+329), entities.hpp net 0
+# (Health/MaxHealth -> Hp/MaxHp renames offset the HasLinkensProtected
+# verb-keep comment); omni ratio steady at ~2.30x); re-measured via this
+# tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11869897
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

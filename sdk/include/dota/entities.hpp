@@ -2866,7 +2866,8 @@ public:
     if (HasModifierById(static_cast<Hash32>(BuffId::Modifier_ItemSphereTarget)))
       return true;
     CItem sphere = GetItemById(static_cast<Hash32>(ItemId::Sphere), true);
-    return sphere && sphere.InActiveSlot() && sphere.Ready();
+    // Passive sphere is never cast-Ready: protection is the host ready flag.
+    return sphere && sphere.InActiveSlot() && sphere.IsReady();
   }
   bool HasSpellReflect() const noexcept {
     if (!h_.IsValid())
