@@ -10,6 +10,12 @@
 // скан раз в тик, heartbeat и запись решений.
 //
 // Ноль строк-имён игры, ноль смещений, ноль std-контейнеров (их не было и до).
+//
+// SAM-212 («после» из plan_v3 §A): orbwalk живёт во владеющем поле
+// dota::Script — нет StopToken, ручных Step()/Cancel(), (void)co_await и
+// кастов в теле тика; отправка синхронным orders::Submit, решение —
+// FlightRecorder::Decision<"orbwalk_step"> с именем, захэшированным при
+// компиляции. Поведение то же, сценарные тесты те же.
 
 #include <dota/omni.hpp>
 
@@ -62,28 +68,35 @@ class Sam98IndustrialTyped {
     rx::BakedCanvas canvas_{rx::BakedCanvas::Create("industrial_hud_badge", ShowcaseConfig::kCanvasSize)};
 
     // Recorder annotation for the orbwalk decision: movement order plus the
-    // instant Phase Boots trigger issued on the same tick.
-    static constexpr Enum::ResourceChannel kOrbwalkChannels =
-        Enum::ResourceChannel::Movement | Enum::ResourceChannel::InstantAction;
-    fn::StopSource      stop_{};
-    Task<void>          orbwalk_{};
+    // instant Phase Boots trigger issued on the same tick. Касты у границы
+    // класса (константы), в теле тика их нет.
+    static constexpr uint8_t kOrbwalkChannelMask = static_cast<uint8_t>(
+        Enum::ResourceChannel::Movement | Enum::ResourceChannel::InstantAction);
+    static constexpr uint16_t kOrbwalkPriority =
+        static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove);
+    static constexpr uint16_t kScanPriority =
+        static_cast<uint16_t>(Enum::OrderPriority::PanicInterrupt);
+    // SAM-212: orbwalk живёт во владеющем поле dota::Script — шаг через
+    // Tick(), остановка через Stop() из OnUnload; StopToken, ручные Step()
+    // и Cancel() у автора ушли.
+    dota::Script orbwalk_{};
     GuardTelemetryService telemetry_{};
     GameTime              last_decision_gt_{0.0f};
     EngineTime            last_heartbeat_et_{0.0f};
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    // SAM-98 gap: типизированных агрегатов ордеров (CastTargetOrder/Submit) в SDK
-    // пока нет, поэтому билдер и SubmitAsync остаются как в оригинале.
-    Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
-        while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
+    // SAM-212: синхронный orders::Submit вместо (void)co_await SubmitAsync
+    // (SubmitAsync deprecated, см. orders.hpp): квитанция видна в том же тике.
+    Task<void> RunOrbwalkMicro(CHero me, CHero target) {
+        while (me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
                 orders::OrderBuilder trigger{};
                 trigger.order = Enum::UnitOrder::CastNoTarget;
                 trigger.issuer = me;
                 trigger.ability = phase->RawAbility();
                 trigger.priority = Enum::OrderPriority::InstantPhase;
-                (void)co_await orders::SubmitAsync(trigger);
+                orders::Submit(trigger);
             }
             WorldPos move_goal = target.Pos().ValueOr(Vector{});
             orders::OrderBuilder step{};
@@ -91,10 +104,9 @@ class Sam98IndustrialTyped {
             step.issuer = me;
             step.pos = move_goal;
             step.priority = Enum::OrderPriority::OrbwalkMove;
-            (void)co_await orders::SubmitAsync(step);
-            FlightRecorder::RecordDecision(
-                "orbwalk_step", me, move_goal, static_cast<uint8_t>(kOrbwalkChannels),
-                static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
+            orders::Submit(step);
+            FlightRecorder::Decision<"orbwalk_step">(
+                me, move_goal, kOrbwalkChannelMask, kOrbwalkPriority);
             co_await WaitTicks{1};
         }
     }
@@ -107,13 +119,14 @@ public:
     }
 
     void OnUnload() {
-        stop_.request_stop(); // кооперативный сигнал orbwalk-циклу на stop-токен
-        orbwalk_.Cancel(); // бросок кадра + abandon pending-диспатча (см. Task::Step/Cancel)
+        // Класс не агрегат (приватные поля), поэтому StopFields с его
+        // static_assert на Reflectable здесь не применим; поле одно —
+        // останавливаем напрямую с причиной выгрузки из R-14.
+        orbwalk_.Stop(dota::CancelReason::Unload);
     }
 
     void OnUpdate() {
         ::dota::profiler::ScopedZone profile_zone;
-        if (orbwalk_.IsRunning()) orbwalk_.Step();
 
         GameTime now_g = Clocks::Game();
         EngineTime now_e = Clocks::Engine();
@@ -126,7 +139,7 @@ public:
 
         CHero me = World::LocalHero();
         if (!me || !me.IsAlive()) {
-            orbwalk_.Cancel();
+            orbwalk_.Stop(dota::CancelReason::MatchEnd);
             return;
         }
 
@@ -145,13 +158,12 @@ public:
             if (count < scratch.size()) {
                 scratch[count++] = enemy.Pos().ValueOr(Vector{});
             }
-            if (!orbwalk_.IsRunning()) {
-                if (!me.IsAlive() || !enemy.IsAlive()) continue;
-                stop_.reset();
-                orbwalk_ = RunOrbwalkMicro(me, enemy, stop_.token());
-                orbwalk_.SetStopToken(stop_.token());
-                orbwalk_.Step();
-            }
+            if (!me.IsAlive() || !enemy.IsAlive()) continue;
+            // Один шаг в тик: новая задача стартует (adopt+step), идущая шагает.
+            if (!orbwalk_.IsRunning())
+                orbwalk_.EnsureRunning(RunOrbwalkMicro(me, enemy));
+            else
+                orbwalk_.Tick();
         }
 
         if (auto* srv = const_cast<GuardTelemetryService*>(SDK::UseVersioned<GuardTelemetryService>(SemVer{1, 1, 0}))) {
@@ -161,9 +173,7 @@ public:
         const Duration since_decision{(now_g - last_decision_gt_).seconds};
         if (since_decision >= ShowcaseConfig::kDecisionInterval) {
             last_decision_gt_ = now_g;
-            FlightRecorder::RecordDecision(
-                "scan_tick", me, my_pos, 0,
-                static_cast<uint16_t>(Enum::OrderPriority::PanicInterrupt));
+            FlightRecorder::Decision<"scan_tick">(me, my_pos, 0, kScanPriority);
         }
     }
 

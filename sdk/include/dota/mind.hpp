@@ -515,6 +515,13 @@ public:
   // Thread: owning thread.
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
+  // What: трасса узла (общий формат Y-23; общий инспектор styles::StyleNodeOf
+  // читает её без знания рантайма правил).
+  // Low-level: доступ к Node, без вербов.
+  // Cost: нет.
+  // Thread: owning thread.
+  const fn::Node &Trace() const noexcept { return node_; }
+
 private:
   static constexpr size_t kFactName = 48;
   static constexpr size_t kRuleName = 48;

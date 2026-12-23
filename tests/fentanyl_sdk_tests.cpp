@@ -42603,6 +42603,306 @@ bool RunSuiteSam211() {
   return true;
 }
 
+// SAM-212 [plan_v3 B3-17]: десять форм поверх кирпичей + общая склейка styles.
+// По одному тесту на форму (объявление → загрузка/тик → выгрузка) и смешанный
+// (автомат + дерево + правила — один инспектор styles::StyleNode).
+namespace sam212 {
+
+struct Root212 {};
+struct Idle212 {};
+struct Work212 {};
+struct EvGo212 {};
+struct Tree212 {};
+struct LeafOk212 {};
+
+fn::BrickStatus OkLeaf212(void * /*ctx*/, float /*now*/,
+                           float /*dt*/) noexcept {
+  return fn::BrickStatus::Success;
+}
+
+static constexpr fn::chart::StateDesc kChart212[] = {
+    {.type = fn::TypeId<Root212>(), .parent = -1, .initial = 1},
+    {.type = fn::TypeId<Idle212>(), .parent = 0},
+    {.type = fn::TypeId<Work212>(), .parent = 0},
+};
+static constexpr fn::chart::TransDesc kTrans212[] = {
+    {.from = 1, .to = 2, .event = fn::TypeId<EvGo212>()},
+};
+
+static constexpr fn::bt::NodeDesc kTree212[] = {
+    {.kind = fn::bt::Kind::Sequence,
+     .key = fn::TypeId<Tree212>(),
+     .first_child = 1,
+     .child_count = 2},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafOk212>(),
+     .leaf = OkLeaf212},
+    {.kind = fn::bt::Kind::Leaf,
+     .key = fn::TypeId<LeafOk212>(),
+     .leaf = OkLeaf212},
+};
+
+struct C212 {
+  int n = 0;
+  constexpr bool operator==(const C212 &) const noexcept = default;
+};
+struct D212 {
+  int d = 0;
+};
+struct E212 {
+  int v = 0;
+  constexpr bool operator==(const E212 &) const noexcept = default;
+};
+
+C212 Upd212(const C212 &s, const D212 &m, E212 *out, size_t cap,
+            size_t *n) noexcept {
+  const C212 next{s.n + m.d};
+  size_t w = 0;
+  if (m.d != 0 && out != nullptr && cap > 0) {
+    out[0] = E212{next.n};
+    w = 1;
+  }
+  if (n != nullptr)
+    *n = w;
+  return next;
+}
+
+struct M212 {
+  int seq = -1;
+};
+
+dota::Task<void> FlagTask212(bool *out) noexcept {
+  if (out != nullptr)
+    *out = true;
+  co_return;
+}
+
+} // namespace sam212
+
+bool RunSuiteSam212(const HostBindings & /*host*/,
+                    const dota::detail::CoreApiTable *api) {
+  std::printf("[Suite SAM-212] ten styles over bricks + styles glue...\\n");
+  using dota::styles::Style;
+
+  // 1. Think: одна функция на тик.
+  {
+    int calls = 0;
+    auto think = [&]() noexcept { ++calls; };
+    think();
+    think();
+    think();
+    CHECK(calls == 3);
+    CHECK(dota::styles::LaneOf(Style::Think) ==
+          dota::styles::Lane::Game);
+  }
+
+  // 2. Script: владеющее поле, без ручных Step/Cancel.
+  {
+    dota::Script s;
+    bool done = false;
+    CHECK(!s.IsRunning());
+    s.EnsureRunning(sam212::FlagTask212(&done));
+    s.Tick();
+    CHECK(done);
+    CHECK(!s.IsRunning());
+    s.Stop(dota::CancelReason::Unload);
+    CHECK(s.Reason() == dota::CancelReason::Unload);
+  }
+
+  // 3. On: объявление → Build (загрузка) → Poll (тик) → выгрузка RAII.
+  {
+    sam200_detail::KillCounter c{};
+    dota::On<dota::ev::Killed, &sam200_detail::KillCounter::OnKill> on{};
+    auto bound = on.Bind(&c);
+    dota::Dispatcher d;
+    CHECK(d.Build(bound.Erase()));
+    uint64_t cursor = 0;
+    (void)d.Poll(cursor); // слить чужие записи кольца (детерминизм сьюта)
+    const int before = c.n;
+    sam200_detail::PostKills(api, Handle{}, 3);
+    CHECK(d.Poll(cursor) == 3);
+    CHECK(c.n == before + 3);
+  }
+
+  // 4. Chart: вложенность, переход по событию, трасса.
+  {
+    fn::chart::Chart ch(sam212::kChart212, 3, sam212::kTrans212, 1,
+                        fn::TypeId<sam212::Root212>());
+    CHECK(ch.Validate());
+    ch.Reset(nullptr, 0.0f);
+    CHECK(ch.IsActive(fn::TypeId<sam212::Idle212>()));
+    CHECK(ch.Tick(fn::chart::kNoEvent, nullptr, 0.1f) ==
+          fn::BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam212::Idle212>())); // таймаутов нет
+    CHECK(ch.Tick(fn::TypeId<sam212::EvGo212>(), nullptr, 0.2f) ==
+          fn::BrickStatus::Running);
+    CHECK(ch.IsActive(fn::TypeId<sam212::Work212>()));
+    CHECK(ch.Trace().TraceSize() >= 1);
+    CHECK(dota::styles::LaneOf(Style::Chart) ==
+          dota::styles::Lane::Game);
+  }
+
+  // 5. Tree: Sequence из двух успехов.
+  {
+    fn::bt::Tree t(sam212::kTree212, 3, fn::TypeId<sam212::Tree212>());
+    CHECK(t.Validate());
+    CHECK(t.Tick(0, nullptr, 0.0f, 0.016f) == fn::BrickStatus::Success);
+    CHECK(t.Trace().TraceTotal() >= 1);
+  }
+
+  // 6. Rx: Computed + Effect, пересчёт только грязного.
+  {
+    dota::rx::Signal<int> a(2);
+    dota::rx::Computed<int> sum([&]() -> int { return a.Get() * 3; });
+    int last = 0, runs = 0;
+    dota::forms::Effect fx([&]() {
+      last = sum.Get();
+      ++runs;
+    });
+    CHECK(fx.Poll() && runs == 1 && last == 6);
+    CHECK(!fx.Poll() && runs == 1);
+    a.Set(2); // равная запись — не грязь
+    CHECK(!fx.Poll() && runs == 1);
+    a.Set(4);
+    CHECK(fx.Poll() && runs == 2 && last == 12);
+    CHECK(dota::styles::LaneOf(Style::Rx) ==
+          dota::styles::Lane::Worker);
+  }
+
+  // 7. Systems: фильтр Changed<Hp> — только изменившиеся строки.
+  {
+    using HpCol212 = Column<&Unit::Hp>;
+    uint32_t ticks[3] = {5, 5, 5};
+    CHECK(!dota::Changed<HpCol212>::Any(
+        5u, std::span<const uint32_t>(ticks, 3), 3));
+    ticks[1] = 6;
+    CHECK(dota::Changed<HpCol212>::Any(
+        5u, std::span<const uint32_t>(ticks, 3), 3));
+    uint32_t rows[3] = {};
+    CHECK(dota::Changed<HpCol212>::Rows(
+              5u, std::span<const uint32_t>(ticks, 3), 3,
+              std::span<uint32_t>(rows, 3)) == 1 &&
+          rows[0] == 1);
+  }
+
+  // 8. Elm: чистое обновление, детерминизм, команды — на потоке вызова.
+  {
+    dota::forms::Elm<sam212::C212, sam212::D212, sam212::E212> e(
+        sam212::C212{0}, sam212::Upd212,
+        dota::Hash64Str("sam212-elm"));
+    CHECK(e.Dispatch(sam212::D212{5}));
+    CHECK(e.Get() == sam212::C212{5});
+    CHECK(e.Cmds().size() == 1u && e.Cmds()[0] == sam212::E212{5});
+    int seen = 0;
+    CHECK(e.Execute([&](const sam212::E212 &c) { seen = c.v; }) == 1u);
+    CHECK(seen == 5 && e.Cmds().empty());
+    CHECK(e.Seq() == 1u && e.TraceTotal() == 1u);
+    CHECK(dota::styles::PureByConstruction(Style::Elm));
+    CHECK(!dota::styles::PureByConstruction(Style::Think));
+  }
+
+  // 9. Actor: сообщения строго по одному, Pump дренирует.
+  {
+    int got[2] = {-1, -1};
+    int n = 0;
+    auto handler = [&](const int &key, const sam212::M212 &m) {
+      (void)key;
+      if (n < 2)
+        got[n++] = m.seq;
+    };
+    dota::forms::ActorTable<int, sam212::M212, decltype(handler), 4, 8>
+        actors(handler, dota::Hash64Str("sam212-actors"));
+    CHECK(actors.Send(1, sam212::M212{10}));
+    CHECK(actors.Send(1, sam212::M212{11}));
+    CHECK(actors.Pump(10) == 2u);
+    CHECK(n == 2 && got[0] == 10 && got[1] == 11);
+    CHECK(actors.Handled() == 2u);
+  }
+
+  // 10. Rules: фронт false→true, повтор съеден.
+  {
+    dota::mind::RuleSet<4, 4, 2> rules(
+        dota::Hash64Str("sam212-rules"));
+    CHECK(rules.DeclareFact("vis"));
+    const dota::mind::RuleCond cond[] = {
+        dota::mind::When(dota::Hash("vis"))};
+    CHECK(rules.AddRule("go", cond, 10));
+    int fires = 0;
+    CHECK(rules.Poll([&](uint64_t, int32_t) { ++fires; }) == 0);
+    CHECK(rules.SetFact("vis", true));
+    CHECK(rules.Poll([&](uint64_t, int32_t) { ++fires; }) == 1);
+    CHECK(fires == 1);
+    CHECK(rules.Poll([&](uint64_t, int32_t) { ++fires; }) == 0);
+    CHECK(fires == 1 && rules.TraceTotal() > 0);
+    CHECK(dota::styles::LaneOf(Style::Rules) ==
+          dota::styles::Lane::Worker);
+  }
+
+  // 11. Склейка styles (Y-19/Y-20): таблица вложения и инспектор.
+  {
+    using dota::styles::CanNest;
+    static_assert(dota::styles::kStyleCount == 10);
+    CHECK(CanNest(Style::Chart, Style::Tree));
+    CHECK(CanNest(Style::Chart, Style::Rules));
+    CHECK(CanNest(Style::Tree, Style::Rules));
+    CHECK(CanNest(Style::Actor, Style::Elm));
+    CHECK(!CanNest(Style::Think, Style::Chart));
+    CHECK(!CanNest(Style::Elm, Style::Chart));
+    CHECK(!CanNest(Style::Think, Style::Think));
+    CHECK(dota::styles::LaneOf(Style::Systems) ==
+          dota::styles::Lane::Worker);
+    CHECK(dota::styles::LaneOf(Style::Actor) ==
+          dota::styles::Lane::Game);
+  }
+
+  // 12. Смешанный (Y-25): автомат + дерево + правила, один снимок.
+  {
+    fn::chart::Chart brain(sam212::kChart212, 3, sam212::kTrans212, 1,
+                           dota::Hash64Str("sam212-brain"));
+    fn::bt::Tree fight(sam212::kTree212, 3,
+                       dota::Hash64Str("sam212-fight"));
+    dota::mind::RuleSet<4, 4, 2> rules(
+        dota::Hash64Str("sam212-mixed-rules"));
+    CHECK(brain.Validate() && fight.Validate());
+    brain.Reset(nullptr, 0.0f);
+    const dota::mind::RuleCond in_work[] = {
+        dota::mind::When(dota::Hash("in_work"))};
+    CHECK(rules.DeclareFact("in_work"));
+    CHECK(rules.AddRule("hit", in_work, 10));
+    // Тик 1: событие — автомат уходит в Work, дерево тикает как его лист,
+    // факт поднимается из активного состояния, правило стреляет.
+    CHECK(brain.Tick(fn::TypeId<sam212::EvGo212>(), nullptr, 0.033f) ==
+          fn::BrickStatus::Running);
+    if (brain.IsActive(fn::TypeId<sam212::Work212>()))
+      CHECK(fight.Tick(0, nullptr, 0.033f, 0.033f) ==
+            fn::BrickStatus::Success);
+    CHECK(rules.SetFact(
+        "in_work", brain.IsActive(fn::TypeId<sam212::Work212>())));
+    int fires = 0;
+    CHECK(rules.Poll([&](uint64_t, int32_t) { ++fires; }) == 1);
+    CHECK(fires == 1);
+    // Один инспектор: три строки, вложенность видна порядком.
+    const dota::styles::StyleNode snap[3] = {
+        dota::styles::StyleNodeOf(dota::Hash64Str("sam212-brain"),
+                                  Style::Chart, brain.Trace()),
+        dota::styles::StyleNodeOf(dota::Hash64Str("sam212-fight"),
+                                  Style::Tree, fight.Trace()),
+        dota::styles::StyleNodeOf(dota::Hash64Str("sam212-mixed-rules"),
+                                  Style::Rules, rules.Trace()),
+    };
+    CHECK(snap[0].style == Style::Chart &&
+          snap[0].status == fn::BrickStatus::Running);
+    CHECK(snap[1].style == Style::Tree &&
+          snap[1].status == fn::BrickStatus::Success);
+    CHECK(snap[2].style == Style::Rules);
+    CHECK(snap[2].status == fn::BrickStatus::Success);
+    CHECK(snap[0].name != snap[1].name && snap[1].name != snap[2].name);
+  }
+
+  std::printf("[Suite SAM-212] PASSED\\n");
+  return true;
+}
+
 // SAM-203 [plan v3 B3-15]: реактивность, ECS-фильтры, Elm, акторы, графы —
 // всё поверх кирпичей с общей трассой (B3-13).
 bool RunSuiteSam203() {
@@ -43778,6 +44078,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam214();
   ok = ok && RunSuiteSam203();
   ok = ok && RunSuiteSam211();
+  ok = ok && RunSuiteSam212(host, api);
   ok = ok && RunSuiteSam218();
   ok = ok && RunSuiteSam223();
   ok = ok && RunSuiteSam221(host);

@@ -26,6 +26,7 @@
 #include "dota/fight_items.hpp"
 #include "dota/forms.hpp"
 #include "dota/mind.hpp"
+#include "dota/styles.hpp"
 #include "dota/generated/abilities.gen.hpp"
 #include "dota/generated/buffs.gen.hpp"
 #include "dota/generated/engine_interfaces.gen.hpp"

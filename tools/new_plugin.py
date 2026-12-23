@@ -8,7 +8,8 @@ Creates, from the §3.1 form (Plugin<T>, Config, Think/Orders):
                            tests/fentanyl_sdk_tests.cpp at the
                            SAM-130 marker lines (include + main() call)
 
-Usage: python3 tools/new_plugin.py <name>   (name: [a-z][a-z0-9_]*)
+Usage: python3 tools/new_plugin.py <name> [--style=<style>]   (name: [a-z][a-z0-9_]*)
+Styles (SAM-212, данные для `f3n new --style`): think script on chart tree rx systems elm actor rules.
 """
 
 import re
@@ -166,12 +167,57 @@ def camel(name):
     return "".join(w[:1].upper() + w[1:] for w in name.split("_"))
 
 
+STYLE_SNIPPETS = {
+    "think":
+        "// Style think (Y-03): одна функция на тик. Логика — в Think(),\n"
+        "// приказы — только в Orders(); больше трёх bool-флагов — это Chart.\n",
+    "script":
+        "// Style script (Y-03/A-01): dota::Script combo; + EnsureRunning(Run(..))\n"
+        "// в Think и Tick() в Orders; выгрузка — Stop полем; ручных Step()/Cancel()\n"
+        "// и StopToken нет — ими владеет поле.\n",
+    "on":
+        "// Style on (Y-03/A-08): dota::On<ev::Killed, &Name::OnKill> kills{};\n"
+        "// политики All/Latest/Up<N>/Merge/Batch; фильтр — Enemy()/Where().\n",
+    "chart":
+        "// Style chart (Y-08): fn::chart::Chart над static constexpr StateDesc/TransDesc;\n"
+        "// события — fn::TypeId<Ev>(), Tick из OnUpdate, Validate() в OnLoad.\n",
+    "tree":
+        "// Style tree (Y-09): fn::bt::Tree над static constexpr NodeDesc;\n"
+        "// Sequence/Selector/Parallel + Decorator, Tick(0, ctx, now, dt) из OnUpdate.\n",
+    "rx":
+        "// Style rx (Y-07): dota::rx::Computed + dota::forms::Effect;\n"
+        "// тело читает сигналы, приказы внутри запрещены типом; Poll в фазе действий.\n",
+    "systems":
+        "// Style systems (Y-16): dota::sys — объявленный доступ fn::Read<>/Write<>;\n"
+        "// фильтры Changed/Added/Removed, порядок Before/After.\n",
+    "elm":
+        "// Style elm (Y-13): dota::forms::Elm<State, Msg, Cmd> с чистой Update;\n"
+        "// Dispatch в тике, Execute(exec) — на игровом потоке; детерминировано на записи.\n",
+    "actor":
+        "// Style actor (Y-14): dota::forms::ActorTable<Key, Msg, Handler>;\n"
+        "// Send в событие, Pump(max) в тике; виртуалы создаются первым сообщением.\n",
+    "rules":
+        "// Style rules (Y-11): dota::mind::RuleSet<F, R, N>;\n"
+        "// DeclareFact/SetFact в тике, AddRule(id, conds, prio), Poll(fire) на фронт.\n",
+}
+
+
 def main(argv):
-    if len(argv) != 2 or not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", argv[1]):
-        print("usage: new_plugin.py <name>   (name: [a-z][a-z0-9_]*)",
+    args = [a for a in argv[1:] if not a.startswith("--style=")]
+    style = None
+    for a in argv[1:]:
+        if a.startswith("--style="):
+            style = a[len("--style="):]
+    if len(args) != 1 or not re.fullmatch(r"[a-z][a-z0-9_]{0,30}", args[0]):
+        print("usage: new_plugin.py <name> [--style=think|script|on|chart|tree|"
+              "rx|systems|elm|actor|rules]   (name: [a-z][a-z0-9_]*)",
               file=sys.stderr)
         return 2
-    name = argv[1]
+    if style is not None and style not in STYLE_SNIPPETS:
+        print("new-plugin FAIL: unknown style '%s' (see docs/choose-style.md)" %
+              style, file=sys.stderr)
+        return 2
+    name = args[0]
     struct = camel(name)
     plug = ROOT / "plugins" / (name + ".cpp")
     test = ROOT / "tests" / ("scenario_" + name + ".cpp")
@@ -183,8 +229,13 @@ def main(argv):
         print("new-plugin FAIL: %s not found" % TEST_CPP, file=sys.stderr)
         return 1
 
-    plug.write_text(PLUGIN_TEMPLATE.format(name=name, Name=struct),
-                    encoding="utf-8")
+    plug_text = PLUGIN_TEMPLATE.format(name=name, Name=struct)
+    if style is not None:
+        # SAM-212: заготовка стиля для `f3n new --style` — данные, не код:
+        # комментарий поверх доказанного шаблона, сборка не меняется.
+        plug_text += ("\n// SAM-212 `--style=%s` (выбор: docs/choose-style.md).\n%s" %
+                      (style, STYLE_SNIPPETS[style]))
+    plug.write_text(plug_text, encoding="utf-8")
     test.write_text(TEST_TEMPLATE.format(name=name, Name=struct),
                     encoding="utf-8")
 
