@@ -532,6 +532,9 @@ struct SelfHp {
 struct SelfPos {
   using Value = Vector;
 };
+struct SelfMana {
+  using Value = float;
+};
 // Готовая к касту способность (нет публикации — нечего кастовать).
 struct CanCast {
   using Value = CAbility;
