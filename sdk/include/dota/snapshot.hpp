@@ -48,7 +48,6 @@ struct SnapshotView; // defined below; SnapshotAcquire captures it
 // регистрацию (эмуляция Jobs_SnapshotRelease) и инвалидирует вид.
 struct SnapshotView {
     friend SnapshotView SnapshotAcquire() noexcept;
-    friend SnapshotView World_SnapshotAcquire() noexcept;
 
     uint32_t tick = 0;
     SoAEntityView cols{};

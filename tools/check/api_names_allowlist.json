@@ -200,7 +200,7 @@
       "OrderBuilder": 1
     },
     "plugins/safe_auto_farmer.cpp": {
-      "World::": 9
+      "World::": 8
     },
     "plugins/sam63_map_aware.cpp": {
       "World::": 1
@@ -209,7 +209,7 @@
       "World::": 1
     },
     "plugins/sam68_ward_tri.cpp": {
-      "World::": 2
+      "World::": 1
     },
     "plugins/sam75_sugar_reference.cpp": {
       "World::": 1,

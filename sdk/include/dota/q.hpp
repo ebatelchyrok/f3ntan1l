@@ -528,10 +528,25 @@ template <typename E, size_t Cap> class Query {
         return false;
       out = *o;
       return true;
+    } else if constexpr (std::is_same_v<E, CTree> || std::is_same_v<E, CWard> ||
+                         std::is_same_v<E, CThinker> ||
+                         std::is_same_v<E, CWatcher> ||
+                         std::is_same_v<E, CLotusPool> ||
+                         std::is_same_v<E, CWisdomShrine> ||
+                         std::is_same_v<E, CTwinGate> ||
+                         std::is_same_v<E, CTormentor> ||
+                         std::is_same_v<E, CRune>) {
+      // SAM-216 verb-backed world values never come from SoA rows (same rule
+      // as items): factories Push eagerly, the fused pass stays empty.
+      (void)out;
+      (void)h;
+      (void)row;
+      return false;
     } else {
       static_assert(!sizeof(E),
                     "[SAM197-E10] q::Query supports Live/Snap/Sim over "
-                    "CHero/CNPC/CRune and CPhysicalItem values only.");
+                    "CHero/CNPC/CRune, CPhysicalItem values and world-object "
+                    "values only.");
       return false;
     }
   }
