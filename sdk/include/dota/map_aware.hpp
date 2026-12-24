@@ -19,6 +19,7 @@
 
 #include "dota/awareness.hpp"
 #include "dota/monitors.hpp"
+#include "dota/q.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
 
@@ -125,7 +126,7 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
   DangerField out{};
   out.safest = a;
 
-  const CHero local = World::LocalHero();
+  const CHero local = ::dota::Heroes::GetLocal();
   const Enum::TeamNum local_team =
       local ? local.Team() : Enum::TeamNum::None;
 
@@ -161,7 +162,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
   constexpr size_t kDirs = 8;
   constexpr float kTwoPi = 6.28318530717958647692f;
 
-  const CHero local = World::LocalHero();
+  const CHero local = ::dota::Heroes::GetLocal();
   const Enum::TeamNum local_team =
       local ? local.Team() : Enum::TeamNum::None;
 
@@ -179,7 +180,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
         return;
       }
       score = cand.Dist2D(zone);
-      for (const CWard &w : ::dota::World::detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetWards : nullptr)) {
+      for (const CWard &w : ::dota::q::Wards()) {
         if (!w) {
           continue;
         }
@@ -225,7 +226,7 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
 
   std::array<CRune, 32> runes{};
   size_t n = 0;
-  for (const CRune &r : ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr)) {
+  for (const CRune &r : ::dota::q::RuneValues()) {
     if (n >= runes.size()) {
       break;
     }

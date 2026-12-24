@@ -212,8 +212,8 @@ struct HpOf {
   template <typename U> Health operator()(const U &u) const noexcept {
     if constexpr (requires { u.CurrentHealth(); }) {
       return u.CurrentHealth();
-    } else if constexpr (requires { u.Health(); }) {
-      return Health{u.Health().ValueOr(0)};
+    } else if constexpr (requires { u.Hp(); }) {
+      return Health{u.Hp().ValueOr(0)};
     } else {
       return Health{};
     }

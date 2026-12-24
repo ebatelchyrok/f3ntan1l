@@ -145,7 +145,7 @@ namespace dota::push {
 // Note: решение «уходи сейчас» — на вызывающей стороне: порог числа и
 // оставшееся окно считает плагин (nav::Eta + PathDanger + GlyphCooldown).
 inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
-  const CHero me = World::LocalHero();
+  const CHero me = ::dota::Heroes::GetLocal();
   if (!me) {
     return 0;
   }

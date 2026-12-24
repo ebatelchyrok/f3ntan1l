@@ -1,9 +1,9 @@
 # API: `sdk/include/dota/arena_soa.hpp`
 
-## `dota::FrameArena::AllocSpan`
+## `dota::FrameArena::deprecated`
 
 ```cpp
-public: template <typename T> static std::span<T> AllocSpan(size_t count) noexcept {
+public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(size_t count) noexcept {
 ```
 
 - **What:** TODO
@@ -11,10 +11,10 @@ public: template <typename T> static std::span<T> AllocSpan(size_t count) noexce
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::FrameArena::Reset`
+## `dota::FrameArena::deprecated`
 
 ```cpp
-static void Reset() noexcept {
+[[deprecated( )]] static void Reset() noexcept {
 ```
 
 - **What:** TODO
@@ -22,10 +22,10 @@ static void Reset() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::FrameArena::UsedBytes`
+## `dota::FrameArena::deprecated`
 
 ```cpp
-static size_t UsedBytes() noexcept {
+[[deprecated( )]] static size_t UsedBytes() noexcept {
 ```
 
 - **What:** TODO
@@ -77,68 +77,46 @@ bool IsActive() const noexcept { return active_; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::World::SoA`
+## `dota::query::filter`
 
 ```cpp
-inline SoAEntityView SoA() noexcept {
+inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor keeping only alive units (u.IsAlive()).
+- **Low-level:** Low-level: std::views::filter over unit ranges; no verbs.
+- **Cost:** Cost: O(1) to compose, O(1) per element; no allocation.
+- **Thread:** Thread: any (evaluated where the range is iterated).
 
-## `dota::World::EnemyHeroes`
-
-```cpp
-inline nx::TempVec<CHero, 16> EnemyHeroes() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World::filter`
-
-```cpp
-} namespace query { inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World::filter`
+## `dota::query::filter`
 
 ```cpp
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor keeping only non-dormant units (!u.IsDormant()).
+- **Low-level:** Low-level: std::views::filter over unit ranges; no verbs.
+- **Cost:** Cost: O(1) to compose, O(1) per element; no allocation.
+- **Thread:** Thread: any (evaluated where the range is iterated).
 
-## `dota::World::filter`
+## `dota::query::filter`
 
 ```cpp
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor keeping only real heroes (not an illusion, not a clone).
+- **Low-level:** Low-level: std::views::filter over hero ranges; no verbs.
+- **Cost:** Cost: O(1) to compose, O(1) per element; no allocation.
+- **Thread:** Thread: any (evaluated where the range is iterated).
 
-## `dota::World::Within`
+## `dota::query::Within`
 
 ```cpp
 inline auto Within(WorldPos center, float radius) {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor factory keeping units within a 2D radius of center.
+- **Low-level:** Low-level: std::views::filter over unit ranges; position via u.Pos().ValueOr.
+- **Cost:** Cost: O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
+- **Thread:** Thread: any (evaluated where the range is iterated).

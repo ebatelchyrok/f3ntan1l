@@ -2654,7 +2654,7 @@ bool RunSuite2(const HostBindings &host,
   (void)PopAllOrders(host);
 
   // CHero & CNPC
-  CHero me = World::LocalHero();
+  CHero me = ::dota::Heroes::GetLocal();
   CHECK(me && me.IsAlive());
   CHECK(me.GetCurrentLevel() == 6 && me.GetAbilityPoints() == 2);
   CHECK_NEAR(me.GetStrengthTotal(), 24.0f, 1e-3f);
@@ -2853,7 +2853,7 @@ bool RunSuite2(const HostBindings &host,
   }
   CHECK(laguna.DamageTypeOf() == Enum::DamageType::Magical);
   CHECK(laguna.AoeRadius() >= 0.0f);
-  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Health().ValueOr(0) <= 500);
+  CHECK(!laguna.WillKill(*lina, enemy_hero) || enemy_hero.Hp().ValueOr(0) <= 500);
   laguna.CastOn(enemy_hero);
 
   // P4 ability/item getters: exact schema-field facade round-trips.
@@ -3094,7 +3094,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(courier && courier.State() == Enum::CourierState::DeliveringItems &&
         courier.IsFlying());
   // m_hOwnerEntity is a 4-byte wire CHandle.
-  CHECK(CNPC(Handle{s.courier}).GetOwner().Id() == Handle{s.hero});
+  CHECK(CNPC(Handle{s.courier}).Owner().Id() == Handle{s.hero});
   courier.DeliverItems();
 
   CHECK(TeamActions::CanUseGlyph());
@@ -3102,21 +3102,23 @@ bool RunSuite2(const HostBindings &host,
   CHECK(TeamActions::ScanCharges() == 0);
 
   // World Queries & GameRules
-  CHECK(World::Creeps().Size() == 3u);
-  CHECK(World::LaneCreeps().Size() == 2u);
-  CHECK(World::NeutralCreeps().Size() == 1u);
-  CHECK(World::Towers().Size() == 2u);
-  CHECK(World::Trees().Size() == 2u);
-  CHECK(World::TempTrees().Size() == 1u);
-  CHECK(World::Runes().Size() == 1u);
-  CHECK(World::DroppedItems().Size() == 1u);
-  CHECK(World::Thinkers().Size() == 1u);
-  CHECK(World::Wards().Size() == 1u);
-  CHECK(World::LotusPools().Size() == 1u);
-  CHECK(World::WisdomShrines().Size() == 1u);
-  CHECK(World::Tormentors().Size() == 1u);
-  CHECK(World::Watchers().Size() == 1u);
-  CHECK(World::TwinGates().Size() == 1u);
+  CHECK(::dota::Entities::Creeps().Size() == 3u);
+  CHECK(::dota::Entities::LaneCreeps().Size() == 2u);
+  CHECK(::dota::Entities::NeutralCreeps().Size() == 1u);
+  CHECK(::dota::Entities::Towers().Size() == 2u);
+  CHECK(dota::q::Trees().Size() == 2u);
+  CHECK(dota::q::Trees()
+            .Where([](const CTree &t) noexcept { return t.IsTemporary(); })
+            .Size() == 1u);
+  CHECK(dota::q::RuneValues().Size() == 1u);
+  CHECK(dota::q::Items().Size() == 1u);
+  CHECK(dota::q::Thinkers().Size() == 1u);
+  CHECK(dota::q::Wards().Size() == 1u);
+  CHECK(dota::q::LotusPools().Size() == 1u);
+  CHECK(dota::q::WisdomShrines().Size() == 1u);
+  CHECK(dota::q::Tormentors().Size() == 1u);
+  CHECK(dota::q::Watchers().Size() == 1u);
+  CHECK(dota::q::TwinGates().Size() == 1u);
 
   // P3 CDOTA_BaseNPC getters: existing schema/ABI rows, exact mock values.
   {
@@ -3401,7 +3403,7 @@ bool RunSuite2(const HostBindings &host,
   CHECK(Projectiles::IncomingToStream(enemy_creep).size() == 1u);
   const float pred_hp = HealthPrediction::PredictHP(
       enemy_creep, me.AttackLandingTime(enemy_creep));
-  CHECK(pred_hp < static_cast<float>(enemy_creep.Health().ValueOr(0)));
+  CHECK(pred_hp < static_cast<float>(enemy_creep.Hp().ValueOr(0)));
   CHECK(HealthPrediction::CanLastHitAfterTowerHit(me, enemy_creep));
 
   CHECK(Aggro::IsTargetedByTower(me));
@@ -4395,16 +4397,16 @@ bool RunSuite5(const HostBindings &host,
 
     auto s_alloc = fn::Allocator::Scratch();
     CHECK(s_alloc.IsValid());
-    const size_t entry_mark = dota::FrameArena::UsedBytes();
+    const size_t entry_mark = fn::FrameArena::UsedBytes();
     {
       dota::ScratchScope sc;
       CHECK(sc.IsActive());
       auto *sp = s_alloc.Create<uint64_t>(0xCAFEBABE12345678ULL);
       CHECK(sp != nullptr && *sp == 0xCAFEBABE12345678ULL);
-      CHECK(dota::FrameArena::UsedBytes() > entry_mark);
+      CHECK(fn::FrameArena::UsedBytes() > entry_mark);
       s_alloc.Destroy(sp);
     }
-    CHECK(dota::FrameArena::UsedBytes() == entry_mark);
+    CHECK(fn::FrameArena::UsedBytes() == entry_mark);
 
     static constexpr fn::Allocator::VTable kCustomVt{&CustomArenaAlloc,
                                                      &CustomArenaFree};
@@ -4601,7 +4603,7 @@ bool RunSuite5(const HostBindings &host,
 
   // 8. dota::ScratchScope nested watermark restoration
   {
-    const size_t entry_used = dota::FrameArena::UsedBytes();
+    const size_t entry_used = fn::FrameArena::UsedBytes();
     {
       dota::ScratchScope outer;
       // SAM-118: the watermark carries the active arena half in its top bit
@@ -4610,18 +4612,18 @@ bool RunSuite5(const HostBindings &host,
       CHECK(outer.IsActive() && (outer.Mark() & kOffsetMask) == entry_used);
       uint64_t *p1 = outer.Alloc<uint64_t>(4);
       CHECK(p1 != nullptr);
-      const size_t mid_used = dota::FrameArena::UsedBytes();
+      const size_t mid_used = fn::FrameArena::UsedBytes();
       CHECK(mid_used >= entry_used + 4 * sizeof(uint64_t));
       {
         dota::ScratchScope inner;
         CHECK((inner.Mark() & kOffsetMask) == mid_used);
         auto sp = inner.AllocSpan<Vec3>(10);
         CHECK(sp.size() == 10u);
-        CHECK(dota::FrameArena::UsedBytes() >= mid_used + 10 * sizeof(Vec3));
+        CHECK(fn::FrameArena::UsedBytes() >= mid_used + 10 * sizeof(Vec3));
       }
-      CHECK(dota::FrameArena::UsedBytes() == mid_used);
+      CHECK(fn::FrameArena::UsedBytes() == mid_used);
     }
-    CHECK(dota::FrameArena::UsedBytes() == entry_used);
+    CHECK(fn::FrameArena::UsedBytes() == entry_used);
   }
 
   // SAM-118: coroutine frames live in the frame arena, which draws on the
@@ -4659,20 +4661,20 @@ bool RunSuite6(const HostBindings &host,
 
     std::array<uint64_t, kN> worker_scratch_sums{};
     fn::par::ForIndex(kN, 8, [&](size_t i) noexcept {
-      const size_t before = dota::FrameArena::UsedBytes();
+      const size_t before = fn::FrameArena::UsedBytes();
       bool alloc_ok = false;
       uint64_t sum = 0;
       {
         dota::ScratchScope ws;
         auto buf = ws.AllocSpan<uint64_t>(16);
         alloc_ok =
-            (buf.size() == 16u) && (dota::FrameArena::UsedBytes() > before);
+            (buf.size() == 16u) && (fn::FrameArena::UsedBytes() > before);
         for (size_t k = 0; k < buf.size(); ++k) {
           buf[k] = static_cast<uint64_t>(i * 100 + k);
           sum += buf[k];
         }
       }
-      if (alloc_ok && dota::FrameArena::UsedBytes() == before) {
+      if (alloc_ok && fn::FrameArena::UsedBytes() == before) {
         worker_scratch_sums[i] = sum;
       }
     });
@@ -4832,7 +4834,7 @@ bool RunSuite6(const HostBindings &host,
     }
     host.Tick(110, 0.033f);
 
-    const SoAEntityView soa = World::SoA();
+    const SoAEntityView soa = SnapshotAcquire().cols;
     CHECK(soa.count >= kRingUnits);
 
     const WorldPos center{0.0f, 0.0f, 128.0f};
@@ -5153,7 +5155,7 @@ bool RunSuite6(const HostBindings &host,
     CHECK(x.Size() == expect2);
 
     // (d) Повторный фильтр команды: смена и повтор режима размыкают fusion.
-    const SoAEntityView wv = World::SoA();
+    const SoAEntityView wv = SnapshotAcquire().cols;
     Handle team_h{};
     for (size_t i = 0; i < wv.count; ++i) {
       CEntity e(wv.handles[i]);
@@ -6237,9 +6239,9 @@ dota::Task<void> PendingCastUnloadTask(CAbility abil, Vector pos,
     *out_ran = true;
 }
 
-dota::Task<void> PendingSubmitUnloadTask(orders::OrderBuilder b,
+dota::Task<void> PendingSubmitUnloadTask(orders::detail_orders::Order b,
                                          bool *out_ran) noexcept {
-  auto r = co_await orders::SubmitAsync(b);
+  auto r = co_await orders::SubmitSender{b};
   if (r.IsOk() && out_ran)
     *out_ran = true;
 }
@@ -6689,7 +6691,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
       {
         const size_t quota_before = api->Crt_GetQuotaUsedBytes();
         (void)PopAllOrders(host);
-        orders::OrderBuilder b{};
+        orders::detail_orders::Order b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
         b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
@@ -6723,14 +6725,14 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         CHECK(sync_task.IsDone() && sync_task.Result() == 42);
       }
 
-      // orders::SubmitAsync: receipt on the next tick, validation as value.
+      // SubmitSender: receipt on the next tick, validation as value.
       {
-        orders::OrderBuilder b{};
+        orders::detail_orders::Order b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
         b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
         fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
-        CHECK(slot.Start(orders::SubmitAsync(b)));
+        CHECK(slot.Start(orders::SubmitSender{b}));
         CHECK(slot.IsPending());
         host.Tick(++tick_no, 0.033f);
         auto r = slot.TakeResult();
@@ -6738,11 +6740,11 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
               r->Value().Value().tag.IsValid());
       }
       {
-        orders::OrderBuilder bad_b{};
+        orders::detail_orders::Order bad_b{};
         bad_b.order = Enum::UnitOrder::None;
         bad_b.issuer = CEntity(Handle{hero_raw});
         fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
-        CHECK(slot.Start(orders::SubmitAsync(bad_b)));
+        CHECK(slot.Start(orders::SubmitSender{bad_b}));
         host.Tick(++tick_no, 0.033f);
         auto r = slot.TakeResult();
         CHECK(r.HasValue() && r->IsOk() && r->Value().IsErr());
@@ -8054,7 +8056,7 @@ bool RunSuite10(const HostBindings &host,
   CHECK(ctx::Enemies().Size() == 1);
   CHECK(ctx::EnemiesInRadius(1500_u).Size() == 1);
   CHECK(ctx::CreepsInRadius(1500_u).Size() >= 1);
-  CHECK(ctx::World::Trees().Size() >= 1);
+  CHECK(dota::q::Trees().Size() >= 1);
   CHECK(ctx::Db::ItemCost(ItemId::Blink) == 2250);
   CHECK(ctx::Defense::SaveCounters(ItemId::Cyclone,
                                    BuffId::Modifier_BaneNightmare));
@@ -8784,7 +8786,7 @@ bool RunSuite14(const HostBindings &host,
 
   // 8. fn:: scratch arena: span + vector, watermark restored
   {
-    const size_t entry_used = dota::FrameArena::UsedBytes();
+    const size_t entry_used = fn::FrameArena::UsedBytes();
     {
       dota::ScratchScope scope;
       auto sp = fn::ScratchAllocSpan<int>(16);
@@ -8804,7 +8806,7 @@ bool RunSuite14(const HostBindings &host,
       CHECK(moved.Size() == 20u && vec.Size() == 0u);
       CHECK(sp.Value()[0] == 123);
     }
-    CHECK(dota::FrameArena::UsedBytes() == entry_used);
+    CHECK(fn::FrameArena::UsedBytes() == entry_used);
   }
 
   // 9. fn::SmallVec alias over Vec<T, N, QuotaPolicy>
@@ -9220,7 +9222,7 @@ bool RunSuite16(const HostBindings &host,
   CHECK(itemstream.Size() == lina.ItemsInto(std::span<CItem>(ibuf, 64)));
   // FindAbility/FindItem run on caller buffers internally.
   const auto found = lina.FindAbility(
-      [](const CAbility &a) noexcept { return a && a.IsReady(); });
+      [](const CAbility &a) noexcept { return a && a.Ready(); });
   CHECK(found.HasValue());
   const auto missing = lina.FindItem(
       [](const CItem &it) noexcept { return static_cast<bool>(it); });
@@ -9324,7 +9326,7 @@ bool RunSuite16(const HostBindings &host,
 
   // 9. Spatial Into writes into the caller buffer (no static involved).
   {
-    auto creeps = World::Creeps();
+    auto creeps = ::dota::Entities::Creeps();
     CNPC nuke_targets[64]{};
     const auto sol = Spatial::BestCircleAoEInto(
         lina.Pos().ValueOr(Vector{}), Distance{600.0f}, Distance{300.0f}, creeps,
@@ -15165,7 +15167,7 @@ bool RunSuiteSam200(const HostBindings &host,
 }
 
 // ---------------------------------------------------------------------------
-// Suite SAM-146: World::Me<T>() + fn::Match by HeroId (MockWorld).
+// Suite SAM-146: GetLocal().As<T>() + fn::Match by HeroId (MockWorld).
 //
 // QA acceptance for K12b: Me<T>() narrows the local hero without strings;
 // Match dispatches on HeroId from the handler types (no RTTI, no vtable)
@@ -15198,16 +15200,17 @@ bool RunSuiteSam146(const HostBindings &host,
   const uint64_t lina_raw = spawn_hero("npc_dota_hero_lina", false, 1500.0f);
   host.Tick(1, 0.033f);
 
-  // World::Me: untyped sugar over LocalHero, typed sugar over As<T>.
+  // GetLocal().As<T>: typed narrowing of the local hero (SAM-216: the
+  // World::Me<T> spelling is deleted, same body inline).
   {
-    CHECK(World::Me() == World::LocalHero());
-    CHECK(World::Me().IsAlive());
-    auto lion = World::Me<heroes::Lion>();
+    CHECK(::dota::Heroes::GetLocal() == ::dota::Heroes::GetLocal());
+    CHECK(::dota::Heroes::GetLocal().IsAlive());
+    auto lion = ::dota::Heroes::GetLocal().As<heroes::Lion>();
     CHECK(lion.HasValue());
     CHECK(lion->IsAlive());
-    CHECK(lion->Id() == World::LocalHero().Id());
-    CHECK(!World::Me<heroes::Tinker>().HasValue());
-    CHECK(!World::Me<heroes::Antimage>().HasValue());
+    CHECK(lion->Id() == ::dota::Heroes::GetLocal().Id());
+    CHECK(!::dota::Heroes::GetLocal().As<heroes::Tinker>().HasValue());
+    CHECK(!::dota::Heroes::GetLocal().As<heroes::Antimage>().HasValue());
   }
 
   // fn::Match: one branch per hero type, CHero fallback for the rest.
@@ -15245,10 +15248,10 @@ bool RunSuiteSam146(const HostBindings &host,
     CHECK(seen == 1);
 
     // Match over a by-value derived hero dispatches on its own HeroId.
-    CHECK(fn::Match(*World::Me<heroes::Lion>(),
+    CHECK(fn::Match(*::dota::Heroes::GetLocal().As<heroes::Lion>(),
                     [](heroes::Lion) { return 1; },
                     [](CHero) { return 0; }) == 1);
-    CHECK(fn::Match(*World::Me<heroes::Lion>(),
+    CHECK(fn::Match(*::dota::Heroes::GetLocal().As<heroes::Lion>(),
                     [](heroes::Tinker) { return 2; },
                     [](CHero) { return 0; }) == 0);
   }
@@ -16444,7 +16447,7 @@ bool RunSuite41(const HostBindings &host,
     // живые снапшоты разрешают чтение с воркеров, Release снимает.
     const int base_acq =
         dota::detail_snapshot::ActiveSnapshots().load(std::memory_order_acquire);
-    dota::SnapshotView live = dota::World::Snapshot();
+    dota::SnapshotView live = dota::SnapshotAcquire();
     CHECK(live.IsValid());
     CHECK(live.Tick() == api->GameRules_GetTick());
     CHECK(dota::detail_snapshot::ActiveSnapshots().load(
@@ -16466,7 +16469,7 @@ bool RunSuite41(const HostBindings &host,
     // docs/sam60_rayon_snapshot.md; локально фактажем служит печать мкс).
     {
       const auto t0 = std::chrono::steady_clock::now();
-      dota::SnapshotView s2 = dota::World::Snapshot();
+      dota::SnapshotView s2 = dota::SnapshotAcquire();
       dota::SpatialGrid g2;
       const dota::SpatialGrid::Bounds bb =
           dota::SpatialGrid::Measure(s2.cols);
@@ -17560,7 +17563,7 @@ bool RunSuite40Sam62(const HostBindings &host,
 
   // 1. Orders::Submit: MoveToPosition to a nonzero pos, then to map center.
   {
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{500.0f, -200.0f, 128.0f};
@@ -17577,7 +17580,7 @@ bool RunSuite40Sam62(const HostBindings &host,
 
     // WorldPos{0,0,0} is a reachable map point (mid-river), not a missing
     // position: it must submit, never BadPosition.
-    orders::OrderBuilder mid{};
+    orders::detail_orders::Order mid{};
     mid.order = Enum::UnitOrder::MoveToPosition;
     mid.issuer = me;
     mid.pos = WorldPos{0.0f, 0.0f, 0.0f};
@@ -17592,14 +17595,14 @@ bool RunSuite40Sam62(const HostBindings &host,
   // 2. Orders::SubmitWithTag: fail-closed validation + custom ttl + tag echo.
   {
     // Missing pos for a kOrderArgPos verb, missing direction for kOrderArgDir.
-    orders::OrderBuilder no_pos{};
+    orders::detail_orders::Order no_pos{};
     no_pos.order = Enum::UnitOrder::MoveToPosition;
     no_pos.issuer = me;
     CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
           orders::OrderError::BadPosition);
     CHECK(PopAllOrders(host).empty());
 
-    orders::OrderBuilder no_dir{};
+    orders::detail_orders::Order no_dir{};
     no_dir.order = Enum::UnitOrder::MoveToDirection;
     no_dir.issuer = me;
     no_dir.pos = WorldPos{100.0f, 100.0f, 128.0f};
@@ -17608,7 +17611,7 @@ bool RunSuite40Sam62(const HostBindings &host,
     CHECK(PopAllOrders(host).empty());
 
     // VectorTargetPosition with both fields submits.
-    orders::OrderBuilder vec{};
+    orders::detail_orders::Order vec{};
     vec.order = Enum::UnitOrder::VectorTargetPosition;
     vec.issuer = me;
     vec.pos = WorldPos{100.0f, 100.0f, 128.0f};
@@ -17617,40 +17620,40 @@ bool RunSuite40Sam62(const HostBindings &host,
     CHECK(PopAllOrders(host).size() == 1);
 
     // Missing target/ability for CastTarget; None/unknown order; bad issuer.
-    orders::OrderBuilder no_target{};
+    orders::detail_orders::Order no_target{};
     no_target.order = Enum::UnitOrder::CastTarget;
     no_target.issuer = me;
     no_target.ability = laguna;
     CHECK(orders::SubmitWithTag(no_target, orders::NextTag()).Error() ==
           orders::OrderError::BadTarget);
 
-    orders::OrderBuilder no_ability{};
+    orders::detail_orders::Order no_ability{};
     no_ability.order = Enum::UnitOrder::CastTarget;
     no_ability.issuer = me;
     no_ability.target = foe;
     CHECK(orders::SubmitWithTag(no_ability, orders::NextTag()).Error() ==
           orders::OrderError::BadAbility);
 
-    orders::OrderBuilder none{};
+    orders::detail_orders::Order none{};
     none.order = Enum::UnitOrder::None;
     none.issuer = me;
     CHECK(orders::SubmitWithTag(none, orders::NextTag()).Error() ==
           orders::OrderError::BadOrder);
 
-    orders::OrderBuilder unknown{};
+    orders::detail_orders::Order unknown{};
     unknown.order = static_cast<Enum::UnitOrder>(0xDEAD);
     unknown.issuer = me;
     CHECK(orders::SubmitWithTag(unknown, orders::NextTag()).Error() ==
           orders::OrderError::BadOrder);
 
-    orders::OrderBuilder no_issuer{};
+    orders::detail_orders::Order no_issuer{};
     no_issuer.order = Enum::UnitOrder::HoldPosition;
     CHECK(orders::SubmitWithTag(no_issuer, orders::NextTag()).Error() ==
           orders::OrderError::BadIssuer);
     CHECK(PopAllOrders(host).empty());
 
     // HoldPosition takes no args: submits with no pos set.
-    orders::OrderBuilder hold{};
+    orders::detail_orders::Order hold{};
     hold.order = Enum::UnitOrder::HoldPosition;
     hold.issuer = me;
     auto hold_rc = orders::Submit(hold);
@@ -17660,7 +17663,7 @@ bool RunSuite40Sam62(const HostBindings &host,
     CHECK(hold_got[0].order == Enum::UnitOrder::HoldPosition);
 
     // Custom ttl + explicit tag: receipt echoes the tag, ToAbi packs it.
-    orders::OrderBuilder ttl{};
+    orders::detail_orders::Order ttl{};
     ttl.order = Enum::UnitOrder::MoveToPosition;
     ttl.issuer = me;
     ttl.pos = WorldPos{10.0f, 20.0f, 128.0f};
@@ -17678,7 +17681,7 @@ bool RunSuite40Sam62(const HostBindings &host,
 
   // 3. ReviewOrder/ResolveStage: Allow submits, Veto drops, Rewrite mutates.
   {
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{300.0f, 0.0f, 128.0f};
@@ -17921,7 +17924,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // (a) sam63_lion_combo.cpp: исполняется код эталона (Sequencer внутри).
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{lion_raw});
     Sam63LionCombo etalon;
@@ -17938,7 +17941,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // по оракулу farm::BestLastHit (тот же API, что потребляет эталон).
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me.CanAttack()));
     const fn::Option<farm::LastHitPlan> plan = farm::BestLastHit(me);
     CHECK(plan.HasValue());
@@ -17961,7 +17964,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // поэтому backpressure-курсор обрабатывает непустой хвост.
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     const uint64_t tp_buff = host.MockAddBuff(axe_raw, "modifier_teleporting",
                                              3.0f, 303.0f, 1, false, 0, 0);
     host.Tick(2, 0.033f);
@@ -18010,7 +18013,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // доказывает, что решение ведёт именно скоринг-вывод, а не вердикт.
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     const threat::RetreatVerdict calm = threat::ShouldRetreat(me);
     CHECK(!calm.retreat); // полное HP: вердикт спокоен
     Sam63ThreatPar etalon;
@@ -18041,7 +18044,7 @@ bool RunSuite40Sam63(const HostBindings &host,
   // (e) low-эталоны: исполняется код всех четырёх *_low.cpp.
   {
     (void)PopAllOrders(host);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
 
     Sam63LionComboLow low_combo;
     low_combo.OnUpdate(); // axe в 420u: первое готовое в радиусе — по врагу.
@@ -18143,7 +18146,7 @@ bool RunSuite40Sam65(const HostBindings &host,
   CHECK(static_cast<bool>(me) && static_cast<bool>(enemy));
 
   auto move_to = [&](float x, float y) {
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me.Id();
     b.pos = WorldPos{x, y, 128.0f};
@@ -18363,7 +18366,7 @@ bool RunSuite40Sam65(const HostBindings &host,
                     "dota::Live must stay an 8-byte handle");
       static_assert(std::is_trivially_copyable_v<Live<CProjectile>>,
                     "dota::Live must stay trivially copyable");
-      const ObjectStream<CTree, 128> trees = World::Trees();
+      const auto trees = dota::q::Trees();
       CHECK(!trees.Empty());
       const Live<CTree> tl{trees[0]};
       auto tree_view = tl.Now(ctx::g);
@@ -18372,14 +18375,14 @@ bool RunSuite40Sam65(const HostBindings &host,
       CHECK(tree_view->Value(ctx::g).TreeId() == 42);
       CHECK(tree_view->Value(ctx::g).Pos().x == 200.0f &&
             tree_view->Value(ctx::g).Pos().y == 200.0f);
-      const ObjectStream<CRune, 32> runes = World::Runes();
+      const auto runes = dota::q::RuneValues();
       CHECK(!runes.Empty());
       const Live<CRune> rl{runes[0]};
       auto rune_view = rl.Now(ctx::g);
       CHECK(rune_view.HasValue());
       CHECK(rune_view->Value(ctx::g).Type() == Enum::RuneType::Bounty);
       CHECK(rune_view->Value(ctx::g).Pos().x == 180.0f);
-      const ObjectStream<CWard, 64> wards = World::Wards();
+      const auto wards = dota::q::Wards();
       CHECK(!wards.Empty());
       const Live<CWard> wl{wards[0]};
       CHECK(static_cast<bool>(wl));
@@ -19453,8 +19456,8 @@ static_assert(sizeof(decltype(alive && visible)) <= 8);
 namespace sam75_detail {
 enum class T75Module : uint32_t { Orbwalk = 11 };
 
-bool SameBuilder75(const orders::OrderBuilder &a,
-                   const orders::OrderBuilder &b) {
+bool SameBuilder75(const orders::detail_orders::Order &a,
+                   const orders::detail_orders::Order &b) {
   return a.order == b.order && a.issuer.Id() == b.issuer.Id() &&
          a.target.Id() == b.target.Id() &&
          a.ability.Id() == b.ability.Id() && a.pos == b.pos &&
@@ -19734,7 +19737,7 @@ bool RunSuite75Sam75(const HostBindings &host,
     CHECK(sf.Running());
   }
 
-  // 10. Draft: фабрика+модификаторы == ручной OrderBuilder побитово.
+  // 10. Draft: фабрика+модификаторы == ручной detail_orders::Order побитово.
   {
     const WorldPos moveto{500.0f, -200.0f, 128.0f};
     auto d = orders::draft::Move(me, moveto);
@@ -19742,30 +19745,30 @@ bool RunSuite75Sam75(const HostBindings &host,
         .Priority<Enum::OrderPriority::InstantPhase>()
         .Tag(7u)
         .Ttl(Duration{0.3f});
-    orders::OrderBuilder manual{};
+    orders::detail_orders::Order manual{};
     manual.order = Enum::UnitOrder::MoveToPosition;
     manual.issuer = me;
     manual.pos = moveto;
     manual.priority = Enum::OrderPriority::InstantPhase;
     manual.queue = true;
     manual.module = 7;
-    CHECK(sam75_detail::SameBuilder75(d.Builder(), manual));
+    CHECK(sam75_detail::SameBuilder75(d.builder, manual));
     CHECK(d.ttl_ms == 300u);
 
     // NTTP-приоритет, NTTP-тег через скриптовый enum, runtime-приоритет.
     auto d2 = orders::draft::Move(me, moveto);
     d2.Priority(Enum::OrderPriority::ComboCast);
-    CHECK(d2.Builder().priority == Enum::OrderPriority::ComboCast);
+    CHECK(d2.builder.priority == Enum::OrderPriority::ComboCast);
     auto d3 = orders::draft::Move(me, moveto);
     d3.Tag<T75Module::Orbwalk>();
-    CHECK(d3.Builder().module == 11u);
+    CHECK(d3.builder.module == 11u);
     auto d4 = orders::draft::Move(me, moveto);
     d4.Tag(orders::OrderTag{3, 99});
-    CHECK(d4.Builder().module == 3u);
+    CHECK(d4.builder.module == 3u);
 
     // ToAbi побитово совпадает при тех же tag/ttl.
     const orders::OrderTag tag = orders::NextTag(7);
-    const TaggedOrderAbi a1 = d.Builder().ToAbi(tag, 4242);
+    const TaggedOrderAbi a1 = d.builder.ToAbi(tag, 4242);
     const TaggedOrderAbi a2 = manual.ToAbi(tag, 4242);
     CHECK(sam75_detail::SameTaggedAbi75(a1, a2));
   }
@@ -19798,15 +19801,17 @@ bool RunSuite75Sam75(const HostBindings &host,
     CHECK(HasOrder(got, Enum::UnitOrder::CastNoTarget));
   }
 
-  // 12. Draft: SubmitAsync — тот же sender, receipt следующим тиком.
+  // 12. Draft: та же сборка через SubmitSender напрямую — receipt
+  // следующим тиком (именованный async-терминал удалён в В3-24, см. A-26).
   {
     uint32_t tick_no = 900;
     const WorldPos moveto{500.0f, -200.0f, 128.0f};
     (void)PopAllOrders(host);
     fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>>
         slot;
-    CHECK(slot.Start(
-        orders::draft::Move(me, moveto).Queue().SubmitAsync()));
+    auto d = orders::draft::Move(me, moveto);
+    d.Queue();
+    CHECK(slot.Start(orders::SubmitSender{d.builder, d.ttl_ms}));
     host.Tick(++tick_no, 0.033f);
     auto r = slot.TakeResult();
     CHECK(r.HasValue() && r->IsOk() && r->Value().IsOk() &&
@@ -19921,7 +19926,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     const uint64_t low_raw = host.MockSpawnUnit(
         &low, "npc_dota_hero_lion", "C_DOTA_BaseNPC_Hero", false);
     (void)low_raw;
-    auto foes = World::Heroes().EnemiesOf(me).Alive().NotDormant();
+    auto foes = ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant();
     CHECK(foes.Size() >= 2);
     const CHero *softest =
         fn::MinOf(foes.AsSpan(), dota::pred::hp_pct);
@@ -19990,7 +19995,7 @@ bool RunSuite76Sam76(const HostBindings &host,
   {
     host.Tick(7601, 0.033f);  // LastSeen is refreshed on the host tick
     uint32_t visits = 0;
-    awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive().NotDormant(),
+    awareness::ForSeen(::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant(),
                        Duration{30.0f},
                        [&](const CHero &,
                            const awareness::LastSeenInfo &info) {
@@ -20000,7 +20005,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     CHECK(visits >= 1);
     // Ручной гейт рядом — то же множество.
     uint32_t manual = 0;
-    for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+    for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
       auto seen = awareness::LastSeen(e);
       if (!seen || !seen->is_valid)
         continue;
@@ -20031,7 +20036,7 @@ bool RunSuite76Sam76(const HostBindings &host,
     // за окном 2 с — его отсекает только возрастной гейт.
     uint32_t fresh = 0;
     bool axe_seen = false;
-    awareness::ForSeen(World::Heroes().EnemiesOf(me).Alive(), Duration{2.0f},
+    awareness::ForSeen(::dota::Entities::Heroes().EnemiesOf(me).Alive(), Duration{2.0f},
                        [&](const CHero &u,
                            const awareness::LastSeenInfo &) {
                          ++fresh;
@@ -24885,7 +24890,7 @@ bool RunSuiteSam157(const HostBindings &host,
   }
   host.Tick(1, 1.0f / 30.0f);
 
-  dota::SnapshotView a = dota::World::Snapshot();
+  dota::SnapshotView a = dota::SnapshotAcquire();
   CHECK(a.IsValid() && a.Size() == kRows);
   CHECK(a.Tick() == api->GameRules_GetTick());
 
@@ -24937,7 +24942,7 @@ bool RunSuiteSam157(const HostBindings &host,
   // Перестройка без мутации: diff нулевой (детерминизм тика).
   host.Tick(2, 1.0f / 30.0f);
   {
-    dota::SnapshotView a2 = dota::World::Snapshot();
+    dota::SnapshotView a2 = dota::SnapshotAcquire();
     CHECK(a2.IsValid() && a2.Size() == kRows);
     const dota::SnapshotChangeReport same =
         dota::CountSnapshotChanges(acopy, a2);
@@ -24955,7 +24960,7 @@ bool RunSuiteSam157(const HostBindings &host,
   for (size_t i = 0; i < kDirtyRows; ++i)
     host.MockUpdateUnit(handles[i], &infos[i]);
   host.Tick(3, 1.0f / 30.0f);
-  dota::SnapshotView b = dota::World::Snapshot();
+  dota::SnapshotView b = dota::SnapshotAcquire();
   CHECK(b.IsValid() && b.Size() == kRows);
   const dota::SnapshotChangeReport ch = dota::CountSnapshotChanges(acopy, b);
   dota::SnapshotRelease(b);
@@ -24985,7 +24990,7 @@ bool RunSuiteSam157(const HostBindings &host,
     CHECK(host.MockSpawnUnit(&pristine[i], uname, cname, i == 0) != 0);
   }
   host.Tick(4, 1.0f / 30.0f);
-  dota::SnapshotView c = dota::World::Snapshot();
+  dota::SnapshotView c = dota::SnapshotAcquire();
   CHECK(c.IsValid() && c.Size() == kRows);
   const dota::SnapshotChangeReport redo = dota::CountSnapshotChanges(acopy, c);
   const dota::SnapshotColumnReport cols2 = dota::MeasureSnapshotColumns(c);
@@ -25048,7 +25053,7 @@ bool RunSuiteSam162(const HostBindings &host,
 
   // Совместимость: текущие читатели работают без правок — вид валиден,
   // колонки те же 11470 Б, грид строится поверх чанков.
-  dota::SnapshotView a = dota::World::Snapshot();
+  dota::SnapshotView a = dota::SnapshotAcquire();
   CHECK(a.IsValid() && a.Size() == kRows && a.Tick() == 11);
   {
     const dota::SnapshotColumnReport cols = dota::MeasureSnapshotColumns(a);
@@ -25110,7 +25115,7 @@ bool RunSuiteSam162(const HostBindings &host,
   CHECK(st.head_total_chunks == 7 && st.head_shared_chunks == 5);
   CHECK((st.head_total_chunks - st.head_shared_chunks) * 4096u == 8192u);
   {
-    dota::SnapshotView b = dota::World::Snapshot();
+    dota::SnapshotView b = dota::SnapshotAcquire();
     CHECK(b.IsValid() && b.Size() == kRows && b.Tick() == 13);
     CHECK(b.cols.positions[0].x == infos[0].pos.x);
     const size_t creep0 = snapshot_match::kHeroRows(cfg);
@@ -25121,7 +25126,7 @@ bool RunSuiteSam162(const HostBindings &host,
   // Закрепление эпохи: читатель держит версию 13, тики идут дальше без
   // мутаций. Кольцо bound'ится восемью, пин держит v13 сверх него; «вечный»
   // читатель виден счётчиком, а не обрывом.
-  dota::SnapshotView held = dota::World::Snapshot();
+  dota::SnapshotView held = dota::SnapshotAcquire();
   CHECK(held.Tick() == 13);
   for (uint32_t t = 14; t <= 53; ++t)
     host.Tick(t, 1.0f / 30.0f);
@@ -25405,17 +25410,17 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
     CHECK(sc.ExpectNoOrder());
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{sc.HeroRaw()});
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{500.0f, -200.0f, 128.0f};
     CHECK(orders::Submit(b).IsOk());
     sc.Poll();
     CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
-    orders::OrderBuilder no_pos{};
+    orders::detail_orders::Order no_pos{};
     no_pos.order = Enum::UnitOrder::MoveToPosition;
     no_pos.issuer = me;
     CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
@@ -25433,9 +25438,9 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .Enemy(dota::HeroId::Axe)
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{300.0f, 0.0f, 128.0f};
@@ -25462,12 +25467,12 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
     CHECK(sc.HeroRaw() != 0 && sc.EnemyRaw() != 0);
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{sc.HeroRaw()});
     int foes = 0;
     Vector last{};
-    for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+    for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
       ++foes;
       last = e.Pos().ValueOr(Vector{});
     }
@@ -26430,7 +26435,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // 599-600) = 601.
   // SAM-195 round 2: +1 Appendix [Group:Jobs] верб (Exec_EnqueueIdle,
   // 601) = 602.
-  CHECK(kApiVerbCount == 602u);
+  // SAM-216: -1 верб Watchdog_SetBudgetUs (понятие бюджетов удалено,
+  // Q-30) = 601.
+  CHECK(kApiVerbCount == 601u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -28672,7 +28679,7 @@ bool RunSuiteSam190(const HostBindings &host,
   // 6. Bench: frozen field read costs one load, same as a snapshot column
   // cell (both plain loads: Frozen().Hp() vs healths[row]).
   {
-    dota::SnapshotView view = dota::World::Snapshot();
+    dota::SnapshotView view = dota::SnapshotAcquire();
     CHECK(view.IsValid() && view.Size() > 0 && view.cols.handles != nullptr);
     CHECK(view.cols.healths != nullptr);
     size_t row = 0;
@@ -28952,7 +28959,7 @@ bool RunSuiteSam194(const HostBindings &host,
   (void)s.hero;
   (void)PopAllOrders(host);
   host.Tick(910, 0.033f);
-  dota::SnapshotView snap = dota::World::Snapshot();
+  dota::SnapshotView snap = dota::SnapshotAcquire();
   CHECK(snap.IsValid() && snap.Size() > 0);
 
   sam194::ThreatRes threat{};
@@ -33063,17 +33070,18 @@ bool RunSuiteSam198(const HostBindings &host,
   // Баланс квоты на входе (как в SAM-192): выгрузка обязана вернуть его же.
   const size_t quota0 = api->Crt_GetQuotaUsedBytes();
 
-  // 1. Алиасы A-25 — та же семантика, что Get*-оригиналы (моки null-safe).
+  // 1. Канон A-25 — короткие имена без Get (Get*-оригиналы удалены в В3-24;
+  // короткие читают те же вербы: сверка с сырым вербом, моки null-safe).
   {
     dota::CEntity e{};
-    CHECK(e.Owner() == e.GetOwner());
+    CHECK(e.Owner().Id() == api->Entity_GetOwner(e.Id()));
     dota::CModifier m{};
-    CHECK(m.Name() == m.GetName());
-    CHECK(m.Ability() == m.GetAbility());
-    CHECK(m.Caster() == m.GetCaster());
-    CHECK(m.Parent() == m.GetParent());
+    CHECK(m.Name() == api->Modifier_GetName(m.Id()));
+    CHECK(m.Ability().Id() == api->Modifier_GetAbility(m.Id()));
+    CHECK(m.Caster().Id() == api->Modifier_GetCaster(m.Id()));
+    CHECK(m.Parent().Id() == api->Modifier_GetParent(m.Id()));
     dota::CAbility ab{};
-    CHECK(ab.Ready() == ab.IsReady());
+    CHECK(!ab.Ready());
   }
 
   // 2. Контекстные точки входа: Init регистрирует, Think/Orders — через GameCtx.
@@ -33188,7 +33196,7 @@ bool RunSuiteSam167(const HostBindings &host,
   (void)PopAllOrders(host);
   host.UnloadAll();
   // SAM-118: арена кадра — два полукольца; коммиты последнего тика плагина
-  // (sam98 делает FrameArena::AllocSpan каждый OnUpdate) лежат в активной
+  // (sam98 берёт ScratchScope::AllocSpan каждый OnUpdate) лежат в активной
   // половине, а flip перерабатывает только спящую. После выгрузки эти байты
   // остаются в глобальной квоте, поэтому нужен второй тик — иначе
   // Crt_GetQuotaUsedBytes() > 0. Модули без арены (test_omni, Suite 159e)
@@ -37565,21 +37573,39 @@ bool RunSuiteQ197(const HostBindings &host,
   }
   host.Tick(120, 0.033f);
 
-  CHero me = World::LocalHero();
+  CHero me = ::dota::Heroes::GetLocal();
   CHECK(me);
   CHECK(me.Team() == Enum::TeamNum::Radiant);
   const CEntity me_ent = me;
 
   // 1. Entry smoke: new engine is non-empty wherever the old lists are.
   {
-    CHECK(dota::q::Heroes().Count() == World::Heroes().Size());
-    CHECK(dota::q::Creeps().Count() == World::Creeps().Size());
+    CHECK(dota::q::Heroes().Count() == ::dota::Entities::Heroes().Size());
+    CHECK(dota::q::Creeps().Count() == ::dota::Entities::Creeps().Size());
     CHECK(dota::q::Units().Count() >= dota::q::Heroes().Count());
-    CHECK(dota::q::Items().Count() == World::DroppedItems().Size());
-    CHECK(dota::q::Runes().Count() == World::Runes().Size());
+    // Items: query layer agrees with the raw ABI verb. q::Items() and
+    // g.Items() verb-fetch eagerly on every call, so each side below is a
+    // separate World_GetPhysicalItems round-trip — three independent reads
+    // of the same mock-world ground truth, not one shared path.
+    {
+      const auto items_q = dota::q::Items();
+      const auto items_g = dota::ctx::g.Items();
+      size_t raw_valid = 0;
+      if (const auto *api = dota::detail::g_Api;
+          api != nullptr && api->World_GetPhysicalItems != nullptr) {
+        dota::PhysicalItemInfoAbi raw[64]{};
+        const size_t n = api->World_GetPhysicalItems(raw, 64);
+        for (size_t i = 0; i < n && i < 64; ++i) {
+          if (dota::CPhysicalItem(raw[i]))
+            ++raw_valid;
+        }
+      }
+      CHECK(items_q.Count() == raw_valid);
+      CHECK(items_g.Count() == raw_valid);
+    }
+    CHECK(dota::q::Runes().Count() == dota::ctx::g.Runes().Count());
     CHECK(dota::ctx::g.Heroes().Alive().Count() ==
           dota::q::Heroes().Alive().Count());
-    CHECK(dota::ctx::g.Items().Count() == dota::q::Items().Count());
   }
 
   // 2. Fusion bookkeeping: pending until the first scalar step or terminal.
@@ -37603,7 +37629,7 @@ bool RunSuiteQ197(const HostBindings &host,
   {
     const int32_t thr = 500;
     auto qc = dota::q::Heroes().Alive().Where(dota::q::Hp() < thr);
-    const SoAEntityView soa = World::SoA();
+    const SoAEntityView soa = SnapshotAcquire().cols;
     size_t manual = 0;
     for (size_t i = 0; i < soa.count; ++i) {
       if (((soa.flags[i] & SoAEntityView::kFlagHero) == 0u) ||
@@ -37622,22 +37648,22 @@ bool RunSuiteQ197(const HostBindings &host,
     auto qo = dota::q::Heroes()
                   .Alive()
                   .OrderBy([](const dota::Live<CHero> &e) {
-                    return CEntity(e.Id()).Health().ValueOr(int32_t{0});
+                    return CEntity(e.Id()).Hp().ValueOr(int32_t{0});
                   });
     CHECK(qo.Count() > 1u);
     for (size_t i = 1; i < qo.Count(); ++i) {
       const int32_t a =
-          CEntity(qo[i - 1].Id()).Health().ValueOr(int32_t{0});
-      const int32_t b = CEntity(qo[i].Id()).Health().ValueOr(int32_t{0});
+          CEntity(qo[i - 1].Id()).Hp().ValueOr(int32_t{0});
+      const int32_t b = CEntity(qo[i].Id()).Hp().ValueOr(int32_t{0});
       CHECK(a <= b);
     }
     auto qt = dota::q::Heroes().Alive().OrderBy([](const dota::Live<CHero> &e) {
-      return CEntity(e.Id()).Health().ValueOr(int32_t{0});
+      return CEntity(e.Id()).Hp().ValueOr(int32_t{0});
     }).Take(2);
     CHECK(qt.Count() == 2u);
     CHECK(qt.First().HasValue());
     auto any_low = dota::q::Heroes().Any([](const dota::Live<CHero> &e) {
-      return CEntity(e.Id()).Health().ValueOr(int32_t{0}) < 400;
+      return CEntity(e.Id()).Hp().ValueOr(int32_t{0}) < 400;
     });
     CHECK(any_low);
     auto close = dota::q::Heroes().Alive().ClosestTo(me);
@@ -37684,7 +37710,7 @@ bool RunSuiteQ197(const HostBindings &host,
 
   // 7. Snap queries pin the same set; frozen bytes match live reads.
   {
-    dota::SnapshotView snap = World::Snapshot();
+    dota::SnapshotView snap = SnapshotAcquire();
     CHECK(snap.IsValid());
     auto sq = dota::q::SnapHeroes(snap);
     auto lq = dota::q::Heroes();
@@ -37700,7 +37726,7 @@ bool RunSuiteQ197(const HostBindings &host,
     if (sq.Count() > 0) {
       const float frozen_hp = sq[0].Frozen().Hp();
       const float live_hp = static_cast<float>(
-          CEntity(sq[0].Live().Id()).Health().ValueOr(int32_t{0}));
+          CEntity(sq[0].Live().Id()).Hp().ValueOr(int32_t{0}));
       CHECK_NEAR(frozen_hp, live_hp, 0.001);
     }
     dota::ctx::WorkerCtx w;
@@ -37712,7 +37738,7 @@ bool RunSuiteQ197(const HostBindings &host,
   // 7b. Snap pins belong to the snapshot tick: rebuilding from the same
   // snapshot after the world moved on keeps the old frozen bytes.
   {
-    dota::SnapshotView snap = World::Snapshot();
+    dota::SnapshotView snap = SnapshotAcquire();
     CHECK(snap.IsValid());
     auto qa = dota::q::SnapHeroes(snap);
     uint64_t ka[32]{};
@@ -37744,7 +37770,7 @@ bool RunSuiteQ197(const HostBindings &host,
       CHECK(found);
     }
     // ... and the live world really moved (fresh snapshot shows kMovedHp).
-    dota::SnapshotView fresh = World::Snapshot();
+    dota::SnapshotView fresh = SnapshotAcquire();
     CHECK(fresh.IsValid());
     size_t moved = 0;
     for (const auto &e : dota::q::SnapHeroes(fresh)) {
@@ -37810,12 +37836,12 @@ bool RunSuiteQ197(const HostBindings &host,
                     .Alive()
                     .InRadius(center, radius)
                     .Where(dota::q::Hp() < thr);
-      auto oh = World::Heroes()
+      auto oh = ::dota::Entities::Heroes()
                     .EnemiesOf(proxy)
                     .Alive()
                     .InRadius(center, radius)
                     .Where([thr](const CHero &u) {
-                      return u.Health().ValueOr(int32_t{0}) < thr;
+                      return u.Hp().ValueOr(int32_t{0}) < thr;
                     });
       uint64_t qa[32]{};
       size_t na = 0;
@@ -37825,7 +37851,7 @@ bool RunSuiteQ197(const HostBindings &host,
       size_t nb = 0;
       for (const CHero &h : oh)
         qb[nb++] = KeyOf(h.Id());
-      const SoAEntityView soa = World::SoA();
+      const SoAEntityView soa = SnapshotAcquire().cols;
       uint64_t qc[40]{};
       size_t nc = 0;
       const uint8_t myb = static_cast<uint8_t>(my_team);
@@ -37852,7 +37878,7 @@ bool RunSuiteQ197(const HostBindings &host,
 
       // Creeps: q vs old chain.
       auto qk = dota::q::Creeps().Alive().InRadius(center, radius);
-      auto ok = World::Creeps().Alive().InRadius(center, radius);
+      auto ok = ::dota::Entities::Creeps().Alive().InRadius(center, radius);
       uint64_t ka[64]{};
       size_t nka = 0;
       for (const auto &e : qk)
@@ -37897,7 +37923,7 @@ bool RunSuiteQ197(const HostBindings &host,
       CHECK(CNPC(e.Id()).IsCreep());
       CHECK(CEntity(e.Id()).IsAlive());
     }
-    dota::SnapshotView snap = World::Snapshot();
+    dota::SnapshotView snap = SnapshotAcquire();
     CHECK(snap.IsValid());
     auto sk = dota::q::SnapCreeps(snap);
     CHECK(sk.Count() == 64u);
@@ -38799,7 +38825,7 @@ bool RunSuiteSam232(const HostBindings &host) {
     // Позитив: у курьера omni-мока владелец проставлен (m_hOwnerEntity).
     const CNPC courier(Handle{s.courier});
     CHECK(courier);
-    CHECK(courier.GetOwner().Id() == lina.Id());
+    CHECK(courier.Owner().Id() == lina.Id());
     CHECK(micro::IsControlledBy(courier, lina));
     CHECK(!micro::IsControlledBy(courier, foe));
     CHECK(sam232rec::Check(15, 215));
@@ -38807,7 +38833,7 @@ bool RunSuiteSam232(const HostBindings &host) {
 
   // 24.24. Выживание: «проживу ли 2_s» через PredictHP + WillSurvive.
   {
-    const float hp = static_cast<float>(creep.Health().ValueOr(0));
+    const float hp = static_cast<float>(creep.Hp().ValueOr(0));
     const float pred =
         HealthPrediction::PredictHP(creep, lina.AttackLandingTime(creep));
     CHECK(pred < hp);
@@ -39128,7 +39154,7 @@ bool RunSuiteSam238(const HostBindings &host) {
     CHECK(c.State() == Enum::CourierState::DeliveringItems);
     CHECK(c.IsFlying());
     CHECK(c.RespawnRemaining().seconds == 0.0f);
-    CHECK(c.GetOwner().Id() == lina.Id());
+    CHECK(c.Owner().Id() == lina.Id());
     CHECK(Couriers::AlliedStream().Size() == 1u);
     CHECK(Couriers::Local().Id() == c.Id());
     const Vector home{0.0f, 0.0f, 128.0f};
@@ -42494,7 +42520,7 @@ bool RunSuiteSam220(const HostBindings &host,
     CHECK(api->Orders_SubmitTagged != nullptr);
     CHECK(api->Orders_SubmitTagged(req)); // Match: принято
     CHECK(PopAllOrders(host).size() == 1);
-    dota::orders::OrderBuilder b{};
+    dota::orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = CEntity(Handle{s.hero});
     b.pos = WorldPos{100.0f, 200.0f, 128.0f};
@@ -44342,10 +44368,10 @@ bool RunSuiteSam221(const HostBindings &host) {
         .Enemy(dota::HeroId::Axe)
         .EnemyAt(420.0f, 0.0f)
         .Run(dota::scenario::Ticks(1));
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     for (int i = 0; i < 2; ++i) {
-      orders::OrderBuilder b{};
+      orders::detail_orders::Order b{};
       b.order = Enum::UnitOrder::MoveToPosition;
       b.issuer = me;
       b.pos = WorldPos{100.0f * (i + 1), 0.0f, 128.0f};
@@ -45999,7 +46025,7 @@ bool RunSuiteSam239(const HostBindings &host) {
     decide::ObserveFoes(pc, me, Distance{900.0f});
     pc.Publish<decide::SelfHp>(me.HealthPct(), 1.0f, 0.5f);
     auto ab = me.FindAbility(
-        [](const CAbility &a) noexcept { return a.IsReady(); });
+        [](const CAbility &a) noexcept { return a.Ready(); });
     if (ab.HasValue())
       pc.Publish<decide::CanCast>(ab.Value(), 1.0f, 0.5f);
     const auto sight = b.Get<decide::NearestFoe>(300.0f);

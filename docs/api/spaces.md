@@ -1,67 +1,34 @@
 # API: `sdk/include/dota/spaces.hpp`
 
-## `dota::Clocks::Game`
+## `dota::Project::ToScreen`
 
 ```cpp
-inline GameTime Game() noexcept {
+inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: проецирует мировую точку на экран (пусто, когда точка не видима).
+- **Low-level:** Low-level: один Render_WorldToScreen verb; без API или верба — пусто.
+- **Cost:** Cost: один верб, без аллокаций и блокировок.
+- **Thread:** Thread: draw thread.
 
-## `dota::Clocks::Engine`
-
-```cpp
-inline EngineTime Engine() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::Clocks::Real`
-
-```cpp
-inline RealTime Real() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::Clocks::ToScreen`
-
-```cpp
-} namespace dota::Project { inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::Clocks::ToWorld`
+## `dota::Project::ToWorld`
 
 ```cpp
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: переводит точку миникарты в мировые координаты.
+- **Low-level:** Low-level: один Gui_MinimapToWorld verb; без API или верба — нулевая точка.
+- **Cost:** Cost: один верб, без аллокаций и блокировок.
+- **Thread:** Thread: draw thread.
 
-## `dota::Clocks::ToMinimap`
+## `dota::Project::ToMinimap`
 
 ```cpp
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: переводит мировую точку в координаты миникарты.
+- **Low-level:** Low-level: один Gui_WorldToMinimap verb; без API или верба — нулевая точка.
+- **Cost:** Cost: один верб, без аллокаций и блокировок.
+- **Thread:** Thread: draw thread.

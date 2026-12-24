@@ -119,7 +119,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
     if (raw.value > 0.0f) {
       rep.raw = raw;
       rep.dealt = raw;
-      const int32_t hp = dst.Health().ValueOr(0);
+      const int32_t hp = dst.Hp().ValueOr(0);
       const float rest = static_cast<float>(hp) - raw.value;
       rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
       // Host-side effective value already nets out amp / resist /
@@ -142,7 +142,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
 
   const DamagePacket pkt = src.ApplyDamage(dst, raw, rep.type);
   rep.dealt = pkt.dealt;
-  const int32_t hp = dst.Health().ValueOr(0);
+  const int32_t hp = dst.Hp().ValueOr(0);
   const float rest = static_cast<float>(hp) - pkt.dealt.value;
   rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
   rep.blocked_by_barrier =
@@ -175,7 +175,7 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
       dst.IsUnkillable()) {
     return Duration{kNoKill};
   }
-  const float hp_pool = static_cast<float>(dst.Health().ValueOr(0)) +
+  const float hp_pool = static_cast<float>(dst.Hp().ValueOr(0)) +
                         dst.GetBarrier(Enum::DamageType::Physical);
 
   float spell_total = 0.0f;
@@ -329,7 +329,7 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   const DamagePacket pkt =
       in.attacker.ApplyDamage(in.victim, in.amount, in.type);
   rep.dealt = pkt.dealt;
-  const int32_t hp = in.victim.Health().ValueOr(0);
+  const int32_t hp = in.victim.Hp().ValueOr(0);
   const float rest = static_cast<float>(hp) - pkt.dealt.value;
   rep.hp_after = Health{rest > 0.0f ? static_cast<int32_t>(rest) : 0};
   rep.blocked_by_barrier = in.victim.GetBarrier(in.type) > 0.0f &&

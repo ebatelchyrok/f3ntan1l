@@ -2328,6 +2328,18 @@ raw-report:
     python tools/raw_report.py --check
     exit $LASTEXITCODE
 
+# SAM-216 (plan_v3 B3-24): codemod deletion gate - no legacy names
+# (World::Heroes/LocalHero, Clocks::, GetOwner/GetAbility/...). Stdlib-only
+# python, seconds; self-test proves the gate is not blind.
+# just codemod-216-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+codemod-216-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codemod_sam216.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/codemod_sam216.py --check
+    exit $LASTEXITCODE
+
 # SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw).
 # Grep-гейт: старое имя не встречается ни в коде, ни в активных доках;
 # удалённые файлы отсутствуют. Stdlib-only python, секунды. just raw-grep-check

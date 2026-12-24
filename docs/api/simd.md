@@ -165,6 +165,72 @@ static f32x4 from_bits(__m128i b) noexcept {
 - **Cost:** Cost: no allocation, no locks; register/stack only.
 - **Thread:** Thread: any; pure lane math, no tick-phase constraint.
 
+## `fn::f32x4::min`
+
+```cpp
+f32x4 min(f32x4 o) const noexcept { return f32x4{_mm_min_ps(v, o.v)}; }
+```
+
+- **What:** What: lane-wise minimum
+- **Low-level:** Low-level: _mm_min_ps / _mm256_min_ps; ternary loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x4::max`
+
+```cpp
+f32x4 max(f32x4 o) const noexcept { return f32x4{_mm_max_ps(v, o.v)}; }
+```
+
+- **What:** What: lane-wise maximum
+- **Low-level:** Low-level: _mm_max_ps / _mm256_max_ps; ternary loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x4::store_masked`
+
+```cpp
+void store_masked(float *p, f32x4 mask) const noexcept {
+```
+
+- **What:** What: writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** Low-level: blend via (mask & v) | (~mask & *p); loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x4::sum`
+
+```cpp
+float sum() const noexcept {
+```
+
+- **What:** What: horizontal sum of the lanes
+- **Low-level:** Low-level: two shuffles + adds (f32x4 is SSE2-only, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x4::hmin`
+
+```cpp
+float hmin() const noexcept {
+```
+
+- **What:** What: horizontal minimum of the lanes
+- **Low-level:** Low-level: two shuffles + _mm_min_ps (f32x4 is SSE2-only, no fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x4::hmax`
+
+```cpp
+float hmax() const noexcept {
+```
+
+- **What:** What: horizontal maximum of the lanes
+- **Low-level:** Low-level: two shuffles + _mm_max_ps (f32x4 is SSE2-only, no fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
 ## `fn::f32x8::store`
 
 ```cpp
@@ -327,6 +393,72 @@ static f32x8 from_bits(__m256i b) noexcept {
 
 - **What:** What: lanes from a bit pattern without conversion
 - **Low-level:** Low-level: _mm_castsi128_ps / _mm256_castsi256_ps; bit_cast in fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::min`
+
+```cpp
+f32x8 min(f32x8 o) const noexcept { return f32x8{_mm256_min_ps(v, o.v)}; }
+```
+
+- **What:** What: lane-wise minimum
+- **Low-level:** Low-level: _mm_min_ps / _mm256_min_ps; ternary loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::max`
+
+```cpp
+f32x8 max(f32x8 o) const noexcept { return f32x8{_mm256_max_ps(v, o.v)}; }
+```
+
+- **What:** What: lane-wise maximum
+- **Low-level:** Low-level: _mm_max_ps / _mm256_max_ps; ternary loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::store_masked`
+
+```cpp
+void store_masked(float *p, f32x8 mask) const noexcept {
+```
+
+- **What:** What: writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** Low-level: blend via (mask & v) | (~mask & *p); loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::sum`
+
+```cpp
+float sum() const noexcept {
+```
+
+- **What:** What: horizontal sum of the lanes
+- **Low-level:** Low-level: 128-bit halves added, then two shuffles; loop in fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::hmin`
+
+```cpp
+float hmin() const noexcept {
+```
+
+- **What:** What: horizontal minimum of the lanes
+- **Low-level:** Low-level: halves reduced, then two shuffles; loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::hmax`
+
+```cpp
+float hmax() const noexcept {
+```
+
+- **What:** What: horizontal maximum of the lanes
+- **Low-level:** Low-level: halves reduced, then two shuffles; loop in scalar fallback
 - **Cost:** Cost: no allocation, no locks; register/stack only.
 - **Thread:** Thread: any; pure lane math, no tick-phase constraint.
 
@@ -516,3 +648,322 @@ static f32x8 from_bits(bits_t b) noexcept {
 - **Low-level:** Low-level: _mm_castsi128_ps / _mm256_castsi256_ps; bit_cast in fallback
 - **Cost:** Cost: no allocation, no locks; register/stack only.
 - **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::min`
+
+```cpp
+f32x8 min(const f32x8 &o) const noexcept {
+```
+
+- **What:** What: lane-wise minimum
+- **Low-level:** Low-level: _mm_min_ps / _mm256_min_ps; ternary loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::max`
+
+```cpp
+f32x8 max(const f32x8 &o) const noexcept {
+```
+
+- **What:** What: lane-wise maximum
+- **Low-level:** Low-level: _mm_max_ps / _mm256_max_ps; ternary loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::store_masked`
+
+```cpp
+void store_masked(float *p, const f32x8 &mask) const noexcept {
+```
+
+- **What:** What: writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** Low-level: blend via (mask & v) | (~mask & *p); loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::sum`
+
+```cpp
+float sum() const noexcept {
+```
+
+- **What:** What: horizontal sum of the lanes
+- **Low-level:** Low-level: two shuffles + adds; element loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::hmin`
+
+```cpp
+float hmin() const noexcept {
+```
+
+- **What:** What: horizontal minimum of the lanes
+- **Low-level:** Low-level: two shuffles + _mm_min_ps; element loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::f32x8::hmax`
+
+```cpp
+float hmax() const noexcept {
+```
+
+- **What:** What: horizontal maximum of the lanes
+- **Low-level:** Low-level: two shuffles + _mm_max_ps; element loop in scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::store`
+
+```cpp
+void store(int32_t *p) const noexcept {
+```
+
+- **What:** What: writes 8 ints to unaligned memory
+- **Low-level:** Low-level: 2 x _mm_storeu_si128 (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::splat`
+
+```cpp
+static i32x8 splat(int32_t s) noexcept {
+```
+
+- **What:** What: broadcasts one int into all lanes
+- **Low-level:** Low-level: 2 x _mm_set1_epi32 (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::zero`
+
+```cpp
+static i32x8 zero() noexcept {
+```
+
+- **What:** What: all lanes zero
+- **Low-level:** Low-level: 2 x _mm_setzero_si128 (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::pack`
+
+```cpp
+static i32x8 pack(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h) noexcept {
+```
+
+- **What:** What: packs ints into lanes in argument order
+- **Low-level:** Low-level: 2 x _mm_set_epi32 (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::andnot`
+
+```cpp
+i32x8 andnot(i32x8 o) const noexcept {
+```
+
+- **What:** What: lane-wise (~a)&b bits
+- **Low-level:** Low-level: 2 x _mm_andnot_si128 (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::cmpeq`
+
+```cpp
+i32x8 cmpeq(i32x8 o) const noexcept {
+```
+
+- **What:** What: lane-wise == mask (all-bits-set where true)
+- **Low-level:** Low-level: 2 x _mm_cmpeq_epi32 (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::min`
+
+```cpp
+i32x8 min(i32x8 o) const noexcept {
+```
+
+- **What:** What: lane-wise minimum (SSE2 has no _mm_min_epi32: compare + blend)
+- **Low-level:** Low-level: cmpgt + and/andnot/or (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::max`
+
+```cpp
+i32x8 max(i32x8 o) const noexcept {
+```
+
+- **What:** What: lane-wise maximum (SSE2 has no _mm_max_epi32: compare + blend)
+- **Low-level:** Low-level: cmpgt + and/andnot/or (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::movemask`
+
+```cpp
+int movemask() const noexcept {
+```
+
+- **What:** What: truth bits of the lanes as an integer mask (sign bits via cast)
+- **Low-level:** Low-level: 2 x movemask over castps (SSE2 baseline, no scalar fallback)
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::any`
+
+```cpp
+bool any() const noexcept { return movemask() != 0; }
+```
+
+- **What:** What: true if any lane mask bit is set
+- **Low-level:** Low-level: movemask() != 0
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::all`
+
+```cpp
+bool all() const noexcept { return movemask() == 0xFF; }
+```
+
+- **What:** What: true if all lane mask bits are set
+- **Low-level:** Low-level: movemask() == 0xFF
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::store_masked`
+
+```cpp
+void store_masked(int32_t *p, i32x8 mask) const noexcept {
+```
+
+- **What:** What: writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** Low-level: blend via (mask & v) | (~mask & *p); no scalar fallback
+- **Cost:** Cost: no allocation, no locks; register/stack only.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::sum`
+
+```cpp
+int32_t sum() const noexcept {
+```
+
+- **What:** What: horizontal sum of the lanes (wraps like scalar int arithmetic)
+- **Low-level:** Low-level: spill to 8 stack ints + scalar loop (reductions stay scalar)
+- **Cost:** Cost: no allocation, no locks; 8 stack ints.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::hmin`
+
+```cpp
+int32_t hmin() const noexcept {
+```
+
+- **What:** What: horizontal minimum of the lanes
+- **Low-level:** Low-level: spill to 8 stack ints + scalar loop (reductions stay scalar)
+- **Cost:** Cost: no allocation, no locks; 8 stack ints.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::i32x8::hmax`
+
+```cpp
+int32_t hmax() const noexcept {
+```
+
+- **What:** What: horizontal maximum of the lanes
+- **Low-level:** Low-level: spill to 8 stack ints + scalar loop (reductions stay scalar)
+- **Cost:** Cost: no allocation, no locks; 8 stack ints.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::Mask8::Not`
+
+```cpp
+constexpr Mask8 Not() const noexcept {
+```
+
+- **What:** What: побитовое отрицание в пределах 8 лейнов
+- **Low-level:** Low-level: ~bits & 0xFF, ни во что не lowers.
+- **Cost:** Cost: без аллокаций; регистры.
+- **Thread:** Thread: any; constant-evaluated.
+
+## `fn::Mask8::Any`
+
+```cpp
+constexpr bool Any() const noexcept { return bits != 0u; }
+```
+
+- **What:** What: истинен ли хотя бы один лейн
+- **Low-level:** Low-level: bits != 0, ни во что не lowers.
+- **Cost:** Cost: без аллокаций; регистры.
+- **Thread:** Thread: any; constant-evaluated.
+
+## `fn::Mask8::All`
+
+```cpp
+constexpr bool All() const noexcept { return bits == 0xFFu; }
+```
+
+- **What:** What: истинны ли все 8 лейнов
+- **Low-level:** Low-level: bits == 0xFF, ни во что не lowers.
+- **Cost:** Cost: без аллокаций; регистры.
+- **Thread:** Thread: any; constant-evaluated.
+
+## `fn::Mask8::Count`
+
+```cpp
+constexpr uint32_t Count() const noexcept {
+```
+
+- **What:** What: число истинных лейнов (0..8)
+- **Low-level:** Low-level: табличка из 16 полубайтов, ни во что не lowers.
+- **Cost:** Cost: без аллокаций; регистры.
+- **Thread:** Thread: any; constant-evaluated.
+
+## `fn::Mask8::FromF32x4`
+
+```cpp
+static Mask8 FromF32x4(f32x4 m) noexcept {
+```
+
+- **What:** What: маска из векторного сравнения float-лейнов ширины 4
+- **Low-level:** Low-level: movemask() f32x4, ни во что не lowers.
+- **Cost:** Cost: без аллокаций; регистры.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::Mask8::FromF32x8`
+
+```cpp
+static Mask8 FromF32x8(f32x8 m) noexcept {
+```
+
+- **What:** What: маска из векторного сравнения float-лейнов ширины 8
+- **Low-level:** Low-level: movemask() f32x8 (AVX2 или скалярный фолбэк той же сборки).
+- **Cost:** Cost: без аллокаций; регистры.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::Mask8::SelectF32`
+
+```cpp
+f32x8 SelectF32(f32x8 t, f32x8 f) const noexcept {
+```
+
+- **What:** What: выбор лейнов по маске (истина — из t, ложь — из f)
+- **Low-level:** Low-level: разворот 8 битов в лейны + blend (mask & t) | (~mask & f).
+- **Cost:** Cost: без аллокаций; регистры + 8 стековых float.
+- **Thread:** Thread: any; pure lane math, no tick-phase constraint.
+
+## `fn::simd::PreferredWidth`
+
+```cpp
+constexpr int PreferredWidth() noexcept {
+```
+
+- **What:** What: ширина пакетного пути float-лейнов на этой сборке (4 или 8)
+- **Low-level:** Low-level: константа препроцессора __AVX2__, ни во что не lowers.
+- **Cost:** Cost: только время компиляции; в .obj попадает число.
+- **Thread:** Thread: any; constant-evaluated.

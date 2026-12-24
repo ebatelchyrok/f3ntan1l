@@ -1,38 +1,5 @@
 # API: `sdk/include/dota/snapshot.hpp`
 
-## `dota::World::Snapshot`
-
-```cpp
-inline SnapshotView Snapshot() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World::SnapshotAcquire`
-
-```cpp
-} inline SnapshotView SnapshotAcquire() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World_SnapshotAcquire`
-
-```cpp
-inline SnapshotView World_SnapshotAcquire() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
 ## `dota::SnapshotView::IsValid`
 
 ```cpp
@@ -88,71 +55,38 @@ void Release() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::SnapshotView::Snapshot`
+## `dota::SnapshotAcquire`
 
 ```cpp
-private: friend SnapshotView World::Snapshot() noexcept;
+inline SnapshotView SnapshotAcquire() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён).
+- **Low-level:** Low-level: тик из GameRules_GetTick + читаемые SoA-колонки из World_GetSoAView;
+- **Cost:** Cost: один верб чтения колонок + инкремент счётчика; без аллокаций.
+- **Thread:** Thread: игровой поток (воркеры читают готовый вид через Snap-запросы).
 
-## `dota::World::Snapshot`
+## `dota::SnapshotRelease`
 
 ```cpp
-inline SnapshotView Snapshot() noexcept {
+inline void SnapshotRelease(SnapshotView& snap) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
+- **Low-level:** Low-level: тонкая обёртка над SnapshotView::Release (та же семантика 1:1).
+- **Cost:** Cost: один декремент счётчика; без аллокаций.
+- **Thread:** Thread: любой (обычно игровой поток, парой к SnapshotAcquire).
 
-## `dota::World::World_SnapshotAcquire`
+## `dota::AssertSnapshotReadable`
 
 ```cpp
-} inline SnapshotView World_SnapshotAcquire() noexcept { return World::Snapshot();
+inline void AssertSnapshotReadable(const char* op) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World::SnapshotAcquire`
-
-```cpp
-} inline SnapshotView SnapshotAcquire() noexcept { return World::Snapshot();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World::SnapshotRelease`
-
-```cpp
-} inline void SnapshotRelease(SnapshotView& snap) noexcept { snap.Release();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::World::AssertSnapshotReadable`
-
-```cpp
-} inline void AssertSnapshotReadable(const char* op) noexcept { if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread && !::dota::detail::g_Api->Jobs_IsMainThread()) {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: запрет чтения мира с воркера вне снапшота.
+- **Low-level:** Low-level: вызывать из воркерного кода перед любым чтением колонок/грида;
+- **Cost:** Cost: один atomic-load счётчика; без аллокаций.
+- **Thread:** Thread: любой (на игровом потоке — no-op).
 
 ## `dota::MeasureSnapshotCost`
 
@@ -164,6 +98,50 @@ inline SnapshotCost MeasureSnapshotCost(const SnapshotView& snap, size_t grid_ce
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::MeasureSnapshotColumns`
+
+```cpp
+inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
+```
+
+- **What:** What: раскладывает байты снимка по колонкам (для строки профиля на колонку).
+- **Low-level:** Low-level: чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
+- **Cost:** Cost: O(1), без аллокаций и локов.
+- **Thread:** Thread: любой; вид должен быть валиден на вызывающем потоке.
+
+## `dota::SnapshotChangeReport::changed_fraction`
+
+```cpp
+double changed_fraction() const noexcept {
+```
+
+- **What:** What: доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
+- **Low-level:** Low-level: чистое деление полей отчёта, вербов не вызывает.
+- **Cost:** Cost: O(1), без аллокаций и локов.
+- **Thread:** Thread: любой.
+
+## `dota::CountSnapshotChanges`
+
+```cpp
+inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev, const SnapshotView& cur) noexcept {
+```
+
+- **What:** What: считает изменившиеся ячейки между двумя видами (поэлементное !=).
+- **Low-level:** Low-level: прямое чтение SoA-буферов обоих видов, вербов не вызывает.
+- **Cost:** Cost: O(rows) сравнений, без аллокаций и локов.
+- **Thread:** Thread: любой; оба вида должны быть валидны на вызывающем потоке.
+
+## `dota::PlanSnapshotChunks`
+
+```cpp
+inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes, size_t chunk_bytes) noexcept {
+```
+
+- **What:** What: считает куски/таблицу/фрагментацию для заданного размера куска.
+- **Low-level:** Low-level: чистая целочисленная арифметика, вербов не вызывает.
+- **Cost:** Cost: O(1), без аллокаций и локов.
+- **Thread:** Thread: любой.
 
 ## `dota::SnapshotScheduler::Enqueue`
 

@@ -1120,7 +1120,6 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Trace_ZoneEnd = nullptr;
     api->DevTools_IsInspectorOpen = nullptr;
     api->DevTools_SetInspectorOpen = nullptr;
-    api->Watchdog_SetBudgetUs = nullptr;
     api->Watchdog_GetLastElapsedUs = nullptr;
     api->Recorder_Log = nullptr;
     api->Recorder_GetRecent = nullptr;

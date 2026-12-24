@@ -234,7 +234,7 @@ namespace dota::script {
 
 inline bool Playing() noexcept { return Engine::IsInGame(); }
 
-inline CHero Me() noexcept { return World::LocalHero(); }
+inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 
 inline float Time() noexcept { return GameRules::GetDOTATime(false, true); }
 

@@ -205,7 +205,7 @@ template <schema::FieldId Id, ReasonTag R, typename T = typename schema::FieldTr
 ```
 
 - **What:** What: сырое поле схемы по типизированному id — то же, что хост и так наблюдает.
-- **Low-level:** Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos wire-конверсия); причина — в реестре хоста.
+- **Low-level:** Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos wire-конверсия, как у low::GetField); причина — в реестре хоста.
 - **Cost:** Cost: один верб Guard + одно чтение поля, без аллокаций.
 - **Thread:** Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
 
@@ -216,7 +216,7 @@ template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept
 ```
 
 - **What:** What: ручной шаг задачи — продвинуть фрейм до следующего ожидания.
-- **Low-level:** Low-level: task.Step() внутри Unsafe_Guard-thunk; без верба Guard — отказ, не прямой вызов.
+- **Low-level:** Low-level: task.Step() внутри Unsafe_Guard-thunk (SEH-остров хоста +
 - **Cost:** Cost: один верб Guard сверх стоимости самого шага.
 - **Thread:** Thread: любой, где законен task.Step().
 
@@ -227,7 +227,7 @@ template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexce
 ```
 
 - **What:** What: ручная отмена задачи с размоткой Defer-цепочки.
-- **Low-level:** Low-level: task.Cancel() внутри Unsafe_Guard-thunk; без верба Guard — отказ, не прямой вызов.
+- **Low-level:** Low-level: task.Cancel() внутри Unsafe_Guard-thunk (SEH-остров хоста +
 - **Cost:** Cost: один верб Guard сверх стоимости самой отмены.
 - **Thread:** Thread: любой, где законен task.Cancel().
 
@@ -238,8 +238,8 @@ template <ReasonTag R> const dota::detail::CoreApiTable *Table(R) noexcept {
 ```
 
 - **What:** What: прямой доступ к X-таблице вербов — единственный легальный путь
-- **Low-level:** Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре).
-- **Cost:** Cost: один верб Guard на вызов (таблицу обычно кэшируют).
+- **Low-level:** Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре,
+- **Cost:** Cost: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 - **Thread:** Thread: как у вызываемого верба.
 
 ## `dota::raw::ledger::Count`

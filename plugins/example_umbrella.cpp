@@ -72,7 +72,7 @@ public:
         }
 
         if (!my_hero_) {
-            my_hero_ = World::LocalHero();
+            my_hero_ = ::dota::Heroes::GetLocal();
             return;
         }
 

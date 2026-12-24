@@ -22,12 +22,16 @@ public:
     void OnUpdate(heroes::ArcWarden me) {
         if (!me.IsAlive() || !combo_key_) return;
 
-        auto target_opt = World::EnemyHeroes()
-            .Filter([&](CHero h) {
-                return h.IsAlive() && !h.IsDormant() && !h.IsInvulnerable() && !h.IsIllusion() &&
+        auto target_opt = ::dota::Entities::Heroes()
+            .EnemiesOf(me)
+            .Alive()
+            .NotDormant()
+            .ExcludeIllusions()
+            .Where([&](const CHero &h) {
+                return !h.IsInvulnerable() &&
                        me.Dist2D(h) <= ArcMicroConfig::kSearchRadius;
             })
-            .MinBy([](CHero h) { return h.EffectiveHP(Enum::DamageType::Magical); });
+            .LowestEffectiveHP(Enum::DamageType::Magical);
 
         if (!target_opt) return;
         CHero target = *target_opt;

@@ -13,7 +13,6 @@
     "sdk/include/dota/engine_io.hpp:dota::Input::GetTier",
     "sdk/include/dota/entities.hpp:dota::CEntity::GetHeroesInRadiusInto",
     "sdk/include/dota/entities.hpp:dota::CEntity::GetHeroesInRadiusStream",
-    "sdk/include/dota/entities.hpp:dota::CEntity::GetOwner",
     "sdk/include/dota/entities.hpp:dota::CHero::GetAbilityPoints",
     "sdk/include/dota/entities.hpp:dota::CHero::GetAgilityTotal",
     "sdk/include/dota/entities.hpp:dota::CHero::GetCurrentLevel",
@@ -24,12 +23,8 @@
     "sdk/include/dota/entities.hpp:dota::CHero::GetStrengthTotal",
     "sdk/include/dota/entities.hpp:dota::CItem::GetCost",
     "sdk/include/dota/entities.hpp:dota::CItem::GetSecondaryCharges",
-    "sdk/include/dota/entities.hpp:dota::CModifier::GetAbility",
-    "sdk/include/dota/entities.hpp:dota::CModifier::GetCaster",
     "sdk/include/dota/entities.hpp:dota::CModifier::GetDieTime",
     "sdk/include/dota/entities.hpp:dota::CModifier::GetDuration",
-    "sdk/include/dota/entities.hpp:dota::CModifier::GetName",
-    "sdk/include/dota/entities.hpp:dota::CModifier::GetParent",
     "sdk/include/dota/entities.hpp:dota::CModifier::GetRemainingTime",
     "sdk/include/dota/entities.hpp:dota::CModifier::GetStackCount",
     "sdk/include/dota/entities.hpp:dota::CModifier::GetStacks",
@@ -80,12 +75,9 @@
     "sdk/include/dota/entities.hpp:dota::CNPC::GetPhysicalArmor",
     "sdk/include/dota/entities.hpp:dota::CNPC::GetPlayerOwnerID",
     "sdk/include/dota/entities.hpp:dota::CNPC::GetStatusResistance",
-    "sdk/include/dota/entities.hpp:dota::GetAbility",
-    "sdk/include/dota/entities.hpp:dota::GetCaster",
     "sdk/include/dota/entities.hpp:dota::GetHeroesInRadius",
     "sdk/include/dota/entities.hpp:dota::GetHeroesInRadiusInto",
     "sdk/include/dota/entities.hpp:dota::GetOwnerNPC",
-    "sdk/include/dota/entities.hpp:dota::GetParent",
     "sdk/include/dota/entities.hpp:dota::Storage::GetRoot",
     "sdk/include/dota/entities.hpp:dota::Storage::GetT",
     "sdk/include/dota/events.hpp:dota::events::GetFloat",
@@ -185,102 +177,26 @@
     "sdk/include/dota/vscript_misc.hpp:dota::vscript::GetWeatherWindDirection"
   ],
   "bool_debt": [
-    "sdk/include/dota/core_entities.hpp:IsReady",
-    "sdk/include/dota/entities.hpp:Health",
-    "sdk/include/dota/entities.hpp:IsReady",
-    "sdk/include/dota/entities.hpp:MaxHealth",
     "sdk/include/dota/units.hpp:Health"
   ],
   "plugin_static_counts": {
-    "plugins/arc_warden_micro.cpp": {
-      "World::": 1
-    },
-    "plugins/clean_mod_example.cpp": {
-      "World::": 2
-    },
-    "plugins/example_umbrella.cpp": {
-      "World::": 1
-    },
-    "plugins/hud_augmenter.cpp": {
-      "World::": 1
-    },
-    "plugins/industrial_showcase.cpp": {
-      "World::": 3,
-      "Clocks::": 3,
-      "FrameArena::": 1,
-      "OrderBuilder": 2,
-      "SubmitAsync": 2,
-      "(void)co_await": 2
-    },
-    "plugins/layered_reference.cpp": {
-      "World::": 2,
-      "OrderBuilder": 1
-    },
     "plugins/safe_auto_farmer.cpp": {
-      "World::": 24
-    },
-    "plugins/sam63_farm_assist.cpp": {
-      "World::": 2
-    },
-    "plugins/sam63_lion_combo.cpp": {
-      "World::": 2
+      "World::": 8
     },
     "plugins/sam63_map_aware.cpp": {
-      "World::": 2
+      "World::": 1
     },
     "plugins/sam63_threat_par.cpp": {
-      "World::": 2
-    },
-    "plugins/sam68_stacker.cpp": {
-      "World::": 2
-    },
-    "plugins/sam68_tinker_farm.cpp": {
-      "World::": 3
+      "World::": 1
     },
     "plugins/sam68_ward_tri.cpp": {
-      "World::": 5
+      "World::": 1
     },
     "plugins/sam75_sugar_reference.cpp": {
-      "World::": 1,
-      "OrderBuilder": 2,
-      "SubmitAsync": 1
+      "World::": 1
     },
     "plugins/sam76_sugar_reference.cpp": {
-      "World::": 10
-    },
-    "plugins/sam91_lion_typed.cpp": {
-      "World::": 3
-    },
-    "plugins/sam97_lion_reference.cpp": {
-      "World::": 1
-    },
-    "plugins/sam98_hud_typed.cpp": {
-      "World::": 1
-    },
-    "plugins/sam98_industrial_typed.cpp": {
-      "World::": 3,
-      "Clocks::": 3,
-      "FrameArena::": 1,
-      "OrderBuilder": 2
-    },
-    "plugins/sam98_starter_typed.cpp": {
-      "World::": 1
-    },
-    "plugins/smart_evade_pathing.cpp": {
-      "World::": 2
-    },
-    "plugins/starter_script.cpp": {
-      "World::": 1
-    },
-    "plugins/tinker_brain.cpp": {
-      "World::": 1,
-      "Clocks::": 1
-    },
-    "plugins/tinker_typed_controller.cpp": {
-      "World::": 1
-    },
-    "plugins/universal_guardian.cpp": {
-      "World::": 1
+      "World::": 4
     }
   }
 }

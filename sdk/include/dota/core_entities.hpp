@@ -135,11 +135,11 @@ public:
                : 0;
   }
   bool IsLearned() const noexcept { return Level() > 0; }
-  bool IsReady() const noexcept {
-    return (detail::g_Api && detail::g_Api->Ability_IsReady)
-               ? detail::g_Api->Ability_IsReady(h_)
-               : false;
-  }
+  // What: канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён).
+  // Low-level: same verdict as CAbility::Ready() (State() == Ready).
+  // Cost: same verbs as State(), no allocation, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  bool Ready() const noexcept { return RawAbility().Ready(); }
   bool IsCastable(float owner_mana = -1.0f) const noexcept {
     return (detail::g_Api && detail::g_Api->Ability_IsCastable)
                ? detail::g_Api->Ability_IsCastable(h_, owner_mana)

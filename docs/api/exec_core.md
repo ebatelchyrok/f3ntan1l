@@ -25,7 +25,7 @@ template <typename T> constexpr auto Just(T&& val) noexcept {
 ## `fn::exec::Schedule`
 
 ```cpp
-template <detail::IsScheduler Sched> constexpr auto Schedule(Sched sched) noexcept {
+template <::fn::Executor Sched> constexpr auto Schedule(Sched sched) noexcept {
 ```
 
 - **What:** TODO
@@ -36,7 +36,7 @@ template <detail::IsScheduler Sched> constexpr auto Schedule(Sched sched) noexce
 ## `fn::exec::ContinuesOn`
 
 ```cpp
-template <detail::IsScheduler Sched> constexpr auto ContinuesOn(Sched sched) noexcept {
+template <::fn::Executor Sched> constexpr auto ContinuesOn(Sched sched) noexcept {
 ```
 
 - **What:** TODO
@@ -47,7 +47,7 @@ template <detail::IsScheduler Sched> constexpr auto ContinuesOn(Sched sched) noe
 ## `fn::exec::ContinuesOn`
 
 ```cpp
-template <typename Sender, detail::IsScheduler Sched> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
+template <typename Sender, ::fn::Executor Sched> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
 ```
 
 - **What:** TODO

@@ -47,7 +47,7 @@ class Sam68Stacker {
 
 public:
     void OnUpdate() {
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive() || !me.CanAttack()) return;
         if (!GameRules::IsInStackPullWindow()) return;
 
@@ -57,9 +57,9 @@ public:
 
         const Vector center = camp->Center();
         fn::Option<CNPC> neutral{};
-        for (CNPC c : World::NeutralCreeps().Alive().CanBeAttacked()) {
+        for (CNPC c : ::dota::Entities::NeutralCreeps().Alive().CanBeAttacked()) {
             if (!camp->Contains(c.Pos().ValueOr(Vector{}))) continue;
-            if (!neutral.HasValue() || c.Health().ValueOr(0) < neutral->Health().ValueOr(0)) {
+            if (!neutral.HasValue() || c.Hp().ValueOr(0) < neutral->Hp().ValueOr(0)) {
                 neutral = fn::Option<CNPC>(c);
             }
         }

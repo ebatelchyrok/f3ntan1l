@@ -158,6 +158,11 @@ jobs:
       - name: api naming rules (A-25)
         if: ${{ !cancelled() }}
         run: just api-names-check
+      # SAM-216 (plan_v3 B3-24): кодмод удаления старого API — ни одного
+      # старого имени (World::Heroes/LocalHero, Clocks::, GetOwner-семья).
+      - name: codemod-216 deletion gate (no legacy names)
+        if: ${{ !cancelled() }}
+        run: just codemod-216-check
       # SAM-160 (plan_v3 V-01): слои и правила зависимостей, секунды на linux.
       - name: layer dependency gate
         if: ${{ !cancelled() }}

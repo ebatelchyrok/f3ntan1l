@@ -86,25 +86,19 @@ class Sam98IndustrialTyped {
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    // SAM-212: синхронный orders::Submit вместо (void)co_await SubmitAsync
-    // (SubmitAsync deprecated, см. orders.hpp): квитанция видна в том же тике.
+    // SAM-212/SAM-216: синхронные draft-фабрики вместо ручного OrderBuilder
+    // и (void)co_await SubmitAsync: квитанция видна в том же тике.
     Task<void> RunOrbwalkMicro(CHero me, CHero target) {
         while (me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                orders::OrderBuilder trigger{};
-                trigger.order = Enum::UnitOrder::CastNoTarget;
-                trigger.issuer = me;
-                trigger.ability = phase->RawAbility();
-                trigger.priority = Enum::OrderPriority::InstantPhase;
-                orders::Submit(trigger);
+                (void)orders::draft::CastNoTarget(me, phase->RawAbility())
+                    .Priority(Enum::OrderPriority::InstantPhase)
+                    .Submit();
             }
             WorldPos move_goal = target.Pos().ValueOr(Vector{});
-            orders::OrderBuilder step{};
-            step.order = Enum::UnitOrder::MoveToPosition;
-            step.issuer = me;
-            step.pos = move_goal;
-            step.priority = Enum::OrderPriority::OrbwalkMove;
-            orders::Submit(step);
+            (void)orders::draft::Move(me, move_goal)
+                .Priority(Enum::OrderPriority::OrbwalkMove)
+                .Submit();
             FlightRecorder::Decision<"orbwalk_step">(
                 me, move_goal, kOrbwalkChannelMask, kOrbwalkPriority);
             co_await WaitTicks{1};
@@ -114,7 +108,7 @@ class Sam98IndustrialTyped {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = Clocks::Engine();
+        last_heartbeat_et_ = EngineTime(GameRules::GetEngineTime());
         return true;
     }
 
@@ -135,8 +129,8 @@ public:
         if (orbwalk_.IsRunning())
             orbwalk_.Tick();
 
-        GameTime now_g = Clocks::Game();
-        EngineTime now_e = Clocks::Engine();
+        GameTime now_g = GameTime(GameRules::GetGameTime());
+        EngineTime now_e = EngineTime(GameRules::GetEngineTime());
         // SAM-98 gap: часы Game/Engine и dota::Duration не унифицированы (P1-D1),
         // проекция в Duration один раз здесь, сравнение ниже типизированное.
         const Duration since_heartbeat{(now_e - last_heartbeat_et_).seconds};
@@ -144,17 +138,18 @@ public:
             last_heartbeat_et_ = now_e;
         }
 
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) {
             orbwalk_.Stop(dota::CancelReason::MatchEnd);
             return;
         }
 
         WorldPos my_pos = me.Pos().ValueOr(Vector{});
-        auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
+        dota::ScratchScope tick_scratch;
+        auto scratch = tick_scratch.AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
-        for (CHero enemy : World::Heroes()
+        for (CHero enemy : ::dota::Entities::Heroes()
                                 .EnemiesOf(me)
                                 .Alive()
                                 .NotDormant()
@@ -184,7 +179,8 @@ public:
 
     void OnDraw() {
         ::dota::profiler::ScopedZone profile_zone;
-        for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
+        CHero me = ::dota::Heroes::GetLocal();
+        for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me) | query::Alive | query::RealHeroes) {
             WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {
                 ui::LayoutBox slot = ui::ResolveAnchor(ui::HudAnchor::TopBarHeroSlot, enemy.PlayerID());
@@ -196,7 +192,7 @@ public:
                     Render::FilledRect(Vec2{left_box.min.x, left_box.max.y + ShowcaseConfig::kBadgeGapY},
                                        Vec2{right_box.max.x, right_box.max.y + ShowcaseConfig::kBadgeHeight},
                                        c, ShowcaseConfig::kBadgeRounding);
-                    auto hp_text = fn::Fmt<24>("HP {}", enemy.Health().ValueOr(0));
+                    auto hp_text = fn::Fmt<24>("HP {}", enemy.Hp().ValueOr(0));
                     Render::Text(font_, ShowcaseConfig::kFontSize, hp_text.View(),
                                  Vec2{sp->x, sp->y - ShowcaseConfig::kHpLabelOffsetY}, Color::White());
                 });

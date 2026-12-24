@@ -321,7 +321,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
 
   UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
     return Where([pct_0_to_1](const TUnit &u) {
-      return u.MaxHealth().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
+      return u.MaxHp().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
     });
   }
 
@@ -401,7 +401,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
 
   fn::Option<TUnit> LowestHP() const noexcept {
     return MinOptionBy([](const TUnit &u) noexcept {
-      return static_cast<float>(u.Health().ValueOr(0));
+      return static_cast<float>(u.Hp().ValueOr(0));
     });
   }
 
@@ -411,7 +411,7 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
       if constexpr (requires { u.EffectiveHP(dmg_type); }) {
         return u.EffectiveHP(dmg_type);
       } else {
-        return static_cast<float>(u.Health().ValueOr(0));
+        return static_cast<float>(u.Hp().ValueOr(0));
       }
     });
   }
@@ -1054,6 +1054,14 @@ inline float GetGameTime() noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetGameTime() : 0.0f;
 }
 
+// Engine (wall) clock for heartbeats and overlay pacing. Same null-safe
+// shape as GetGameTime; plugins must not reach detail::g_Api->Clock_*.
+inline float GetEngineTime() noexcept {
+  return detail::g_Api && detail::g_Api->Clock_GetEngineTime
+             ? detail::g_Api->Clock_GetEngineTime()
+             : 0.0f;
+}
+
 inline float GetDOTATime(bool pregame = false, bool negative = false) noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetDOTATime(pregame, negative)
                        : 0.0f;
@@ -1406,185 +1414,11 @@ inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
 
 namespace World {
 
-[[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
-             "V3-24, see docs/api_migration.md")]]
-inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
-
-// What: Local hero as an untyped handle (short sugar over LocalHero()).
-// Low-level: Heroes::GetLocal, same verb as LocalHero().
-// Cost: one verb per call; no allocation, no locks.
-// Thread: game thread, any tick phase that may read entities.
-[[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
-             "V3-24, see docs/api_migration.md")]]
-inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
-
-// What: Local hero narrowed to a generated hero type (heroes::Lion, ...);
-// empty when there is no local hero or you are on another hero.
-// Low-level: LocalHero() plus the runtime-name-hash check of As<HeroT>().
-// Cost: one verb per call; no allocation, no locks.
-// Thread: game thread, any tick phase that may read entities.
-// NOTE (SAM-198 fix 4): [[deprecated]] sits after the template-head —
-// MSVC 19.44 rejects the attribute before `template <...>` (C2059).
-template <typename HeroT>
-[[deprecated("Legacy static entry (SAM-198): use g.Me() + As<HeroT>/dota::q; "
-             "removal in V3-24, see docs/api_migration.md")]]
-inline fn::Option<HeroT> Me() noexcept {
-  CHero me = ::dota::Heroes::GetLocal();
-  if (!me)
-    return {};
-  return me.As<HeroT>();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Heroes()/dota::q; removal in V3-24")]]
-inline UnitStream<CHero, 32> Heroes() noexcept {
-  return ::dota::Entities::Heroes();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> Creeps() noexcept {
-  return ::dota::Entities::Creeps();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
-  return ::dota::Entities::LaneCreeps();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
-  return ::dota::Entities::NeutralCreeps();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> Towers() noexcept {
-  return ::dota::Entities::Towers();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64> Buildings() noexcept {
-  return ::dota::Entities::Buildings();
-}
-
-template <typename UnitT, size_t Cap = 64>
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<UnitT, Cap> OfClass() noexcept {
-  return ::dota::Entities::OfClass<UnitT, Cap>();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CNPC, 64>
-ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
-  return ::dota::Entities::ControllableUnits(role_mask);
-}
-
-namespace detail_q {
-
-template <typename WrapT, typename AbiT, size_t Cap, typename FnT>
-inline ObjectStream<WrapT, Cap> FetchAbiObjects(FnT fn) noexcept {
-  ObjectStream<WrapT, Cap> s;
-  if (!fn)
-    return s;
-  AbiT raw[Cap]{};
-  size_t n = fn(raw, Cap);
-  if (n > Cap)
-    n = Cap;
-  for (size_t i = 0; i < n; ++i)
-    s.Push(WrapT(raw[i]));
-  return s;
-}
-
-template <typename ObjT, size_t Cap>
-inline UnitStream<ObjT, Cap> FetchMapObjectives(UnitClassId class_id) noexcept {
-  UnitStream<ObjT, Cap> s;
-  if (!detail::g_Api)
-    return s;
-  Handle buf[Cap]{};
-  size_t n = 0;
-  if (detail::g_Api->World_GetMapObjectives) {
-    n = detail::g_Api->World_GetMapObjectives(static_cast<Hash32>(class_id),
-                                              buf, Cap);
-  } else if (detail::g_Api->Schema_FindEntitiesByClass) {
-    static constexpr Hash32 kClientMod = Hash("client");
-    n = detail::g_Api->Schema_FindEntitiesByClass(
-        kClientMod, static_cast<Hash32>(class_id), std::span<Handle>(buf, Cap));
-  }
-  if (n > Cap)
-    n = Cap;
-  for (size_t i = 0; i < n; ++i)
-    s.Push(ObjT(buf[i]));
-  return s;
-}
-
-} // namespace detail_q
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline ObjectStream<CTree, 128> Trees() noexcept {
-  return detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
-      detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline ObjectStream<CTree, 128> TempTrees() noexcept {
-  ObjectStream<CTree, 128> s = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
-      detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
-  s.Where([](const CTree &t) noexcept { return t.IsTemporary(); });
-  return s;
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Runes()/dota::q; removal in V3-24")]]
-inline ObjectStream<CRune, 32> Runes() noexcept {
-  return detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
-      detail::g_Api ? detail::g_Api->World_GetRunes : nullptr);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use g.Items()/dota::q; removal in V3-24")]]
-inline ObjectStream<CPhysicalItem, 64> DroppedItems() noexcept {
-  return detail_q::FetchAbiObjects<CPhysicalItem, PhysicalItemInfoAbi, 64>(
-      detail::g_Api ? detail::g_Api->World_GetPhysicalItems : nullptr);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline ObjectStream<CThinker, 64> Thinkers() noexcept {
-  return detail_q::FetchAbiObjects<CThinker, ThinkerInfoAbi, 64>(
-      detail::g_Api ? detail::g_Api->World_GetThinkers : nullptr);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline ObjectStream<CWard, 64> Wards() noexcept {
-  return detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
-      detail::g_Api ? detail::g_Api->World_GetWards : nullptr);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CCourier, 32> Couriers() noexcept {
-  return ::dota::Entities::Couriers();
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CWatcher, 32> Watchers() noexcept {
-  return detail_q::FetchMapObjectives<CWatcher, 32>(UnitClassId::Lantern);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CLotusPool, 16> LotusPools() noexcept {
-  return detail_q::FetchMapObjectives<CLotusPool, 16>(UnitClassId::LotusPool);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CWisdomShrine, 16> WisdomShrines() noexcept {
-  return detail_q::FetchMapObjectives<CWisdomShrine, 16>(
-      UnitClassId::XPFountain);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CTwinGate, 16> TwinGates() noexcept {
-  return detail_q::FetchMapObjectives<CTwinGate, 16>(UnitClassId::TwinGate);
-}
-
-[[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
-inline UnitStream<CTormentor, 16> Tormentors() noexcept {
-  return detail_q::FetchMapObjectives<CTormentor, 16>(UnitClassId::Miniboss);
-}
+// SAM-216 (волна 3): удалены World::Me<T>, World::Trees/TempTrees/Runes/
+// DroppedItems/Thinkers/Wards/Watchers/LotusPools/WisdomShrines/TwinGates/
+// Tormentors и World::detail_q (замены — dota::q::Trees/Wards/Thinkers/
+// Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors, dota::q::Runes() и
+// dota::q::Items(); см. docs/api_migration.md).
 
 inline Vector AlliedFountainPos(CEntity me) noexcept {
   // Canonical map geometry lives in dota::map (types.hpp): no local copies.
@@ -1646,8 +1480,15 @@ inline bool HasLineOfSight(Vector from, Vector to) noexcept {
 
 inline ObjectStream<CTree, 128> TreesInRadius(Vector pos,
                                               Distance radius) noexcept {
-  auto trees = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
-      detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
+  ObjectStream<CTree, 128> trees;
+  if (auto fn = detail::g_Api ? detail::g_Api->World_GetTrees : nullptr) {
+    TreeInfoAbi raw[128]{};
+    size_t n = fn(raw, 128);
+    if (n > 128)
+      n = 128;
+    for (size_t i = 0; i < n; ++i)
+      trees.Push(CTree(raw[i]));
+  }
   trees.InRadius(pos, radius).Where([](const CTree &tree) noexcept {
     return tree.IsStanding();
   });

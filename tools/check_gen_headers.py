@@ -550,7 +550,45 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # net.hpp/live.hpp/hero_base.hpp/threat.hpp, generator-faithful
 # enum_strings.gen.hpp without MSVC-only struct :: qualification);
 # re-measured via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11869568
+# SAM-216 (plan_v3 B3-24): 11869568 -> 11869897 (+329 at 88 files; only
+# closure members changed: core_entities.hpp gains canonical
+# CAbilityBase::Ready() for generated wrappers (+329), entities.hpp net 0
+# (Health/MaxHealth -> Hp/MaxHp renames offset the HasLinkensProtected
+# verb-keep comment); omni ratio steady at ~2.30x); re-measured via this
+# tool's output, re-pinned to fact.
+# SAM-216 review fix 1 (B3-24 breaking-removal release): 11869897 ->
+# 11870622 (+725 at 88 files; only closure members changed:
+# abi_autogen.hpp +721 for the mandated kCurrentApiVersion 0x001E'000D ->
+# 0x001E'000E breaking-removal bump + justification comment, entities.hpp
+# +4 for the Ready() -> IsReady() review renames; no new header enters
+# the closure, omni ratio steady at ~2.30x); re-measured via this tool's
+# output, re-pinned to fact.
+# SAM-216 review fix 2 (B3-24 wording accuracy, no behavior change):
+# 11870622 -> 11871068 (+446 at 88 files; only closure members changed:
+# query.hpp/arena_soa.hpp World:: deprecated attributes state removal
+# after V3-24 as manual remainder instead of the stale "in V3-24",
+# abi_autogen.hpp documents the non-removed remainder set; no new header
+# enters the closure, omni ratio steady at ~2.30x); re-measured via this
+# tool's output, re-pinned to fact.
+# SAM-216 review fix 3 (B3-24 breaking-removal release): 11871068 ->
+# 11871252 (+184 at 88 files; only closure members changed: arena_soa.hpp,
+# context.hpp, query.hpp, snapshot.hpp, abi_autogen.hpp review wording on
+# the removed World::/getter names; no new header enters the closure, omni
+# ratio steady at ~2.30x); re-measured via this tool's output, re-pinned
+# to fact.
+# SAM-216 CI fix (B3-24 breaking-removal release): 11871252 -> 11871836
+# (+584 at 88 files; only closure members changed: entities.hpp/core_entities.hpp
+# Ready()/Owner()/Name()/Ability()/Caster()/Parent() removal wording and the
+# Watchdog_SetBudgetUs verb-row deletion; no new header enters the closure,
+# omni ratio steady at ~2.30x); re-measured via this tool's output,
+# re-pinned to fact.
+# SAM-216 CI fix 3 (B3-24 breaking-removal release): 11871836 -> 11872059
+# (+223 at 88 files; only closure member changed: abi_autogen.hpp +223
+# removal-remainder wording on orders::SubmitAsync/Draft::SubmitAsync vs
+# OrderBuilder transport core; orders.hpp itself stays outside the lion
+# closure, no new header enters the closure, omni ratio steady at ~2.30x);
+# re-measured via this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11872059
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

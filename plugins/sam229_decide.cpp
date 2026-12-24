@@ -98,7 +98,7 @@ public:
     if (const auto here = me.Pos())
       pc.Publish<decide::SelfPos>(here.Value(), 1.0f, 0.5f);
     if (auto ab = me.FindAbility(
-            [](const CAbility &a) noexcept { return a.IsReady(); })) {
+            [](const CAbility &a) noexcept { return a.Ready(); })) {
       pc.Publish<decide::CanCast>(ab.Value(), 1.0f, 0.5f);
     }
 

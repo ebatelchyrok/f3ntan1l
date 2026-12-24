@@ -59,7 +59,7 @@ public:
 
     // 2. World query: nearest living non-dormant enemy hero in radius.
     const Distance radius{radius_.Get()};
-    auto target = World::Heroes().EnemiesOf(me).Alive().NotDormant().InRadiusOf(me, radius).ClosestTo(me);
+    auto target = ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant().InRadiusOf(me, radius).ClosestTo(me);
     if (!target.HasValue())
       return;
     const CHero foe = *target;
@@ -79,7 +79,7 @@ public:
         pool[n++] = ult;
       // Typed predicate on live snapshot: caller-owned buffer, no shared state.
       if (auto nuke = me.FindAbility(
-              [](const CAbility &a) { return a.IsReady(); })) {
+              [](const CAbility &a) { return a.Ready(); })) {
         if (n < 4)
           pool[n++] = *nuke;
       }

@@ -96,7 +96,7 @@ void TickCombo(CHero me, CNPC target) {
   for (CAbility ab : me.AbilitiesStream()) {
     if (n >= 4)
       break;
-    if (ab && ab.IsReady())
+    if (ab && ab.Ready())
       pool[n++] = ab;
   }
   if (auto plan = combo::PlanCombo(me, target, {pool, n})) {
