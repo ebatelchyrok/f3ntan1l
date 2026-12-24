@@ -10,47 +10,12 @@
 
 namespace dota {
 
-// WAVE3-REMOVE (plan_v3 B2-1): static per-frame surface stays for this wave;
-// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
-// do not remove it here.
-// Linear per-frame arena allocator: O(1) pointer bump, zero free() calls
-class FrameArena {
-public:
-    // NOTE (SAM-198 fix 4): [[deprecated]] after the template-head — MSVC
-    // 19.44 rejects the attribute before `template <...>` (C2059).
-    template <typename T>
-    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
-                 "removal in V3-24, see docs/api_migration.md")]]
-    static std::span<T> AllocSpan(size_t count) noexcept {
-        if (count == 0) return {};
-        if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
-        void* raw = detail::g_Api->Arena_Alloc(sizeof(T) * count, alignof(T));
-        if (!raw) return {};
-        T* ptr = static_cast<T*>(raw);
-        for (size_t i = 0; i < count; ++i) {
-            ::new (static_cast<void*>(ptr + i)) T{};
-        }
-        return {ptr, count};
-    }
+// SAM-216 (plan_v3 B3-24, A-26): the static per-frame surface dota::FrameArena
+// (AllocSpan/Reset/UsedBytes) is deleted; per-tick scratch is the RAII
+// dota::ScratchScope below (same Arena_* verbs, watermark restored on scope
+// exit). The fn::FrameArena allocator primitive is untouched.
 
-    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
-                 "removal in V3-24, see docs/api_migration.md")]]
-    static void Reset() noexcept {
-        if (detail::g_Api && detail::g_Api->Arena_Reset) {
-            detail::g_Api->Arena_Reset();
-        }
-    }
-
-    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
-                 "removal in V3-24, see docs/api_migration.md")]]
-    static size_t UsedBytes() noexcept {
-        return detail::g_Api && detail::g_Api->Arena_GetUsedBytes
-                   ? detail::g_Api->Arena_GetUsedBytes()
-                   : 0;
-    }
-};
-
-// RAII watermark guard over FrameArena: automatically restores scratch offset on scope exit
+// RAII watermark guard over the frame arena: automatically restores scratch offset on scope exit
 class ScratchScope {
     size_t mark_   = 0;
     bool   active_ = false;
@@ -81,8 +46,8 @@ public:
 
     template <typename T>
     std::span<T> AllocSpan(size_t count) noexcept {
-        // Same bump as FrameArena::AllocSpan, inlined so the recommended
-        // path does not call the deprecated static surface.
+        // O(1) pointer bump over the Arena_* verbs; the deleted static
+        // dota::FrameArena surface had the same body.
         if (count == 0) return {};
         if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
         void* raw = detail::g_Api->Arena_Alloc(sizeof(T) * count, alignof(T));

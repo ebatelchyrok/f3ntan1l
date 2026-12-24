@@ -108,9 +108,7 @@ class Sam98IndustrialTyped {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
-                                                ? detail::g_Api->Clock_GetEngineTime()
-                                                : 0.0f);
+        last_heartbeat_et_ = EngineTime(GameRules::GetEngineTime());
         return true;
     }
 
@@ -132,9 +130,7 @@ public:
             orbwalk_.Tick();
 
         GameTime now_g = GameTime(GameRules::GetGameTime());
-        EngineTime now_e = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
-                                              ? detail::g_Api->Clock_GetEngineTime()
-                                              : 0.0f);
+        EngineTime now_e = EngineTime(GameRules::GetEngineTime());
         // SAM-98 gap: часы Game/Engine и dota::Duration не унифицированы (P1-D1),
         // проекция в Duration один раз здесь, сравнение ниже типизированное.
         const Duration since_heartbeat{(now_e - last_heartbeat_et_).seconds};
@@ -149,7 +145,8 @@ public:
         }
 
         WorldPos my_pos = me.Pos().ValueOr(Vector{});
-        auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
+        dota::ScratchScope tick_scratch;
+        auto scratch = tick_scratch.AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
         for (CHero enemy : ::dota::Entities::Heroes()

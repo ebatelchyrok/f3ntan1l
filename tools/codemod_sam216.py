@@ -141,13 +141,23 @@ DELETED_RES: list[tuple[str, re.Pattern]] = [
      re.compile(r"\.GetAbility\(\)|->GetAbility\(\)|::GetAbility\(\)")),
     ("CModifier::GetCaster", re.compile(r"(?<![\w])GetCaster\(\)")),
     ("CModifier::GetParent", re.compile(r"(?<![\w])GetParent\(\)")),
+    # Deleted static per-frame surface (SAM-216, A-26): AllocSpan/Reset have
+    # no fn::-level twins, so the bare spellings are precise; the qualified
+    # dota::FrameArena covers UsedBytes-style oracles. fn::FrameArena::Alloc
+    # and fn::mem::FrameArena::Alloc are the canonical allocator and stay.
+    ("FrameArena::AllocSpan", re.compile(r"FrameArena::AllocSpan")),
+    ("FrameArena::Reset", re.compile(r"FrameArena::Reset")),
+    ("dota::FrameArena", re.compile(r"dota::FrameArena")),
 ]
 
 # Not textual: reported with a hint, never rewritten.
+# (FrameArena:: left MANUAL_RES for DELETED_RES in SAM-216: the static surface
+# is deleted, only the fn::FrameArena allocator primitive stays — and the
+# DELETED_RES spellings above never match it.)
 MANUAL_RES: list[tuple[str, re.Pattern, str]] = [
-    ("Clocks::/FrameArena::",
-     re.compile(r"(?<![\w])(?:Clocks|FrameArena)::"),
-     "GameRules::GetGameTime()/pool clock verbs + dota::ScratchScope"),
+    ("Clocks::",
+     re.compile(r"(?<![\w])Clocks::"),
+     "GameRules::GetGameTime()/pool clock verbs"),
     ("Watchdog::SetBudgetUs",
      re.compile(r"Watchdog::SetBudgetUs|SetBudgetUs"),
      "deleted: no time budgets (Q-30), drop the call"),
@@ -449,9 +459,10 @@ def run_self_test() -> int:
         check(name, got == after)
 
     # Detectors: manual remainder is found, keep-set is quiet.
-    _, manual = findings("Clocks::Game(); FrameArena::Reset();\n"
+    # (FrameArena::Reset() is DELETED_RES since SAM-216, not manual.)
+    _, manual = findings("Clocks::Game();\n"
                          "orders::OrderBuilder b{}; dx::MyHero();\n", False)
-    check("manual-found", len(manual) == 3)
+    check("manual-found", len(manual) == 2)
     _, manual = findings("for (auto s : World::WardSpots()) {}\n"
                          "SimWorld::Capture(me, r);\n", False)
     check("manual-quiet", not manual)
@@ -459,10 +470,16 @@ def run_self_test() -> int:
                             "World::Snapshot();\nWorld::EnemyHeroes();\n"
                             "World::Trees();\nWorld::Wards();\n"
                             "World::SoA();\nWorld_SnapshotAcquire();\n"
+                            "FrameArena::AllocSpan<int>(4);\n"
+                            "dota::FrameArena::UsedBytes();\n"
                             "::dota::World::detail_q::FetchAbiObjects"
                             "<CRune>(nullptr);\n"
                             "auto lion = World::Me<heroes::Lion>();\n", False)
-    check("deleted-found", len(deleted) == 10)
+    check("deleted-found", len(deleted) == 12)
+    # The fn:: allocator primitive is canonical, never a deleted name.
+    deleted_fn, _ = findings("fn::FrameArena::Alloc(64, 8);\n"
+                             "fn::mem::FrameArena::Alloc(64, 8);\n", False)
+    check("deleted-quiet-fn-arena", not deleted_fn)
     # Markdown: fences scan, prose is quiet, lines are file lines.
     md = ("# note: World::Heroes() quoted in prose\n\n```cpp\n"
           "auto a = World::Snapshot();\n```\n")

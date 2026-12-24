@@ -4397,16 +4397,16 @@ bool RunSuite5(const HostBindings &host,
 
     auto s_alloc = fn::Allocator::Scratch();
     CHECK(s_alloc.IsValid());
-    const size_t entry_mark = dota::FrameArena::UsedBytes();
+    const size_t entry_mark = fn::FrameArena::UsedBytes();
     {
       dota::ScratchScope sc;
       CHECK(sc.IsActive());
       auto *sp = s_alloc.Create<uint64_t>(0xCAFEBABE12345678ULL);
       CHECK(sp != nullptr && *sp == 0xCAFEBABE12345678ULL);
-      CHECK(dota::FrameArena::UsedBytes() > entry_mark);
+      CHECK(fn::FrameArena::UsedBytes() > entry_mark);
       s_alloc.Destroy(sp);
     }
-    CHECK(dota::FrameArena::UsedBytes() == entry_mark);
+    CHECK(fn::FrameArena::UsedBytes() == entry_mark);
 
     static constexpr fn::Allocator::VTable kCustomVt{&CustomArenaAlloc,
                                                      &CustomArenaFree};
@@ -4603,7 +4603,7 @@ bool RunSuite5(const HostBindings &host,
 
   // 8. dota::ScratchScope nested watermark restoration
   {
-    const size_t entry_used = dota::FrameArena::UsedBytes();
+    const size_t entry_used = fn::FrameArena::UsedBytes();
     {
       dota::ScratchScope outer;
       // SAM-118: the watermark carries the active arena half in its top bit
@@ -4612,18 +4612,18 @@ bool RunSuite5(const HostBindings &host,
       CHECK(outer.IsActive() && (outer.Mark() & kOffsetMask) == entry_used);
       uint64_t *p1 = outer.Alloc<uint64_t>(4);
       CHECK(p1 != nullptr);
-      const size_t mid_used = dota::FrameArena::UsedBytes();
+      const size_t mid_used = fn::FrameArena::UsedBytes();
       CHECK(mid_used >= entry_used + 4 * sizeof(uint64_t));
       {
         dota::ScratchScope inner;
         CHECK((inner.Mark() & kOffsetMask) == mid_used);
         auto sp = inner.AllocSpan<Vec3>(10);
         CHECK(sp.size() == 10u);
-        CHECK(dota::FrameArena::UsedBytes() >= mid_used + 10 * sizeof(Vec3));
+        CHECK(fn::FrameArena::UsedBytes() >= mid_used + 10 * sizeof(Vec3));
       }
-      CHECK(dota::FrameArena::UsedBytes() == mid_used);
+      CHECK(fn::FrameArena::UsedBytes() == mid_used);
     }
-    CHECK(dota::FrameArena::UsedBytes() == entry_used);
+    CHECK(fn::FrameArena::UsedBytes() == entry_used);
   }
 
   // SAM-118: coroutine frames live in the frame arena, which draws on the
@@ -4661,20 +4661,20 @@ bool RunSuite6(const HostBindings &host,
 
     std::array<uint64_t, kN> worker_scratch_sums{};
     fn::par::ForIndex(kN, 8, [&](size_t i) noexcept {
-      const size_t before = dota::FrameArena::UsedBytes();
+      const size_t before = fn::FrameArena::UsedBytes();
       bool alloc_ok = false;
       uint64_t sum = 0;
       {
         dota::ScratchScope ws;
         auto buf = ws.AllocSpan<uint64_t>(16);
         alloc_ok =
-            (buf.size() == 16u) && (dota::FrameArena::UsedBytes() > before);
+            (buf.size() == 16u) && (fn::FrameArena::UsedBytes() > before);
         for (size_t k = 0; k < buf.size(); ++k) {
           buf[k] = static_cast<uint64_t>(i * 100 + k);
           sum += buf[k];
         }
       }
-      if (alloc_ok && dota::FrameArena::UsedBytes() == before) {
+      if (alloc_ok && fn::FrameArena::UsedBytes() == before) {
         worker_scratch_sums[i] = sum;
       }
     });
@@ -8786,7 +8786,7 @@ bool RunSuite14(const HostBindings &host,
 
   // 8. fn:: scratch arena: span + vector, watermark restored
   {
-    const size_t entry_used = dota::FrameArena::UsedBytes();
+    const size_t entry_used = fn::FrameArena::UsedBytes();
     {
       dota::ScratchScope scope;
       auto sp = fn::ScratchAllocSpan<int>(16);
@@ -8806,7 +8806,7 @@ bool RunSuite14(const HostBindings &host,
       CHECK(moved.Size() == 20u && vec.Size() == 0u);
       CHECK(sp.Value()[0] == 123);
     }
-    CHECK(dota::FrameArena::UsedBytes() == entry_used);
+    CHECK(fn::FrameArena::UsedBytes() == entry_used);
   }
 
   // 9. fn::SmallVec alias over Vec<T, N, QuotaPolicy>
@@ -33196,7 +33196,7 @@ bool RunSuiteSam167(const HostBindings &host,
   (void)PopAllOrders(host);
   host.UnloadAll();
   // SAM-118: арена кадра — два полукольца; коммиты последнего тика плагина
-  // (sam98 делает FrameArena::AllocSpan каждый OnUpdate) лежат в активной
+  // (sam98 берёт ScratchScope::AllocSpan каждый OnUpdate) лежат в активной
   // половине, а flip перерабатывает только спящую. После выгрузки эти байты
   // остаются в глобальной квоте, поэтому нужен второй тик — иначе
   // Crt_GetQuotaUsedBytes() > 0. Модули без арены (test_omni, Suite 159e)

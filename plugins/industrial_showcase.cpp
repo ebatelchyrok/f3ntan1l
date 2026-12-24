@@ -91,9 +91,7 @@ class IndustrialShowcase {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
-                                                ? detail::g_Api->Clock_GetEngineTime()
-                                                : 0.0f);
+        last_heartbeat_et_ = EngineTime(GameRules::GetEngineTime());
         return true;
     }
 
@@ -107,9 +105,7 @@ public:
         if (orbwalk_.IsRunning()) orbwalk_.Step();
 
         GameTime now_g = GameTime(GameRules::GetGameTime());
-        EngineTime now_e = EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
-                                              ? detail::g_Api->Clock_GetEngineTime()
-                                              : 0.0f);
+        EngineTime now_e = EngineTime(GameRules::GetEngineTime());
         if ((now_e - last_heartbeat_et_).seconds >= ShowcaseConfig::kHeartbeatPeriod.seconds) {
             last_heartbeat_et_ = now_e;
         }
@@ -121,7 +117,8 @@ public:
         }
 
         WorldPos my_pos = me.Pos().ValueOr(Vector{});
-        auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
+        dota::ScratchScope tick_scratch;
+        auto scratch = tick_scratch.AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
         for (CHero enemy : ::dota::Entities::Heroes()

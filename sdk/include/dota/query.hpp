@@ -1054,6 +1054,14 @@ inline float GetGameTime() noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetGameTime() : 0.0f;
 }
 
+// Engine (wall) clock for heartbeats and overlay pacing. Same null-safe
+// shape as GetGameTime; plugins must not reach detail::g_Api->Clock_*.
+inline float GetEngineTime() noexcept {
+  return detail::g_Api && detail::g_Api->Clock_GetEngineTime
+             ? detail::g_Api->Clock_GetEngineTime()
+             : 0.0f;
+}
+
 inline float GetDOTATime(bool pregame = false, bool negative = false) noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetDOTATime(pregame, negative)
                        : 0.0f;

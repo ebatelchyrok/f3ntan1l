@@ -1,7 +1,6 @@
 # SAM-130 API docs debt (ratchet: this list can only shrink).
 # One `path:Qualified::name` per line. Do not add entries;
 # document the function instead.
-sdk/include/dota/arena_soa.hpp:dota::FrameArena::deprecated
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::Alloc
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::AllocSpan
 sdk/include/dota/arena_soa.hpp:dota::ScratchScope::IsActive
@@ -1202,7 +1201,6 @@ sdk/include/dota/orders.hpp:dota::orders::FindDescriptor
 sdk/include/dota/orders.hpp:dota::orders::IsUnitClaimedByOther
 sdk/include/dota/orders.hpp:dota::orders::NextOrderSeq
 sdk/include/dota/orders.hpp:dota::orders::NextTag
-sdk/include/dota/orders.hpp:dota::orders::OrderBuilder::ToAbi
 sdk/include/dota/orders.hpp:dota::orders::OrderTag::IsValid
 sdk/include/dota/orders.hpp:dota::orders::PlannerIsScopePreempted
 sdk/include/dota/orders.hpp:dota::orders::PlannerReleaseScope

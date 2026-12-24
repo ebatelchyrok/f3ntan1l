@@ -5,7 +5,8 @@
 // Layer model (owner amendment: no facades, facades banned as wrappers):
 //   L0 low-level  — detail::g_Api->Orders_SubmitTagged / Order_Submit verbs,
 //                   TaggedOrderAbi / OrderEvent raw structs. Nothing hidden.
-//   L1 core here  — OrderTag, OrderBuilder, Orders::Submit, OrderStageEvent.
+//   L1 core here  — OrderTag, Orders::Submit, OrderStageEvent (the order
+//                   description is detail_orders::Order, composed by Draft/Ticket).
 //                   Every function below is a thin transparent wrapper over L0:
 //                   no hidden allocation, no hidden state except the per-module
 //                   tag sequence counter (game thread only, see NextTag).
@@ -81,62 +82,11 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
   return h != 0u ? h : 1u;
 }
 
-// Designated-init order description (SAM-62 §3.4). No boolean tails: every
-// field is named at the call site. Positions are WorldPos (the verb's own
-// space); the .value()/projection to the ABI Vec3 happens only in Submit.
-//
-// Presence is explicit (std::optional): WorldPos{0,0,0} is a reachable map
-// point (mid-river) and is a legal MoveToPosition/CastPosition target, so a
-// zero vector can never mean "not provided". A verb that requires a position
-// (kOrderArgPos) or a facing (kOrderArgDir) fails closed with BadPosition /
-// BadDirection only when the field is disengaged.
-// SAM-216: ручная сборка OrderBuilder в плагинах удалена (A-26: канон —
-// draft-фабрики/Ticket); сам struct остаётся транспортным ядром Submit,
-// Draft и Ticket::ToBuilder (валидация SubmitWithTag и конвейера — на нём).
-// Новому коду — Draft::Submit() и контекстные глаголы, см.
-// docs/api_migration.md.
-struct OrderBuilder {
-  Enum::UnitOrder order = Enum::UnitOrder::None;
-  CEntity issuer{};
-  CEntity target{};
-  std::optional<WorldPos> pos{};
-  std::optional<WorldPos> direction{};
-  CAbility ability{};
-  int32_t num = 0;
-  Enum::OrderPriority priority = Enum::OrderPriority::StandardCast;
-  Duration dedup_window = Duration{0.05f};
-  bool queue = false;
-  bool show_effects = true;
-  bool force_minimap = false;
-  uint32_t module = 0;
+// SAM-216 (plan_v3 B3-24, A-26): the hand-built order description is
+// deleted from the public namespace. The canon is orders::draft
+// factories, Ticket and context verbs (see docs/api_migration.md);
+// the transport core lives in orders::detail_orders::Order below.
 
-  // Low-level equivalent, exposed so authors can bypass Submit and talk to
-  // the L0 verb directly with byte-identical content. ttl_ms defaults to
-  // the host default; pass the SubmitWithTag ttl through here so a custom
-  // ttl renders the same bytes the Submit path emits.
-  TaggedOrderAbi ToAbi(OrderTag tag,
-                       uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
-    const WorldPos p = pos.value_or(WorldPos{});
-    const WorldPos d = direction.value_or(WorldPos{});
-    TaggedOrderAbi req{};
-    req.order.order = order;
-    req.order.issuer = issuer.Id();
-    req.order.target_unit = target.Id();
-    req.order.target_pos = Vec3{p.x, p.y, p.z};
-    req.order.ability = ability.Id();
-    req.order.queue = queue;
-    req.order.is_from_script = true;
-    req.order.vector_direction = Vec3{d.x, d.y, d.z};
-    req.order.int_param = num;
-    req.order.show_effects = show_effects;
-    req.tag_hash = TagHash(tag);
-    req.priority = static_cast<int32_t>(priority);
-    req.ttl_ms = ttl_ms;
-    req.dedup_window_sec = dedup_window.ToSeconds().value();
-    req.force_minimap = force_minimap;
-    return req;
-  }
-};
 
 enum class OrderError : uint8_t {
   NoBridge = 0,   // host Orders_SubmitTagged verb absent (MockWorld: unbound)
@@ -269,6 +219,59 @@ constexpr bool IsFinitePos(WorldPos p) noexcept {
   return IsFiniteCoord(p.x) && IsFiniteCoord(p.y) && IsFiniteCoord(p.z);
 }
 
+// Designated-init order description (SAM-62 3.4): transport core of
+// Submit/SubmitWithTag, Draft and Ticket::ToBuilder. No boolean tails: every
+// field is named at the call site. Positions are WorldPos (the verb's own
+// space); the .value()/projection to the ABI Vec3 happens only in Submit.
+//
+// Presence is explicit (std::optional): WorldPos{0,0,0} is a reachable map
+// point (mid-river) and is a legal MoveToPosition/CastPosition target, so a
+// zero vector can never mean "not provided". A verb that requires a position
+// (kOrderArgPos) or a facing (kOrderArgDir) fails closed with BadPosition /
+// BadDirection only when the field is disengaged.
+//
+// SAM-216: the public hand-built spelling (orders::OrderBuilder) is deleted
+// (A-26); the canon is draft factories, Ticket and context verbs. This
+// struct is the shared transport core behind them.
+struct Order {
+  Enum::UnitOrder order = Enum::UnitOrder::None;
+  CEntity issuer{};
+  CEntity target{};
+  std::optional<WorldPos> pos{};
+  std::optional<WorldPos> direction{};
+  CAbility ability{};
+  int32_t num = 0;
+  Enum::OrderPriority priority = Enum::OrderPriority::StandardCast;
+  Duration dedup_window = Duration{0.05f};
+  bool queue = false;
+  bool show_effects = true;
+  bool force_minimap = false;
+  uint32_t module = 0;
+
+  TaggedOrderAbi ToAbi(OrderTag tag,
+                       uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
+    const WorldPos p = pos.value_or(WorldPos{});
+    const WorldPos d = direction.value_or(WorldPos{});
+    TaggedOrderAbi req{};
+    req.order.order = order;
+    req.order.issuer = issuer.Id();
+    req.order.target_unit = target.Id();
+    req.order.target_pos = Vec3{p.x, p.y, p.z};
+    req.order.ability = ability.Id();
+    req.order.queue = queue;
+    req.order.is_from_script = true;
+    req.order.vector_direction = Vec3{d.x, d.y, d.z};
+    req.order.int_param = num;
+    req.order.show_effects = show_effects;
+    req.tag_hash = TagHash(tag);
+    req.priority = static_cast<int32_t>(priority);
+    req.ttl_ms = ttl_ms;
+    req.dedup_window_sec = dedup_window.ToSeconds().value();
+    req.force_minimap = force_minimap;
+    return req;
+  }
+};
+
 } // namespace detail_orders
 
 // The single core submit (SAM-62 §3.4). Validates the builder against the
@@ -276,7 +279,7 @@ constexpr bool IsFinitePos(WorldPos p) noexcept {
 // with the caller-provided tag, and returns the receipt on acceptance, never
 // throws. Use Submit for the common path (it mints the tag for you).
 inline fn::Result<OrderReceipt, OrderError>
-SubmitWithTag(const OrderBuilder &b, OrderTag tag,
+SubmitWithTag(const detail_orders::Order &b, OrderTag tag,
               uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
@@ -298,7 +301,7 @@ SubmitWithTag(const OrderBuilder &b, OrderTag tag,
   if (detail_orders::PublishesAbility(args) && !b.ability.IsValid())
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadAbility);
   // Every kOrderArgPos/kOrderArgDir bit is enforced against explicit
-  // presence (OrderBuilder::pos/direction are optional): WorldPos{0,0,0} is
+  // presence (detail_orders::Order::pos/direction are optional): WorldPos{0,0,0} is
   // a reachable map point, so a zero vector must submit rather than fail.
   // A disengaged field fails closed instead of emitting a junk order.
   // kOrderArgNum has no fail-closed sentinel: 0 is a legal int_param payload
@@ -316,7 +319,7 @@ SubmitWithTag(const OrderBuilder &b, OrderTag tag,
 
 // Mint-a-tag Submit: assigns the SDK tag, then follows SubmitWithTag.
 inline fn::Result<OrderReceipt, OrderError>
-Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+Submit(const detail_orders::Order &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   return SubmitWithTag(b, NextTag(b.module), ttl_ms);
 }
 
@@ -338,7 +341,7 @@ using OrderStage = OrderDecision;
 
 struct OrderStageEvent {
   OrderTag tag{};
-  OrderBuilder proposal{};
+  detail_orders::Order proposal{};
   OrderDecision stage = OrderDecision::Allow;
   const char *reason = nullptr; // static text only, may be null
 };
@@ -348,7 +351,7 @@ struct OrderStageEvent {
 // explicit booleans (call orders::IsUnderManualOverride /
 // IsUnitClaimedByOther above to obtain them); this header stays
 // dependency-free.
-inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
+inline OrderStageEvent ReviewOrder(const detail_orders::Order &proposal,
                                   bool under_manual_override,
                                   bool claimed_by_other) noexcept {
   OrderStageEvent ev{};
@@ -536,7 +539,7 @@ public:
 // из umbrella_parity.hpp, SAM-63 §4.3)
 
 inline fn::Result<OrderReceipt, OrderError>
-SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy,
+SubmitGated(const detail_orders::Order &proposal, const OrderGatePolicy &policy,
             bool under_manual_override, bool claimed_by_other,
             int32_t budget_left) noexcept {
   if (policy.require_orders_phase &&
@@ -562,17 +565,17 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   using error_type = fn::exec::ExecError;
   static constexpr bool kNeedsMainTick = true;
 
-  OrderBuilder builder{};
+  detail_orders::Order builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
   // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
   // consume the first braced element (MSVC C2440).
-  constexpr SubmitSender(const OrderBuilder &b,
+  constexpr SubmitSender(const detail_orders::Order &b,
                          uint32_t ttl = detail::kDefaultOrderTtlMs) noexcept
       : builder(b), ttl_ms(ttl) {}
 
   template <typename Rcvr> struct Op {
-    OrderBuilder builder{};
+    detail_orders::Order builder{};
     uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
     Rcvr rcvr;
 
@@ -613,20 +616,20 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 //       .Submit();
 //   orders::draft::Move(me, pos).Queue().Ttl(300_ms).Submit();
 //
-// Low-level equivalent (тот же OrderBuilder + Submit, те же байты;
+// Low-level equivalent (тот же detail-билдер + Submit, те же байты;
 // транспорт — тот же Orders_SubmitTagged, прямые Order_Submit call-site'ы
 // не трогаем). Имена: фабрики живут в orders::draft::, потому что короткие
 // имена CastTarget/CastPosition/CastNoTarget/Stop уже заняты
 // сгенерированными fire-and-forget хелперами (orders_issue.gen.hpp, правки
 // generated руками запрещены, прогон кодогена — отдельным шагом владельца).
 // Параллельного транспорта/валидации нет: Draft компонует тот же
-// OrderBuilder и тот же Submit.
+// detail-билдер и тот же Submit.
 //
 // Draft<Kind> содержит только поля, допустимые для этого ордера: наличие
 // Target/Ability/Pos/Dir проверяется requires по generated-дескриптору
 // (Enum::FindOrderDescriptor), поэтому CastNoTarget(...).Target(x) не
-// компилируется. Draft — значение: копируется, Builder() показывает собранные
-// поля, скрытого состояния и аллокаций нет.
+// компилируется. Draft — значение: копируется, собранная заявка уходит
+// в Submit() напрямую; скрытого состояния и аллокаций нет.
 namespace draft_detail {
 
 template <Enum::UnitOrder K> consteval uint8_t ArgsOf() noexcept {
@@ -647,7 +650,7 @@ concept HasDir = (ArgsOf<K>() & Enum::kOrderArgDir) != 0u;
 namespace draft {
 
 template <Enum::UnitOrder Kind> struct Draft {
-  OrderBuilder builder{};
+  detail_orders::Order builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
   Draft &Queue(bool q = true) noexcept {
@@ -702,12 +705,11 @@ template <Enum::UnitOrder Kind> struct Draft {
     builder.direction = d;
     return *this;
   }
-  const OrderBuilder &Builder() const noexcept { return builder; }
   fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
     return ::dota::orders::Submit(builder, ttl_ms);
   }
   // Async-терминал удалён в В3-24 (A-26): отложенная отправка той же сборки
-  // строится напрямую через orders::SubmitSender{d.Builder(), d.ttl_ms}.
+  // строится напрямую через orders::SubmitSender{d.builder, d.ttl_ms}.
 };
 
 inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer,

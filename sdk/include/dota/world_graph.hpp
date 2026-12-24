@@ -22,6 +22,7 @@
 #include "dota/generated/buffs.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_database_heroes.gen.hpp"
+#include "dota/tags.hpp"
 
 #include <cstddef>
 #include <cstdint>
