@@ -35,6 +35,7 @@
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/player_economy.hpp"
+#include "dota/q.hpp"
 #include "dota/query.hpp"
 
 namespace dota::dx {
@@ -408,7 +409,7 @@ inline fn::Option<CHero> NearestEnemy(const CEntity &me,
 }
 // Nearest rune to a position (bounty/water/wisdom — whatever is up).
 inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
-  auto runes = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr);
+  auto runes = ::dota::q::RuneValues();
   fn::Option<CRune> best{};
   float best_d = 1e9f;
   for (const CRune &r : runes) {

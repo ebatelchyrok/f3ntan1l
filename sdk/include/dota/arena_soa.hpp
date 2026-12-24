@@ -98,32 +98,34 @@ public:
     bool   IsActive() const noexcept { return active_; }
 };
 
-// WAVE3-REMOVE (plan_v3 B2-1): static world surface stays for this wave;
-// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
-// do not remove it here.
-namespace World {
-
-[[deprecated("Legacy static entry (SAM-198): use dota::q::Heroes()/g.Heroes(); "
-             "removal after V3-24 (manual remainder), see docs/api_migration.md")]]
-inline SoAEntityView SoA() noexcept {
-    return detail::g_Api && detail::g_Api->World_GetSoAView
-               ? detail::g_Api->World_GetSoAView()
-               : SoAEntityView{};
-}
-
-// SAM-216 (волна 3): World::EnemyHeroes() удалён — вызовов не осталось;
-// замена — ::dota::Entities::Heroes().EnemiesOf(::dota::Heroes::GetLocal()).
-
-} // namespace World
+// SAM-216 (волна 3): World::SoA/EnemyHeroes удалены — сырой вид заменён
+// SnapshotAcquire().cols (тот же верб World_GetSoAView), выборки юнитов —
+// dota::q::Heroes()/g.Heroes() (см. docs/api_migration.md).
 
 namespace query {
 
+// What: range adaptor keeping only alive units (u.IsAlive()).
+// Low-level: std::views::filter over unit ranges; no verbs.
+// Cost: O(1) to compose, O(1) per element; no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
+// What: range adaptor keeping only non-dormant units (!u.IsDormant()).
+// Low-level: std::views::filter over unit ranges; no verbs.
+// Cost: O(1) to compose, O(1) per element; no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
+// What: range adaptor keeping only real heroes (not an illusion, not a clone).
+// Low-level: std::views::filter over hero ranges; no verbs.
+// Cost: O(1) to compose, O(1) per element; no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
     return !h.IsIllusion() && !h.IsClone();
 });
 
+// What: range adaptor factory keeping units within a 2D radius of center.
+// Low-level: std::views::filter over unit ranges; position via u.Pos().ValueOr.
+// Cost: O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline auto Within(WorldPos center, float radius) {
     const float r2 = radius * radius;
     return std::views::filter([center, r2](const auto& u) {

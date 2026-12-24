@@ -56,8 +56,7 @@ class Sam68WardTri {
     }
 
     static bool CoveredByOwnWard(Vector spot, Enum::TeamNum own_team) noexcept {
-        for (const CWard &w : ::dota::World::detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
-                                 ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetWards : nullptr)) {
+        for (const CWard &w : ::dota::q::Wards()) {
             if (!w) continue;
             if (w.Team() != own_team) continue; // enemy ward never blocks our plant
             if (w.Pos().Dist2D(spot) <= WardTriTuning::kReplantRadius.units) {

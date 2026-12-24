@@ -117,9 +117,8 @@ inline SnapshotView SnapshotAcquire() noexcept {
     return snap;
 }
 
-inline SnapshotView World_SnapshotAcquire() noexcept {
-    return SnapshotAcquire();
-}
+// SAM-216 (волна 3): переходный спеллинг World_SnapshotAcquire удалён —
+// канон SnapshotAcquire() (то же тело).
 
 // What: SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
 // Low-level: тонкая обёртка над SnapshotView::Release (та же семантика 1:1).

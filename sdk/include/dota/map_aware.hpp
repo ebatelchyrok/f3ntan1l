@@ -19,6 +19,7 @@
 
 #include "dota/awareness.hpp"
 #include "dota/monitors.hpp"
+#include "dota/q.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
 
@@ -179,7 +180,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
         return;
       }
       score = cand.Dist2D(zone);
-      for (const CWard &w : ::dota::World::detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetWards : nullptr)) {
+      for (const CWard &w : ::dota::q::Wards()) {
         if (!w) {
           continue;
         }
@@ -225,7 +226,7 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
 
   std::array<CRune, 32> runes{};
   size_t n = 0;
-  for (const CRune &r : ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr)) {
+  for (const CRune &r : ::dota::q::RuneValues()) {
     if (n >= runes.size()) {
       break;
     }

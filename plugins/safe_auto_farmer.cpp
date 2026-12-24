@@ -369,8 +369,7 @@ class SafeAutoFarmer {
         const Distance rune_r = scan_r < FarmTuning::kMaxRuneSearchRadius
                                     ? scan_r
                                     : FarmTuning::kMaxRuneSearchRadius;
-        auto safe_rune = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
-                                 ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr)
+        auto safe_rune = ::dota::q::RuneValues()
                              .InRadiusOf(me, rune_r)
                              .Where([&](const CRune& r) noexcept {
                                  if (!r.IsBounty() && !r.IsWater() && !r.IsWisdom()) return false;

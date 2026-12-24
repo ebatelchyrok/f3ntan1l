@@ -277,6 +277,8 @@ struct LaneRange {
   constexpr bool Active() const noexcept { return has_min || has_max; }
 };
 
+template <typename E, size_t Cap> class Query; // defined below; fetch helpers fill it
+
 namespace detail {
 
 // What: borrowed live SoA view, or empty when the host serves none.
@@ -298,13 +300,87 @@ inline CHero LocalHero() noexcept {
                                : CHero{};
 }
 
+// What: verb-fetched object list into a query (SAM-216 replacement for the
+// deleted World::Trees/Runes/Wards detail_q fetch: same body, Query target).
+// Low-level: one caller-side array verb + one pass.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+template <typename WrapT, typename AbiT, size_t Cap, typename FnT>
+inline void FetchAbi(Query<WrapT, Cap> &q, FnT fn) noexcept {
+  if (!fn)
+    return;
+  AbiT raw[Cap]{};
+  size_t n = fn(raw, Cap);
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i)
+    q.Push(WrapT(raw[i]));
+}
+
+// What: map-objective units by schema class (SAM-216 replacement for the
+// deleted World::Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors).
+// Low-level: World_GetMapObjectives, else Schema_FindEntitiesByClass fallback.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+template <typename ObjT, size_t Cap>
+inline void FetchMapUnits(UnitClassId class_id,
+                          Query<ObjT, Cap> &q) noexcept {
+  if (!::dota::detail::g_Api)
+    return;
+  Handle buf[Cap]{};
+  size_t n = 0;
+  if (::dota::detail::g_Api->World_GetMapObjectives) {
+    n = ::dota::detail::g_Api->World_GetMapObjectives(
+        static_cast<Hash32>(class_id), buf, Cap);
+  } else if (::dota::detail::g_Api->Schema_FindEntitiesByClass) {
+    static constexpr Hash32 kClientMod = Hash("client");
+    n = ::dota::detail::g_Api->Schema_FindEntitiesByClass(
+        kClientMod, static_cast<Hash32>(class_id),
+        std::span<Handle>(buf, Cap));
+  }
+  if (n > Cap)
+    n = Cap;
+  for (size_t i = 0; i < n; ++i)
+    q.Push(ObjT(buf[i]));
+}
+
 // Element traits: every query element exposes a handle key except Sim<T>
-// (branch-pinned: all scalar reads go through Frozen(branch)).
+// (branch-pinned: all scalar reads go through Frozen(branch)). World-object
+// values (SAM-216 replacements for the deleted World::Trees/Wards/... lists)
+// key by their stored handle the same way.
 template <typename E> struct ElemKey {
   static_assert(!sizeof(E),
                 "[SAM197-E05] q::Query elements are Live/Snap over "
-                "CHero/CNPC/CRune, Sim over the same, or CPhysicalItem "
-                "values.");
+                "CHero/CNPC/CRune, Sim over the same, CPhysicalItem values, "
+                "or world-object values (CTree/CWard/CThinker/CWatcher/ "
+                "CLotusPool/CWisdomShrine/CTwinGate/CTormentor/CRune).");
+};
+template <> struct ElemKey<CTree> {
+  static Handle Of(const CTree &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CWard> {
+  static Handle Of(const CWard &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CThinker> {
+  static Handle Of(const CThinker &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CWatcher> {
+  static Handle Of(const CWatcher &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CLotusPool> {
+  static Handle Of(const CLotusPool &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CRune> {
+  static Handle Of(const CRune &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CWisdomShrine> {
+  static Handle Of(const CWisdomShrine &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CTwinGate> {
+  static Handle Of(const CTwinGate &e) noexcept { return e.Id(); }
+};
+template <> struct ElemKey<CTormentor> {
+  static Handle Of(const CTormentor &e) noexcept { return e.Id(); }
 };
 template <typename T> struct ElemKey<Live<T>> {
   static Handle Of(const Live<T> &e) noexcept { return e.Id(); }
@@ -631,6 +707,10 @@ template <typename E, size_t Cap> class Query {
   static Vec3 PosOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Pos();
+    } else if constexpr (std::is_same_v<E, CTree> || std::is_same_v<E, CWard> ||
+                         std::is_same_v<E, CThinker> ||
+                         std::is_same_v<E, CRune>) {
+      return e.Pos(); // verb payload, not a probe (ObjectStream parity)
     } else if constexpr (std::is_same_v<E, Snap<CHero>> ||
                          std::is_same_v<E, Snap<CNPC>> ||
                          std::is_same_v<E, Snap<CRune>>) {
@@ -1507,6 +1587,110 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
     if (raw[i].id.IsValid())
       q.Push(Live<CRune>(raw[i].id));
   }
+  return q;
+}
+
+// What: runes as values (SAM-216 replacement for the deleted World::Runes()).
+// Full verb payload (Type/Pos without a GameCtx view); q::Runes() carries
+// Live handles for Now(g) views instead.
+// Low-level: World_GetRunes into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CRune, 32> RuneValues() noexcept {
+  Query<CRune, 32> q;
+  detail::FetchAbi<CRune, RuneInfoAbi, 32>(
+      q, ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes
+                               : nullptr);
+  return q;
+}
+
+// What: trees as values (SAM-216 replacement for the deleted World::Trees()).
+// Low-level: World_GetTrees into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CTree, 128> Trees() noexcept {
+  Query<CTree, 128> q;
+  detail::FetchAbi<CTree, TreeInfoAbi, 128>(
+      q, ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetTrees
+                               : nullptr);
+  return q;
+}
+
+// What: wards as values (SAM-216 replacement for the deleted World::Wards()).
+// Low-level: World_GetWards into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CWard, 64> Wards() noexcept {
+  Query<CWard, 64> q;
+  detail::FetchAbi<CWard, WardInfoAbi, 64>(
+      q, ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetWards
+                               : nullptr);
+  return q;
+}
+
+// What: thinker projectiles as values (SAM-216 replacement for the deleted
+// World::Thinkers()).
+// Low-level: World_GetThinkers into the caller-side array.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CThinker, 64> Thinkers() noexcept {
+  Query<CThinker, 64> q;
+  detail::FetchAbi<CThinker, ThinkerInfoAbi, 64>(
+      q, ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetThinkers
+                               : nullptr);
+  return q;
+}
+
+// What: watcher units (SAM-216 replacement for the deleted World::Watchers()).
+// Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CWatcher, 32> Watchers() noexcept {
+  Query<CWatcher, 32> q;
+  detail::FetchMapUnits(UnitClassId::Lantern, q);
+  return q;
+}
+
+// What: lotus pools (SAM-216 replacement for the deleted
+// World::LotusPools()).
+// Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CLotusPool, 16> LotusPools() noexcept {
+  Query<CLotusPool, 16> q;
+  detail::FetchMapUnits(UnitClassId::LotusPool, q);
+  return q;
+}
+
+// What: wisdom shrines (SAM-216 replacement for the deleted
+// World::WisdomShrines()).
+// Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
+  Query<CWisdomShrine, 16> q;
+  detail::FetchMapUnits(UnitClassId::XPFountain, q);
+  return q;
+}
+
+// What: twin gates (SAM-216 replacement for the deleted World::TwinGates()).
+// Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CTwinGate, 16> TwinGates() noexcept {
+  Query<CTwinGate, 16> q;
+  detail::FetchMapUnits(UnitClassId::TwinGate, q);
+  return q;
+}
+
+// What: tormentors (SAM-216 replacement for the deleted
+// World::Tormentors()).
+// Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+// Cost: one verb + one pass; no allocation.
+// Thread: game thread.
+inline Query<CTormentor, 16> Tormentors() noexcept {
+  Query<CTormentor, 16> q;
+  detail::FetchMapUnits(UnitClassId::Miniboss, q);
   return q;
 }
 

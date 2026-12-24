@@ -3106,17 +3106,19 @@ bool RunSuite2(const HostBindings &host,
   CHECK(::dota::Entities::LaneCreeps().Size() == 2u);
   CHECK(::dota::Entities::NeutralCreeps().Size() == 1u);
   CHECK(::dota::Entities::Towers().Size() == 2u);
-  CHECK(World::Trees().Size() == 2u);
-  CHECK(World::TempTrees().Size() == 1u);
-  CHECK(World::Runes().Size() == 1u);
-  CHECK(World::DroppedItems().Size() == 1u);
-  CHECK(World::Thinkers().Size() == 1u);
-  CHECK(World::Wards().Size() == 1u);
-  CHECK(World::LotusPools().Size() == 1u);
-  CHECK(World::WisdomShrines().Size() == 1u);
-  CHECK(World::Tormentors().Size() == 1u);
-  CHECK(World::Watchers().Size() == 1u);
-  CHECK(World::TwinGates().Size() == 1u);
+  CHECK(dota::q::Trees().Size() == 2u);
+  CHECK(dota::q::Trees()
+            .Where([](const CTree &t) noexcept { return t.IsTemporary(); })
+            .Size() == 1u);
+  CHECK(dota::q::RuneValues().Size() == 1u);
+  CHECK(dota::q::Items().Size() == 1u);
+  CHECK(dota::q::Thinkers().Size() == 1u);
+  CHECK(dota::q::Wards().Size() == 1u);
+  CHECK(dota::q::LotusPools().Size() == 1u);
+  CHECK(dota::q::WisdomShrines().Size() == 1u);
+  CHECK(dota::q::Tormentors().Size() == 1u);
+  CHECK(dota::q::Watchers().Size() == 1u);
+  CHECK(dota::q::TwinGates().Size() == 1u);
 
   // P3 CDOTA_BaseNPC getters: existing schema/ABI rows, exact mock values.
   {
@@ -4832,7 +4834,7 @@ bool RunSuite6(const HostBindings &host,
     }
     host.Tick(110, 0.033f);
 
-    const SoAEntityView soa = World::SoA();
+    const SoAEntityView soa = SnapshotAcquire().cols;
     CHECK(soa.count >= kRingUnits);
 
     const WorldPos center{0.0f, 0.0f, 128.0f};
@@ -5153,7 +5155,7 @@ bool RunSuite6(const HostBindings &host,
     CHECK(x.Size() == expect2);
 
     // (d) Повторный фильтр команды: смена и повтор режима размыкают fusion.
-    const SoAEntityView wv = World::SoA();
+    const SoAEntityView wv = SnapshotAcquire().cols;
     Handle team_h{};
     for (size_t i = 0; i < wv.count; ++i) {
       CEntity e(wv.handles[i]);
@@ -8054,7 +8056,7 @@ bool RunSuite10(const HostBindings &host,
   CHECK(ctx::Enemies().Size() == 1);
   CHECK(ctx::EnemiesInRadius(1500_u).Size() == 1);
   CHECK(ctx::CreepsInRadius(1500_u).Size() >= 1);
-  CHECK(ctx::World::Trees().Size() >= 1);
+  CHECK(dota::q::Trees().Size() >= 1);
   CHECK(ctx::Db::ItemCost(ItemId::Blink) == 2250);
   CHECK(ctx::Defense::SaveCounters(ItemId::Cyclone,
                                    BuffId::Modifier_BaneNightmare));
@@ -18364,7 +18366,7 @@ bool RunSuite40Sam65(const HostBindings &host,
                     "dota::Live must stay an 8-byte handle");
       static_assert(std::is_trivially_copyable_v<Live<CProjectile>>,
                     "dota::Live must stay trivially copyable");
-      const ObjectStream<CTree, 128> trees = World::Trees();
+      const auto trees = dota::q::Trees();
       CHECK(!trees.Empty());
       const Live<CTree> tl{trees[0]};
       auto tree_view = tl.Now(ctx::g);
@@ -18373,14 +18375,14 @@ bool RunSuite40Sam65(const HostBindings &host,
       CHECK(tree_view->Value(ctx::g).TreeId() == 42);
       CHECK(tree_view->Value(ctx::g).Pos().x == 200.0f &&
             tree_view->Value(ctx::g).Pos().y == 200.0f);
-      const ObjectStream<CRune, 32> runes = World::Runes();
+      const auto runes = dota::q::RuneValues();
       CHECK(!runes.Empty());
       const Live<CRune> rl{runes[0]};
       auto rune_view = rl.Now(ctx::g);
       CHECK(rune_view.HasValue());
       CHECK(rune_view->Value(ctx::g).Type() == Enum::RuneType::Bounty);
       CHECK(rune_view->Value(ctx::g).Pos().x == 180.0f);
-      const ObjectStream<CWard, 64> wards = World::Wards();
+      const auto wards = dota::q::Wards();
       CHECK(!wards.Empty());
       const Live<CWard> wl{wards[0]};
       CHECK(static_cast<bool>(wl));
@@ -37577,8 +37579,8 @@ bool RunSuiteQ197(const HostBindings &host,
     CHECK(dota::q::Heroes().Count() == ::dota::Entities::Heroes().Size());
     CHECK(dota::q::Creeps().Count() == ::dota::Entities::Creeps().Size());
     CHECK(dota::q::Units().Count() >= dota::q::Heroes().Count());
-    CHECK(dota::q::Items().Count() == World::DroppedItems().Size());
-    CHECK(dota::q::Runes().Count() == World::Runes().Size());
+    CHECK(dota::q::Items().Count() == dota::ctx::g.Items().Count());
+    CHECK(dota::q::Runes().Count() == dota::ctx::g.Runes().Count());
     CHECK(dota::ctx::g.Heroes().Alive().Count() ==
           dota::q::Heroes().Alive().Count());
     CHECK(dota::ctx::g.Items().Count() == dota::q::Items().Count());
@@ -37605,7 +37607,7 @@ bool RunSuiteQ197(const HostBindings &host,
   {
     const int32_t thr = 500;
     auto qc = dota::q::Heroes().Alive().Where(dota::q::Hp() < thr);
-    const SoAEntityView soa = World::SoA();
+    const SoAEntityView soa = SnapshotAcquire().cols;
     size_t manual = 0;
     for (size_t i = 0; i < soa.count; ++i) {
       if (((soa.flags[i] & SoAEntityView::kFlagHero) == 0u) ||
@@ -37827,7 +37829,7 @@ bool RunSuiteQ197(const HostBindings &host,
       size_t nb = 0;
       for (const CHero &h : oh)
         qb[nb++] = KeyOf(h.Id());
-      const SoAEntityView soa = World::SoA();
+      const SoAEntityView soa = SnapshotAcquire().cols;
       uint64_t qc[40]{};
       size_t nc = 0;
       const uint8_t myb = static_cast<uint8_t>(my_team);

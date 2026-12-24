@@ -532,10 +532,8 @@ public:
         (void)TeamActions::ScanCharges();
 
         // World runes & trees + input & line of sight
-        auto closest_rune = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
-            ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr).InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
-        auto closest_tree = ::dota::World::detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
-            ::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetTrees : nullptr).InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_rune = ::dota::q::RuneValues().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_tree = ::dota::q::Trees().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
         if (closest_tree) {
             (void)closest_tree->IsStanding();
             (void)closest_tree->DistanceTo(me);
