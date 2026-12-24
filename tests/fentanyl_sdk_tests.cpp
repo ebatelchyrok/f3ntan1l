@@ -140,6 +140,8 @@
 #include "../host/src/snapshot_ring.hpp"
 // SAM-214: кодек и проигрыватель записей — только std, без хоста и диска.
 #include "../host/include/replay.hpp"
+// SAM-230: гейт изданий хоста — только fn/manifest.hpp + std, без Windows.h.
+#include "../host/include/edition_gate.hpp"
 #include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 #include <new> // placement new ветви sim::World в BranchHeap (SAM-228)
@@ -26703,6 +26705,22 @@ bool RunSuiteSam175(const HostBindings &host,
   static_assert(fn::CheckManifest(kEdFuture) == fn::ManifestError::BadEdition);
   CHECK(fn::CheckManifest(kEdFuture) == fn::ManifestError::BadEdition);
   CHECK(!fn::ManifestErrorName(fn::ManifestError::BadEdition).empty());
+  // host::EditionGateCheck: маппинг вердиктов гейта хоста и тексты отказов
+  // закреплены (Migrate зовёт `f3n migrate`, TooNew требует новый хост).
+  CHECK(host::EditionGateCheck(false, 0).empty());
+  CHECK(host::EditionGateCheck(true, fn::kCurrentEdition).empty());
+  {
+    const std::string migrate_msg = host::EditionGateCheck(true, 1);
+    CHECK(migrate_msg.find("plugin edition 1") != std::string::npos);
+    CHECK(migrate_msg.find("host edition 2") != std::string::npos);
+    CHECK(migrate_msg.find("f3n migrate") != std::string::npos);
+  }
+  {
+    const std::string toonew_msg =
+        host::EditionGateCheck(true, fn::kCurrentEdition + 1);
+    CHECK(toonew_msg.find("newer host") != std::string::npos);
+    CHECK(toonew_msg.find("f3n migrate") == std::string::npos);
+  }
 
   // 3. Дескрипторы: каждое право гейтит свои глаголы (K-08: отказ в праве
   // закрывает импорт). Cleanup-парники (Unsubscribe/Release/Unintercept)

@@ -1016,6 +1016,39 @@ _EDITION_MATCH_RE = re.compile(r"(ManifestEditionMatch\()\d+")
 _MIGRATE_GLOBS = ("*.cpp", "*.hpp")
 
 
+def _sub_code_only(text: str, rx: re.Pattern, repl: str,
+                   span: tuple[int, int] | None = None) -> tuple[str, bool]:
+    """Replace the first rx hit outside comments/strings (SAM-230 review).
+
+    _strip_code blanks comments and literals in place, so a match on the
+    stripped text has the same offsets in the original; without this the
+    edition bump below could rewrite a comment, a string literal, or the
+    `.edition` of an unrelated struct. Returns (new_text, replaced).
+    """
+    stripped = _strip_code(text)
+    start, end = span if span is not None else (0, len(stripped))
+    m = rx.search(stripped, start, end)
+    if m is None:
+        return text, False
+    return text[: m.start()] + m.expand(repl) + text[m.end():], True
+
+
+def _manifest_init_span(stripped: str) -> tuple[int, int] | None:
+    """Code-only span of the kPluginManifest initializer (or None).
+
+    Narrows the generic `.edition = N` bump to the manifest: a foreign
+    struct with its own `.edition` member must not be restamped. Falls back
+    to None (whole file) when the scaffold symbol is absent.
+    """
+    anchor = stripped.find("kPluginManifest")
+    if anchor < 0:
+        return None
+    end = stripped.find("};", anchor)
+    if end < 0:
+        return None
+    return (anchor, end + 2)
+
+
 def _migrate_files(srcdir: Path) -> list[Path]:
     files: list[Path] = []
     for pat in _MIGRATE_GLOBS:
@@ -1084,9 +1117,31 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     if m is not None:
         # The match ends with the digits (the group is the kept prefix).
         code_ed = int(m.group(0)[len(m.group(1)):])
-    man_ed = man.get("edition")
-    if isinstance(man_ed, bool) or not isinstance(man_ed, int):
-        man_ed = None
+    man_raw = man.get("edition")
+    man_ed: int | None = None
+    if man_raw is not None:
+        # A present-but-bad card fails like _edition_link (cmd_build gates
+        # the same way): silently defaulting it would loop build<->migrate.
+        if (isinstance(man_raw, bool) or not isinstance(man_raw, int)
+                or man_raw < 1):
+            return _fail("F3P_05",
+                         f"invalid manifest: bad 'edition' {man_raw!r} "
+                         f"(want integer >= 1)",
+                         args.json,
+                         "fix .f3n.manifest, then rerun f3n migrate")
+        man_ed = man_raw
+    if (man_ed is not None and code_ed is not None
+            and man_ed != code_ed):
+        # Both sides present but disagreeing: the card and the image would
+        # ship different editions (same coherence as _edition_link, and what
+        # cmd_build gates). Fail closed instead of stamping a lie — the code
+        # export is what the host reads, so the card is aligned to it.
+        return _fail("F3P_05",
+                     f"invalid manifest: manifest edition {man_ed} != code "
+                     f"DotaPluginEdition {code_ed} (set both to the code "
+                     f"edition {code_ed}, then run f3n migrate --dir "
+                     f"{srcdir})",
+                     args.json, "docs/migrate.md")
     # No edition anywhere = pre-edition code (edition 1, the wave-3
     # spellings): migrate it, then stamp the target.
     from_ed = man_ed if man_ed is not None else (
@@ -1102,7 +1157,7 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         else:
             _emit({"ok": True, "from": from_ed, "to": target,
                    "dry_run": bool(args.dry_run), "files": [],
-                   "rewrites": 0, "manual": []}, True)
+                   "rewrites": 0, "manual": [], "blocked": []}, True)
         return 0
     if from_ed > target:
         return _fail("F3N_USAGE",
@@ -1115,7 +1170,16 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                      args.json, "")
     touched: list[dict] = []
     manual: list[str] = []
+    blocked: list[str] = []
     rewrites = 0
+    # In-memory post-state per file: a later step reads the previous step's
+    # result, not the stale file on disk — so a --dry-run over a multi-step
+    # chain reports the chained text. Real writes land step by step (like
+    # before); if the final syntax check fails, `saved` below rolls the
+    # tree back so a rerun reproduces the same report instead of no-op'ing
+    # on a half-stamped edition.
+    overlay: dict[Path, str] = {}
+    saved: dict[Path, str] = {}
     for step in range(from_ed, target):
         cfg = data.get("steps", {}).get(str(step))
         if not isinstance(cfg, dict) or cfg.get("to") != step + 1 or \
@@ -1137,11 +1201,14 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                              f"(want the codemod_sam216 contract)",
                              args.json, "")
         for path in files:
-            try:
-                text = path.read_text(encoding="utf-8")
-            except OSError as e:
-                return _fail("F3N_USAGE", f"cannot read {path}: {e}",
-                             args.json, "")
+            if path in overlay:
+                text = overlay[path]
+            else:
+                try:
+                    text = path.read_text(encoding="utf-8")
+                except OSError as e:
+                    return _fail("F3N_USAGE", f"cannot read {path}: {e}",
+                                 args.json, "")
             is_md = path.suffix == ".md"
             try:
                 new_text, n = mod.process_text(text, is_md)
@@ -1151,11 +1218,10 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                              f"on {path}: {e}",
                              args.json, "")
             if n:
-                rel = path.name
                 try:
                     rel = path.relative_to(REPO).as_posix()
                 except ValueError:
-                    pass
+                    rel = path.name
                 if not args.json:
                     print(f"{'would rewrite' if args.dry_run else 'rewrote'} "
                           f"{rel}: {n} site(s)")
@@ -1166,34 +1232,87 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                 touched.append({"file": rel, "sites": n,
                                 "step": f"{step}->{step + 1}"})
                 rewrites += n
-            # Manual remainder is reported against the post-state (what the
-            # codemod could not rewrite itself), like codemod --report.
-            _, hints = mod.findings(new_text, is_md)
+                overlay[path] = new_text
+                if n and not args.dry_run:
+                    if path not in saved:
+                        saved[path] = text
+                    out_text = new_text
+                    if "\r\n" in text and "\n" in out_text:
+                        out_text = out_text.replace("\n", "\r\n")
+                        overlay[path] = out_text
+                    try:
+                        path.write_text(out_text, encoding="utf-8")
+                    except OSError as e:
+                        return _fail("F3N_BUILD",
+                                     f"cannot write {path}: {e}",
+                                     args.json, "")
+            # Remainder is reported against the post-state (what the codemod
+            # could not rewrite itself), like codemod --report. Deleted
+            # names the codemod only detects (DELETED_RES with no AUTO_RULE:
+            # GetOwner/GetAbility/GetCaster/GetParent/CModifier::GetName,
+            # SubmitAsync, ...) are not silent: they block the edition bump
+            # below — stamping a new edition over them would claim a build
+            # that does not compile.
+            deleted, hints = mod.findings(new_text, is_md)
+            for d in deleted:
+                try:
+                    rel = path.relative_to(REPO).as_posix()
+                except ValueError:
+                    rel = path.name
+                blocked.append(f"{rel}:{d}")
             for h in hints:
                 try:
                     rel = path.relative_to(REPO).as_posix()
                 except ValueError:
                     rel = path.name
                 manual.append(f"{rel}:{h}")
-            if n and not args.dry_run:
-                if "\r\n" in text and "\n" in new_text:
-                    new_text = new_text.replace("\n", "\r\n")
-                try:
-                    path.write_text(new_text, encoding="utf-8")
-                except OSError as e:
-                    return _fail("F3N_BUILD", f"cannot write {path}: {e}",
-                                 args.json, "")
         if not args.json:
             print(f"f3n migrate: step {step} -> {step + 1} "
                   f"({cfg['codemod']}) done")
+    # Deleted-but-not-rewritable sites block the edition bump: the auto
+    # rewrites above are kept on disk (a rerun skips them), the JSON card
+    # and the code export stay on the old edition, and the rerun after
+    # hand-fixing (docs/api_migration.md) completes the migration.
+    if blocked:
+        if not args.json:
+            print(f"f3n migrate BLOCKED: edition stays {from_ed}, "
+                  f"{rewrites} auto site(s) in {len(touched)} file(s), "
+                  f"{len(blocked)} deleted site(s) need hand migration")
+            for b in blocked:
+                print(f"  blocked: {b}")
+            for h in manual:
+                print(f"  manual: {h}")
+            print(f"next: fix the blocked sites, then rerun f3n migrate "
+                  f"--dir {srcdir}")
+        else:
+            _emit({"ok": False, "code": "F3N_BUILD",
+                   "error": f"{len(blocked)} deleted site(s) need hand "
+                   f"migration (edition stays {from_ed})",
+                   "from": from_ed, "to": target,
+                   "dry_run": bool(args.dry_run), "files": touched,
+                   "rewrites": rewrites, "manual": manual,
+                   "blocked": blocked,
+                   "hint": "fix the blocked sites, then rerun f3n migrate"},
+                  True)
+        return 1
     # Bump the edition: JSON card + code export + manifest init stay in sync
-    # (the scaffold static_asserts the pair); dry-run writes nothing.
+    # (the scaffold static_asserts the pair); dry-run writes nothing. The
+    # bump is comment/string-safe and scoped to the manifest initializer,
+    # so a comment, a literal, or a foreign struct's `.edition` can never
+    # be restamped by accident.
     stripped_src = _strip_code(src_text)
     has_init = _EDITION_INIT_RE.search(stripped_src) is not None or \
         _EDITION_MATCH_RE.search(stripped_src) is not None
     hints: list[str] = []
+    man_before: str | None = None
     if not args.dry_run:
         if manifest_path.is_file():
+            try:
+                man_before = manifest_path.read_text(encoding="utf-8")
+            except OSError as e:
+                return _fail("F3N_USAGE",
+                             f"cannot read {manifest_path}: {e}",
+                             args.json, "")
             man["edition"] = target
             try:
                 manifest_path.write_text(json.dumps(
@@ -1203,15 +1322,27 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                              f"cannot write {manifest_path}: {e}",
                              args.json, "")
         if code_ed is not None:
+            if plugin_cpp not in saved:
+                # Original disk bytes for the rollback below (the step
+                # loop records them on its first write; a file it never
+                # touched is still pristine).
+                try:
+                    saved[plugin_cpp] = plugin_cpp.read_text(
+                        encoding="utf-8")
+                except OSError as e:
+                    return _fail("F3N_USAGE",
+                                 f"cannot read {plugin_cpp}: {e}",
+                                 args.json, "")
+            text = overlay.get(plugin_cpp, saved[plugin_cpp])
+            bumped, _ = _sub_code_only(text, _EDITION_EXPORT_RE,
+                                       rf"\g<1>{target}")
+            span = _manifest_init_span(_strip_code(bumped))
+            bumped, _ = _sub_code_only(bumped, _EDITION_INIT_RE,
+                                       rf"\g<1>{target}", span)
+            bumped, _ = _sub_code_only(bumped, _EDITION_MATCH_RE,
+                                       rf"\g<1>{target}")
             try:
-                text = plugin_cpp.read_text(encoding="utf-8")
-                text = _EDITION_EXPORT_RE.sub(
-                    rf"\g<1>{target}", text, count=1)
-                text = _EDITION_INIT_RE.sub(
-                    rf"\g<1>{target}", text, count=1)
-                text = _EDITION_MATCH_RE.sub(
-                    rf"\g<1>{target}", text, count=1)
-                plugin_cpp.write_text(text, encoding="utf-8")
+                plugin_cpp.write_text(bumped, encoding="utf-8")
             except OSError as e:
                 return _fail("F3N_BUILD", f"cannot write {plugin_cpp}: {e}",
                              args.json, "")
@@ -1226,6 +1357,21 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         if code_ed is None:
             hints.append(f"would need `DOTA_EXPORT_ATTR const uint32_t "
                          f"DotaPluginEdition = {target};` in plugin.cpp")
+
+    def _restore() -> None:
+        # Best-effort rollback after a failed syntax check: the tree is
+        # back to pre-migration bytes, so a rerun reproduces the report.
+        for p, orig in saved.items():
+            try:
+                p.write_text(orig, encoding="utf-8")
+            except OSError:
+                pass
+        if man_before is not None:
+            try:
+                manifest_path.write_text(man_before, encoding="utf-8")
+            except OSError:
+                pass
+
     # The migrated result must still build: syntax-check it when a
     # toolchain is on PATH (same check as f3n build --dir).
     compiled: bool | None = None
@@ -1237,13 +1383,14 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         else:
             compiled = ok
             if not ok:
+                _restore()
                 if not args.json:
                     print(f"f3n migrate FAIL: migrated {plugin_cpp} does "
-                          f"not compile:\n{log}")
+                          f"not compile, changes rolled back:\n{log}")
                 else:
                     _emit({"ok": False, "code": "F3N_BUILD",
                            "error": f"migrated {plugin_cpp} does not "
-                           f"compile: {log}"}, True)
+                           f"compile (changes rolled back): {log}"}, True)
                 return 1
     if not args.json:
         print(f"f3n migrate: edition {from_ed} -> {target} "
@@ -1264,8 +1411,8 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     else:
         _emit({"ok": True, "from": from_ed, "to": target,
                "dry_run": bool(args.dry_run), "files": touched,
-               "rewrites": rewrites, "manual": manual, "hints": hints,
-               "compiled": compiled}, True)
+               "rewrites": rewrites, "manual": manual, "blocked": [],
+               "hints": hints, "compiled": compiled}, True)
     return 0
 
 
@@ -1947,11 +2094,12 @@ def self_test() -> int:
               (gdir / ".f3n.manifest").read_text(encoding="utf-8") ==
               (gold / "manifest_after.json").read_text(encoding="utf-8"))
         # The migrated result carries no auto-rewritable site (it would
-        # fail codemod --check) and needs no further manual step.
+        # fail codemod --check), no deleted name, and needs no further
+        # manual step.
         migrated = (gdir / "plugin.cpp").read_text(encoding="utf-8")
         _, left = codemod_sam216.process_text(migrated, False)
-        _, mmanual = codemod_sam216.findings(migrated, False)
-        check("migrate-clean", left == 0 and not mmanual)
+        dleft, mmanual = codemod_sam216.findings(migrated, False)
+        check("migrate-clean", left == 0 and not mmanual and not dleft)
         # The migrated result still builds (skipped without a toolchain,
         # same contract as f3n build --dir).
         okc, logc = _try_syntax_compile(gdir / "plugin.cpp")
@@ -1985,7 +2133,90 @@ def self_test() -> int:
         check("migrate-json",
               _rcm == 0 and isinstance(_jdoc, dict) and
               _jdoc.get("from") == 1 and _jdoc.get("to") == ed and
-              _jdoc.get("rewrites", 0) > 0)
+              _jdoc.get("rewrites", 0) > 0 and
+              _jdoc.get("blocked", []) == [])
+        # Deleted-but-not-rewritable spellings (GetOwner/GetAbility/...,
+        # SubmitAsync: DELETED_RES with no AUTO_RULE) fail closed: the
+        # edition is NOT bumped, so a half-migrated tree never ships as
+        # the new edition; a rerun after hand-fixing finishes the job.
+        bdir = Path(td) / "migrate_blocked"
+        bdir.mkdir()
+        _BPROBE = ("void F(CEntity e, CModifier m) {\n"
+                   "  auto hs = World::Heroes();\n"
+                   "  auto o = e.GetOwner();\n"
+                   "  auto a = m.GetAbility();\n"
+                   "  (void)orders::SubmitAsync(b);\n"
+                   "}\n"
+                   "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n"
+                   "inline constexpr fn::Manifest kM{"
+                   ".name = \"b\", .version = {0, 1, 0}, .edition = 1};\n")
+        (bdir / "plugin.cpp").write_text(_BPROBE, encoding="utf-8")
+        (bdir / ".f3n.manifest").write_text(
+            json.dumps({"edition": 1}), encoding="utf-8")
+        check("migrate-blocked",
+              cmd_migrate(_ns(dir=str(bdir))) != 0)
+        _bman = json.loads((bdir / ".f3n.manifest").read_text(
+            encoding="utf-8"))
+        _bsrc = (bdir / "plugin.cpp").read_text(encoding="utf-8")
+        check("migrate-blocked-keeps-edition",
+              _bman.get("edition") == 1 and
+              "DotaPluginEdition = 1" in _bsrc and ".edition = 1" in _bsrc)
+        check("migrate-blocked-keeps-auto",
+              "::dota::Entities::Heroes()" in _bsrc and
+              "GetOwner()" in _bsrc)
+        # Same probe via --dry-run: report is nonzero, disk untouched.
+        rdir = Path(td) / "migrate_blocked_dry"
+        rdir.mkdir()
+        (rdir / "plugin.cpp").write_text(_BPROBE, encoding="utf-8")
+        (rdir / ".f3n.manifest").write_text(
+            json.dumps({"edition": 1}), encoding="utf-8")
+        check("migrate-blocked-dry-run",
+              cmd_migrate(_ns(dir=str(rdir), dry_run=True)) != 0)
+        check("migrate-blocked-dry-clean",
+              (rdir / "plugin.cpp").read_text(encoding="utf-8") == _BPROBE
+              and json.loads((rdir / ".f3n.manifest").read_text(
+                  encoding="utf-8")).get("edition") == 1)
+        # JSON shape of the blocked report.
+        import io as _iob
+        import contextlib as _ctxb
+        _bufb = _iob.StringIO()
+        with _ctxb.redirect_stdout(_bufb):
+            _rcb = cmd_migrate(_ns(dir=str(rdir), json=True, dry_run=True))
+        try:
+            _jblocked = json.loads(_bufb.getvalue())
+        except ValueError:
+            _jblocked = None
+        check("migrate-blocked-json",
+              _rcb != 0 and isinstance(_jblocked, dict) and
+              len(_jblocked.get("blocked", [])) > 0 and
+              _jblocked.get("dry_run") is True)
+        # Card/code disagreement fails closed (same coherence as
+        # _edition_link): neither side is stamped, nothing is written.
+        xdir = Path(td) / "migrate_mismatch"
+        xdir.mkdir()
+        (xdir / "plugin.cpp").write_text(
+            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n",
+            encoding="utf-8")
+        (xdir / ".f3n.manifest").write_text(
+            json.dumps({"edition": 2}), encoding="utf-8")
+        check("migrate-mismatch",
+              cmd_migrate(_ns(dir=str(xdir))) != 0)
+        check("migrate-mismatch-clean",
+              (xdir / "plugin.cpp").read_text(encoding="utf-8") ==
+              "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n"
+              and json.loads((xdir / ".f3n.manifest").read_text(
+                  encoding="utf-8")).get("edition") == 2)
+        # A present-but-bad card edition fails like _edition_link, it is
+        # never silently defaulted (that would loop build<->migrate).
+        ydir = Path(td) / "migrate_bad_ed"
+        ydir.mkdir()
+        (ydir / "plugin.cpp").write_text(
+            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n",
+            encoding="utf-8")
+        (ydir / ".f3n.manifest").write_text(
+            json.dumps({"edition": "2"}), encoding="utf-8")
+        check("migrate-bad-edition",
+              cmd_migrate(_ns(dir=str(ydir))) != 0)
         # build preflight catches forbidden constructs.
         baddir = str(Path(td) / "bad")
         cmd_new(_ns(name="bad", dir=baddir))

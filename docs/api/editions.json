@@ -4,7 +4,7 @@
     "1": {
       "to": 2,
       "codemod": "tools/codemod_sam216.py",
-      "summary": "wave-3 spellings to current: World::Heroes/Creeps/LocalHero/Me/Snapshot/SoA/detail_q -> dota::Entities/GetLocal/SnapshotAcquire/dota::q, Health/MaxHealth -> Hp/MaxHp, GetOwner/GetAbility/GetCaster/GetParent/GetName/IsReady -> Owner/Ability/Caster/Parent/Name/Ready, nx::Sleeper -> fn::Sleeper, orders::SubmitAsync/draft SubmitAsync -> Submit/Done, Watchdog_SetBudgetUs dropped"
+      "summary": "wave-3 spellings to current: auto World::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers/OfClass/ControllableUnits/LocalHero/Me/Snapshot/World_SnapshotAcquire/nx::Sleeper/Health/MaxHealth -> dota::Entities/GetLocal/SnapshotAcquire/fn::Sleeper/Hp/MaxHp; detect-only (block migrate until hand-fixed, see docs/api_migration.md): GetOwner/GetAbility/GetCaster/GetParent/CModifier::GetName/IsReady, SubmitAsync/OrderBuilder, Watchdog::SetBudgetUs/Clocks, World::Trees/Runes/Wards/.../detail_q/SoA/FrameArena/dota::FrameArena"
     }
   }
 }

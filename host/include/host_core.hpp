@@ -1,6 +1,7 @@
 #pragma once
 
 #include "coff_env.hpp"
+#include "edition_gate.hpp"
 #include "kernel_process.hpp"
 #include "dota/fentanyl.hpp"
 #include "dota/player_resource_abi.hpp"
@@ -591,30 +592,8 @@ inline std::string AbiGateCheck(uint32_t plugin_version, uint32_t plugin_pin,
          " pin " + std::to_string(plugin_pin) + ")";
 }
 
-// SAM-230 (plan_v3 V-03): edition gate shared by the COFF, DLL and
-// manual-map load paths (all three call this). Returns "" when the plugin
-// may load; otherwise the user-facing reason: an older edition names the
-// `f3n migrate` command that rewrites it, a newer edition asks for a newer
-// host. A plugin without the DotaPluginEdition export (legacy, has_edition
-// false) loads as before: the table is append-only.
-inline std::string EditionGateCheck(bool plugin_has_edition,
-                                    uint32_t plugin_edition) {
-  const ::fn::EditionVerdict v = ::fn::CheckEdition(
-      ::fn::kCurrentEdition, plugin_has_edition, plugin_edition);
-  if (v == ::fn::EditionVerdict::Load)
-    return {};
-  if (v == ::fn::EditionVerdict::Migrate)
-    return "plugin edition " + std::to_string(plugin_edition) +
-           " does not match host edition " +
-           std::to_string(::fn::kCurrentEdition) +
-           " (run `f3n migrate --edition " +
-           std::to_string(::fn::kCurrentEdition) +
-           "`, see docs/migrate.md)";
-  return "plugin edition " + std::to_string(plugin_edition) +
-         " needs a newer host (host edition " +
-         std::to_string(::fn::kCurrentEdition) + "; see docs/migrate.md)";
-}
-
+// SAM-230 (plan_v3 V-03): the edition gate lives in edition_gate.hpp
+// (Windows-free, test-pinned); all three load paths call it from here.
 class ModuleManager {
   struct LoadedDll {
     HMODULE hmod = nullptr;
