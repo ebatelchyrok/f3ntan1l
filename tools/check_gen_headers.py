@@ -576,7 +576,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # the removed World::/getter names; no new header enters the closure, omni
 # ratio steady at ~2.30x); re-measured via this tool's output, re-pinned
 # to fact.
-CLOSURE_BYTES_PIN = 11871252
+# SAM-216 CI fix (B3-24 breaking-removal release): 11871252 -> 11871836
+# (+584 at 88 files; only closure members changed: entities.hpp/core_entities.hpp
+# Ready()/Owner()/Name()/Ability()/Caster()/Parent() removal wording and the
+# Watchdog_SetBudgetUs verb-row deletion; no new header enters the closure,
+# omni ratio steady at ~2.30x); re-measured via this tool's output,
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 11871836
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

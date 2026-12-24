@@ -299,7 +299,9 @@ def self_test() -> int:
     # 599-600) = 601.
     # SAM-195 round 2: +1 Appendix [Group:Jobs] верб (Exec_EnqueueIdle,
     # 601) = 602.
-    check(len(rows) == 602, "count", f"{len(rows)}")
+    # SAM-216: -1 верб Watchdog_SetBudgetUs (понятие бюджетов удалено,
+    # Q-30) = 601.
+    check(len(rows) == 601, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
