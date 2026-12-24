@@ -6241,7 +6241,7 @@ dota::Task<void> PendingCastUnloadTask(CAbility abil, Vector pos,
 
 dota::Task<void> PendingSubmitUnloadTask(orders::OrderBuilder b,
                                          bool *out_ran) noexcept {
-  auto r = co_await orders::SubmitAsync(b);
+  auto r = co_await orders::SubmitSender{b};
   if (r.IsOk() && out_ran)
     *out_ran = true;
 }
@@ -6725,14 +6725,14 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         CHECK(sync_task.IsDone() && sync_task.Result() == 42);
       }
 
-      // orders::SubmitAsync: receipt on the next tick, validation as value.
+      // SubmitSender: receipt on the next tick, validation as value.
       {
         orders::OrderBuilder b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
         b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
         fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
-        CHECK(slot.Start(orders::SubmitAsync(b)));
+        CHECK(slot.Start(orders::SubmitSender{b}));
         CHECK(slot.IsPending());
         host.Tick(++tick_no, 0.033f);
         auto r = slot.TakeResult();
@@ -6744,7 +6744,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
         bad_b.order = Enum::UnitOrder::None;
         bad_b.issuer = CEntity(Handle{hero_raw});
         fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
-        CHECK(slot.Start(orders::SubmitAsync(bad_b)));
+        CHECK(slot.Start(orders::SubmitSender{bad_b}));
         host.Tick(++tick_no, 0.033f);
         auto r = slot.TakeResult();
         CHECK(r.HasValue() && r->IsOk() && r->Value().IsErr());
@@ -19801,15 +19801,17 @@ bool RunSuite75Sam75(const HostBindings &host,
     CHECK(HasOrder(got, Enum::UnitOrder::CastNoTarget));
   }
 
-  // 12. Draft: SubmitAsync — тот же sender, receipt следующим тиком.
+  // 12. Draft: та же сборка через SubmitSender напрямую — receipt
+  // следующим тиком (именованный async-терминал удалён в В3-24, см. A-26).
   {
     uint32_t tick_no = 900;
     const WorldPos moveto{500.0f, -200.0f, 128.0f};
     (void)PopAllOrders(host);
     fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>>
         slot;
-    CHECK(slot.Start(
-        orders::draft::Move(me, moveto).Queue().SubmitAsync()));
+    auto d = orders::draft::Move(me, moveto);
+    d.Queue();
+    CHECK(slot.Start(orders::SubmitSender{d.Builder(), d.ttl_ms}));
     host.Tick(++tick_no, 0.033f);
     auto r = slot.TakeResult();
     CHECK(r.HasValue() && r->IsOk() && r->Value().IsOk() &&
@@ -37581,11 +37583,29 @@ bool RunSuiteQ197(const HostBindings &host,
     CHECK(dota::q::Heroes().Count() == ::dota::Entities::Heroes().Size());
     CHECK(dota::q::Creeps().Count() == ::dota::Entities::Creeps().Size());
     CHECK(dota::q::Units().Count() >= dota::q::Heroes().Count());
-    CHECK(dota::q::Items().Count() == dota::ctx::g.Items().Count());
+    // Items: query layer agrees with the raw ABI verb. q::Items() and
+    // g.Items() verb-fetch eagerly on every call, so each side below is a
+    // separate World_GetPhysicalItems round-trip — three independent reads
+    // of the same mock-world ground truth, not one shared path.
+    {
+      const auto items_q = dota::q::Items();
+      const auto items_g = dota::ctx::g.Items();
+      size_t raw_valid = 0;
+      if (const auto *api = dota::detail::g_Api;
+          api != nullptr && api->World_GetPhysicalItems != nullptr) {
+        dota::PhysicalItemInfoAbi raw[64]{};
+        const size_t n = api->World_GetPhysicalItems(raw, 64);
+        for (size_t i = 0; i < n && i < 64; ++i) {
+          if (dota::CPhysicalItem(raw[i]))
+            ++raw_valid;
+        }
+      }
+      CHECK(items_q.Count() == raw_valid);
+      CHECK(items_g.Count() == raw_valid);
+    }
     CHECK(dota::q::Runes().Count() == dota::ctx::g.Runes().Count());
     CHECK(dota::ctx::g.Heroes().Alive().Count() ==
           dota::q::Heroes().Alive().Count());
-    CHECK(dota::ctx::g.Items().Count() == dota::q::Items().Count());
   }
 
   // 2. Fusion bookkeeping: pending until the first scalar step or terminal.

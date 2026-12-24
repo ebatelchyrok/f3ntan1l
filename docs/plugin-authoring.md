@@ -798,17 +798,18 @@ auto held = lock.Hold(pick, alive && visible); // держать, пока жи�
 Фабрики ордеров (`orders::draft::`, тот же `OrderBuilder` + `Submit`):
 
 ```cpp
-co_await orders::draft::CastNoTarget(me, phase)
+orders::draft::CastNoTarget(me, phase)
     .Priority<Enum::OrderPriority::InstantPhase>()
     .Tag<MyModule::Orbwalk>()
     .Ttl(300_ms)
-    .SubmitAsync();
+    .Submit();
 orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 ```
 
 `Draft<Kind>` содержит только допустимые поля (`CastNoTarget(...).Target(x)`
-не компилируется); `Submit`/`SubmitAsync` — существующий транспорт
-`Orders_SubmitTagged`. Короткие имена `CastTarget/.../Stop` заняты
+не компилируется); `Submit` — существующий транспорт
+`Orders_SubmitTagged` (именованный async-терминал удалён в В3-24, см. A-26).
+Короткие имена `CastTarget/.../Stop` заняты
 сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
 (прогон кодогена — отдельным шагом владельца).
 

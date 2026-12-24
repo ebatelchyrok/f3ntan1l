@@ -18,8 +18,8 @@ Mechanical, semantics-preserving rewrites from docs/api_migration.md (B3-2):
 
 Everything else the task lists is NOT textual and is only detected, with a
 hint printed per site (hand migration, listed in the SAM-216 report):
-Watchdog::SetBudgetUs (deleted: budgets do not exist, Q-30),
-orders::OrderBuilder/SubmitAsync (draft::Submit/Ticket verbs),
+orders::OrderBuilder (draft::Submit/Ticket verbs; plugins migrated, the
+struct stays as the Submit/Draft/Ticket transport core),
 IsReady() (plan-canonical Ready() tightens semantics + collides with
 Slot::IsReady, so receivers are verified by hand).
 dota::dx is canonical opt-in sugar (dx.hpp: part of the typed API, not a
@@ -97,7 +97,15 @@ AUTO_RULES: list[tuple[re.Pattern, str]] = [
 
 # Deleted in this wave: any remaining mention fails --check (the build would
 # fail too, but the grep gate names the file before compiling anything).
+# Get* patterns catch calls AND definitions (zero-arg shape): C++ verbs
+# always take handle args, so `GetOwner()` with empty parens can only be
+# the deleted domain spelling. GetAbility keeps the call shapes plus the
+# qualified definition shape (the bare shape would hit the legitimate
+# CNPC::GetAbility<T> template declaration); CModifier::GetName is guarded
+# by its qualified name only, because CAbility::GetName stays.
 DELETED_RES: list[tuple[str, re.Pattern]] = [
+    ("SubmitAsync", re.compile(r"(?<![\w])SubmitAsync\b")),
+    ("CModifier::GetName", re.compile(r"CModifier::GetName")),
     ("World::Heroes()", re.compile(r"(?<![\w])World::Heroes\(\)")),
     ("World::Creeps()", re.compile(r"(?<![\w])World::Creeps\(\)")),
     ("World::LaneCreeps()", re.compile(r"(?<![\w])World::LaneCreeps\(\)")),
@@ -128,14 +136,11 @@ DELETED_RES: list[tuple[str, re.Pattern]] = [
     ("World_SnapshotAcquire", re.compile(r"World_SnapshotAcquire")),
     ("Watchdog::SetBudgetUs", re.compile(r"Watchdog::SetBudgetUs")),
     ("Clocks::", re.compile(r"(?<![\w])Clocks::")),
-    ("CEntity::GetOwner", re.compile(r"\.GetOwner\(\)|->GetOwner\(\)")),
-    ("CModifier::GetAbility", re.compile(r"\.GetAbility\(\)|->GetAbility\(\)")),
-    ("CModifier::GetCaster", re.compile(r"\.GetCaster\(\)|->GetCaster\(\)")),
-    ("CModifier::GetParent", re.compile(r"\.GetParent\(\)|->GetParent\(\)")),
-    # NOTE: CModifier::GetName is deleted too, but CAbility::GetName (same
-    # spelling, string_view return) stays, so the generic dot-pattern cannot
-    # tell them apart: the single modifier caller (tests equivalence CHECK) is
-    # migrated by hand and no gate pattern is emitted for GetName.
+    ("CEntity::GetOwner", re.compile(r"(?<![\w])GetOwner\(\)")),
+    ("CModifier::GetAbility",
+     re.compile(r"\.GetAbility\(\)|->GetAbility\(\)|::GetAbility\(\)")),
+    ("CModifier::GetCaster", re.compile(r"(?<![\w])GetCaster\(\)")),
+    ("CModifier::GetParent", re.compile(r"(?<![\w])GetParent\(\)")),
 ]
 
 # Not textual: reported with a hint, never rewritten.
@@ -146,8 +151,8 @@ MANUAL_RES: list[tuple[str, re.Pattern, str]] = [
     ("Watchdog::SetBudgetUs",
      re.compile(r"Watchdog::SetBudgetUs|SetBudgetUs"),
      "deleted: no time budgets (Q-30), drop the call"),
-    ("orders::OrderBuilder/SubmitAsync",
-     re.compile(r"OrderBuilder|SubmitAsync|\(void\)co_await"),
+    ("orders::OrderBuilder",
+     re.compile(r"OrderBuilder|\(void\)co_await"),
      "orders::draft::Move/Cast*...Submit() or Ticket Started()/Done()"),
     ("IsReady()",
      re.compile(r"(?<![\w:])IsReady\(\)"),
@@ -226,6 +231,10 @@ def iter_targets() -> list[Path]:
             if not p.is_file() or p.suffix not in CPP_SUFFIXES:
                 continue
             if p.name in SKIP_FILES or ".selftest_" in p.name:
+                continue
+            # Golden fixtures for --self-test (tests/codemod_sam216_golden/):
+            # they intentionally hold old spellings, never rewrite them.
+            if "codemod_sam216_golden" in p.parts:
                 continue
             files.append(p)
     if SDK_ROOT.is_dir():
@@ -340,9 +349,10 @@ def run_report() -> int:
     return 0
 
 
-def run_apply(dry_run: bool) -> int:
+def run_apply_on(files: list[Path], dry_run: bool) -> int:
+    """Rewrite the given files (the --dry-run/--apply core, unit-testable)."""
     changed = 0
-    for p in iter_targets():
+    for p in files:
         try:
             text = p.read_text(encoding="utf-8")
         except OSError as exc:
@@ -351,7 +361,10 @@ def run_apply(dry_run: bool) -> int:
         is_md = p.suffix == ".md"
         new_text, n = process_text(text, is_md)
         if n:
-            rel = p.relative_to(REPO).as_posix()
+            try:
+                rel = p.relative_to(REPO).as_posix()
+            except ValueError:
+                rel = p.name
             print(f"{'would rewrite' if dry_run else 'rewrote'} "
                   f"{rel}: {n} site(s)")
             for line in difflib.unified_diff(
@@ -367,6 +380,10 @@ def run_apply(dry_run: bool) -> int:
     print(f"codemod-216 {'dry-run' if dry_run else 'apply'}: "
           f"{changed} file(s) touched")
     return 0
+
+
+def run_apply(dry_run: bool) -> int:
+    return run_apply_on(iter_targets(), dry_run)
 
 
 def run_self_test() -> int:
@@ -452,14 +469,30 @@ def run_self_test() -> int:
     deleted_md, _ = findings(md, True)
     check("md-file-lines", deleted_md == ["4: World::Snapshot()"])
 
-    # --dry-run writes nothing (task acceptance).
+    # File fixtures "before" -> "after", byte-exact (task acceptance).
+    golden_dir = REPO / "tests" / "codemod_sam216_golden"
+    try:
+        golden_before = (golden_dir / "before.cpp").read_text(encoding="utf-8")
+        golden_after = (golden_dir / "after.cpp").read_text(encoding="utf-8")
+    except OSError:
+        golden_before = golden_after = ""
+    if golden_before:
+        golden_got, _ = apply_rules(golden_before)
+        check("golden-files", golden_got == golden_after)
+    else:
+        check("golden-files", False)
+
+    # --dry-run writes nothing (task acceptance): drive the real CLI path
+    # (run_apply), not process_text, which never writes by construction.
     with tempfile.TemporaryDirectory() as td:
         sample = Path(td) / "s.cpp"
         sample.write_text("World::Heroes();\n", encoding="utf-8")
-        text = sample.read_text(encoding="utf-8")
-        new_text, n = process_text(text, False)
-        check("dryrun-count", n == 1 and new_text != text)
-        check("dryrun-clean", sample.read_text(encoding="utf-8") == text)
+        check("dryrun-exit", run_apply_on([sample], dry_run=True) == 0)
+        check("dryrun-clean", sample.read_text(encoding="utf-8") ==
+              "World::Heroes();\n")
+        check("apply-exit", run_apply_on([sample], dry_run=False) == 0)
+        check("apply-writes", sample.read_text(encoding="utf-8") ==
+              "::dota::Entities::Heroes();\n")
 
     if fails:
         print("codemod-216 SELF-TEST FAIL: %s" % ", ".join(fails))

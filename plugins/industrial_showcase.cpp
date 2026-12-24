@@ -61,33 +61,26 @@ class IndustrialShowcase {
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    // SAM-59: the orbwalk action queue is expressed in the single
-    // concurrency model — core order builders emitted as senders and awaited
-    // in this same linear coroutine (SubmitAsync completes on the next game
-    // tick with Result<OrderReceipt, OrderError> as its value). No second
+    // SAM-59/SAM-216: the orbwalk action queue is expressed in the single
+    // concurrency model — draft factories emitted as sync Submit calls in
+    // this same linear coroutine (receipt visible the same tick). No second
     // model, no scope-0 Planner bypass. L0 equivalent of each emission:
-    //   orders::Submit(builder)  // Orders_SubmitTagged on the GameTick
-    // Core Submit validates against the generated descriptor table
+    //   orders::SubmitTagged(...)  // Orders_SubmitTagged on the GameTick
+    // Draft::Submit validates against the generated descriptor table
     // (MoveToPosition needs Pos, CastNoTarget needs Ability) instead of
     // claiming Planner channels, so reload cancels via stop_ + orbwalk_
     // destruction — no scope preemption involved.
     Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
         while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                orders::OrderBuilder trigger{};
-                trigger.order = Enum::UnitOrder::CastNoTarget;
-                trigger.issuer = me;
-                trigger.ability = phase->RawAbility();
-                trigger.priority = Enum::OrderPriority::InstantPhase;
-                (void)co_await orders::SubmitAsync(trigger);
+                (void)orders::draft::CastNoTarget(me, phase->RawAbility())
+                    .Priority(Enum::OrderPriority::InstantPhase)
+                    .Submit();
             }
             WorldPos move_goal = target.Pos().ValueOr(Vector{});
-            orders::OrderBuilder step{};
-            step.order = Enum::UnitOrder::MoveToPosition;
-            step.issuer = me;
-            step.pos = move_goal;
-            step.priority = Enum::OrderPriority::OrbwalkMove;
-            (void)co_await orders::SubmitAsync(step);
+            (void)orders::draft::Move(me, move_goal)
+                .Priority(Enum::OrderPriority::OrbwalkMove)
+                .Submit();
             FlightRecorder::RecordDecision(
                 "orbwalk_step", me, move_goal, static_cast<uint8_t>(kOrbwalkChannels),
                 static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
@@ -165,9 +158,12 @@ public:
 
     void OnDraw() {
         ::dota::profiler::ScopedZone profile_zone;
-        for (CHero enemy : ::dota::Entities::Heroes()
-                                .EnemiesOf(::dota::Heroes::GetLocal())
-                                .Alive()
+        // Без валидного локального героя вражда неопределима: показываем
+        // всех героев, как делал удалённый World::EnemyHeroes().
+        auto heroes = ::dota::Entities::Heroes();
+        if (const CHero local = ::dota::Heroes::GetLocal(); local.IsValid())
+            heroes.EnemiesOf(local);
+        for (CHero enemy : heroes.Alive()
                                 .ExcludeIllusions()
                                 .Where([](const CHero &h) { return !h.IsClone(); })) {
             WorldPos wp = enemy.Pos().ValueOr(Vector{});

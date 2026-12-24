@@ -125,7 +125,10 @@ namespace dota::detail {
 // способностей, IsCastable() для предметов), dota::Clocks::Game/Engine/Real
 // (канон GameRules-вербы и вербы часов пула),
 // Watchdog::SetBudgetUs (понятие удалено, Q-30),
-// orders::OrderBuilder/SubmitAsync (канон draft-фабрики/Ticket/dota::Send),
+// orders::SubmitAsync и draft::Draft::SubmitAsync (канон
+// Draft::Submit()/Ticket Started()/Done()/dota::Send), ручная сборка
+// orders::OrderBuilder в плагинах (канон draft-фабрики; сам struct —
+// транспортное ядро Submit/Draft/Ticket::ToBuilder),
 // World::LocalHero/Me()/Me<T>/Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/
 // Buildings/OfClass/ControllableUnits/Couriers (канон Entities/GetLocal),
 // World::Snapshot (канон SnapshotAcquire, то же тело),

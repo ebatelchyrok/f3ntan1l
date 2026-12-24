@@ -90,11 +90,11 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
 // zero vector can never mean "not provided". A verb that requires a position
 // (kOrderArgPos) or a facing (kOrderArgDir) fails closed with BadPosition /
 // BadDirection only when the field is disengaged.
-// B3-24-REMOVE (plan_v3 B3-2 §A-26, Q-30): OrderBuilder помечен к удалению
-// вместе с новым API приказов (глаголы Live<T>, GameCtx::Orders). Новому коду
-// — Draft::Submit() и контекстные глаголы, см. docs/api_migration.md. Сам
-// struct пока без [[deprecated]] (валидация SubmitWithTag ещё на нём), уходит
-// целиком в В3-24.
+// SAM-216: ручная сборка OrderBuilder в плагинах удалена (A-26: канон —
+// draft-фабрики/Ticket); сам struct остаётся транспортным ядром Submit,
+// Draft и Ticket::ToBuilder (валидация SubmitWithTag и конвейера — на нём).
+// Новому коду — Draft::Submit() и контекстные глаголы, см.
+// docs/api_migration.md.
 struct OrderBuilder {
   Enum::UnitOrder order = Enum::UnitOrder::None;
   CEntity issuer{};
@@ -600,44 +600,27 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   }
 };
 
-// What: fire-and-forget sender over Submit (receipt следующим тиком).
-// Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
-// Cost: один верб; no allocation, no locks.
-// Thread: game thread only.
-//
-// B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API
-// (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
-[[deprecated("orders::SubmitAsync is scheduled for removal in V3-24: use "
-             "Draft::Submit() or GameCtx::Orders()/Live<T> verbs; see "
-             "docs/api_migration.md")]]
-inline SubmitSender
-SubmitAsync(const OrderBuilder &b,
-            uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-  return SubmitSender{b, ttl_ms};
-}
+// SubmitSender — механизм отложенной отправки (receipt следующим тиком);
+// именованной фабрики больше нет (A-26: удалён в В3-24), тесты строят
+// sender напрямую: orders::SubmitSender{b}.
 
 // ---- SAM-75 Part C: typed order factories (opt-in high layer) --------------
 //
-//   co_await orders::draft::CastNoTarget(me, phase)
+//   orders::draft::CastNoTarget(me, phase)
 //       .Priority<Enum::OrderPriority::InstantPhase>()
 //       .Tag<SugarModule::Orbwalk>()
-//       .SubmitAsync();
+//       .Ttl(300_ms)
+//       .Submit();
 //   orders::draft::Move(me, pos).Queue().Ttl(300_ms).Submit();
 //
-// Low-level equivalent (ручной OrderBuilder + Submit, те же байты; транспорт —
-// тот же Orders_SubmitTagged, прямые Order_Submit call-site'ы не трогаем):
-//
-//   orders::OrderBuilder b{};
-//   b.order = Enum::UnitOrder::CastNoTarget; b.issuer = me; b.ability = phase;
-//   b.priority = Enum::OrderPriority::InstantPhase; b.module = 11;
-//   const auto rc = orders::Submit(b);  // или co_await orders::SubmitAsync(b)
-//
-// Имена: фабрики живут в orders::draft::, потому что короткие имена
-// CastTarget/CastPosition/CastNoTarget/Stop уже заняты сгенерированными
-// fire-and-forget хелперами (orders_issue.gen.hpp, правки generated руками
-// запрещены, прогон кодогена — отдельным шагом владельца). Параллельного
-// транспорта/валидации нет: Draft компонует тот же OrderBuilder и тот же
-// Submit/SubmitAsync.
+// Low-level equivalent (тот же OrderBuilder + Submit, те же байты;
+// транспорт — тот же Orders_SubmitTagged, прямые Order_Submit call-site'ы
+// не трогаем). Имена: фабрики живут в orders::draft::, потому что короткие
+// имена CastTarget/CastPosition/CastNoTarget/Stop уже заняты
+// сгенерированными fire-and-forget хелперами (orders_issue.gen.hpp, правки
+// generated руками запрещены, прогон кодогена — отдельным шагом владельца).
+// Параллельного транспорта/валидации нет: Draft компонует тот же
+// OrderBuilder и тот же Submit.
 //
 // Draft<Kind> содержит только поля, допустимые для этого ордера: наличие
 // Target/Ability/Pos/Dir проверяется requires по generated-дескриптору
@@ -723,31 +706,8 @@ template <Enum::UnitOrder Kind> struct Draft {
   fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
     return ::dota::orders::Submit(builder, ttl_ms);
   }
-  // What: B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no
-  // (void)co_await in new code; receipt следующим тиком, см. Submit()).
-  // Low-level: orders::SubmitAsync, тот же билдер и транспорт.
-  // Cost: один верб; no allocation, no locks.
-  // Thread: game thread only.
-  [[deprecated("orders::draft::Draft::SubmitAsync is scheduled for removal in "
-               "V3-24: use Draft::Submit() or GameCtx::Orders()/Live<T> "
-               "verbs; see docs/api_migration.md")]]
-  SubmitSender SubmitAsync() const noexcept {
-    // Single warning at the user call site: the forward to the equally
-    // deprecated orders::SubmitAsync below is an SDK-internal detail.
-#if defined(_MSC_VER)
-#pragma warning(push)
-#pragma warning(disable : 4996)
-#elif defined(__clang__) || defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-    return ::dota::orders::SubmitAsync(builder, ttl_ms);
-#if defined(_MSC_VER)
-#pragma warning(pop)
-#elif defined(__clang__) || defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
-  }
+  // Async-терминал удалён в В3-24 (A-26): отложенная отправка той же сборки
+  // строится напрямую через orders::SubmitSender{d.Builder(), d.ttl_ms}.
 };
 
 inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer,

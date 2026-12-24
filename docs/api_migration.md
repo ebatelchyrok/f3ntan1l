@@ -3,12 +3,16 @@
 Старое → новое для кодмода (`f3n migrate`). Волна 3 (SAM-216, В3-24)
 выполнена: удалены `World::LocalHero/Me/Me<T>/Heroes/Creeps/LaneCreeps/
 NeutralCreeps/Towers/Buildings/Couriers/OfClass/ControllableUnits/Snapshot/
-EnemyHeroes()`, `CEntity::Health/MaxHealth`, `CEntity::GetOwner`,
-`CModifier::GetAbility/GetCaster/GetParent/GetName` (отмечены «Удалено в
-В3-24» ниже); остались deprecated/ручной остаток — `dota::Clocks`,
-`Watchdog::SetBudgetUs`, `orders::OrderBuilder/SubmitAsync`, `FrameArena`,
-`World::SoA/Trees/TempTrees/TreesInRadius/Runes/DroppedItems/Thinkers/Wards/
-Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors` (трекер —
+EnemyHeroes()`, `World::Trees/TempTrees/Runes/DroppedItems/Thinkers/Wards/
+Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors`, `World::detail_q`,
+`World::SoA`, `dota::Clocks::Game/Engine/Real`, `Watchdog::SetBudgetUs`
+(вместе с вербом), `CEntity::Health/MaxHealth`, `CEntity::GetOwner`,
+`CModifier::GetAbility/GetCaster/GetParent/GetName`, `CAbility::IsReady`,
+`orders::SubmitAsync`, `draft::Draft::SubmitAsync` и ручная сборка
+`orders::OrderBuilder` в плагинах (отмечены «Удалено в В3-24» ниже);
+остался ручной остаток — `FrameArena::` → `dota::ScratchScope`, `IsReady()`
+(проверка приёмника вручную: `Slot::IsReady` остаётся) и транспортное ядро
+`orders::OrderBuilder` под `Submit`/`Draft`/`Ticket::ToBuilder` (трекер —
 `docs/sam216_manual_remainder.md`). Гейт удаления —
 `python tools/codemod_sam216.py --check` (рецепт `just codemod-216-check`).
 Линтер `tools/check/api_names.py` (рецепт `just api-names-check`, шаг CI
@@ -43,9 +47,9 @@ Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors` (трекер —
 
 | Старое | Новое | Примечание |
 |---|---|---|
-| `orders::OrderBuilder{...}` + `orders::Submit(b)` | `orders::draft::Move/Cast*(...)...Submit()` или глаголы `Live<T>` / `g.Orders()` | `OrderBuilder` — `B3-24-REMOVE` |
-| `(void)co_await orders::SubmitAsync(b)` | `co_await ... .Started()` / `.Done()` на `Ticket` | `SubmitAsync` — `[[deprecated]]`, удаление в В3-24 |
-| `draft::D.SubmitAsync()` | `draft::D.Submit()` | То же |
+| `orders::OrderBuilder{...}` + `orders::Submit(b)` | `orders::draft::Move/Cast*(...)...Submit()` или глаголы `Live<T>` / `g.Orders()` | Ручная сборка удалена в В3-24 (плагины переведены); struct — транспортное ядро `Submit`/`Draft`/`Ticket` |
+| `(void)co_await orders::SubmitAsync(b)` | `co_await ... .Started()` / `.Done()` на `Ticket` | Удалено в В3-24 |
+| `draft::D.SubmitAsync()` | `draft::D.Submit()` | Удалено в В3-24 |
 
 ## Имена сущностей (A-25)
 
@@ -54,7 +58,7 @@ Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors` (трекер —
 | `GetOwner()` | `Owner()` | Удалено в В3-24 (`CEntity`) |
 | `GetAbility()` / `GetCaster()` / `GetParent()` | `Ability()` / `Caster()` / `Parent()` | Удалено в В3-24 (`CModifier`) |
 | `GetName()` | `Name()` | Удалено в В3-24 (`CModifier`; у остальных уже есть) |
-| `IsReady()` | `Ready()` | `CAbility`; `IsReady` остаётся до В3-24 |
+| `IsReady()` | `Ready()` | Удалено в В3-24 (`CAbility`/`CItem`); `Slot::IsReady` остаётся |
 | `Health()` / `MaxHealth()` | `Hp()` / `MaxHp()` | Удалено в В3-24 (`CEntity`; единственные имена — `Hp()`/`MaxHp()`) |
 | `GetX()` (прочие геттеры) | `X()` | По одному понятию одно имя; см. линтёр |
 | `sdk::` / `nx::` квалификации | `dota::` / `fn::` | `nx::` остаётся тонким алиасом |

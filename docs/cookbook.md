@@ -99,7 +99,7 @@ public:
     for (CAbility ab : me.AbilitiesStream()) {
       if (n >= 4)
         break;
-      if (ab && ab.IsReady())
+      if (ab && ab.Ready())
         pool[n++] = ab;
     }
     if (auto plan = combo::PlanCombo(me, target, {pool, n})) {
@@ -121,7 +121,7 @@ void Tick(CHero me) {
   if (!verdict.retreat)
     return;
 
-  if (verdict.save.HasValue() && verdict.save->IsReady())
+  if (verdict.save.HasValue() && verdict.save->Ready())
     verdict.save->CastTarget(me, Enum::OrderPriority::ComboCast);
 
   auto danger = map_aware::PathDanger(me.Pos().ValueOr(Vector{}),

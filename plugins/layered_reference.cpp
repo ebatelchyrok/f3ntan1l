@@ -207,20 +207,15 @@ inline void Tick() {
   // The single dropped-down line: raw cast range instead of a.Range().
   const float range =
       detail::g_Api->Ability_GetCastRange(nukes.Value().Id());
-  orders::OrderBuilder b{};
   if (best <= range) {
-    b.order = Enum::UnitOrder::CastTarget;
-    b.target = target;
-    b.ability = nukes.Value();
+    const auto rc = orders::draft::CastTarget(me, nukes.Value(), target).Submit();
+    (void)rc;
   } else {
-    b.order = Enum::UnitOrder::MoveToPosition;
     const Vector p = target.Pos().ValueOr(Vector{});
-    b.pos = WorldPos{p.x, p.y, p.z};
+    const auto rc =
+        orders::draft::Move(me, WorldPos{p.x, p.y, p.z}).Submit();
+    (void)rc;
   }
-  b.issuer = me;
-  b.queue = false;
-  const auto rc = orders::Submit(b);
-  (void)rc;
 }
 
 } // namespace ref_mixed

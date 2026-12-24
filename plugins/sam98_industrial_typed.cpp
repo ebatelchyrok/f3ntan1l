@@ -86,25 +86,19 @@ class Sam98IndustrialTyped {
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    // SAM-212: синхронный orders::Submit вместо (void)co_await SubmitAsync
-    // (SubmitAsync deprecated, см. orders.hpp): квитанция видна в том же тике.
+    // SAM-212/SAM-216: синхронные draft-фабрики вместо ручного OrderBuilder
+    // и (void)co_await SubmitAsync: квитанция видна в том же тике.
     Task<void> RunOrbwalkMicro(CHero me, CHero target) {
         while (me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                orders::OrderBuilder trigger{};
-                trigger.order = Enum::UnitOrder::CastNoTarget;
-                trigger.issuer = me;
-                trigger.ability = phase->RawAbility();
-                trigger.priority = Enum::OrderPriority::InstantPhase;
-                orders::Submit(trigger);
+                (void)orders::draft::CastNoTarget(me, phase->RawAbility())
+                    .Priority(Enum::OrderPriority::InstantPhase)
+                    .Submit();
             }
             WorldPos move_goal = target.Pos().ValueOr(Vector{});
-            orders::OrderBuilder step{};
-            step.order = Enum::UnitOrder::MoveToPosition;
-            step.issuer = me;
-            step.pos = move_goal;
-            step.priority = Enum::OrderPriority::OrbwalkMove;
-            orders::Submit(step);
+            (void)orders::draft::Move(me, move_goal)
+                .Priority(Enum::OrderPriority::OrbwalkMove)
+                .Submit();
             FlightRecorder::Decision<"orbwalk_step">(
                 me, move_goal, kOrbwalkChannelMask, kOrbwalkPriority);
             co_await WaitTicks{1};
