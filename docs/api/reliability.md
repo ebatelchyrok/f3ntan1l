@@ -1,111 +1,100 @@
 # API: `sdk/include/dota/reliability.hpp`
 
-## `dota::SDK::ExposeVersioned`
+## `dota::RecRef::OpenChain`
 
 ```cpp
-template <typename T> inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
+FlightRecorder::ChainId OpenChain(std::string_view tag, const CNPC& actor) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: открыть цепочку «событие → решение → ордер» от этого контекста.
+- **Low-level:** Low-level: FlightRecorder::OpenChain, один верб тика.
+- **Cost:** Cost: без аллокаций.
+- **Thread:** Thread: игровой поток.
 
-## `dota::SDK::UseVersioned`
+## `dota::RecRef::OpenChain`
 
 ```cpp
-template <typename T> inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullptr) noexcept {
+template <fn::FixedString Name> FlightRecorder::ChainId OpenChain(const CNPC& actor) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: открыть цепочку с compile-time именем.
+- **Low-level:** Low-level: FlightRecorder::OpenChain<Name>.
+- **Cost:** Cost: без аллокаций.
+- **Thread:** Thread: игровой поток.
 
-## `dota::SDK::SetBudgetUs`
+## `dota::RecRef::Decision`
 
 ```cpp
-} namespace Watchdog { inline void SetBudgetUs(uint32_t max_microseconds) noexcept {
+template <fn::FixedString Name> void Decision( const CNPC& actor, WorldPos pos, uint8_t channel_mask = 0, uint16_t priority = 100, FlightRecorder::ChainId chain_id = 0) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: решение с compile-time именем в цепочке.
+- **Low-level:** Low-level: FlightRecorder::Decision<Name>.
+- **Cost:** Cost: как запись рекордера.
+- **Thread:** Thread: игровой поток.
 
-## `dota::SDK::LastElapsedUs`
+## `dota::RecRef::Event`
 
 ```cpp
-inline uint32_t LastElapsedUs() noexcept {
+void Event( std::string_view tag, const CNPC& actor, WorldPos pos, FlightRecorder::ChainId chain_id, uint8_t channel_mask = 0) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: событие-наблюдение в цепочке.
+- **Low-level:** Low-level: FlightRecorder::RecordEvent.
+- **Cost:** Cost: как запись рекордера.
+- **Thread:** Thread: игровой поток.
 
-## `dota::SDK::Record`
+## `dota::RecRef::Order`
 
 ```cpp
-static void Record(const FlightRecordEntry& entry) noexcept {
+void Order( std::string_view tag, const CNPC& actor, WorldPos pos, FlightRecorder::ChainId chain_id, uint16_t priority = 100) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: ордер в цепочке (вызывать сразу после Submit).
+- **Low-level:** Low-level: FlightRecorder::RecordOrder.
+- **Cost:** Cost: как запись рекордера.
+- **Thread:** Thread: игровой поток.
 
-## `dota::SDK::RecordDecision`
+## `dota::RecRef::Plot`
 
 ```cpp
-static void RecordDecision( std::string_view tag, const CNPC& actor, WorldPos pos, uint8_t channel_mask = 0, uint16_t priority = 100, Category cat = Decision) noexcept {
+template <fn::FixedString Name> void Plot(std::span<const float> values) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: график из рекордера в оверлей/профайлер.
+- **Low-level:** Low-level: FlightRecorder::Plot<Name>.
+- **Cost:** Cost: один верб отрисовки.
+- **Thread:** Thread: игровой поток (отрисовка).
 
-## `dota::SDK::RecentEntriesInto`
+## `dota::RecRef::Mark`
 
 ```cpp
-static size_t RecentEntriesInto(std::span<FlightRecordEntry> out) noexcept {
+template <fn::FixedString Name> void Mark(FlightRecorder::ChainId chain_id = 0) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: метка на таймлайне replay.
+- **Low-level:** Low-level: FlightRecorder::Mark<Name>.
+- **Cost:** Cost: как запись рекордера.
+- **Thread:** Thread: игровой поток.
 
-## `dota::SDK::RecentEntriesStream`
+## `dota::Supervision::ReportComponentFault`
 
 ```cpp
-static fn::Vec<FlightRecordEntry, 128> RecentEntriesStream() noexcept {
+inline bool ReportComponentFault(uint32_t failed, uint32_t total, uint32_t* out_begin, uint32_t* out_count) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: заявить о сбое своего компонента (индекс failed из total своих).
+- **Low-level:** Low-level: один верб Supervision_ReportComponentFault, без копирования.
+- **Cost:** Cost: мьютекс таблицы модулей, без аллокаций.
+- **Thread:** Thread: любой поток (верб резолвит вызывающий модуль сам).
 
-## `dota::SDK::deprecated`
+## `dota::Supervision::ReportFaultAndRestart`
 
 ```cpp
-[[deprecated( )]] static std::span<const FlightRecordEntry> RecentEntries() noexcept {
+template <typename RestartOne> inline bool ReportFaultAndRestart(uint32_t failed, uint32_t total, RestartOne&& restart_one) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
-## `dota::SDK::DumpToFile`
-
-```cpp
-static bool DumpToFile(std::string_view file_path) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: заявить о сбое и перезапустить возвращённый scope in-image.
+- **Low-level:** Low-level: ReportComponentFault + вызовы читателя, без вербов.
+- **Cost:** Cost: как ReportComponentFault плюс стоимость самих перезапусков.
+- **Thread:** Thread: поток вызывающего (обычно тот же, что упал).

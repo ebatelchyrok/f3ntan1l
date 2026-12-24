@@ -242,17 +242,6 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::orders::SubmitAsync`
-
-```cpp
-inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
 ## `dota::orders::draft_detail::ArgsOf`
 
 ```cpp

@@ -80,7 +80,7 @@ inline void Text(std::string_view text) noexcept {
 ## `dota::ui::TextColored`
 
 ```cpp
-inline void TextColored(Color color, std::string_view text) noexcept {
+inline void TextColored(::dota::Color color, std::string_view text) noexcept {
 ```
 
 - **What:** TODO
@@ -278,7 +278,7 @@ template <size_t N> inline UiResponse InputText(std::string_view label, char (&o
 ## `dota::ui::ColorEdit`
 
 ```cpp
-inline UiResponse ColorEdit(std::string_view label, Color *color) noexcept {
+inline UiResponse ColorEdit(std::string_view label, ::dota::Color *color) noexcept {
 ```
 
 - **What:** TODO
@@ -289,7 +289,7 @@ inline UiResponse ColorEdit(std::string_view label, Color *color) noexcept {
 ## `dota::ui::ColorEdit`
 
 ```cpp
-inline UiResponse ColorEdit(std::string_view label, Color &color) noexcept {
+inline UiResponse ColorEdit(std::string_view label, ::dota::Color &color) noexcept {
 ```
 
 - **What:** TODO
@@ -333,7 +333,7 @@ inline void PopStyleVar() noexcept {
 ## `dota::ui::PushStyleColor`
 
 ```cpp
-inline bool PushStyleColor(UiStyleColor kind, Color color) noexcept {
+inline bool PushStyleColor(UiStyleColor kind, ::dota::Color color) noexcept {
 ```
 
 - **What:** TODO

@@ -396,17 +396,6 @@ inline const Record *FindRecord(const Record *recs, size_t n, std::string_view n
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::config::SnapshotOf`
-
-```cpp
-template <typename F> auto SnapshotOf(const F &f) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-
 ## `dota::config::StashOne`
 
 ```cpp

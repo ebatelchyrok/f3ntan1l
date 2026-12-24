@@ -55,6 +55,17 @@ void SetDefaultErr() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::Result::TraceErr`
+
+```cpp
+void TraceErr(std::source_location loc) noexcept {
+```
+
+- **What:** What: append a Try() site to a Fault trace; no-op for other E.
+- **Low-level:** Low-level: none (fixed array push).
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
+
 ## `fn::Result::get_return_object`
 
 ```cpp
@@ -209,16 +220,49 @@ template <typename G> requires std::is_constructible_v<E, G&&> detail::ErrValueA
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::__declspec`
+## `fn::Result::await_transform`
 
 ```cpp
-template <typename T, typename E> __declspec(noinline) Result<T, E> Result<T, E>::FromCoro( std::coroutine_handle<promise_type> h) noexcept {
+template <typename U, typename E2> requires std::is_constructible_v<E, const E2&> detail::ResTryAwaitConst<U, E2, promise_type> await_transform(detail::ResTryConst<U, E2> t) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `fn::Result::await_transform`
+
+```cpp
+template <typename U, typename E2> requires std::is_constructible_v<E, const E2&> detail::ResTryAwaitMut<U, E2, promise_type> await_transform(detail::ResTryMut<U, E2> t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Result::await_transform`
+
+```cpp
+template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> detail::ResTryAwaitMove<U, E2, promise_type> await_transform(detail::ResTryMove<U, E2> t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::FromCoro`
+
+```cpp
+template <typename T, typename E> FN_NOINLINE Result<T, E> Result<T, E>::FromCoro( std::coroutine_handle<promise_type> h) noexcept {
+```
+
+- **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
 
 ## `fn::Result::await_ready`
 
@@ -418,6 +462,83 @@ template <typename T, typename E> template <typename FnT> Result<T, E>&& Result<
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::Filter`
+
+```cpp
+template <typename T, typename E> template <typename PredT, typename MakeErrT> Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
+```
+
+- **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: one predicate + one error build on rejection.
+- **Thread:** Thread: any.
+
+## `fn::Filter`
+
+```cpp
+template <typename T, typename E> template <typename PredT, typename MakeErrT> Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
+```
+
+- **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+- **Low-level:** Low-level: none (direct call). The predicate observes (const T&): it must
+- **Cost:** Cost: one predicate + one error build on rejection.
+- **Thread:** Thread: any.
+
+## `fn::Try`
+
+```cpp
+template <typename T, typename E> detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+
+## `fn::Try`
+
+```cpp
+template <typename T, typename E> detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+
+## `fn::Try`
+
+```cpp
+template <typename T, typename E> detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+
+## `fn::Expect`
+
+```cpp
+inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
+```
+
+- **What:** What: checked condition as Result<void, Fault>; Err carries the Fault.
+- **Low-level:** Low-level: none (pure value).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+
+## `fn::Expect`
+
+```cpp
+inline Result<void, Fault> Expect(bool cond, const char* why, std::source_location loc = std::source_location::current()) noexcept {
+```
+
+- **What:** What: checked condition as Result<void, Fault>; message becomes an Assert Fault.
+- **Low-level:** Low-level: none (pure value).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+
 ## `fn::Result::PErr`
 
 ```cpp
@@ -461,6 +582,17 @@ void SetDefaultErr() noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `fn::Result::TraceErr`
+
+```cpp
+void TraceErr(std::source_location loc) noexcept {
+```
+
+- **What:** What: append a Try() site to a Fault trace; no-op for other E.
+- **Low-level:** Low-level: none (fixed array push).
+- **Cost:** Cost: O(1).
+- **Thread:** Thread: any.
 
 ## `fn::Result::get_return_object`
 
@@ -561,16 +693,60 @@ template <typename G> requires std::is_constructible_v<E, G&&> detail::ErrValueA
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::__declspec`
+## `fn::Result::await_transform`
 
 ```cpp
-template <typename E> __declspec(noinline) Result<void, E> Result<void, E>::FromCoro( std::coroutine_handle<promise_type> h) noexcept {
+template <typename E2> requires std::is_constructible_v<E, const E2&> detail::ResTryAwaitConst<void, E2, promise_type> await_transform(detail::ResVoidTryConst<E2> t) noexcept {
 ```
 
 - **What:** TODO
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `fn::Result::await_transform`
+
+```cpp
+template <typename U, typename E2> requires std::is_constructible_v<E, const E2&> detail::ResTryAwaitConst<U, E2, promise_type> await_transform(detail::ResTryConst<U, E2> t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Result::await_transform`
+
+```cpp
+template <typename U, typename E2> requires std::is_constructible_v<E, const E2&> detail::ResTryAwaitMut<U, E2, promise_type> await_transform(detail::ResTryMut<U, E2> t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Result::await_transform`
+
+```cpp
+template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> detail::ResTryAwaitMove<U, E2, promise_type> await_transform(detail::ResTryMove<U, E2> t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::FromCoro`
+
+```cpp
+template <typename E> FN_NOINLINE Result<void, E> Result<void, E>::FromCoro( std::coroutine_handle<promise_type> h) noexcept {
+```
+
+- **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
 
 ## `fn::Result::await_ready`
 
@@ -725,3 +901,14 @@ template <typename E> template <typename FnT> Result<void, E>&& Result<void, E>:
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `fn::Try`
+
+```cpp
+template <typename E> detail::ResVoidTryConst<E> Result<void, E>::Try(std::source_location loc) const noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.

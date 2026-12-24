@@ -208,3 +208,47 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `fn::exec::InlineExec::Enqueue`
+
+```cpp
+static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
+```
+
+- **What:** What: run fn(ctx) on the calling thread, synchronously.
+- **Low-level:** Low-level: direct call, no host verb.
+- **Cost:** Cost: one call, no allocations, no locks.
+- **Thread:** What: run fn(ctx) on the calling thread, synchronously. Thread: caller thread, any tick phase.
+
+## `fn::exec::InlineExec::EnqueueOwned`
+
+```cpp
+static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t) noexcept {
+```
+
+- **What:** What: owner-token overload; the token is ignored, dispatch stays inline.
+- **Low-level:** Low-level: direct call, no host verb.
+- **Cost:** Cost: one call, no allocations, no locks.
+- **Thread:** Thread: caller thread, any tick phase.
+
+## `fn::exec::ReplayExec::Enqueue`
+
+```cpp
+void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
+```
+
+- **What:** What: append fn(ctx) to the queue; inline fallback when storage is
+- **Low-level:** Low-level: masked-index stores on the shared word, no host verb.
+- **Cost:** Cost: O(1), no allocations, no locks.
+- **Thread:** Thread: the single enqueuer thread; never concurrent with another
+
+## `fn::exec::ReplayExec::Drain`
+
+```cpp
+uint32_t Drain() noexcept {
+```
+
+- **What:** What: run queued continuations FIFO, including arrivals during the
+- **Low-level:** Low-level: plain loads/stores on the shared word, no host verb.
+- **Cost:** Cost: O(n) in queued tasks, no allocations, no locks.
+- **Thread:** Thread: the single drainer thread; never concurrent with Enqueue.

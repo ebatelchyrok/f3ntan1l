@@ -77,6 +77,28 @@ bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::CAbilityBase::Is`
+
+```cpp
+bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
+```
+
+- **What:** What: identity check for generated ability wrappers
+- **Low-level:** Low-level: same NameHash verb as CAbility::Is; no extra cost.
+- **Cost:** Low-level: same NameHash verb as CAbility::Is; no extra cost. Cost: no allocation, no locks.
+- **Thread:** Thread: any tick phase that may read entities.
+
+## `dota::CAbilityBase::IsItem`
+
+```cpp
+bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
+```
+
+- **What:** What: identity check for generated item wrappers (items::Blink etc.
+- **Low-level:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
+- **Cost:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost. Cost: no allocation, no locks.
+- **Thread:** Thread: any tick phase that may read entities.
+
 ## `dota::CAbilityBase::EffectiveDamage`
 
 ```cpp
@@ -121,16 +143,16 @@ bool IsLearned() const noexcept { return Level() > 0; }
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `dota::CAbilityBase::IsReady`
+## `dota::CAbilityBase::Ready`
 
 ```cpp
-bool IsReady() const noexcept {
+bool Ready() const noexcept { return RawAbility().Ready(); }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён).
+- **Low-level:** Low-level: same verdict as CAbility::Ready() (State() == Ready).
+- **Cost:** Cost: same verbs as State(), no allocation, no locks.
+- **Thread:** Thread: game thread, tick phase that may read entities.
 
 ## `dota::CAbilityBase::IsCastable`
 
@@ -230,6 +252,39 @@ Duration Cooldown() const noexcept {
 - **Low-level:** TODO
 - **Cost:** TODO
 - **Thread:** TODO
+
+## `dota::CAbilityBase::WithScepter`
+
+```cpp
+UpgradedAbility WithScepter() const noexcept {
+```
+
+- **What:** What: upgrade view with the scepter gain applied to this ability handle.
+- **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
+- **Cost:** Cost: no allocation; constant data.
+- **Thread:** Thread: any thread.
+
+## `dota::CAbilityBase::WithShard`
+
+```cpp
+UpgradedAbility WithShard() const noexcept {
+```
+
+- **What:** What: upgrade view with the shard gain applied to this ability handle.
+- **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
+- **Cost:** Cost: no allocation; constant data.
+- **Thread:** Thread: any thread.
+
+## `dota::CAbilityBase::Upgraded`
+
+```cpp
+bool Upgraded() const noexcept {
+```
+
+- **What:** What: whether the owner currently carries this ability's scepter/shard upgrade.
+- **Low-level:** Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
+- **Cost:** Cost: up to three verbs, no allocation.
+- **Thread:** Thread: any tick phase that may read entities.
 
 ## `dota::CAbilityBase::CooldownTotal`
 

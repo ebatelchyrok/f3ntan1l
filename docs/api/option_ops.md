@@ -88,16 +88,16 @@ void unhandled_exception() noexcept {} };
 - **Cost:** TODO
 - **Thread:** TODO
 
-## `fn::__declspec`
+## `fn::FromCoro`
 
 ```cpp
-template <typename T> __declspec(noinline) Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
+template <typename T> FN_NOINLINE Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: drain an Option coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
 
 ## `fn::Option::await_ready`
 
@@ -268,6 +268,314 @@ template <typename T> template <typename FnT> const Option<T>& Option<T>::Tap(Fn
 
 ```cpp
 template <typename T> template <typename FnT> Option<T>&& Option<T>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Inspect`
+
+```cpp
+template <typename T> template <typename FnT> const Option<T>& Option<T>::Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
+```
+
+- **What:** What: observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+
+## `fn::Inspect`
+
+```cpp
+template <typename T> template <typename FnT> Option<T>&& Option<T>::Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
+```
+
+- **What:** What: observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** Low-level: none (direct call).
+- **Cost:** Cost: zero.
+- **Thread:** Thread: any.
+
+## `fn::Try`
+
+```cpp
+template <typename T> detail::OptTryConst<T> Option<T>::Try(std::source_location loc) const& noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
+- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+
+## `fn::Try`
+
+```cpp
+template <typename T> detail::OptTryMut<T> Option<T>::Try(std::source_location loc) & noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
+- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+
+## `fn::Try`
+
+```cpp
+template <typename T> detail::OptTryMove<T> Option<T>::Try(std::source_location loc) && noexcept {
+```
+
+- **What:** What: named early-exit point; co_await it to leave on empty (SAM-184).
+- **Low-level:** Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
+- **Cost:** Cost: zero (one pointer + source_location).
+- **Thread:** Thread: any.
+
+## `fn::Option::get_return_object_on_allocation_failure`
+
+```cpp
+static Option get_return_object_on_allocation_failure() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::get_return_object`
+
+```cpp
+CoroCarrier get_return_object() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::initial_suspend`
+
+```cpp
+std::suspend_always initial_suspend() noexcept { return {}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::final_suspend`
+
+```cpp
+std::suspend_always final_suspend() noexcept { return {}; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::return_value`
+
+```cpp
+void return_value(T& v) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::return_value`
+
+```cpp
+void return_value(Option o) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::return_value`
+
+```cpp
+void return_value(std::nullopt_t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::unhandled_exception`
+
+```cpp
+void unhandled_exception() noexcept {} };
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::FromCoro`
+
+```cpp
+template <typename T> FN_NOINLINE Option<T&> Option<T&>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
+```
+
+- **What:** What: drain an Option<T&> coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **Cost:** Cost: zero (one resume + destroy, no allocation).
+- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread).
+
+## `fn::Option::await_ready`
+
+```cpp
+bool await_ready() const noexcept { return opt.p_ != nullptr; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_suspend`
+
+```cpp
+void await_suspend(std::coroutine_handle<>) const noexcept {} const T& await_resume() const noexcept { return *opt.p_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_ready`
+
+```cpp
+bool await_ready() const noexcept { return opt.p_ != nullptr; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_suspend`
+
+```cpp
+void await_suspend(std::coroutine_handle<>) const noexcept {} T& await_resume() noexcept { return *opt.p_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_ready`
+
+```cpp
+bool await_ready() const noexcept { return opt.p_ != nullptr; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Option::await_suspend`
+
+```cpp
+void await_suspend(std::coroutine_handle<>) const noexcept {} T& await_resume() noexcept { return *opt.p_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Filter`
+
+```cpp
+template <typename T> template <typename Pred> Option<T&> Option<T&>::Filter(Pred&& pred) const {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Map`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T&>::Map(FnT&& fn) const -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>> {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Map`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T&>::Map(FnT&& fn) -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, T&>>> {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::AndThen`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T&>::AndThen(FnT&& fn) const {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::AndThen`
+
+```cpp
+template <typename T> template <typename FnT> auto Option<T&>::AndThen(FnT&& fn) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::OrElse`
+
+```cpp
+template <typename T> template <typename FnT> Option<T&> Option<T&>::OrElse(FnT&& fn) const {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tap`
+
+```cpp
+template <typename T> template <typename FnT> const Option<T&>& Option<T&>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+
+## `fn::Tap`
+
+```cpp
+template <typename T> template <typename FnT> Option<T&>&& Option<T&>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
 ```
 
 - **What:** TODO

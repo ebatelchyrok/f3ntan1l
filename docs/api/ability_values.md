@@ -11,6 +11,8 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( uint32_t ability_h
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
 
+## `dota::values::FindRow`
+
 ```cpp
 constexpr const ability_specials::AbilitySpecialRow* FindRow( AbilityId ability, SpecialKey key) noexcept {
 ```
@@ -19,6 +21,8 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow( AbilityId ability,
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one constexpr binary search; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+
+## `dota::values::FindRow`
 
 ```cpp
 constexpr const ability_specials::AbilitySpecialRow* FindRow( ItemId item, SpecialKey key) noexcept {
@@ -62,6 +66,8 @@ constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
 
+## `dota::values::At`
+
 ```cpp
 constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
 ```
@@ -81,6 +87,8 @@ constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level, Gains
 - **Low-level:** Low-level: none (pure over generated constexpr tables).
 - **Cost:** Cost: one binary search + O(1) samples; free at runtime after const-eval.
 - **Thread:** Thread: any (no shared state).
+
+## `dota::values::AtGains`
 
 ```cpp
 constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level, Gains gains) noexcept {

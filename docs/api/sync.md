@@ -11,6 +11,17 @@ inline WorkerTag OnWorker() noexcept {
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `fn::Mutex::CurrentTask`
+
+```cpp
+static uint64_t CurrentTask() noexcept {
+```
+
+- **What:** What: handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
+- **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
+- **Cost:** Cost: один предикат + верб при захвате/освобождении, без локов и аллокаций.
+- **Thread:** Thread: воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
+
 ## `fn::Mutex::Lock`
 
 ```cpp
@@ -36,7 +47,7 @@ bool TryLock() noexcept {
 ## `fn::Mutex::Unlock`
 
 ```cpp
-void Unlock() noexcept { flag_.clear(std::memory_order_release); }
+void Unlock() noexcept {
 ```
 
 - **What:** TODO

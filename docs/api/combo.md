@@ -11,6 +11,17 @@ inline fn::Option<ComboPlan> PlanCombo(CHero me, CNPC target, std::span<const CA
 - **Cost:** TODO
 - **Thread:** TODO
 
+## `dota::combo::ReadyCount`
+
+```cpp
+inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
+```
+
+- **What:** What: сколько заклинаний пула готово без учёта цели (§24.12).
+- **Low-level:** Low-level: CAbility::Ready (State() уже включает проверку маны),
+- **Cost:** Cost: чтения состояния; без аллокаций.
+- **Thread:** Thread: game thread, любая фаза чтения сущностей.
+
 ## `dota::combo::CommitCombo`
 
 ```cpp
