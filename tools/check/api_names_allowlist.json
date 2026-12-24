@@ -180,9 +180,6 @@
     "sdk/include/dota/units.hpp:Health"
   ],
   "plugin_static_counts": {
-    "plugins/industrial_showcase.cpp": {
-      "FrameArena::": 1
-    },
     "plugins/safe_auto_farmer.cpp": {
       "World::": 8
     },
@@ -200,9 +197,6 @@
     },
     "plugins/sam76_sugar_reference.cpp": {
       "World::": 4
-    },
-    "plugins/sam98_industrial_typed.cpp": {
-      "FrameArena::": 1
     }
   }
 }

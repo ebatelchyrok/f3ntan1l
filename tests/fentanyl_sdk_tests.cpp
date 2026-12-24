@@ -6239,7 +6239,7 @@ dota::Task<void> PendingCastUnloadTask(CAbility abil, Vector pos,
     *out_ran = true;
 }
 
-dota::Task<void> PendingSubmitUnloadTask(orders::OrderBuilder b,
+dota::Task<void> PendingSubmitUnloadTask(orders::detail_orders::Order b,
                                          bool *out_ran) noexcept {
   auto r = co_await orders::SubmitSender{b};
   if (r.IsOk() && out_ran)
@@ -6691,7 +6691,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
       {
         const size_t quota_before = api->Crt_GetQuotaUsedBytes();
         (void)PopAllOrders(host);
-        orders::OrderBuilder b{};
+        orders::detail_orders::Order b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
         b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
@@ -6727,7 +6727,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
 
       // SubmitSender: receipt on the next tick, validation as value.
       {
-        orders::OrderBuilder b{};
+        orders::detail_orders::Order b{};
         b.order = Enum::UnitOrder::MoveToPosition;
         b.issuer = CEntity(Handle{hero_raw});
         b.pos = WorldPos{100.0f, 100.0f, 128.0f};  // MoveToPosition requires a pos
@@ -6740,7 +6740,7 @@ bool RunSuite7(const HostBindings &host, const dota::detail::CoreApiTable *api,
               r->Value().Value().tag.IsValid());
       }
       {
-        orders::OrderBuilder bad_b{};
+        orders::detail_orders::Order bad_b{};
         bad_b.order = Enum::UnitOrder::None;
         bad_b.issuer = CEntity(Handle{hero_raw});
         fn::exec::AsyncSlot<fn::Result<orders::OrderReceipt, orders::OrderError>> slot;
@@ -17563,7 +17563,7 @@ bool RunSuite40Sam62(const HostBindings &host,
 
   // 1. Orders::Submit: MoveToPosition to a nonzero pos, then to map center.
   {
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{500.0f, -200.0f, 128.0f};
@@ -17580,7 +17580,7 @@ bool RunSuite40Sam62(const HostBindings &host,
 
     // WorldPos{0,0,0} is a reachable map point (mid-river), not a missing
     // position: it must submit, never BadPosition.
-    orders::OrderBuilder mid{};
+    orders::detail_orders::Order mid{};
     mid.order = Enum::UnitOrder::MoveToPosition;
     mid.issuer = me;
     mid.pos = WorldPos{0.0f, 0.0f, 0.0f};
@@ -17595,14 +17595,14 @@ bool RunSuite40Sam62(const HostBindings &host,
   // 2. Orders::SubmitWithTag: fail-closed validation + custom ttl + tag echo.
   {
     // Missing pos for a kOrderArgPos verb, missing direction for kOrderArgDir.
-    orders::OrderBuilder no_pos{};
+    orders::detail_orders::Order no_pos{};
     no_pos.order = Enum::UnitOrder::MoveToPosition;
     no_pos.issuer = me;
     CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
           orders::OrderError::BadPosition);
     CHECK(PopAllOrders(host).empty());
 
-    orders::OrderBuilder no_dir{};
+    orders::detail_orders::Order no_dir{};
     no_dir.order = Enum::UnitOrder::MoveToDirection;
     no_dir.issuer = me;
     no_dir.pos = WorldPos{100.0f, 100.0f, 128.0f};
@@ -17611,7 +17611,7 @@ bool RunSuite40Sam62(const HostBindings &host,
     CHECK(PopAllOrders(host).empty());
 
     // VectorTargetPosition with both fields submits.
-    orders::OrderBuilder vec{};
+    orders::detail_orders::Order vec{};
     vec.order = Enum::UnitOrder::VectorTargetPosition;
     vec.issuer = me;
     vec.pos = WorldPos{100.0f, 100.0f, 128.0f};
@@ -17620,40 +17620,40 @@ bool RunSuite40Sam62(const HostBindings &host,
     CHECK(PopAllOrders(host).size() == 1);
 
     // Missing target/ability for CastTarget; None/unknown order; bad issuer.
-    orders::OrderBuilder no_target{};
+    orders::detail_orders::Order no_target{};
     no_target.order = Enum::UnitOrder::CastTarget;
     no_target.issuer = me;
     no_target.ability = laguna;
     CHECK(orders::SubmitWithTag(no_target, orders::NextTag()).Error() ==
           orders::OrderError::BadTarget);
 
-    orders::OrderBuilder no_ability{};
+    orders::detail_orders::Order no_ability{};
     no_ability.order = Enum::UnitOrder::CastTarget;
     no_ability.issuer = me;
     no_ability.target = foe;
     CHECK(orders::SubmitWithTag(no_ability, orders::NextTag()).Error() ==
           orders::OrderError::BadAbility);
 
-    orders::OrderBuilder none{};
+    orders::detail_orders::Order none{};
     none.order = Enum::UnitOrder::None;
     none.issuer = me;
     CHECK(orders::SubmitWithTag(none, orders::NextTag()).Error() ==
           orders::OrderError::BadOrder);
 
-    orders::OrderBuilder unknown{};
+    orders::detail_orders::Order unknown{};
     unknown.order = static_cast<Enum::UnitOrder>(0xDEAD);
     unknown.issuer = me;
     CHECK(orders::SubmitWithTag(unknown, orders::NextTag()).Error() ==
           orders::OrderError::BadOrder);
 
-    orders::OrderBuilder no_issuer{};
+    orders::detail_orders::Order no_issuer{};
     no_issuer.order = Enum::UnitOrder::HoldPosition;
     CHECK(orders::SubmitWithTag(no_issuer, orders::NextTag()).Error() ==
           orders::OrderError::BadIssuer);
     CHECK(PopAllOrders(host).empty());
 
     // HoldPosition takes no args: submits with no pos set.
-    orders::OrderBuilder hold{};
+    orders::detail_orders::Order hold{};
     hold.order = Enum::UnitOrder::HoldPosition;
     hold.issuer = me;
     auto hold_rc = orders::Submit(hold);
@@ -17663,7 +17663,7 @@ bool RunSuite40Sam62(const HostBindings &host,
     CHECK(hold_got[0].order == Enum::UnitOrder::HoldPosition);
 
     // Custom ttl + explicit tag: receipt echoes the tag, ToAbi packs it.
-    orders::OrderBuilder ttl{};
+    orders::detail_orders::Order ttl{};
     ttl.order = Enum::UnitOrder::MoveToPosition;
     ttl.issuer = me;
     ttl.pos = WorldPos{10.0f, 20.0f, 128.0f};
@@ -17681,7 +17681,7 @@ bool RunSuite40Sam62(const HostBindings &host,
 
   // 3. ReviewOrder/ResolveStage: Allow submits, Veto drops, Rewrite mutates.
   {
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{300.0f, 0.0f, 128.0f};
@@ -18146,7 +18146,7 @@ bool RunSuite40Sam65(const HostBindings &host,
   CHECK(static_cast<bool>(me) && static_cast<bool>(enemy));
 
   auto move_to = [&](float x, float y) {
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me.Id();
     b.pos = WorldPos{x, y, 128.0f};
@@ -19456,8 +19456,8 @@ static_assert(sizeof(decltype(alive && visible)) <= 8);
 namespace sam75_detail {
 enum class T75Module : uint32_t { Orbwalk = 11 };
 
-bool SameBuilder75(const orders::OrderBuilder &a,
-                   const orders::OrderBuilder &b) {
+bool SameBuilder75(const orders::detail_orders::Order &a,
+                   const orders::detail_orders::Order &b) {
   return a.order == b.order && a.issuer.Id() == b.issuer.Id() &&
          a.target.Id() == b.target.Id() &&
          a.ability.Id() == b.ability.Id() && a.pos == b.pos &&
@@ -19737,7 +19737,7 @@ bool RunSuite75Sam75(const HostBindings &host,
     CHECK(sf.Running());
   }
 
-  // 10. Draft: фабрика+модификаторы == ручной OrderBuilder побитово.
+  // 10. Draft: фабрика+модификаторы == ручной detail_orders::Order побитово.
   {
     const WorldPos moveto{500.0f, -200.0f, 128.0f};
     auto d = orders::draft::Move(me, moveto);
@@ -19745,30 +19745,30 @@ bool RunSuite75Sam75(const HostBindings &host,
         .Priority<Enum::OrderPriority::InstantPhase>()
         .Tag(7u)
         .Ttl(Duration{0.3f});
-    orders::OrderBuilder manual{};
+    orders::detail_orders::Order manual{};
     manual.order = Enum::UnitOrder::MoveToPosition;
     manual.issuer = me;
     manual.pos = moveto;
     manual.priority = Enum::OrderPriority::InstantPhase;
     manual.queue = true;
     manual.module = 7;
-    CHECK(sam75_detail::SameBuilder75(d.Builder(), manual));
+    CHECK(sam75_detail::SameBuilder75(d.builder, manual));
     CHECK(d.ttl_ms == 300u);
 
     // NTTP-приоритет, NTTP-тег через скриптовый enum, runtime-приоритет.
     auto d2 = orders::draft::Move(me, moveto);
     d2.Priority(Enum::OrderPriority::ComboCast);
-    CHECK(d2.Builder().priority == Enum::OrderPriority::ComboCast);
+    CHECK(d2.builder.priority == Enum::OrderPriority::ComboCast);
     auto d3 = orders::draft::Move(me, moveto);
     d3.Tag<T75Module::Orbwalk>();
-    CHECK(d3.Builder().module == 11u);
+    CHECK(d3.builder.module == 11u);
     auto d4 = orders::draft::Move(me, moveto);
     d4.Tag(orders::OrderTag{3, 99});
-    CHECK(d4.Builder().module == 3u);
+    CHECK(d4.builder.module == 3u);
 
     // ToAbi побитово совпадает при тех же tag/ttl.
     const orders::OrderTag tag = orders::NextTag(7);
-    const TaggedOrderAbi a1 = d.Builder().ToAbi(tag, 4242);
+    const TaggedOrderAbi a1 = d.builder.ToAbi(tag, 4242);
     const TaggedOrderAbi a2 = manual.ToAbi(tag, 4242);
     CHECK(sam75_detail::SameTaggedAbi75(a1, a2));
   }
@@ -19811,7 +19811,7 @@ bool RunSuite75Sam75(const HostBindings &host,
         slot;
     auto d = orders::draft::Move(me, moveto);
     d.Queue();
-    CHECK(slot.Start(orders::SubmitSender{d.Builder(), d.ttl_ms}));
+    CHECK(slot.Start(orders::SubmitSender{d.builder, d.ttl_ms}));
     host.Tick(++tick_no, 0.033f);
     auto r = slot.TakeResult();
     CHECK(r.HasValue() && r->IsOk() && r->Value().IsOk() &&
@@ -25413,14 +25413,14 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
     CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     CHECK(me.Id() == Handle{sc.HeroRaw()});
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{500.0f, -200.0f, 128.0f};
     CHECK(orders::Submit(b).IsOk());
     sc.Poll();
     CHECK(sc.ExpectOrder(Enum::UnitOrder::MoveToPosition));
-    orders::OrderBuilder no_pos{};
+    orders::detail_orders::Order no_pos{};
     no_pos.order = Enum::UnitOrder::MoveToPosition;
     no_pos.issuer = me;
     CHECK(orders::SubmitWithTag(no_pos, orders::NextTag()).Error() ==
@@ -25440,7 +25440,7 @@ bool RunSuite130ScenarioPorts(const HostBindings &host) {
         .Run(dota::scenario::Ticks(1));
     CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = me;
     b.pos = WorldPos{300.0f, 0.0f, 128.0f};
@@ -42520,7 +42520,7 @@ bool RunSuiteSam220(const HostBindings &host,
     CHECK(api->Orders_SubmitTagged != nullptr);
     CHECK(api->Orders_SubmitTagged(req)); // Match: принято
     CHECK(PopAllOrders(host).size() == 1);
-    dota::orders::OrderBuilder b{};
+    dota::orders::detail_orders::Order b{};
     b.order = Enum::UnitOrder::MoveToPosition;
     b.issuer = CEntity(Handle{s.hero});
     b.pos = WorldPos{100.0f, 200.0f, 128.0f};
@@ -44371,7 +44371,7 @@ bool RunSuiteSam221(const HostBindings &host) {
     CHero me = ::dota::Heroes::GetLocal();
     CHECK(static_cast<bool>(me));
     for (int i = 0; i < 2; ++i) {
-      orders::OrderBuilder b{};
+      orders::detail_orders::Order b{};
       b.order = Enum::UnitOrder::MoveToPosition;
       b.issuer = me;
       b.pos = WorldPos{100.0f * (i + 1), 0.0f, 128.0f};
