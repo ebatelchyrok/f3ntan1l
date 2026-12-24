@@ -46183,7 +46183,8 @@ bool RunSuiteSam236() {
   // 2. Every disabled entry names a real X-table verb with a short reason
   // pointing at the patch-day report (the host deny message channel fits
   // ~192 bytes; reasons stay well under it).
-  for (const auto &d : kPatchDisabledVerbs) {
+  for (unsigned i = 0; i < dota::abi::kPatchDisabledVerbCount; ++i) {
+    const auto &d = kPatchDisabledVerbs[i];
     CHECK(d.name != nullptr && d.name[0] != '\0');
     CHECK(FindVerbDesc(d.name) != nullptr);
     CHECK(d.reason != nullptr && d.reason[0] != '\0');

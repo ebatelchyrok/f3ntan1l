@@ -1164,7 +1164,8 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
 static void NullPatchDisabledVerbs(CoffEnvironment &env) noexcept {
   if (!env.api)
     return;
-  for (const auto &d : dota::abi::kPatchDisabledVerbs) {
+  for (unsigned i = 0; i < dota::abi::kPatchDisabledVerbCount; ++i) {
+    const auto &d = dota::abi::kPatchDisabledVerbs[i];
 #define DOTA_PATCH_NULL_ONE(ret, name, args)                                   \
   if (std::strcmp(d.name, #name) == 0)                                         \
     env.api->name = nullptr;

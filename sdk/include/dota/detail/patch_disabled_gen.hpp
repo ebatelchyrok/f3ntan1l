@@ -21,7 +21,8 @@ struct PatchDisabledVerb {
 
 inline constexpr const char *kPatchDisabledOldBuild = "11300839";
 inline constexpr const char *kPatchDisabledNewBuild = "11300839";
-inline constexpr PatchDisabledVerb kPatchDisabledVerbs[] = {
+inline constexpr unsigned kPatchDisabledVerbCount = 0;
+inline constexpr PatchDisabledVerb kPatchDisabledVerbs[1] = {
     // No disabled verbs for this build pair.
 };
 
@@ -29,7 +30,8 @@ inline constexpr const char *FindPatchDisabledReason(
     const char *verb) noexcept {
   if (!verb)
     return nullptr;
-  for (const auto &d : kPatchDisabledVerbs) {
+  for (unsigned i = 0; i < kPatchDisabledVerbCount; ++i) {
+    const PatchDisabledVerb &d = kPatchDisabledVerbs[i];
     const char *a = d.name, *b = verb;
     while (*a && *a == *b) {
       ++a;
