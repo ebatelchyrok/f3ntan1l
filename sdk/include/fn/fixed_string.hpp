@@ -41,7 +41,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     static constexpr size_t size() noexcept { return N; }
     // What: true for zero length.
@@ -51,7 +51,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     static constexpr bool empty() noexcept { return N == 0; }
     // What: character pointer.
@@ -61,7 +61,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr const char* data() const noexcept { return value; }
     // What: NUL-terminated character pointer.
@@ -71,7 +71,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr const char* c_str() const noexcept { return value; }
     // What: string_view over the characters.
@@ -81,7 +81,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr std::string_view View() const noexcept { return {value, N}; }
     constexpr operator std::string_view() const noexcept { return View(); }
@@ -94,7 +94,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
     // What: 64-bit FNV-1a of the string.
@@ -104,7 +104,7 @@ struct FixedString {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations, no locks.
+    // Price: Cheap — no allocations, no locks.
     // Source: —
     constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
 
@@ -126,7 +126,7 @@ struct FixedString {
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks.
+// Price: Cheap — no allocations, no locks.
 // Source: —
 template <size_t N>
 FixedString(const char (&)[N]) -> FixedString<N - 1>;

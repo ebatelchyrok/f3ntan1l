@@ -44,7 +44,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   constexpr size_t Len() const noexcept { return n_; }
 
@@ -60,7 +60,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   Option<const T*> At(size_t i) const noexcept {
     if (i >= n_ || ptr_ == nullptr) return {};
@@ -119,7 +119,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   constexpr size_t Len() const noexcept { return n_; }
 
@@ -135,7 +135,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   Option<T*> At(size_t i) const noexcept {
     if (i >= n_ || ptr_ == nullptr) return {};
@@ -197,7 +197,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: free.
+  // Price: Cheap — free.
   // Source: —
   static constexpr size_t Len() noexcept { return N; }
 
@@ -213,7 +213,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   Option<T*> At(size_t i) noexcept {
     if (i >= N) return {};
@@ -227,7 +227,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   Option<const T*> At(size_t i) const noexcept {
     if (i >= N) return {};

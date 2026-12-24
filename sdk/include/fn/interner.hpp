@@ -29,7 +29,7 @@ class Interner {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     bool Eq(const Span& s, std::string_view v) const noexcept {
         if (s.len != v.size()) return false;
@@ -44,7 +44,7 @@ class Interner {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     void Rehash(size_t cap) {
         Vec<uint32_t, 64> nt;
@@ -68,7 +68,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     uint32_t Intern(std::string_view v) {
         if (table_.size() == 0) Rehash(64);
@@ -95,7 +95,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     uint32_t Find(std::string_view v) const noexcept {
         if (table_.size() == 0) return kNone;
@@ -115,7 +115,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     std::string_view Name(uint32_t id) const noexcept {
         if (id == kNone || id > spans_.size()) return {};
@@ -129,7 +129,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     size_t Size() const noexcept { return spans_.size(); }
 };

@@ -8,14 +8,14 @@ void Bump() noexcept { ++mut_; }
 
 - **What:** What: bump the mutation generation after a mutating op.
 - **Low-level:** Low-level: counter increment, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::SlotAt`
 
@@ -32,7 +32,7 @@ T* SlotAt(size_t phys) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::SlotAt`
 
@@ -49,7 +49,7 @@ const T* SlotAt(size_t phys) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::PhysAt`
 
@@ -66,7 +66,7 @@ size_t PhysAt(size_t idx) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::ElemAt`
 
@@ -83,7 +83,7 @@ T& ElemAt(size_t idx) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::ElemAt`
 
@@ -100,7 +100,7 @@ const T& ElemAt(size_t idx) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::DestroyAll`
 
@@ -117,7 +117,7 @@ void DestroyAll() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Push`
 
@@ -134,7 +134,7 @@ void Push(const T& val) noexcept(std::is_nothrow_copy_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Push`
 
@@ -151,7 +151,7 @@ void Push(T&& val) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Emplace`
 
@@ -168,7 +168,7 @@ template <typename... Args> T& Emplace(Args&&... args) noexcept(std::is_nothrow_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::CopyTo`
 
@@ -185,7 +185,7 @@ size_t CopyTo(std::span<T> dst) const noexcept(std::is_nothrow_copy_assignable_v
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Size`
 
@@ -202,7 +202,7 @@ size_t Size() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Len`
 
@@ -212,14 +212,14 @@ size_t Len() const noexcept { return count_; }
 
 - **What:** What: live element count, fn spelling.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::At`
 
@@ -229,14 +229,14 @@ Option<T*> At(size_t idx) noexcept {
 
 - **What:** What: checked element access, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::At`
 
@@ -246,14 +246,14 @@ Option<const T*> At(size_t idx) const noexcept {
 
 - **What:** What: checked const element access, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread while the buffer is not mutated. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread while the buffer is not mutated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Mutation`
 
@@ -263,14 +263,14 @@ uint32_t Mutation() const noexcept { return mut_; }
 
 - **What:** What: mutation generation, bumps on every mutating op.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::MaxCapacity`
 
@@ -287,7 +287,7 @@ static constexpr size_t MaxCapacity() noexcept { return Capacity; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Empty`
 
@@ -304,7 +304,7 @@ bool Empty() const noexcept { return count_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Full`
 
@@ -321,7 +321,7 @@ bool Full() const noexcept { return count_ == Capacity; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Clear`
 
@@ -331,14 +331,14 @@ void Clear() noexcept {
 
 - **What:** What: destroy all elements, keep capacity.
 - **Low-level:** Low-level: T dtors only, no host verbs.
-- **Cost:** Cost: O(count) destructor calls, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(count) destructor calls, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(count) destructor calls, no locks.
+- **Price:** Cheap — O(count) destructor calls, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Latest`
 
@@ -355,7 +355,7 @@ const T& Latest() const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::Oldest`
 
@@ -372,7 +372,7 @@ const T& Oldest() const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::begin`
 
@@ -389,7 +389,7 @@ Iterator begin() noexcept { return Iterator(this, 0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::end`
 
@@ -406,7 +406,7 @@ Iterator end() noexcept { return Iterator(this, count_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::begin`
 
@@ -423,7 +423,7 @@ ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::end`
 
@@ -440,7 +440,7 @@ ConstIterator end() const noexcept { return ConstIterator(this, count_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::cbegin`
 
@@ -457,7 +457,7 @@ ConstIterator cbegin() const noexcept { return ConstIterator(this, 0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::cend`
 
@@ -474,7 +474,7 @@ ConstIterator cend() const noexcept { return ConstIterator(this, count_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::FindLastIf`
 
@@ -491,7 +491,7 @@ template <typename Pred> Option<T> FindLastIf(Pred&& pred) const noexcept( std::
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::RingBuffer::AverageBy`
 
@@ -508,7 +508,7 @@ template <typename ScoreFn> float AverageBy(ScoreFn&& fn) const noexcept(std::is
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

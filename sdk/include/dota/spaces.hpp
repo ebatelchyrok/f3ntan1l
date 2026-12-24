@@ -101,6 +101,11 @@ struct WorldVec {
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
     constexpr float Dot(WorldVec o) const noexcept {
         return x * o.x + y * o.y;
     }
@@ -108,6 +113,11 @@ struct WorldVec {
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
     constexpr float Dot3D(WorldVec o) const noexcept {
         return x * o.x + y * o.y + z * o.z;
     }
@@ -116,12 +126,22 @@ struct WorldVec {
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
     constexpr float LengthSqr() const noexcept { return x * x + y * y; }
     // What: квадрат полной 3D-длины (с учётом высоты; LengthSqr3D ==
     // Length3D()²; для игровых дистанций используйте LengthSqr).
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
     constexpr float LengthSqr3D() const noexcept {
         return x * x + y * y + z * z;
     }
@@ -130,6 +150,11 @@ struct WorldVec {
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; один корень.
+    // Source: —
     Distance Length() const noexcept {
         return Distance{std::hypot(x, y)};
     }
@@ -137,12 +162,22 @@ struct WorldVec {
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; один корень.
+    // Source: —
     Distance Length2D() const noexcept { return Length(); }
     // What: полная 3D-длина смещения (с учётом высоты; для игровых
     // дистанций используйте Length()).
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; один корень.
+    // Source: —
     Distance Length3D() const noexcept {
         return Distance{std::hypot(x, y, z)};
     }
@@ -172,6 +207,11 @@ inline WorldPos ClosestOnSegment(WorldPos p, WorldPos a,
 // Low-level: чистая арифметика, ни во что не lowers.
 // Cost: без аллокаций; регистры.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; регистры.
+// Source: —
 inline WorldVec Delta(WorldPos a, WorldPos b) noexcept {
     return WorldVec{b.x - a.x, b.y - a.y, b.z - a.z};
 }
@@ -193,6 +233,11 @@ inline WorldPos operator-(WorldPos p, WorldVec v) noexcept {
 // Low-level: std::hypot, ни во что не lowers.
 // Cost: без аллокаций; один корень.
 // Thread: any.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; один корень.
+// Source: —
 inline Distance Dist(WorldPos a, WorldPos b) noexcept {
     return Distance{std::hypot(a.x - b.x, a.y - b.y)};
 }
@@ -200,6 +245,11 @@ inline Distance Dist(WorldPos a, WorldPos b) noexcept {
 // Low-level: проекция detail_geom::ClosestOnSegment + Dist, ни во что не lowers.
 // Cost: без аллокаций; арифметика и один корень.
 // Thread: any.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; арифметика и один корень.
+// Source: —
 inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
     return Dist(p, detail_geom::ClosestOnSegment(p, a, b));
 }
@@ -209,6 +259,11 @@ inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
 // Low-level: цикл по сегментам поверх DistToSegment, ни во что не lowers.
 // Cost: без аллокаций; O(n) корней по числу сегментов.
 // Thread: any.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; O(n) корней по числу сегментов.
+// Source: —
 inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept {
     if (path.empty())
         return Distance{-1.0f};

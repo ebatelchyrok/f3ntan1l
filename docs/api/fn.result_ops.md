@@ -15,7 +15,7 @@ T* PVal() noexcept { return reinterpret_cast<T*>(pbuf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::PErr`
 
@@ -32,7 +32,7 @@ E* PErr() noexcept { return reinterpret_cast<E*>(pbuf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::promise_type`
 
@@ -49,7 +49,7 @@ E* PErr() noexcept { return reinterpret_cast<E*>(pbuf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::SetErr`
 
@@ -66,7 +66,7 @@ template <typename ErrArg> void SetErr(ErrArg&& e) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::SetDefaultErr`
 
@@ -83,7 +83,7 @@ void SetDefaultErr() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::TraceErr`
 
@@ -93,14 +93,14 @@ void TraceErr(std::source_location loc) noexcept {
 
 - **What:** What: append a Try() site to a Fault trace; no-op for other E.
 - **Low-level:** Low-level: none (fixed array push).
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** O(1).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1).
+- **Price:** Cheap — O(1).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::get_return_object`
 
@@ -117,7 +117,7 @@ CoroCarrier get_return_object() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::initial_suspend`
 
@@ -134,7 +134,7 @@ std::suspend_always initial_suspend() noexcept { return {}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::final_suspend`
 
@@ -151,7 +151,7 @@ std::suspend_always final_suspend() noexcept { return {}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_value`
 
@@ -168,7 +168,7 @@ void return_value(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_value`
 
@@ -185,7 +185,7 @@ void return_value(Result r) noexcept( std::is_nothrow_move_constructible_v<T> &&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_value`
 
@@ -202,7 +202,7 @@ template <typename U> requires std::is_constructible_v<T, U&&> void return_value
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_value`
 
@@ -219,7 +219,7 @@ template <typename U> requires std::is_constructible_v<T, const U&> void return_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_value`
 
@@ -236,7 +236,7 @@ template <typename G> requires std::is_constructible_v<E, G&&> void return_value
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_value`
 
@@ -253,7 +253,7 @@ template <typename G> requires std::is_constructible_v<E, const G&> void return_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::unhandled_exception`
 
@@ -270,7 +270,7 @@ void unhandled_exception() noexcept {} template <typename U, typename E2> requir
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -287,7 +287,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, const E2&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -304,7 +304,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> det
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -321,7 +321,7 @@ template <typename G> requires std::is_constructible_v<E, const G&> detail::ErrV
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -338,7 +338,7 @@ template <typename G> requires std::is_constructible_v<E, G&&> detail::ErrValueA
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -355,7 +355,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, const E2&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -372,7 +372,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, const E2&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -389,7 +389,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> det
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FromCoro`
 
@@ -399,14 +399,14 @@ template <typename T, typename E> FN_NOINLINE Result<T, E> Result<T, E>::FromCor
 
 - **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
 - **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
-- **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread). Thread level: Any
+- **Cost:** zero (one resume + destroy, no allocation).
+- **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (one resume + destroy, no allocation).
+- **Price:** Cheap — zero (one resume + destroy, no allocation).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_ready`
 
@@ -423,7 +423,7 @@ bool await_ready() const noexcept { return res.ok_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_suspend`
 
@@ -440,7 +440,7 @@ void await_suspend(std::coroutine_handle<>) const noexcept {} const T& await_res
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_ready`
 
@@ -457,7 +457,7 @@ bool await_ready() const noexcept { return res.ok_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_suspend`
 
@@ -474,7 +474,7 @@ void await_suspend(std::coroutine_handle<>) const noexcept {} T& await_resume() 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_ready`
 
@@ -491,7 +491,7 @@ bool await_ready() const noexcept { return res.ok_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_suspend`
 
@@ -508,7 +508,7 @@ void await_suspend(std::coroutine_handle<>) const noexcept {} T await_resume() n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Map`
 
@@ -525,7 +525,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::Map
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Map`
 
@@ -542,7 +542,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::Map
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::MapErr`
 
@@ -559,7 +559,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::Map
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::MapErr`
 
@@ -576,7 +576,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::Map
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AndThen`
 
@@ -593,7 +593,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::And
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AndThen`
 
@@ -610,7 +610,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::And
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::OrElse`
 
@@ -627,7 +627,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::OrE
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::OrElse`
 
@@ -644,7 +644,7 @@ template <typename T, typename E> template <typename FnT> auto Result<T, E>::OrE
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Tap`
 
@@ -661,7 +661,7 @@ template <typename T, typename E> template <typename FnT> const Result<T, E>& Re
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Tap`
 
@@ -678,7 +678,7 @@ template <typename T, typename E> template <typename FnT> Result<T, E>&& Result<
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::TapErr`
 
@@ -695,7 +695,7 @@ template <typename T, typename E> template <typename FnT> const Result<T, E>& Re
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::TapErr`
 
@@ -712,7 +712,7 @@ template <typename T, typename E> template <typename FnT> Result<T, E>&& Result<
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Filter`
 
@@ -722,14 +722,14 @@ template <typename T, typename E> template <typename PredT, typename MakeErrT> R
 
 - **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
 - **Low-level:** Low-level: none (direct call).
-- **Cost:** Cost: one predicate + one error build on rejection.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** one predicate + one error build on rejection.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** one predicate + one error build on rejection.
+- **Price:** Cheap — one predicate + one error build on rejection.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Filter`
 
@@ -739,14 +739,14 @@ template <typename T, typename E> template <typename PredT, typename MakeErrT> R
 
 - **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
 - **Low-level:** Low-level: none (direct call). The predicate observes (const T&): it must
-- **Cost:** Cost: one predicate + one error build on rejection.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** one predicate + one error build on rejection.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** one predicate + one error build on rejection.
+- **Price:** Cheap — one predicate + one error build on rejection.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Try`
 
@@ -756,14 +756,14 @@ template <typename T, typename E> detail::ResTryConst<T, E> Result<T, E>::Try(st
 
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** zero (one pointer + source_location).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (one pointer + source_location).
+- **Price:** Cheap — zero (one pointer + source_location).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Try`
 
@@ -773,14 +773,14 @@ template <typename T, typename E> detail::ResTryMut<T, E> Result<T, E>::Try(std:
 
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** zero (one pointer + source_location).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (one pointer + source_location).
+- **Price:** Cheap — zero (one pointer + source_location).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Try`
 
@@ -790,14 +790,14 @@ template <typename T, typename E> detail::ResTryMove<T, E> Result<T, E>::Try(std
 
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** zero (one pointer + source_location).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (one pointer + source_location).
+- **Price:** Cheap — zero (one pointer + source_location).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Expect`
 
@@ -807,14 +807,14 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 
 - **What:** What: checked condition as Result<void, Fault>; Err carries the Fault.
 - **Low-level:** Low-level: none (pure value).
-- **Cost:** Cost: zero.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** zero.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero.
+- **Price:** Cheap — zero.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Expect`
 
@@ -824,14 +824,14 @@ inline Result<void, Fault> Expect(bool cond, const char* why, std::source_locati
 
 - **What:** What: checked condition as Result<void, Fault>; message becomes an Assert Fault.
 - **Low-level:** Low-level: none (pure value).
-- **Cost:** Cost: zero.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** zero.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero.
+- **Price:** Cheap — zero.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::PErr`
 
@@ -848,7 +848,7 @@ E* PErr() noexcept { return reinterpret_cast<E*>(pbuf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::promise_type`
 
@@ -865,7 +865,7 @@ E* PErr() noexcept { return reinterpret_cast<E*>(pbuf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::SetErr`
 
@@ -882,7 +882,7 @@ template <typename ErrArg> void SetErr(ErrArg&& e) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::SetDefaultErr`
 
@@ -899,7 +899,7 @@ void SetDefaultErr() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::TraceErr`
 
@@ -909,14 +909,14 @@ void TraceErr(std::source_location loc) noexcept {
 
 - **What:** What: append a Try() site to a Fault trace; no-op for other E.
 - **Low-level:** Low-level: none (fixed array push).
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** O(1).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1).
+- **Price:** Cheap — O(1).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::get_return_object`
 
@@ -933,7 +933,7 @@ CoroCarrier get_return_object() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::initial_suspend`
 
@@ -950,7 +950,7 @@ std::suspend_always initial_suspend() noexcept { return {}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::final_suspend`
 
@@ -967,7 +967,7 @@ std::suspend_always final_suspend() noexcept { return {}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::return_void`
 
@@ -984,7 +984,7 @@ void return_void() noexcept { state_ = State::Ok; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::unhandled_exception`
 
@@ -1001,7 +1001,7 @@ void unhandled_exception() noexcept {} template <typename U, typename E2> requir
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1018,7 +1018,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, const E2&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1035,7 +1035,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> det
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1052,7 +1052,7 @@ template <typename G> requires std::is_constructible_v<E, const G&> detail::ErrV
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1069,7 +1069,7 @@ template <typename G> requires std::is_constructible_v<E, G&&> detail::ErrValueA
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1086,7 +1086,7 @@ template <typename E2> requires std::is_constructible_v<E, const E2&> detail::Re
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1103,7 +1103,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, const E2&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1120,7 +1120,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, const E2&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_transform`
 
@@ -1137,7 +1137,7 @@ template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> det
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FromCoro`
 
@@ -1147,14 +1147,14 @@ template <typename E> FN_NOINLINE Result<void, E> Result<void, E>::FromCoro( std
 
 - **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
 - **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
-- **Cost:** Cost: zero (one resume + destroy, no allocation).
-- **Thread:** Thread: any (synchronous ramp: resumes inline on the caller thread). Thread level: Any
+- **Cost:** zero (one resume + destroy, no allocation).
+- **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (one resume + destroy, no allocation).
+- **Price:** Cheap — zero (one resume + destroy, no allocation).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_ready`
 
@@ -1171,7 +1171,7 @@ bool await_ready() const noexcept { return res.ok_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Result::await_suspend`
 
@@ -1188,7 +1188,7 @@ void await_suspend(std::coroutine_handle<>) const noexcept {} void await_resume(
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Map`
 
@@ -1205,7 +1205,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::Map(FnT&& fn
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Map`
 
@@ -1222,7 +1222,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::Map(FnT&& fn
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::MapErr`
 
@@ -1239,7 +1239,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::MapErr(FnT&&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::MapErr`
 
@@ -1256,7 +1256,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::MapErr(FnT&&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AndThen`
 
@@ -1273,7 +1273,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::AndThen(FnT&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AndThen`
 
@@ -1290,7 +1290,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::AndThen(FnT&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::OrElse`
 
@@ -1307,7 +1307,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::OrElse(FnT&&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::OrElse`
 
@@ -1324,7 +1324,7 @@ template <typename E> template <typename FnT> auto Result<void, E>::OrElse(FnT&&
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Tap`
 
@@ -1341,7 +1341,7 @@ template <typename E> template <typename FnT> const Result<void, E>& Result<void
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Tap`
 
@@ -1358,7 +1358,7 @@ template <typename E> template <typename FnT> Result<void, E>&& Result<void, E>:
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::TapErr`
 
@@ -1375,7 +1375,7 @@ template <typename E> template <typename FnT> const Result<void, E>& Result<void
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::TapErr`
 
@@ -1392,7 +1392,7 @@ template <typename E> template <typename FnT> Result<void, E>&& Result<void, E>:
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Try`
 
@@ -1402,14 +1402,14 @@ template <typename E> detail::ResVoidTryConst<E> Result<void, E>::Try(std::sourc
 
 - **What:** What: named early-exit point; co_await it to return the error (SAM-184).
 - **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
-- **Cost:** Cost: zero (one pointer + source_location).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** zero (one pointer + source_location).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (one pointer + source_location).
+- **Price:** Cheap — zero (one pointer + source_location).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

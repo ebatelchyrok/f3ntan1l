@@ -15,7 +15,7 @@ static constexpr Hash32 kAbilityDamageKey = Hash();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::INuke::EffectiveDamage`
 
@@ -32,7 +32,7 @@ float EffectiveDamage(CNPC target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::INuke::EffectiveDamageTyped`
 
@@ -49,7 +49,7 @@ Damage EffectiveDamageTyped(CNPC target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::INuke::TimeToImpact`
 
@@ -66,7 +66,7 @@ float TimeToImpact(Vector target_pos) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IDisable::EffectiveDuration`
 
@@ -83,7 +83,7 @@ float EffectiveDuration(CNPC target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IDisable::EffectiveDurationTyped`
 
@@ -100,7 +100,7 @@ Duration EffectiveDurationTyped(CNPC target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IShieldOrSave::AbsorbCapacity`
 
@@ -117,7 +117,7 @@ float AbsorbCapacity() const noexcept { return absorb_capacity; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IShieldOrSave::AbsorbCapacityTyped`
 
@@ -134,7 +134,7 @@ Health AbsorbCapacityTyped() const noexcept { return Health{static_cast<int32_t>
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IDisplacement::MaxReach`
 
@@ -151,7 +151,7 @@ float MaxReach() const noexcept { return max_reach; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IDisplacement::MaxReachTyped`
 
@@ -168,7 +168,7 @@ Distance MaxReachTyped() const noexcept { return Distance{max_reach}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IDisplacement::DodgesProjectiles`
 
@@ -185,7 +185,7 @@ bool DodgesProjectiles() const noexcept { return dodges_projectiles; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IHeal::EffectiveHeal`
 
@@ -202,7 +202,7 @@ float EffectiveHeal(CNPC target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IHeal::EffectiveHealTyped`
 
@@ -219,7 +219,7 @@ Health EffectiveHealTyped(CNPC target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IManaRestore::Amount`
 
@@ -236,7 +236,7 @@ float Amount() const noexcept { return base_mana; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::traits::IManaRestore::AmountTyped`
 
@@ -253,7 +253,58 @@ Mana AmountTyped() const noexcept { return Mana{base_mana}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `dota::QueryCapabilitiesInto`
+
+```cpp
+template <typename TraitT> inline size_t CNPC::QueryCapabilitiesInto(std::span<TraitT> out, bool only_castable) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::QueryCapabilitiesVec`
+
+```cpp
+template <typename TraitT> inline fn::Vec<TraitT, 32> CNPC::QueryCapabilitiesVec(bool only_castable) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::QueryCapabilities`
+
+```cpp
+template <typename TraitT> [[deprecated( )]] inline std::span<const TraitT> CNPC::QueryCapabilities(bool only_castable) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

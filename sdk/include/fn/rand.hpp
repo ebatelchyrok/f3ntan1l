@@ -106,7 +106,7 @@ class Rng {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   static constexpr uint64_t RotL(uint64_t x, int k) noexcept {
     return (x << k) | (x >> (64 - k));
@@ -118,7 +118,7 @@ class Rng {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   static constexpr uint64_t SplitMix64(uint64_t z) noexcept {
     z += kGolden;
@@ -133,7 +133,7 @@ class Rng {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr void Fill(uint64_t z) noexcept {
     for (int i = 0; i < 4; ++i) {
@@ -158,7 +158,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr void Seed(uint64_t seed) noexcept { Fill(seed); }
   // What: следующее случайное uint64 (ядро xoshiro256++).
@@ -168,7 +168,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr uint64_t NextU64() noexcept {
     const uint64_t r = RotL(s_[0] + s_[3], 23) + s_[0];
@@ -188,7 +188,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr uint32_t NextU32() noexcept {
     return static_cast<uint32_t>(NextU64() >> 32);
@@ -201,7 +201,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float NextFloat01() noexcept {
     return static_cast<float>(NextU64() >> 40) * (1.0f / 16777216.0f);
@@ -213,7 +213,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float NextFloat(float lo, float hi) noexcept {
     return lo + (hi - lo) * NextFloat01();
@@ -225,7 +225,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr uint32_t Range(uint32_t lo, uint32_t hi) noexcept {
     if (lo >= hi)
@@ -242,7 +242,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr size_t RangeN(size_t n) noexcept {
     if (n == 0)
@@ -261,7 +261,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Rng Fork(std::string_view branch) const noexcept {
     Rng r;
@@ -276,7 +276,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr RngState Save() const noexcept {
     RngState st{};
@@ -291,7 +291,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr void Load(RngState st) noexcept {
     for (int i = 0; i < 4; ++i)

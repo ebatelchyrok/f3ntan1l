@@ -1,5 +1,56 @@
 # API: `sdk/include/fn/sync.hpp`
 
+## `fn::SpinLock::lock`
+
+```cpp
+void lock() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::SpinLock::try_lock`
+
+```cpp
+bool try_lock() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::SpinLock::unlock`
+
+```cpp
+void unlock() noexcept { flag_.clear(std::memory_order_release); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
 ## `fn::OnWorker`
 
 ```cpp
@@ -15,7 +66,7 @@ inline WorkerTag OnWorker() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Mutex::CurrentTask`
 
@@ -25,14 +76,14 @@ static uint64_t CurrentTask() noexcept {
 
 - **What:** What: handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
 - **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
-- **Cost:** Cost: один предикат + верб при захвате/освобождении, без локов и аллокаций.
-- **Thread:** Thread: воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0. Thread level: Any
+- **Cost:** один предикат + верб при захвате/освобождении, без локов и аллокаций.
+- **Thread:** воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** один предикат + верб при захвате/освобождении, без локов и аллокаций.
+- **Price:** Cheap — один предикат + верб при захвате/освобождении, без локов и аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Mutex::Lock`
 
@@ -49,7 +100,7 @@ void Lock(WorkerTag) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Mutex::TryLock`
 
@@ -66,7 +117,7 @@ bool TryLock() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Mutex::Unlock`
 
@@ -83,7 +134,7 @@ void Unlock() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Mutex::YieldCount`
 
@@ -100,7 +151,7 @@ uint64_t YieldCount() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AtomicCell::Load`
 
@@ -117,7 +168,7 @@ T Load() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AtomicCell::Store`
 
@@ -134,7 +185,7 @@ void Store(T v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AtomicCell::CompareExchange`
 
@@ -151,7 +202,7 @@ bool CompareExchange(T& expected, T desired) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AtomicCell::WideDst`
 
@@ -168,7 +219,7 @@ private: volatile int64_t* WideDst() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AtomicCell::WideDst128`
 
@@ -185,7 +236,7 @@ __int128* WideDst128() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Once::CallOnce`
 
@@ -202,7 +253,7 @@ template <typename Fn> bool CallOnce(Fn&& fn) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Once::TryCallOnce`
 
@@ -219,7 +270,7 @@ template <typename Fn> bool TryCallOnce(Fn&& fn) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Once::IsDone`
 
@@ -236,7 +287,7 @@ bool IsDone() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

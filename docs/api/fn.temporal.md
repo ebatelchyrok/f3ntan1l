@@ -15,9 +15,9 @@ inline float Now() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `fn::temporal_detail::Rising`
+## `fn::Edge::Rising`
 
 ```cpp
 bool Rising(bool v) noexcept {
@@ -32,9 +32,9 @@ bool Rising(bool v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `fn::temporal_detail::Falling`
+## `fn::Edge::Falling`
 
 ```cpp
 bool Falling(bool v) noexcept {
@@ -49,9 +49,9 @@ bool Falling(bool v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `fn::temporal_detail::Changed`
+## `fn::Edge::Changed`
 
 ```cpp
 bool Changed(bool v) noexcept {
@@ -66,9 +66,9 @@ bool Changed(bool v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `fn::temporal_detail::Reset`
+## `fn::Edge::Reset`
 
 ```cpp
 void Reset() noexcept {
@@ -83,7 +83,7 @@ void Reset() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Hysteresis::Reset`
 
@@ -100,7 +100,7 @@ void Reset() noexcept { active_ = false; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Hysteresis::IsActive`
 
@@ -117,7 +117,7 @@ bool IsActive() const noexcept { return active_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Latch::Release`
 
@@ -134,7 +134,7 @@ void Release() noexcept { has_ = false; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Latch::Has`
 
@@ -151,7 +151,7 @@ bool Has() const noexcept { return has_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StableFor::Reset`
 
@@ -168,7 +168,7 @@ void Reset() noexcept { running_ = false; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StableFor::Running`
 
@@ -185,7 +185,7 @@ bool Running() const noexcept { return running_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Confirm::Arm`
 
@@ -202,7 +202,7 @@ void Arm(dota::Duration window) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Confirm::Poll`
 
@@ -219,7 +219,7 @@ template <typename Pred> ConfirmState Poll(Pred &&verify) noexcept(std::is_nothr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Confirm::Reset`
 
@@ -236,7 +236,7 @@ void Reset() noexcept { armed_ = false; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Confirm::Armed`
 
@@ -253,7 +253,7 @@ bool Armed() const noexcept { return armed_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

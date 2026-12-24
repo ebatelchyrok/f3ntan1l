@@ -1,5 +1,226 @@
 # API: `sdk/include/fn/fixed.hpp`
 
+## `fn::FixedSet::Slot`
+
+```cpp
+T *Slot(size_t i) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Slot`
+
+```cpp
+const T *Slot(size_t i) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::StartIdx`
+
+```cpp
+size_t StartIdx(const T &key) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::KeyEq`
+
+```cpp
+bool KeyEq(const T &a, const T &b) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Clear`
+
+```cpp
+void Clear() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Contains`
+
+```cpp
+bool Contains(const T &key) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Insert`
+
+```cpp
+bool Insert(const T &key) noexcept(std::is_nothrow_copy_constructible_v<T>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Insert`
+
+```cpp
+bool Insert(T &&key) noexcept(std::is_nothrow_move_constructible_v<T>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Remove`
+
+```cpp
+bool Remove(const T &key) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Size`
+
+```cpp
+constexpr size_t Size() const noexcept { return count_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Capacity`
+
+```cpp
+static constexpr size_t Capacity() noexcept { return N; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Empty`
+
+```cpp
+constexpr bool Empty() const noexcept { return count_ == 0; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedSet::Full`
+
+```cpp
+constexpr bool Full() const noexcept { return count_ >= N; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
 ## `fn::FixedMap::Bucket::Key`
 
 ```cpp
@@ -15,7 +236,7 @@ K *Key() noexcept { return reinterpret_cast<K *>(key_buf); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Bucket::Key`
 
@@ -32,7 +253,7 @@ const K *Key() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Bucket::Val`
 
@@ -49,7 +270,7 @@ V *Val() noexcept { return reinterpret_cast<V *>(val_buf); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Bucket::Val`
 
@@ -66,7 +287,7 @@ const V *Val() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::StartIdx`
 
@@ -83,7 +304,7 @@ static size_t StartIdx(const K &key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::KeyEq`
 
@@ -100,7 +321,7 @@ static bool KeyEq(const K &a, const K &b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::ProbeFor`
 
@@ -117,7 +338,7 @@ Probe ProbeFor(const K &key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Clear`
 
@@ -134,7 +355,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Find`
 
@@ -151,7 +372,7 @@ V *Find(const K &key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Find`
 
@@ -168,7 +389,7 @@ const V *Find(const K &key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Contains`
 
@@ -185,7 +406,7 @@ bool Contains(const K &key) const noexcept { return Find(key) != nullptr; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::InsertOrAssign`
 
@@ -202,7 +423,7 @@ V *InsertOrAssign(const K &key, const V &val) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::InsertOrAssign`
 
@@ -219,7 +440,7 @@ V *InsertOrAssign(const K &key, V &&val) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Remove`
 
@@ -236,7 +457,7 @@ bool Remove(const K &key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::GetOr`
 
@@ -253,7 +474,7 @@ V GetOr(const K &key, V fallback) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Size`
 
@@ -270,7 +491,7 @@ constexpr size_t Size() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Capacity`
 
@@ -287,7 +508,7 @@ static constexpr size_t Capacity() noexcept { return N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Empty`
 
@@ -304,7 +525,7 @@ constexpr bool Empty() const noexcept { return count_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedMap::Full`
 
@@ -321,7 +542,7 @@ constexpr bool Full() const noexcept { return count_ >= N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::At`
 
@@ -338,7 +559,7 @@ T *At(size_t i) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Clear`
 
@@ -355,7 +576,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Push`
 
@@ -372,7 +593,7 @@ bool Push(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Push`
 
@@ -389,7 +610,7 @@ bool Push(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Emplace`
 
@@ -406,7 +627,7 @@ template <typename... Args> T *Emplace(Args &&...args) noexcept( std::is_nothrow
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Pop`
 
@@ -423,7 +644,7 @@ bool Pop() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Top`
 
@@ -440,7 +661,7 @@ T *Top() noexcept { return size_ == 0 ? nullptr : At(size_ - 1); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Top`
 
@@ -457,7 +678,7 @@ const T *Top() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::begin`
 
@@ -474,7 +695,7 @@ T *begin() noexcept { return reinterpret_cast<T *>(buf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::end`
 
@@ -491,7 +712,7 @@ T *end() noexcept { return reinterpret_cast<T *>(buf_) + size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::begin`
 
@@ -508,7 +729,7 @@ const T *begin() const noexcept { return reinterpret_cast<const T *>(buf_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::end`
 
@@ -525,7 +746,7 @@ const T *end() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Size`
 
@@ -542,7 +763,7 @@ constexpr size_t Size() const noexcept { return size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Capacity`
 
@@ -559,7 +780,7 @@ static constexpr size_t Capacity() noexcept { return N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Empty`
 
@@ -576,7 +797,7 @@ constexpr bool Empty() const noexcept { return size_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedStack::Full`
 
@@ -593,7 +814,7 @@ constexpr bool Full() const noexcept { return size_ >= N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::At`
 
@@ -610,7 +831,7 @@ T *At(size_t logical) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::At`
 
@@ -627,7 +848,7 @@ const T *At(size_t logical) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Clear`
 
@@ -644,7 +865,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::PushBack`
 
@@ -661,7 +882,7 @@ bool PushBack(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::PushBack`
 
@@ -678,7 +899,7 @@ bool PushBack(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::EmplaceBack`
 
@@ -695,7 +916,7 @@ template <typename... Args> T *EmplaceBack(Args &&...args) noexcept( std::is_not
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::PopFront`
 
@@ -712,7 +933,7 @@ bool PopFront() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Front`
 
@@ -729,7 +950,7 @@ T *Front() noexcept { return size_ == 0 ? nullptr : At(0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Front`
 
@@ -746,7 +967,7 @@ const T *Front() const noexcept { return size_ == 0 ? nullptr : At(0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Back`
 
@@ -763,7 +984,7 @@ T *Back() noexcept { return size_ == 0 ? nullptr : At(size_ - 1); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Back`
 
@@ -780,7 +1001,7 @@ const T *Back() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Size`
 
@@ -797,7 +1018,7 @@ constexpr size_t Size() const noexcept { return size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Capacity`
 
@@ -814,7 +1035,7 @@ static constexpr size_t Capacity() noexcept { return N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Empty`
 
@@ -831,7 +1052,7 @@ constexpr bool Empty() const noexcept { return size_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedQueue::Full`
 
@@ -848,7 +1069,7 @@ constexpr bool Full() const noexcept { return size_ >= N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

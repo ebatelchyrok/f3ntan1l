@@ -8,14 +8,14 @@ constexpr Rep Raw() const noexcept { return rep_; }
 
 - **What:** What: голое число (единственный явный выход из единицы).
 - **Low-level:** Low-level: чистое чтение поля, ни во что не lowers.
-- **Cost:** Cost: 0 байт в .obj; один регистр.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** 0 байт в .obj; один регистр.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** 0 байт в .obj; один регистр.
+- **Price:** Cheap — 0 байт в .obj; один регистр.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::TicksToDuration`
 
@@ -25,14 +25,14 @@ constexpr Duration TicksToDuration(int32_t ticks, float tick_dt = 1.0f / kDefaul
 
 - **What:** What: тики игрового времени в Duration (дефолт kDefaultTickHz).
 - **Low-level:** Low-level: чистое constexpr-умножение, ни во что не lowers.
-- **Cost:** Cost: 0 байт в .obj; один регистр.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** 0 байт в .obj; один регистр.
+- **Thread:** any; constant-evaluated.
 - **Unit:** Duration (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** 0 байт в .obj; один регистр.
+- **Price:** Cheap — 0 байт в .obj; один регистр.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::literals_detail::ParseIntLiteral`
 
@@ -42,14 +42,14 @@ consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexc
 
 - **What:** What: значение десятичной строки на компиляции (движок int-литералов
 - **Low-level:** Low-level: чистый consteval-цикл без исключений (AGENTS.md §3).
-- **Cost:** Cost: только время компиляции; в .obj попадает готовое число.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** только время компиляции; в .obj попадает готовое число.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** только время компиляции; в .obj попадает готовое число.
+- **Price:** Cheap — только время компиляции; в .obj попадает готовое число.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::literals_detail::AllDec`
 
@@ -59,14 +59,14 @@ consteval bool AllDec(const char* s, std::size_t n) noexcept {
 
 - **What:** What: проверка «строка — непустые десятичные цифры» для int-литералов
 - **Low-level:** Low-level: чистый consteval-цикл, ни во что не lowers.
-- **Cost:** Cost: только время компиляции.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** только время компиляции.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** только время компиляции.
+- **Price:** Cheap — только время компиляции.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

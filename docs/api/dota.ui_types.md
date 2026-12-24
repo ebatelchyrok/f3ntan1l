@@ -15,7 +15,7 @@ constexpr bool HasUiWindowFlag(UiWindowFlags value, UiWindowFlags flag) noexcept
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::HasUiTableFlag`
 
@@ -32,7 +32,7 @@ constexpr bool HasUiTableFlag(UiTableFlags value, UiTableFlags flag) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

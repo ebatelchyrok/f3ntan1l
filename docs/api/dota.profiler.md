@@ -15,7 +15,7 @@ inline std::string_view GetString(std::string_view table_name, std::string_view 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CustomNetTables::GetFloat`
 
@@ -32,7 +32,7 @@ inline float GetFloat(std::string_view table_name, std::string_view key_name, fl
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CustomNetTables::GetInt`
 
@@ -49,12 +49,12 @@ inline int64_t GetInt(std::string_view table_name, std::string_view key_name, in
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::CustomNetTables::IsInspectorOpen`
+## `dota::profiler::ScopedZone::current`
 
 ```cpp
-} namespace dota::devtools { inline bool IsInspectorOpen() noexcept {
+public: explicit ScopedZone(std::string_view zone_name = {}, std::source_location loc = std::source_location::current()) noexcept {
 ```
 
 - **What:** TODO
@@ -66,9 +66,26 @@ inline int64_t GetInt(std::string_view table_name, std::string_view key_name, in
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::CustomNetTables::SetInspectorOpen`
+## `dota::devtools::IsInspectorOpen`
+
+```cpp
+inline bool IsInspectorOpen() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::devtools::SetInspectorOpen`
 
 ```cpp
 inline void SetInspectorOpen(bool open) noexcept {
@@ -83,7 +100,7 @@ inline void SetInspectorOpen(bool open) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

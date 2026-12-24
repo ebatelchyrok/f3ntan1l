@@ -15,7 +15,7 @@ template <typename T, typename OnSome, typename OnNone> constexpr auto Match(con
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Match`
 
@@ -32,7 +32,7 @@ template <typename T, typename OnSome, typename OnNone> constexpr auto Match(Opt
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Match`
 
@@ -49,7 +49,7 @@ template <typename T, typename E, typename OnOk, typename OnErr> constexpr auto 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Match`
 
@@ -66,7 +66,7 @@ template <typename E, typename OnOk, typename OnErr> constexpr auto Match(const 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

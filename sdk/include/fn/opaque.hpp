@@ -33,7 +33,7 @@ struct Opaque {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   constexpr T Raw() const noexcept { return raw_; }
 

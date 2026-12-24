@@ -25,7 +25,7 @@ enum class ScratchError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks, constexpr.
+// Price: Cheap — no allocations, no locks, constexpr.
 // Source: —
 constexpr const char* Describe(ScratchError e) noexcept {
   switch (e) {

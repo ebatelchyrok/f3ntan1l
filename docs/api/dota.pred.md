@@ -15,7 +15,7 @@ constexpr bool IsOrderedKind(Kind k) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::ScoreOf`
 
@@ -32,7 +32,7 @@ constexpr float ScoreOf(float v) noexcept { return v; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::ScoreOf`
 
@@ -49,7 +49,7 @@ constexpr float ScoreOf(Percent v) noexcept { return v.value; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::ScoreOf`
 
@@ -66,7 +66,7 @@ constexpr float ScoreOf(Distance v) noexcept { return v.units; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::ScoreOf`
 
@@ -83,7 +83,7 @@ constexpr float ScoreOf(Health v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::ScoreOf`
 
@@ -100,7 +100,7 @@ constexpr float ScoreOf(Mana v) noexcept { return v.value; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::dist`
 
@@ -117,7 +117,7 @@ inline Expr<Kind::Dist, DistToUnit> dist(CEntity anchor) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::dist`
 
@@ -134,7 +134,7 @@ inline Expr<Kind::Dist, DistToPos> dist(WorldPos anchor) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::Enemies`
 
@@ -151,7 +151,7 @@ inline UnitStream<CHero, 32> Enemies(CEntity me, Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::EvalSide`
 
@@ -168,7 +168,7 @@ template <typename X, typename U> constexpr auto EvalSide(const X &x, const U &u
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pred::NumSide`
 
@@ -185,7 +185,7 @@ template <typename X, typename U> constexpr float NumSide(const X &x, const U &u
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

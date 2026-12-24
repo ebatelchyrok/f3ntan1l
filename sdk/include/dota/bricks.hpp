@@ -48,7 +48,7 @@ auto AsTask(Fn &&fn) -> dota::Task<std::invoke_result_t<std::decay_t<Fn>>> {
 // Unit: —
 // Thread level: Game
 // Phase: создание — любое; Step — игровой тик.
-// Price: один кадр + диспетч на тик пока узел не терминален.
+// Price: Cheap — один кадр + диспетч на тик пока узел не терминален.
 // Source: —
 inline dota::Task<BrickStatus> AsTask(Node &node,
                                       uint32_t timeout_ticks = 150) {
@@ -72,7 +72,7 @@ inline dota::Task<BrickStatus> AsTask(Node &node,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: одна копия T при наличии значения; без аллокаций.
+// Price: Cheap — одна копия T при наличии значения; без аллокаций.
 // Source: —
 template <typename T> bool AsSignal(const dota::Task<T> &task, Signal<T> &out) {
   static_assert(!std::is_void_v<T>,
@@ -93,7 +93,7 @@ template <typename T> bool AsSignal(const dota::Task<T> &task, Signal<T> &out) {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline Node AsNode(uint64_t name, BrickStatus status, uint64_t reason = 0,
                    float time_sec = 0.0f) {
@@ -111,7 +111,7 @@ inline Node AsNode(uint64_t name, BrickStatus status, uint64_t reason = 0,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline Node AsNode(uint64_t name, const Signal<BrickStatus> &sig,
                    float time_sec = 0.0f) {
@@ -129,7 +129,7 @@ inline Node AsNode(uint64_t name, const Signal<BrickStatus> &sig,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 template <typename T>
 Node AsNode(uint64_t name, const dota::Task<T> &task,
@@ -164,7 +164,7 @@ template <typename T, size_t N> struct MessageSink {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), одна копия T, без аллокаций.
+  // Price: Cheap — O(1), одна копия T, без аллокаций.
   // Source: —
   bool Push(const T &msg) noexcept(
       std::is_nothrow_copy_assignable_v<T>) {
@@ -180,7 +180,7 @@ template <typename T, size_t N> struct MessageSink {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Size() const noexcept { return box != nullptr ? box->Size() : 0; }
 };
@@ -193,7 +193,7 @@ template <typename T, size_t N> struct MessageSink {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 template <typename T, size_t N>
 MessageSink<T, N> AsMessageSink(dota::svc::Mailbox<T, N> &box) noexcept {
@@ -219,7 +219,7 @@ namespace dota {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок, constexpr.
+// Price: Cheap — нет аллокаций, нет блокировок, constexpr.
 // Source: —
 constexpr fn::BrickStatus ToBrickStatus(TicketState s) noexcept {
   switch (s) {
@@ -272,7 +272,7 @@ struct MailboxReceive : fn::exec::detail::SenderTag {
     // Unit: —
     // Thread level: Game
     // Phase: игровой тик.
-    // Price: O(1) + диспетч на тик пока пусто.
+    // Price: Cheap — O(1) + диспетч на тик пока пусто.
     // Source: —
     void Start() noexcept {
       if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
@@ -304,7 +304,7 @@ struct MailboxReceive : fn::exec::detail::SenderTag {
     // Unit: —
     // Thread level: Game
     // Phase: игровой тик.
-    // Price: O(1) на диспетч.
+    // Price: Cheap — O(1) на диспетч.
     // Source: —
     static void Dispatch(void *ctx) noexcept {
       auto *self = static_cast<Op *>(ctx);
@@ -335,7 +335,7 @@ struct MailboxReceive : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) &&noexcept {
     return Op<Rcvr>{box, timeout_ticks, std::move(rcvr)};
@@ -347,7 +347,7 @@ struct MailboxReceive : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
     return Op<Rcvr>{box, timeout_ticks, std::move(rcvr)};
@@ -361,7 +361,7 @@ struct MailboxReceive : fn::exec::detail::SenderTag {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 template <typename T, size_t N>
 MailboxReceive<T, N> Mailbox<T, N>::Receive(uint32_t timeout_ticks) noexcept {

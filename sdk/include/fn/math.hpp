@@ -217,6 +217,11 @@ constexpr float AngleLerp(float a, float b, float t) noexcept {
 // Low-level: range reduction x = k*ln2 + r + degree-6 Taylor, 2^k via bits.
 // Cost: no allocation, no locks; register/stack only.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation, no locks; register/stack only.
+// Source: —
 constexpr float Exp(float x) noexcept {
   if (!(x == x))
     return detail_math::QuietNaN();
@@ -238,6 +243,11 @@ constexpr float Exp(float x) noexcept {
 // Low-level: exponent/mantissa bit split + atanh series in double.
 // Cost: no allocation, no locks; register/stack only.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation, no locks; register/stack only.
+// Source: —
 constexpr float Log(float x) noexcept {
   if (!(x == x) || x < 0.0f)
     return detail_math::QuietNaN();

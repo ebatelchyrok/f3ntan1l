@@ -15,7 +15,7 @@ int32_t SumPlayerKills() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::Id`
 
@@ -32,7 +32,7 @@ constexpr Enum::TeamNum Id() const noexcept { return team_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::IsValid`
 
@@ -49,7 +49,7 @@ constexpr bool IsValid() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::IsRadiant`
 
@@ -66,7 +66,7 @@ constexpr bool IsRadiant() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::IsDire`
 
@@ -83,7 +83,7 @@ constexpr bool IsDire() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::Score`
 
@@ -100,7 +100,7 @@ int32_t Score() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::HeroKills`
 
@@ -117,7 +117,7 @@ int32_t HeroKills() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::TowerKills`
 
@@ -134,7 +134,7 @@ int32_t TowerKills() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::BarracksKills`
 
@@ -151,7 +151,7 @@ int32_t BarracksKills() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::PlayersInto`
 
@@ -168,7 +168,7 @@ size_t PlayersInto(std::span<dota::CPlayer> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::PlayersValue`
 
@@ -185,7 +185,7 @@ fn::Vec<dota::CPlayer, 24> PlayersValue() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Team::Players`
 
@@ -202,7 +202,7 @@ fn::ArrayView<dota::CPlayer> Players(std::span<dota::CPlayer> out) const noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::OfHero`
 
@@ -219,7 +219,7 @@ static Player OfHero(dota::CHero hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::IsValid`
 
@@ -236,7 +236,7 @@ constexpr bool IsValid() const noexcept { return p_.IsValid(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Raw`
 
@@ -253,7 +253,7 @@ constexpr const dota::CPlayer &Raw() const noexcept { return p_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::PlayerID`
 
@@ -270,7 +270,7 @@ constexpr int32_t PlayerID() const noexcept { return p_.PlayerID(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Kills`
 
@@ -287,7 +287,7 @@ constexpr int32_t Kills() const noexcept { return p_.Kills(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Deaths`
 
@@ -304,7 +304,7 @@ constexpr int32_t Deaths() const noexcept { return p_.Deaths(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Assists`
 
@@ -321,7 +321,7 @@ constexpr int32_t Assists() const noexcept { return p_.Assists(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Gold`
 
@@ -338,7 +338,7 @@ constexpr dota::Gold Gold() const noexcept { return p_.TotalGold(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::ReliableGold`
 
@@ -355,7 +355,7 @@ constexpr dota::Gold ReliableGold() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::UnreliableGold`
 
@@ -372,7 +372,7 @@ constexpr dota::Gold UnreliableGold() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::NetWorth`
 
@@ -389,7 +389,7 @@ constexpr dota::Gold NetWorth() const noexcept { return p_.NetWorth(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::LastHits`
 
@@ -406,7 +406,7 @@ constexpr int32_t LastHits() const noexcept { return p_.LastHits(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Denies`
 
@@ -423,7 +423,7 @@ constexpr int32_t Denies() const noexcept { return p_.Denies(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Hero`
 
@@ -440,7 +440,7 @@ dota::CHero Hero() const noexcept { return p_.AssignedHero(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::RespawnRemaining`
 
@@ -457,7 +457,7 @@ dota::Duration RespawnRemaining() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::BuybackCost`
 
@@ -474,7 +474,7 @@ constexpr dota::Gold BuybackCost() const noexcept { return p_.BuybackCost(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::BuybackCooldown`
 
@@ -491,7 +491,7 @@ constexpr dota::Duration BuybackCooldown() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::CanBuyback`
 
@@ -508,7 +508,7 @@ constexpr bool CanBuyback() const noexcept { return p_.CanBuyback(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Buyback`
 
@@ -525,7 +525,7 @@ void Buyback() const noexcept { p_.Buyback(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Player::Team`
 
@@ -542,7 +542,7 @@ dota::human::Team Team() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::Time`
 
@@ -559,7 +559,7 @@ public: static dota::Duration Time() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::State`
 
@@ -576,7 +576,7 @@ static Enum::GameState State() noexcept { return dota::GameRules::State(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::Mode`
 
@@ -593,7 +593,7 @@ static Enum::GameMode Mode() noexcept { return dota::GameRules::Mode(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::IsDay`
 
@@ -610,7 +610,7 @@ static bool IsDay() noexcept { return dota::GameRules::IsDaytime(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::IsNight`
 
@@ -627,7 +627,7 @@ static bool IsNight() noexcept { return dota::GameRules::IsNighttime(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::IsPaused`
 
@@ -644,7 +644,7 @@ static bool IsPaused() noexcept { return dota::GameRules::IsPaused(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::GamePausedFlag`
 
@@ -661,7 +661,7 @@ static bool GamePausedFlag() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PausingPlayerId`
 
@@ -678,7 +678,7 @@ static int32_t PausingPlayerId() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::UnpausingPlayerId`
 
@@ -695,7 +695,7 @@ static int32_t UnpausingPlayerId() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PausesRemaining`
 
@@ -712,7 +712,7 @@ static fn::Option<int32_t> PausesRemaining(uint32_t player_id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::LastPauseTime`
 
@@ -729,7 +729,7 @@ static fn::Option<float> LastPauseTime(uint32_t player_id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::HeroPickPhase`
 
@@ -746,7 +746,7 @@ static dota::schema_enum::server::DOTA_HeroPickState HeroPickPhase() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::HeroPickStateTransitionTime`
 
@@ -763,7 +763,7 @@ static float HeroPickStateTransitionTime() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AllDraftPhase`
 
@@ -780,7 +780,7 @@ static int32_t AllDraftPhase() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AllDraftRadiantFirst`
 
@@ -797,7 +797,7 @@ static bool AllDraftRadiantFirst() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AbilityDraftPhase`
 
@@ -814,7 +814,7 @@ static int32_t AbilityDraftPhase() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AbilityDraftRound`
 
@@ -831,7 +831,7 @@ static int32_t AbilityDraftRound() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AbilityDraftAdvanceSteps`
 
@@ -848,7 +848,7 @@ static int32_t AbilityDraftAdvanceSteps() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AbilityDraftPlayerTracker`
 
@@ -865,7 +865,7 @@ static int32_t AbilityDraftPlayerTracker() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::AbilityDraftCurrentPlayerPicked`
 
@@ -882,7 +882,7 @@ static bool AbilityDraftCurrentPlayerPicked() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::IsPlayerDraft`
 
@@ -899,7 +899,7 @@ static bool IsPlayerDraft() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PlayerDraftPhase`
 
@@ -916,7 +916,7 @@ static dota::schema_enum::server::DOTA_PlayerDraftState PlayerDraftPhase() noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PlayerDraftPick`
 
@@ -933,7 +933,7 @@ static int32_t PlayerDraftPick() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PlayerDraftActiveTeam`
 
@@ -950,7 +950,7 @@ static int32_t PlayerDraftActiveTeam() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PlayerDraftChooseTime`
 
@@ -967,7 +967,7 @@ static float PlayerDraftChooseTime() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::PlayerDraftTimeBank`
 
@@ -984,7 +984,7 @@ static fn::Option<float> PlayerDraftTimeBank(uint32_t team_index) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::DecodeMatchVote`
 
@@ -1001,7 +1001,7 @@ static dota::schema_enum::server::DOTAMatchVote DecodeMatchVote(int32_t raw_vote
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::FrameTime`
 
@@ -1018,7 +1018,7 @@ static dota::Duration FrameTime() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::GameRules::MatchId`
 
@@ -1034,8 +1034,8 @@ static uint64_t MatchId() noexcept { return dota::GameRules::MatchId(); }
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_unMatchID64
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_unMatchID64 (server)
+- **Since:** —
 
 ## `dota::human::Camera::Position`
 
@@ -1052,7 +1052,7 @@ public: static dota::Vec3 Position() noexcept { return dota::Camera::Position();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Camera::Angles`
 
@@ -1069,7 +1069,7 @@ static dota::QAngle Angles() noexcept { return dota::Camera::Angles(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Camera::Distance`
 
@@ -1086,7 +1086,7 @@ static float Distance() noexcept { return dota::Camera::Distance(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Camera::SetDistance`
 
@@ -1103,7 +1103,7 @@ static void SetDistance(float dist) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Camera::SetDistance`
 
@@ -1120,7 +1120,7 @@ static void SetDistance(dota::Distance dist) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Objective::EarliestTimerFallback`
 
@@ -1137,7 +1137,7 @@ static fn::Option<ObjectiveTimer> EarliestTimerFallback() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Objective::Next`
 
@@ -1154,7 +1154,7 @@ public: static fn::Option<ObjectiveTimer> Next() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Objective::TimeUntil`
 
@@ -1171,7 +1171,7 @@ static dota::Duration TimeUntil() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Objective::RoshanAlive`
 
@@ -1188,7 +1188,7 @@ static bool RoshanAlive() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::Id`
 
@@ -1204,8 +1204,8 @@ public: static uint64_t Id() noexcept { return dota::GameRules::MatchId(); }
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** —
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_unMatchID64 (server)
+- **Since:** —
 
 ## `dota::human::Match::Time`
 
@@ -1222,7 +1222,7 @@ static dota::Duration Time() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::State`
 
@@ -1239,7 +1239,7 @@ static Enum::GameState State() noexcept { return dota::GameRules::State(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::Radiant`
 
@@ -1256,7 +1256,7 @@ static dota::human::Team Radiant() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::Dire`
 
@@ -1273,7 +1273,7 @@ static dota::human::Team Dire() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::OfTeam`
 
@@ -1290,7 +1290,7 @@ static dota::human::Team OfTeam(Enum::TeamNum team) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::IsDay`
 
@@ -1307,7 +1307,7 @@ static bool IsDay() noexcept { return dota::GameRules::IsDaytime(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::Match::NextRune`
 
@@ -1324,7 +1324,7 @@ static fn::Option<ObjectiveTimer> NextRune() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

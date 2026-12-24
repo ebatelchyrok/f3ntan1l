@@ -236,7 +236,7 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: одна копия строки, без аллокаций и локов.
+  // Price: Cheap — одна копия строки, без аллокаций и локов.
   // Source: —
   static Unit FromFrozen(Handle id, const FrozenRow &row) noexcept {
     Unit u;
@@ -365,7 +365,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   SimConfig Config() const noexcept { return cfg_; }
 
@@ -377,7 +377,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   void SetConfig(SimConfig cfg) noexcept {
     cfg_ = cfg;
@@ -392,7 +392,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   Fidelity FidelityLevel() const noexcept { return cfg_.fidelity; }
 
@@ -403,7 +403,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   void SetFidelity(Fidelity f) noexcept {
     cfg_.fidelity = f;
@@ -417,7 +417,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t Size() const noexcept {
     return parent_ == nullptr ? count_ : base_size_ + added_;
@@ -430,7 +430,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t Epoch() const noexcept { return epoch_; }
 
@@ -442,7 +442,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   bool HasClock() const noexcept { return epoch_ != 0u; }
 
@@ -453,7 +453,7 @@ public:
   // Unit: Duration (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   Duration Time() const noexcept { return Duration{time_}; }
 
@@ -465,7 +465,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t Tick() const noexcept {
     const float dt = kDefaultTuning.tick_dt;
@@ -480,7 +480,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t Version() const noexcept { return version_; }
 
@@ -492,7 +492,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) сравнений, без аллокаций и локов.
+  // Price: Cheap — O(дельт) сравнений, без аллокаций и локов.
   // Source: —
   const Unit &Get(uint32_t i) const noexcept {
     if (parent_ != nullptr && parent_->version_ != pinned_version_) {
@@ -520,7 +520,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: одна копия строки, без аллокаций и локов.
+  // Price: Cheap — одна копия строки, без аллокаций и локов.
   // Source: —
   fn::Option<uint32_t> AddUnit(const Unit &u) noexcept {
     if (Size() >= kUnitCapacity)
@@ -547,7 +547,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: только компиляция; рантайм-кода нет.
+  // Price: Cheap — только компиляция; рантайм-кода нет.
   // Source: —
   template <typename T> fn::Option<uint32_t> AddUnit(const T &) noexcept {
     static_assert(!sizeof(T),
@@ -567,7 +567,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) поиск + копия, без аллокаций и локов.
+  // Price: Costly — O(дельт) поиск + копия, без аллокаций и локов.
   // Source: —
   bool MoveTo(uint32_t i, Vec3 pos) noexcept {
     if (i >= Size() || !Get(i).alive)
@@ -592,7 +592,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) поиск + копия, без аллокаций и локов.
+  // Price: Costly — O(дельт) поиск + копия, без аллокаций и локов.
   // Source: —
   bool Attack(uint32_t i, uint32_t target) noexcept {
     if (i >= Size() || target >= Size())
@@ -621,7 +621,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) поиски, без аллокаций и локов.
+  // Price: Costly — O(дельт) поиски, без аллокаций и локов.
   // Source: —
   CastVerdict Cast(uint32_t i, uint32_t slot, uint32_t target) noexcept {
     if (slot >= kAbilitySlots)
@@ -671,7 +671,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) сравнений, без аллокаций и локов.
+  // Price: Cheap — O(дельт) сравнений, без аллокаций и локов.
   // Source: —
   Unit *Mutable(uint32_t i) noexcept {
     Unit *u = EditRow(i);
@@ -689,7 +689,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: вызов + версия++, без аллокаций и локов.
+  // Price: Costly — вызов + версия++, без аллокаций и локов.
   // Source: —
   void CastCustom(uint32_t caster, uint32_t target,
                   void (*mechanic)(World &, uint32_t, uint32_t) noexcept) noexcept {
@@ -713,7 +713,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(подшаги x строки + strikes), без аллокаций и локов.
+  // Price: Cheap — O(подшаги x строки + strikes), без аллокаций и локов.
   // Source: —
   void Advance(Duration dt) noexcept {
     float h = dt.seconds > 0.0f ? dt.seconds : 0.0f;
@@ -755,7 +755,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: как Advance на один тик, без аллокаций и локов.
+  // Price: Cheap — как Advance на один тик, без аллокаций и локов.
   // Source: —
   void Step() noexcept { Advance(cfg_.step); }
 
@@ -772,7 +772,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: сотни байт, без аллокаций и локов.
+  // Price: Cheap — сотни байт, без аллокаций и локов.
   // Source: —
   World Fork() const & noexcept {
     World child(ForkTag{});
@@ -802,7 +802,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t DirtyRows() const noexcept { return parent_ == nullptr ? 0u : dirty_; }
 
@@ -814,7 +814,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   size_t ForkCostBytes() const noexcept {
     size_t header = sizeof(World) - sizeof(units_) - sizeof(tag_) - sizeof(pending_);
@@ -830,7 +830,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   bool HasUnknown() const noexcept { return unknown_ != 0u; }
 
@@ -841,7 +841,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t UnknownCount() const noexcept { return unknown_; }
 
@@ -854,7 +854,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t PendingCount() const noexcept { return pending_count_; }
 
@@ -866,7 +866,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t DroppedStrikes() const noexcept { return dropped_strikes_; }
 
@@ -881,7 +881,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(строки + strikes), без аллокаций и локов.
+  // Price: Cheap — O(строки + strikes), без аллокаций и локов.
   // Source: —
   uint64_t Hash() const noexcept {
     uint64_t h = ::fn::kFnv1a64Offset;
@@ -985,7 +985,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   void BumpVersion() noexcept { ++version_; }
 
@@ -998,7 +998,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) сравнений, без аллокаций и локов.
+  // Price: Cheap — O(дельт) сравнений, без аллокаций и локов.
   // Source: —
   Unit *EditRow(uint32_t i) noexcept {
     if (i >= Size())
@@ -1022,7 +1022,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   float SpeedNow(const Unit &u) const noexcept {
     if (time_ < u.slow_until)
@@ -1037,7 +1037,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   static float ArmorMult(float armor) noexcept {
     const float k = kDefaultTuning.armor_factor;
@@ -1053,7 +1053,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   static float ResistClamp(float r) noexcept {
     if (r < 0.0f)
@@ -1069,7 +1069,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(strikes), без аллокаций и локов.
+  // Price: Cheap — O(strikes), без аллокаций и локов.
   // Source: —
   void ScheduleStrike(uint32_t caster, uint32_t target, float damage,
                       DamageKind kind, float radius, float delay) noexcept {
@@ -1114,7 +1114,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(дельт) поиск, без аллокаций и локов.
+  // Price: Costly — O(дельт) поиск, без аллокаций и локов.
   // Source: —
   void DealDamage(uint32_t target, float amount, DamageKind kind) noexcept {
     if (amount <= 0.0f || target >= Size())
@@ -1152,7 +1152,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(строки), без аллокаций и локов.
+  // Price: Cheap — O(строки), без аллокаций и локов.
   // Source: —
   void DealSplash(uint32_t caster, uint32_t primary, float amount,
                   DamageKind kind, float radius, Vec3 center) noexcept {
@@ -1184,7 +1184,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(строки), без аллокаций и локов.
+  // Price: Cheap — O(строки), без аллокаций и локов.
   // Source: —
   void IntegrateMotion(float h) noexcept {
     const uint32_t n = Size();
@@ -1243,7 +1243,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(строки x удары), без аллокаций и локов.
+  // Price: Cheap — O(строки x удары), без аллокаций и локов.
   // Source: —
   void TriggerAttacksCoarse(float t0, float h) noexcept {
     const uint32_t n = Size();
@@ -1294,7 +1294,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(строки), без аллокаций и локов.
+  // Price: Cheap — O(строки), без аллокаций и локов.
   // Source: —
   void TriggerAttacks() noexcept {
     const uint32_t n = Size();
@@ -1331,7 +1331,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(strikes), без аллокаций и локов.
+  // Price: Cheap — O(strikes), без аллокаций и локов.
   // Source: —
   void ProcessStrikes() noexcept {
     for (uint32_t k = 0; k < pending_count_;) {
@@ -1362,7 +1362,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(строки), без аллокаций и локов.
+  // Price: Cheap — O(строки), без аллокаций и локов.
   // Source: —
   void ApplyRegen(float h) noexcept {
     const uint32_t n = Size();
@@ -1393,7 +1393,7 @@ private:
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток в фазе чтения тика (колонки — снимок этого тика).
-// Price: один скан SoA-колонок, без аллокаций и локов.
+// Price: Cheap — один скан SoA-колонок, без аллокаций и локов.
 // Source: —
 inline World World::Capture(SimConfig cfg) noexcept {
   World w(cfg);

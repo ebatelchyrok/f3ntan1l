@@ -62,7 +62,7 @@ enum class TickPhase : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
     switch (p) {
@@ -102,7 +102,7 @@ struct TickLate {
     // Unit: —
     // Thread level: Game
     // Phase: игровой поток, фаза Decide.
-    // Price: нет аллокаций, нет блокировок.
+    // Price: Cheap — нет аллокаций, нет блокировок.
     // Source: —
     constexpr uint32_t LateByTicks(uint32_t now_tick) const noexcept {
         return now_tick >= from_tick ? now_tick - from_tick : 0;

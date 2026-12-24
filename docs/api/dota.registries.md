@@ -15,7 +15,7 @@ inline const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::GlobalCount`
 
@@ -32,7 +32,7 @@ inline std::size_t GlobalCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::FindEntityClass`
 
@@ -49,7 +49,7 @@ inline constexpr const EntityClassSpec* FindEntityClass(Hash32 name_hash) noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::EntityClassCount`
 
@@ -66,7 +66,7 @@ inline constexpr std::size_t EntityClassCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::EntityRoleAllowsKind`
 
@@ -83,7 +83,7 @@ inline constexpr bool EntityRoleAllowsKind(EntityRole role, EntityKind kind) noe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::FindPlayerTeamField`
 
@@ -100,7 +100,7 @@ inline constexpr const PlayerTeamFieldSpec* FindPlayerTeamField(Hash32 class_has
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::FindPlayerTeamFieldByPath`
 
@@ -117,7 +117,7 @@ inline constexpr const PlayerTeamFieldSpec* FindPlayerTeamFieldByPath(Hash32 pat
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::PlayerTeamFieldCount`
 
@@ -134,7 +134,7 @@ inline constexpr std::size_t PlayerTeamFieldCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::PlayerTeamClassCount`
 
@@ -151,7 +151,7 @@ inline constexpr std::size_t PlayerTeamClassCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::ScriptVmCount`
 
@@ -168,7 +168,7 @@ inline constexpr std::size_t ScriptVmCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::ScriptBindingRoleCount`
 
@@ -185,7 +185,7 @@ inline constexpr std::size_t ScriptBindingRoleCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::ScriptParamCodeCount`
 
@@ -202,7 +202,7 @@ inline constexpr std::size_t ScriptParamCodeCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::registries::ScriptApiNameCount`
 
@@ -219,7 +219,7 @@ inline constexpr std::size_t ScriptApiNameCount() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

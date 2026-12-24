@@ -60,7 +60,7 @@ enum class RuleAction : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(RuleAction a) noexcept {
   switch (a) {
@@ -95,7 +95,7 @@ enum class RuleCond : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(RuleCond c) noexcept {
   switch (c) {
@@ -126,7 +126,7 @@ constexpr const char *Describe(RuleCond c) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
   if (s == "reject")
@@ -145,7 +145,7 @@ constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 constexpr fn::Option<RuleCond> ParseCond(std::string_view s) noexcept {
   if (s == "target_immune")
@@ -220,7 +220,7 @@ inline constexpr uint32_t kBuiltinRuleCount = 7u;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline uint32_t BuiltinRules(PolicyRule *out, uint32_t cap) noexcept {
   if (out == nullptr || cap == 0)
@@ -376,7 +376,7 @@ struct PolicyVerdict {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
+// Price: Cheap — O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
 // Source: —
 template <size_t Cap>
 PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
@@ -468,7 +468,7 @@ PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(n) + пробы; без аллокаций.
+// Price: Cheap — O(n) + пробы; без аллокаций.
 // Source: —
 template <size_t Cap>
 order_pipe::LinkFlow PolicyLinkStep(order_pipe::OrderCtx &ctx,
@@ -507,7 +507,7 @@ enum class RuleJsonError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(RuleJsonError e) noexcept {
   switch (e) {
@@ -543,7 +543,7 @@ constexpr const char *Describe(RuleJsonError e) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n + байты), без аллокаций.
+// Price: Cheap — O(n + байты), без аллокаций.
 // Source: —
 template <size_t N>
 bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
@@ -594,7 +594,7 @@ bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
 // Unit: —
 // Thread level: Any
 // Phase: owning thread (обычно загрузка, не тик).
-// Price: O(байты + правила); без аллокаций (переполнение арены — BadJson,
+// Price: Cheap — O(байты + правила); без аллокаций (переполнение арены — BadJson, тесно в out/strs — TooMany).
 // Source: —
 template <size_t Nodes, size_t Chars>
 fn::Result<uint32_t, RuleJsonError>

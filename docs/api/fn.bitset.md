@@ -15,7 +15,7 @@ static constexpr size_t WordOf(size_t i) noexcept { return i / 64; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::BitOf`
 
@@ -32,7 +32,7 @@ static constexpr uint64_t BitOf(size_t i) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Size`
 
@@ -49,7 +49,7 @@ static constexpr size_t Size() noexcept { return N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Set`
 
@@ -66,7 +66,7 @@ constexpr void Set(size_t i) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Clear`
 
@@ -83,7 +83,7 @@ constexpr void Clear(size_t i) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Flip`
 
@@ -100,7 +100,7 @@ constexpr void Flip(size_t i) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Test`
 
@@ -117,7 +117,7 @@ constexpr bool Test(size_t i) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::At`
 
@@ -127,14 +127,14 @@ Option<bool> At(size_t i) const noexcept {
 
 - **What:** What: checked bit test, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare plus one word test, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Len`
 
@@ -144,14 +144,14 @@ static constexpr size_t Len() noexcept { return N; }
 
 - **What:** What: bit count, fn spelling of Size().
 - **Low-level:** Low-level: constant, no host verbs.
-- **Cost:** Cost: free.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** free.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** free.
+- **Price:** Cheap — free.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Reset`
 
@@ -168,7 +168,7 @@ constexpr void Reset() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::SetAll`
 
@@ -185,7 +185,7 @@ constexpr void SetAll() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Count`
 
@@ -202,7 +202,7 @@ constexpr size_t Count() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::Any`
 
@@ -219,7 +219,7 @@ constexpr bool Any() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::None`
 
@@ -236,7 +236,7 @@ constexpr bool None() const noexcept { return !Any(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FixedBitset::All`
 
@@ -253,24 +253,7 @@ constexpr bool All() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
-
-## `fn::BitsetSmoke`
-
-```cpp
-} namespace fn::detail_smoke { constexpr bool BitsetSmoke() {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

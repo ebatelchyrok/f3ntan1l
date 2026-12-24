@@ -136,6 +136,11 @@ inline size_t EditDistance(std::string_view a, std::string_view b) noexcept {
 // Low-level: проход по таблице с EditDistance, без вербов.
 // Cost: O(таблица * 48 * 48), без аллокаций.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — O(таблица * 48 * 48), без аллокаций.
+// Source: —
 inline std::string_view
 NearestName(std::string_view want,
             std::span<const std::string_view> table) noexcept {
@@ -168,7 +173,7 @@ struct RuleCond {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr RuleCond When(uint64_t fact, bool want = true) noexcept {
   return RuleCond{fact, want};
@@ -232,7 +237,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(фактов); без аллокаций.
+  // Price: Cheap — O(фактов); без аллокаций.
   // Source: —
   bool DeclareFact(uint64_t hash) noexcept { return DeclareImpl(hash, {}); }
 
@@ -243,7 +248,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(фактов).
+  // Price: Cheap — O(фактов).
   // Source: —
   fn::Option<uint8_t> FindFact(std::string_view name) const noexcept {
     for (uint8_t i = 0; i < nfacts_; ++i) {
@@ -260,7 +265,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(фактов).
+  // Price: Cheap — O(фактов).
   // Source: —
   fn::Option<uint8_t> FindFact(uint64_t hash) const noexcept {
     for (uint8_t i = 0; i < nfacts_; ++i) {
@@ -277,7 +282,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(фактов + правил * условий); без аллокаций.
+  // Price: Cheap — O(фактов + правил * условий); без аллокаций.
   // Source: —
   bool SetFact(std::string_view name, bool value) noexcept {
     const fn::Option<uint8_t> f = FindFact(name);
@@ -293,7 +298,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(фактов + правил * условий); без аллокаций.
+  // Price: Cheap — O(фактов + правил * условий); без аллокаций.
   // Source: —
   bool SetFact(uint64_t hash, bool value) noexcept {
     const fn::Option<uint8_t> f = FindFact(hash);
@@ -309,7 +314,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил * условий); без аллокаций.
+  // Price: Cheap — O(правил * условий); без аллокаций.
   // Source: —
   bool RemoveFact(std::string_view name) noexcept {
     const fn::Option<uint8_t> f = FindFact(name);
@@ -327,7 +332,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил * условий); без аллокаций.
+  // Price: Cheap — O(правил * условий); без аллокаций.
   // Source: —
   bool RemoveFact(uint64_t hash) noexcept {
     const fn::Option<uint8_t> f = FindFact(hash);
@@ -398,7 +403,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(грязных * условий + правил^2); без аллокаций.
+  // Price: Cheap — O(грязных * условий + правил^2); без аллокаций.
   // Source: —
   template <typename Fire> size_t Poll(Fire &&fire) {
     if (busy_)
@@ -466,7 +471,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   bool IsTrue(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
@@ -480,7 +485,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   bool HasRule(uint64_t id) const noexcept { return FindSlot(id) != nullptr; }
 
@@ -491,7 +496,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   uint32_t Evals(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
@@ -505,7 +510,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   uint64_t TriggerOf(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
@@ -519,7 +524,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   uint32_t InsistMs(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
@@ -533,7 +538,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   std::string_view ExplainOf(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
@@ -550,7 +555,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t FactCount() const noexcept { return nfacts_; }
 
@@ -561,7 +566,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t RuleCount() const noexcept { return nrules_; }
 
@@ -572,7 +577,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   std::string_view FactNameAt(uint8_t i) const noexcept {
     if (i >= nfacts_)
@@ -588,7 +593,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(слотов).
+  // Price: Cheap — O(слотов).
   // Source: —
   void Clear() noexcept {
     nfacts_ = 0;
@@ -605,7 +610,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -616,7 +621,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -628,7 +633,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   const fn::Node &Trace() const noexcept { return node_; }
 
@@ -667,7 +672,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(фактов); без аллокаций.
+  // Price: Cheap — O(фактов); без аллокаций.
   // Source: —
   bool DeclareImpl(uint64_t hash, std::string_view name) noexcept {
     if (FindFact(hash).HasValue())
@@ -688,7 +693,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил * условий); без аллокаций.
+  // Price: Cheap — O(правил * условий); без аллокаций.
   // Source: —
   bool SetFactAt(uint8_t f, bool value) noexcept {
     if (f >= nfacts_)
@@ -708,7 +713,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил * условий).
+  // Price: Cheap — O(правил * условий).
   // Source: —
   void MarkSubsDirty(uint8_t f) noexcept {
     for (uint8_t i = 0; i < nrules_; ++i) {
@@ -729,7 +734,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   bool WinsGroup(uint8_t i) const noexcept {
     for (uint8_t j = 0; j < nrules_; ++j) {
@@ -752,7 +757,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(правил).
+  // Price: Cheap — O(правил).
   // Source: —
   const RuleSlot *FindSlot(uint64_t id) const noexcept {
     for (uint8_t i = 0; i < nrules_; ++i) {
@@ -806,7 +811,7 @@ enum class RulesJsonErr : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет, constexpr.
+// Price: Cheap — нет, constexpr.
 // Source: —
 constexpr const char *Describe(RulesJsonErr e) noexcept {
   switch (e) {
@@ -842,7 +847,7 @@ constexpr const char *Describe(RulesJsonErr e) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
+// Price: Cheap — O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
 // Source: —
 template <typename Rules, size_t kErrCap>
 bool LoadRulesJson(std::string_view text, Rules &rules,
@@ -1052,7 +1057,7 @@ bool LoadRulesJson(std::string_view text, Rules &rules,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет, constexpr.
+// Price: Cheap — нет, constexpr.
 // Source: —
 constexpr Hash32 IntentOrigin(uint64_t id) noexcept {
   return Hash("fentanyl.intent:") ^
@@ -1127,7 +1132,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(намерений).
+  // Price: Cheap — O(намерений).
   // Source: —
   bool SetWant(uint64_t id, uint64_t want) noexcept {
     for (uint8_t i = 0; i < n_; ++i) {
@@ -1150,7 +1155,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(намерений).
+  // Price: Cheap — O(намерений).
   // Source: —
   bool Drop(uint64_t id) noexcept {
     for (uint8_t i = 0; i < n_; ++i) {
@@ -1172,7 +1177,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(намерений).
+  // Price: Cheap — O(намерений).
   // Source: —
   bool MarkStale(uint64_t id) noexcept {
     for (uint8_t i = 0; i < n_; ++i) {
@@ -1194,7 +1199,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик, фаза действий.
-  // Price: O(намерений^2 + read + emit); без аллокаций.
+  // Price: Cheap — O(намерений^2 + read + emit); без аллокаций.
   // Source: —
   template <typename Read, typename Emit>
   size_t Reconcile(Read &&read, Emit &&emit) {
@@ -1246,7 +1251,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t Count() const noexcept { return n_; }
 
@@ -1257,7 +1262,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   const Intent *At(uint8_t i) const noexcept {
     return i < n_ ? &slots_[i].intent : nullptr;
@@ -1270,7 +1275,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t Seq() const noexcept { return seq_; }
 
@@ -1281,7 +1286,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -1292,7 +1297,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -1378,7 +1383,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(budget * (hard + score)); без аллокаций.
+  // Price: Cheap — O(budget * (hard + score)); без аллокаций.
   // Source: —
   template <typename Hard, typename Score>
   fn::Estimate<int32_t> Solve(Hard &&hard, Score &&score, uint32_t budget) {
@@ -1421,7 +1426,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   bool HasSolution() const noexcept { return has_; }
 
@@ -1432,7 +1437,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   int32_t BestScore() const noexcept { return best_score_; }
 
@@ -1443,7 +1448,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t Best(uint8_t i) const noexcept {
     return (has_ && i < nvars_) ? best_[i] : 0u;
@@ -1456,7 +1461,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(out.size()).
+  // Price: Cheap — O(out.size()).
   // Source: —
   size_t BestInto(std::span<uint8_t> out) const noexcept {
     const size_t n =
@@ -1473,7 +1478,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t VarCount() const noexcept { return nvars_; }
 
@@ -1484,7 +1489,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t EvalsUsed() const noexcept { return evals_; }
 
@@ -1495,7 +1500,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   float Coverage() const noexcept {
     if (space_ <= 0.0 || nvars_ == 0)
@@ -1513,7 +1518,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   bool Done() const noexcept { return done_; }
 
@@ -1524,7 +1529,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -1535,7 +1540,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -1619,7 +1624,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик (сразу после отправки ордера).
-  // Price: O(1) + верб Recorder_Log; без аллокаций.
+  // Price: Cheap — O(1) + верб Recorder_Log; без аллокаций.
   // Source: —
   void RecordOutput(std::string_view tag, const CNPC &actor, WorldPos pos,
                     uint16_t priority, uint64_t chain,
@@ -1635,7 +1640,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Size() const noexcept { return count_; }
 
@@ -1646,7 +1651,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t Seq() const noexcept { return seq_; }
 
@@ -1658,7 +1663,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(out.size()).
+  // Price: Cheap — O(out.size()).
   // Source: —
   size_t CopyTo(std::span<JournalRecord> out) const noexcept {
     size_t n = count_ < out.size() ? count_ : out.size();
@@ -1677,7 +1682,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   void Clear() noexcept {
     head_ = 0;
@@ -1691,7 +1696,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -1702,7 +1707,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -1720,7 +1725,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void Push(JournalKind kind, uint32_t tag, uint64_t chain, uint16_t priority,
             uint8_t ticket) noexcept {

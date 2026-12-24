@@ -22,10 +22,16 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::AttackRecord::StartTime` | `sdk/include/dota/prediction.hpp` | игровое время начала замаха. |
 | `dota::AttackRecord::Target` | `sdk/include/dota/prediction.hpp` | цель атаки как ручка CNPC. |
 | `dota::Await` | `sdk/include/dota/async.hpp` | co_await-адаптер с точкой вызова (точный AsyncFrame, R-16). |
+| `dota::Bar` | `sdk/include/dota/ui_canvas.hpp` | horizontal fraction bar with background (golden component 2). |
 | `dota::BitEq` | `sdk/include/dota/columns.hpp` | bitwise Vec3 equality (see BitEq: NaN-stable). |
 | `dota::BitEq` | `sdk/include/dota/columns.hpp` | bitwise float equality (NaN == NaN): snapshot cells never carry a |
+| `dota::Branch::Of` | `sdk/include/dota/value_kinds.hpp` | вводит ручку в ветвь (сущности нет в ветви — пусто). |
+| `dota::Branch::OfFrozen` | `sdk/include/dota/value_kinds.hpp` | вводит ручку в ветвь с уже замороженной строкой (fused путь знает |
+| `dota::Branch::Token` | `sdk/include/dota/value_kinds.hpp` | токен ветви для сверки внутри Sim<T> (только friend-доступ). |
 | `dota::BuffOf::DispelLevel` | `sdk/include/dota/entities.hpp` | dispel level from the generated kDispel fact for this buff. |
 | `dota::BuffOf::States` | `sdk/include/dota/entities.hpp` | category mask from the generated kStates fact for this buff. |
+| `dota::CAbility::Ready` | `sdk/include/dota/entities.hpp` | canonical A-25 spelling of IsReady() (adjective, not Is-prefix). |
+| `dota::CAbility::State` | `sdk/include/dota/entities.hpp` | one-call cast verdict for this ability (plan_v3 A-06). |
 | `dota::CAbilityBase::Is` | `sdk/include/dota/core_entities.hpp` | identity check for generated ability wrappers |
 | `dota::CAbilityBase::IsItem` | `sdk/include/dota/core_entities.hpp` | identity check for generated item wrappers (items::Blink etc. |
 | `dota::CAbilityBase::Upgraded` | `sdk/include/dota/core_entities.hpp` | whether the owner currently carries this ability's scepter/shard upgrade. |
@@ -35,6 +41,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::CEntity::MaxHp` | `sdk/include/dota/entities.hpp` | canonical short spelling of MaxHealth() (see Hp()). |
 | `dota::CEntity::Owner` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetOwner() (A-25: getters without Get). |
 | `dota::CInventory::Active` | `sdk/include/dota/core_objects.hpp` | Returns the items sitting in the six active inventory slots. |
+| `dota::CMenuWidget::Set` | `sdk/include/dota/menu_and_callbacks.hpp` | writes the widget value into the host (switch/slider/picker). |
 | `dota::CModifier::Ability` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetAbility() (A-25: getters without Get). |
 | `dota::CModifier::Caster` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetCaster() (A-25: getters without Get). |
 | `dota::CModifier::Name` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetName() (A-25: getters without Get). |
@@ -46,6 +53,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::CNPC::Sources` | `sdk/include/dota/entities.hpp` | who applied buff B on this unit (plan_v3 A-07: t.Sources<X>). |
 | `dota::CNPC::Why` | `sdk/include/dota/entities.hpp` | why a unit state holds (plan_v3 B5-1): whether the live state |
 | `dota::CObject::ModuleScope` | `sdk/include/dota/entities.hpp` | returns the module scope of this object (client/server split for schema field access). |
+| `dota::CProjectile::HandleId` | `sdk/include/dota/prediction.hpp` | сырой host handle_id, лежащий в основе ручки. |
+| `dota::CProjectile::IsLive` | `sdk/include/dota/prediction.hpp` | жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек). |
 | `dota::CancelPoint` | `sdk/include/dota/scopes.hpp` | проверка отмены в длинном цикле без co_await (R-14): Some(reason), |
 | `dota::CancelPoint` | `sdk/include/dota/scopes.hpp` | то же для уже взятого токена. |
 | `dota::CancelReasonName` | `sdk/include/dota/scopes.hpp` | короткое имя причины отмены для логов и Fault. |
@@ -59,9 +68,21 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::CancelToken::AsStopToken` | `sdk/include/dota/scopes.hpp` | флаг как fn::StopToken для Task::SetStopToken и старых точек. |
 | `dota::CancelToken::Reason` | `sdk/include/dota/scopes.hpp` | причина последней отмены (User, если отмены не было). |
 | `dota::CancelToken::Valid` | `sdk/include/dota/scopes.hpp` | есть ли за токеном живой источник. |
+| `dota::CanvasCircle` | `sdk/include/dota/ui_canvas.hpp` | circle of game radius (all surfaces, thickness in dp). |
+| `dota::CanvasDot` | `sdk/include/dota/ui_canvas.hpp` | filled dot at a world point (all surfaces, size in dp). |
+| `dota::CanvasLine` | `sdk/include/dota/ui_canvas.hpp` | segment between two world points (all surfaces, thickness in dp). |
+| `dota::CanvasProject` | `sdk/include/dota/ui_canvas.hpp` | project a world point to surface pixels (false when not drawable). |
+| `dota::CanvasText` | `sdk/include/dota/ui_canvas.hpp` | text label at a world point (all surfaces, size in dp). |
 | `dota::CaptureSnap` | `sdk/include/dota/value_kinds.hpp` | закрепляет копию вида за текущей эпохой хоста и морозит поля. |
 | `dota::Cast` | `sdk/include/dota/ticket.hpp` | глагол каста без цели (реализация; вид проверен при компиляции). |
 | `dota::Cast` | `sdk/include/dota/ticket.hpp` | глагол каста в цель (реализация; вид проверен при компиляции). |
+| `dota::CastDraft::Build` | `sdk/include/dota/ticket.hpp` | собрать спеку (проверка обязательных полей → Result). |
+| `dota::CastDraft::Key` | `sdk/include/dota/ticket.hpp` | ключ идемпотентности (дедуплика повторов). |
+| `dota::CastDraft::Origin` | `sdk/include/dota/ticket.hpp` | источник ордера (M-04 как хэш; локальная метка, см. Ticket::Origin). |
+| `dota::CastDraft::Priority` | `sdk/include/dota/ticket.hpp` | приоритет отправки. |
+| `dota::CastDraft::Queue` | `sdk/include/dota/ticket.hpp` | поставить в очередь игры вместо замены ордера. |
+| `dota::CastDraft::Submit` | `sdk/include/dota/ticket.hpp` | отправить черновик (немедленно, без ленивого тикета). |
+| `dota::CastDraft::Target` | `sdk/include/dota/ticket.hpp` | точка назначения (только для видов с точкой). |
 | `dota::Caster` | `sdk/include/dota/entities.hpp` | short-spelling body, see CModifier::Caster() declaration. |
 | `dota::Changed::Any` | `sdk/include/dota/forms.hpp` | true, когда хотя бы одна строка колонки изменилась после since_tick. |
 | `dota::Changed::Rows` | `sdk/include/dota/forms.hpp` | строки колонки, изменившиеся после since_tick, по возрастанию. |
@@ -74,6 +95,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::CountSnapshotChanges` | `sdk/include/dota/snapshot.hpp` | считает изменившиеся ячейки между двумя видами (поэлементное !=). |
 | `dota::CurrentEpoch` | `sdk/include/dota/value_kinds.hpp` | текущая эпоха кольца версий (тик хоста). 0 — часов хоста нет |
 | `dota::Delay` | `sdk/include/dota/scopes.hpp` | подождать длительность на колесе таймеров (R-13 Delay). |
+| `dota::Delta` | `sdk/include/dota/spaces.hpp` | смещение от a к b (точка минус точка даёт вектор). |
 | `dota::Describe` | `sdk/include/dota/cast_types.hpp` | human-readable text for the error value (static string, never null). |
 | `dota::Describe` | `sdk/include/dota/cast_types.hpp` | human-readable text for the verdict value (static string, never null). |
 | `dota::Describe` | `sdk/include/dota/ticket.hpp` | human-readable text for the ticket state (static string, never null). |
@@ -83,11 +105,24 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Dispatcher::Drops` | `sdk/include/dota/on.hpp` | drops counted for row i (Up overflow and Batch overflow; Latest |
 | `dota::Dispatcher::Poll` | `sdk/include/dota/on.hpp` | route every event newer than cursor (advances it past everything |
 | `dota::Dispatcher::Size` | `sdk/include/dota/on.hpp` | installed row count. |
+| `dota::Dist` | `sdk/include/dota/spaces.hpp` | игровая дистанция между точками в юнитах (2D, как Dist2D). |
+| `dota::DistToPath` | `sdk/include/dota/spaces.hpp` | дистанция от точки до ломаного пути в юнитах (минимум по сегментам; |
+| `dota::DistToSegment` | `sdk/include/dota/spaces.hpp` | дистанция от точки до отрезка [a, b] в юнитах (2D). |
 | `dota::Every::IsPaused` | `sdk/include/dota/scopes.hpp` | на паузе ли таймер. |
 | `dota::Every::Reason` | `sdk/include/dota/scopes.hpp` | причина последнего Stop. |
 | `dota::Every::Resume` | `sdk/include/dota/scopes.hpp` | снять паузу/остановку. |
 | `dota::Every::Stop` | `sdk/include/dota/scopes.hpp` | остановить с причиной (пауза + запись причины). |
 | `dota::Every::Tick` | `sdk/include/dota/scopes.hpp` | шаг хоста: отсчёт тиков, вызов метода по сроку. |
+| `dota::FlightRecorder::ChainInto` | `sdk/include/dota/reliability.hpp` | найти записи цепочки в буфере вызывающего (восстановление |
+| `dota::FlightRecorder::Decision` | `sdk/include/dota/reliability.hpp` | решение с именем, захэшированным при компиляции (plan_v3 A-19: |
+| `dota::FlightRecorder::MakeChainId` | `sdk/include/dota/reliability.hpp` | собрать детерминированный id цепочки из тега, актёра и тика. |
+| `dota::FlightRecorder::Mark` | `sdk/include/dota/reliability.hpp` | метка на таймлайне replay (plan_v3 A-19: Mark<"combo_start">). |
+| `dota::FlightRecorder::OpenChain` | `sdk/include/dota/reliability.hpp` | открыть цепочку для связки «событие → решение → ордер». |
+| `dota::FlightRecorder::OpenChain` | `sdk/include/dota/reliability.hpp` | открыть цепочку с именем, захэшированным при компиляции. |
+| `dota::FlightRecorder::Plot` | `sdk/include/dota/reliability.hpp` | точка графика из рекордера в оверлей/профайлер (plan_v3 A-19: |
+| `dota::FlightRecorder::Plot` | `sdk/include/dota/reliability.hpp` | точка графика с именем, захэшированным при компиляции. |
+| `dota::FlightRecorder::RecordEvent` | `sdk/include/dota/reliability.hpp` | записать наблюдаемое событие (вход плагина) в той же цепочке. |
+| `dota::FlightRecorder::RecordOrder` | `sdk/include/dota/reliability.hpp` | записать исходящий ордер (выход плагина) в той же цепочке. |
 | `dota::FnFormat` | `sdk/include/dota/entities.hpp` | human-readable entity print for Format (A-25): Lion#3 (Radiant). |
 | `dota::FreezeRow` | `sdk/include/dota/value_kinds.hpp` | копирует строку колонок SoA для ручки в момент вызова (заморозка). |
 | `dota::FreezeRowAt` | `sdk/include/dota/value_kinds.hpp` | copies one SoA row by index (the fused query path already knows the |
@@ -134,6 +169,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::HookSub::Reset` | `sdk/include/dota/scopes.hpp` | отписать и забыть id (идемпотентно; без API просто забывает). |
 | `dota::HookSub::Stop` | `sdk/include/dota/scopes.hpp` | остановить для StopFields (отписка; причине негде храниться — |
 | `dota::HookSub::Track` | `sdk/include/dota/scopes.hpp` | взять владение подпиской (предыдущая, если была, отписывается). |
+| `dota::Hotkey::Held` | `sdk/include/dota/ui_canvas.hpp` | true while the key is physically down. |
+| `dota::Hotkey::Mode` | `sdk/include/dota/ui_canvas.hpp` | live behavior kind (0 hold, 1 toggle). |
+| `dota::Hotkey::Pressed` | `sdk/include/dota/ui_canvas.hpp` | true on the tick the key went down (edge). |
+| `dota::Hotkey::Rebind` | `sdk/include/dota/ui_canvas.hpp` | rebind to another key/mode and republish (user resolution path for |
+| `dota::Hotkey::Refresh` | `sdk/include/dota/ui_canvas.hpp` | pull the live value from a menu hotkey Setting (kind 4 widget) and |
+| `dota::Hotkey::Registered` | `sdk/include/dota/ui_canvas.hpp` | true while the binding owns a visible row on the shared board. |
+| `dota::Hotkey::Vk` | `sdk/include/dota/ui_canvas.hpp` | live virtual-key code (menu remap target). |
 | `dota::IsCancelFault` | `sdk/include/dota/scopes.hpp` | true, если Fault — доставленная отмена (код Cancelled). |
 | `dota::IsChanged` | `sdk/include/dota/columns.hpp` | true when cell (col, row) changed after since_tick. |
 | `dota::ItemOf::AsItem` | `sdk/include/dota/item_base.hpp` | Views this typed item as the untyped CItem facade. |
@@ -147,6 +189,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::ItemOf::NeutralTierOf` | `sdk/include/dota/item_base.hpp` | Neutral-item tier of this item type (0 when not a neutral item). |
 | `dota::ItemOf::Ready` | `sdk/include/dota/item_base.hpp` | Typed readiness (cooldown elapsed, no post-damage block). |
 | `dota::ItemOf::Slot` | `sdk/include/dota/item_base.hpp` | Returns the inventory slot index holding this item. |
+| `dota::Label` | `sdk/include/dota/ui_canvas.hpp` | screen-space text label (golden component 3). |
 | `dota::Live::Attack` | `sdk/include/dota/live.hpp` | приказ атаки цели (одна строка поверх OrderDraft, см. ticket.hpp). |
 | `dota::Live::Cast` | `sdk/include/dota/live.hpp` | каст способности типа A без цели (только NoTarget/Toggle/Channel). |
 | `dota::Live::Cast` | `sdk/include/dota/live.hpp` | каст способности типа A в цель (вид цели проверен при компиляции). |
@@ -162,6 +205,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::LiveStoreLookup::Find` | `sdk/include/dota/world_objects.hpp` | полный снапшот дерева по id для Live::Now (вид с данными, не probe). |
 | `dota::LiveStoreLookup::Find` | `sdk/include/dota/world_objects.hpp` | полный снапшот руны по id для Live::Now (вид с данными, не probe). |
 | `dota::MeasureSnapshotColumns` | `sdk/include/dota/snapshot.hpp` | раскладывает байты снимка по колонкам (для строки профиля на колонку). |
+| `dota::MinimapDot` | `sdk/include/dota/ui_canvas.hpp` | minimap dot for a world point (golden component 5). |
 | `dota::MoveTo` | `sdk/include/dota/ticket.hpp` | глагол движения (реализация; см. объявление в Live). |
 | `dota::MoveTo` | `sdk/include/dota/ticket.hpp` | приказ движения (реализация корня билдера). |
 | `dota::NextEvent::Connect` | `sdk/include/dota/scopes.hpp` | связать ожидание с получателем (константный доступ). |
@@ -171,8 +215,25 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Now::Value` | `sdk/include/dota/live.hpp` | запрет чтения константного вида вне GameCtx (см. выше). |
 | `dota::Now::Value` | `sdk/include/dota/live.hpp` | чтение вида в текущем тике (единственный путь чтения Now). |
 | `dota::Now::Value` | `sdk/include/dota/live.hpp` | чтение вида в текущем тике из константного вида (см. выше). |
+| `dota::Nursery::Cancel` | `sdk/include/dota/scopes.hpp` | погасить группу с причиной (отмена родителя отменяет детей). |
+| `dota::Nursery::Close` | `sdk/include/dota/scopes.hpp` | закрыть группу (повторный вызов — no-op). |
+| `dota::Nursery::NoteFault` | `sdk/include/dota/scopes.hpp` | записать первую ошибку, погасить соседей с Superseded. |
+| `dota::Nursery::PendingCount` | `sdk/include/dota/scopes.hpp` | число незавершённых задач группы. |
+| `dota::Nursery::PollReady` | `sdk/include/dota/scopes.hpp` | все задачи группы завершены или погашены. |
+| `dota::Nursery::TakeFault` | `sdk/include/dota/scopes.hpp` | забрать первую ошибку группы (пусто — ошибок не было); забирает |
 | `dota::Of` | `sdk/include/dota/value_kinds.hpp` | вводит ручку в ветвь (сущности нет в ветви — пусто). |
 | `dota::OfFrozen` | `sdk/include/dota/value_kinds.hpp` | вводит ручку в ветвь с уже замороженной строкой (см. Branch::OfFrozen: |
+| `dota::On::Ally` | `sdk/include/dota/on.hpp` | keep only events on units allied to the local hero (no local hero |
+| `dota::On::AnySide` | `sdk/include/dota/on.hpp` | drop the Enemy/Ally filter (the default). |
+| `dota::On::Batch` | `sdk/include/dota/on.hpp` | Batch delivery for this subscription (one call with the whole Poll |
+| `dota::On::Bind` | `sdk/include/dota/on.hpp` | bind the handler instance (no subscription happens yet; the |
+| `dota::On::Enemy` | `sdk/include/dota/on.hpp` | keep only events on units hostile to the local hero (no local hero |
+| `dota::On::Erase` | `sdk/include/dota/on.hpp` | erase to an untyped table row (borrows the bound On's predicate |
+| `dota::On::Latest` | `sdk/include/dota/on.hpp` | Latest delivery for this subscription (last match per Poll). |
+| `dota::On::Merge` | `sdk/include/dota/on.hpp` | Merge delivery for this subscription (fold the Poll batch with |
+| `dota::On::Priority` | `sdk/include/dota/on.hpp` | dispatch order among subscriptions to the same event (higher runs |
+| `dota::On::Up` | `sdk/include/dota/on.hpp` | Up<N> delivery for this subscription (first N matches per Poll, |
+| `dota::On::Where` | `sdk/include/dota/on.hpp` | keep only events passing f: bool(GameEventView) or bool(const Ev&). |
 | `dota::Order` | `sdk/include/dota/ticket.hpp` | корень билдера приказов от ручки Live (второй слой). |
 | `dota::Order` | `sdk/include/dota/ticket.hpp` | корень билдера приказов от юнита (второй слой). |
 | `dota::OrderRoot::Attack` | `sdk/include/dota/ticket.hpp` | приказ атаки цели (простой ордер: спека + тикет). |
@@ -181,12 +242,16 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::OrderRoot::Stop` | `sdk/include/dota/ticket.hpp` | приказ остановки (простой ордер: спека + тикет). |
 | `dota::OrderRoot::TargetOfItem` | `sdk/include/dota/ticket.hpp` | черновик применения предмета I (вид цели — из трейтов). |
 | `dota::OrderSpec::ToBuilder` | `sdk/include/dota/ticket.hpp` | проверка спеки и сборка orders::OrderBuilder для отправки. |
+| `dota::Panel` | `sdk/include/dota/ui_canvas.hpp` | titled panel: background fill plus a title line (golden component 1). |
 | `dota::Parent` | `sdk/include/dota/entities.hpp` | short-spelling body, see CModifier::Parent() declaration. |
 | `dota::ParseParticleId` | `sdk/include/dota/enum_strings.hpp` | particle script name to its id (hash only; no dump table committed). |
 | `dota::ParseSoundId` | `sdk/include/dota/enum_strings.hpp` | sound script name to its id (hash only; no dump table committed). |
 | `dota::PerMatch::BeginMatch` | `sdk/include/dota/scopes.hpp` | сброс в начале матча (вызывает хост). |
 | `dota::PerMatch::Get` | `sdk/include/dota/scopes.hpp` | доступ к значению матча (константный). |
 | `dota::PerMatch::Get` | `sdk/include/dota/scopes.hpp` | доступ к значению матча. |
+| `dota::PerTick::BeginTick` | `sdk/include/dota/scopes.hpp` | сброс в начале тика (вызывает хост). |
+| `dota::PerTick::Get` | `sdk/include/dota/scopes.hpp` | доступ к значению тика (константный). |
+| `dota::PerTick::Get` | `sdk/include/dota/scopes.hpp` | доступ к значению тика. |
 | `dota::PerUnit::Clear` | `sdk/include/dota/scopes.hpp` | убрать всё. |
 | `dota::PerUnit::Ensure` | `sdk/include/dota/scopes.hpp` | значение юнита или запись по умолчанию (null при переполнении). |
 | `dota::PerUnit::Find` | `sdk/include/dota/scopes.hpp` | значение юнита (null — нет записи). |
@@ -202,9 +267,6 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::PluginTag::Now` | `sdk/include/dota/tags.hpp` | game clock for expiry (single call site for the whole table). |
 | `dota::PluginTag::Size` | `sdk/include/dota/tags.hpp` | number of live (unexpired, unreclaimed) slots. |
 | `dota::PluginTag::Sweep` | `sdk/include/dota/tags.hpp` | reclaim every expired slot (sweep path for idle ticks). |
-| `dota::Projectiles::CProjectile` | `sdk/include/dota/prediction.hpp` | оборачивает host handle_id снаряда в ручку для Live<T>/Now<T>. |
-| `dota::Projectiles::HandleId` | `sdk/include/dota/prediction.hpp` | сырой host handle_id, лежащий в основе ручки. |
-| `dota::Projectiles::IsLive` | `sdk/include/dota/prediction.hpp` | жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек). |
 | `dota::RecRef::Decision` | `sdk/include/dota/reliability.hpp` | решение с compile-time именем в цепочке. |
 | `dota::RecRef::Event` | `sdk/include/dota/reliability.hpp` | событие-наблюдение в цепочке. |
 | `dota::RecRef::Mark` | `sdk/include/dota/reliability.hpp` | метка на таймлайне replay. |
@@ -223,6 +285,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::RequireGameThread` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless Sched can emit orders (game thread). |
 | `dota::RequireGold` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is dota::Gold. |
 | `dota::RequireItemId` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is a typed ItemId. |
+| `dota::RequireLiveStorage` | `sdk/include/dota/live.hpp` | запрет хранения протухающих ручек (сырых CHero/CNPC/... и их |
 | `dota::RequireNowIn` | `sdk/include/dota/live.hpp` | запрет чтения Now<T> вне GameCtx (вид приобретается только через |
 | `dota::RequireOrderTarget` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is an order target entity. |
 | `dota::RequireOwnedStorage` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation when T is a short-lived view. |
@@ -236,6 +299,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::RequireSliderUnit` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless U is a slider unit. |
 | `dota::RequireSnapIn` | `sdk/include/dota/value_kinds.hpp` | запрет чтения Snap<T> вне Game/Worker/Draw (снимок закреплённой эпохи). |
 | `dota::RequireSpeed` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless T is dota::Speed. |
+| `dota::RequireTickLocal` | `sdk/include/dota/live.hpp` | запрет хранения Now<T> в долгоживущем состоянии (поле структуры, |
 | `dota::RequireVecPolicy` | `sdk/include/dota/human_errors.hpp` | guard: fails compilation unless P is an fn::Vec memory policy. |
 | `dota::Scope::AsStopToken` | `sdk/include/dota/scopes.hpp` | флаг как fn::StopToken для Task::SetStopToken. |
 | `dota::Scope::Cancel` | `sdk/include/dota/scopes.hpp` | погасить область с причиной и каскадом детей (первая побеждает). |
@@ -274,10 +338,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Snap::Value` | `sdk/include/dota/value_kinds.hpp` | запрет пина вне GameCtx (см. RequireSnapIn): воркер/кадр читают |
 | `dota::Snap::Value` | `sdk/include/dota/value_kinds.hpp` | пин идентификатора из GameCtx (геттеры через T читают живой мир, |
 | `dota::SnapshotChangeReport::changed_fraction` | `sdk/include/dota/snapshot.hpp` | доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов. |
+| `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | domain-вариант предиката слышимости (декодированное событие + позиция). |
+| `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции). |
 | `dota::Start` | `sdk/include/dota/ticket.hpp` | отправить тикет при нужде и встать на GameTick (реализация Op). |
 | `dota::State` | `sdk/include/dota/entities.hpp` | one-call cast verdict for this ability (plan_v3 A-06). Mirrors Judge |
 | `dota::Stop` | `sdk/include/dota/ticket.hpp` | глагол остановки (реализация; см. объявление в Live). |
 | `dota::Stop` | `sdk/include/dota/ticket.hpp` | приказ остановки (реализация корня билдера). |
+| `dota::StopFields` | `sdk/include/dota/scopes.hpp` | останов хоста по владеющим полям: Stop(reason) у каждого поля, |
 | `dota::Submit` | `sdk/include/dota/ticket.hpp` | отправить черновик (реализация; см. объявление в классе). |
 | `dota::Supervision::ReportComponentFault` | `sdk/include/dota/reliability.hpp` | заявить о сбое своего компонента (индекс failed из total своих). |
 | `dota::Supervision::ReportFaultAndRestart` | `sdk/include/dota/reliability.hpp` | заявить о сбое и перезапустить возвращённый scope in-image. |
@@ -292,6 +359,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Task::StopReasonCode` | `sdk/include/dota/async.hpp` | raw cancellation-reason code from the owner's cancel source |
 | `dota::Task::StopReasonCode` | `sdk/include/dota/async.hpp` | raw cancellation-reason code from the owner's cancel source |
 | `dota::TaskCancelReason` | `sdk/include/dota/scopes.hpp` | причина, инжектированная в кадр подвешенной задачи (R-14): |
+| `dota::TickFields` | `sdk/include/dota/scopes.hpp` | шаг хоста по владеющим полям: Tick()/Tick(&plugin) у каждого поля, |
 | `dota::TickLate::LateByTicks` | `sdk/include/dota/phase.hpp` | сколько тиков прошло с откладывания (0 — успели в свой тик). |
 | `dota::TickPhaseName` | `sdk/include/dota/phase.hpp` | имя фазы тика; оно же полоса профиля и подпись в журнале ядра. |
 | `dota::Ticket::Acked` | `sdk/include/dota/ticket.hpp` | ждать приёма движком. |
@@ -335,6 +403,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Ticks` | `sdk/include/dota/scopes.hpp` | подождать N тиков на колесе таймеров. |
 | `dota::ToBrickStatus` | `sdk/include/dota/bricks.hpp` | единый статус кирпичей из состояния тикета (Queued/Sent/Acked/ |
 | `dota::ToFault` | `sdk/include/dota/scopes.hpp` | сворачивает отмену в Fault для цепочек Result<T, Fault>. |
+| `dota::Topic::IsLifecycleTopic` | `sdk/include/dota/menu_and_callbacks.hpp` | tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost). |
 | `dota::Unit::Armor` | `sdk/include/dota/columns.hpp` | NTTP key for Column<&Unit::Armor> (verb-backed, no snapshot column). |
 | `dota::Unit::Flags` | `sdk/include/dota/columns.hpp` | NTTP key for Column<&Unit::Flags> (flags snapshot column). |
 | `dota::Unit::Hp` | `sdk/include/dota/columns.hpp` | NTTP key for Column<&Unit::Hp> (health snapshot column). |
@@ -381,7 +450,18 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Watch::Resume` | `sdk/include/dota/scopes.hpp` | снять приостановку/остановку. |
 | `dota::Watch::Stop` | `sdk/include/dota/scopes.hpp` | остановить с причиной (пауза + запись причины): StopFields из |
 | `dota::Watch::Tick` | `sdk/include/dota/scopes.hpp` | шаг хоста: фронт условия, однократный вызов действия. |
+| `dota::Watchdog::SetBudgetUs` | `sdk/include/dota/reliability.hpp` | legacy персональных бюджетов времени (Q-30: бюджетов нет). |
 | `dota::Why` | `sdk/include/dota/entities.hpp` | Why() body, see the CNPC::Why declaration above for the contract. |
+| `dota::World::Me` | `sdk/include/dota/query.hpp` | Local hero as an untyped handle (short sugar over LocalHero()). |
+| `dota::World::Me` | `sdk/include/dota/query.hpp` | Local hero narrowed to a generated hero type (heroes::Lion, ...); |
+| `dota::WorldRange` | `sdk/include/dota/ui_canvas.hpp` | range ring around a world point (golden component 4). |
+| `dota::WorldVec::Dot` | `sdk/include/dota/spaces.hpp` | скалярное произведение в плоскости карты (2D: Dot(v,v) == |
+| `dota::WorldVec::Dot3D` | `sdk/include/dota/spaces.hpp` | полное 3D скалярное произведение (с учётом высоты). |
+| `dota::WorldVec::Length` | `sdk/include/dota/spaces.hpp` | длина смещения в юнитах карты (плоская 2D: игровые дистанции |
+| `dota::WorldVec::Length2D` | `sdk/include/dota/spaces.hpp` | 2D-длина смещения в юнитах карты (игровые дистанции плоские). |
+| `dota::WorldVec::Length3D` | `sdk/include/dota/spaces.hpp` | полная 3D-длина смещения (с учётом высоты; для игровых |
+| `dota::WorldVec::LengthSqr` | `sdk/include/dota/spaces.hpp` | квадрат плоской 2D-длины (для сравнений без корня; |
+| `dota::WorldVec::LengthSqr3D` | `sdk/include/dota/spaces.hpp` | квадрат полной 3D-длины (с учётом высоты; LengthSqr3D == |
 | `dota::abilities::RequireAoE` | `sdk/include/dota/ability_base.hpp` | fails compilation with a sentence when A has no area shape. |
 | `dota::abilities::RequireDisables` | `sdk/include/dota/ability_base.hpp` | fails compilation with a sentence when A has no disable. |
 | `dota::abilities::RequireHeals` | `sdk/include/dota/ability_base.hpp` | fails compilation with a sentence when A has no heal. |
@@ -400,6 +480,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::access::LinearChannel` | `sdk/include/dota/access.hpp` | линеаризованная яркость канала sRGB (таблица 16 точек + lerp). |
 | `dota::access::MeetsContrast` | `sdk/include/dota/access.hpp` | проходит ли пара проверку контраста (каждый оверлей, §24.38): |
 | `dota::access::RemapForColorBlind` | `sdk/include/dota/access.hpp` | пересчёт цвета под дефицит (палитра Okabe–Ito: красно-зелёную пару |
+| `dota::async::Race` | `sdk/include/dota/async.hpp` | значение первой завершившейся задачи (пусто если обе пустые). |
+| `dota::async::Retry` | `sdk/include/dota/async.hpp` | повторять maker пока задача не даст значение или попытки не кончатся. |
+| `dota::async::RetryVoid` | `sdk/include/dota/async.hpp` | повторять void-maker пока задача не завершится (IsDone) или попытки не кончатся. |
+| `dota::async::Timeout` | `sdk/include/dota/async.hpp` | значение задачи, если успела за лимит, иначе пусто (задача гасится). |
+| `dota::async::TimeoutVoid` | `sdk/include/dota/async.hpp` | void-задача, true если успела за лимит (иначе гасится, false). |
+| `dota::async::WhenAll` | `sdk/include/dota/async.hpp` | выполнить две задачи interleaved, вернуть true когда обе дали значение. |
+| `dota::async::WhenAny` | `sdk/include/dota/async.hpp` | первая завершившаяся задача побеждает (0/1, -1 если обе пустые). |
 | `dota::attack::CycleOf` | `sdk/include/dota/battlefield.hpp` | фазы цикла атаки юнита (точка, интервал, снаряд, дальность). |
 | `dota::attack::KillWindow` | `sdk/include/dota/map_farm.hpp` | когда моя следующая атака убьёт крипа (0 — бью сейчас). |
 | `dota::attack::LandsAfter` | `sdk/include/dota/battlefield.hpp` | время от начала замаха до попадания по цели на дистанции. |
@@ -444,6 +531,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::coff::ValidateManifestOrderLinks` | `sdk/include/dota/coff_caps.hpp` | предикат ошибки загрузки E1019 для экспорта звеньев — тот же код, что |
 | `dota::coff::ValidateManifestRestart` | `sdk/include/dota/coff_caps.hpp` | предикат ошибки загрузки E1019 для стратегии супервизии из манифеста. |
 | `dota::combo::ReadyCount` | `sdk/include/dota/combo.hpp` | сколько заклинаний пула готово без учёта цели (§24.12). |
+| `dota::config::FindRecordAliased` | `sdk/include/dota/config.hpp` | запись блоба по текущему имени, иначе по старому имени из маркера |
 | `dota::config::PutHeader` | `sdk/include/dota/config.hpp` | writes the blob header ParseBlob expects (magic, version, count). |
 | `dota::config::Writer::PutHeader` | `sdk/include/dota/config.hpp` | writes the blob header ParseBlob expects (magic, version, count). |
 | `dota::courier::DeliveryEta` | `sdk/include/dota/map_farm.hpp` | время доставки курьера в точку (оценка, не обещание). |
@@ -578,38 +666,6 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::forms::Elm::State` | `sdk/include/dota/forms.hpp` | чистая функция обновления (заполняет до cap команд, n — сколько). |
 | `dota::forms::Elm::TraceSize` | `sdk/include/dota/forms.hpp` | число записей в кольце трассы узла (не больше kTraceCap). |
 | `dota::forms::Elm::TraceTotal` | `sdk/include/dota/forms.hpp` | всего записей за жизнь узла (кольцо хранит последние). |
-| `dota::fx::CircuitBreaker::BeginMatch` | `sdk/include/dota/services.hpp` | начало матча — то же, что Reset (игровое время сброшено в 0). |
-| `dota::fx::CircuitBreaker::IsOpen` | `sdk/include/dota/services.hpp` | разомкнут ли сейчас (для инспектора и метрик). |
-| `dota::fx::CircuitBreaker::IsProbing` | `sdk/include/dota/services.hpp` | летит ли единственная полуоткрытая проба (для инспектора). |
-| `dota::fx::CircuitBreaker::ReportFail` | `sdk/include/dota/services.hpp` | зафиксировать сбой (размыкание по достижении порога; упавшая |
-| `dota::fx::CircuitBreaker::ReportOk` | `sdk/include/dota/services.hpp` | зафиксировать успех (закрытие; сброс счётчика подряд идущих сбоев). |
-| `dota::fx::CircuitBreaker::Reset` | `sdk/include/dota/services.hpp` | сбросить в закрытое (звать при старте матча / выгрузке). |
-| `dota::fx::Contract::Expose` | `sdk/include/dota/services.hpp` | опубликовать ячейку контракта под версией (вызывает писатель в OnLoad). |
-| `dota::fx::Contract::Open` | `sdk/include/dota/services.hpp` | открыть ячейку контракта (null — нет провайдера или версия старше). |
-| `dota::fx::Extension::Add` | `sdk/include/dota/services.hpp` | добавить реализацию под id; false — нет места или fn null. |
-| `dota::fx::Extension::Find` | `sdk/include/dota/services.hpp` | найти реализацию под id; null — не зарегистрирована. |
-| `dota::fx::Extension::Size` | `sdk/include/dota/services.hpp` | число зарегистрированных реализаций. |
-| `dota::fx::GuardedCall` | `sdk/include/dota/services.hpp` | выполнить синхронный вызов сервиса (attempt возвращает bool): |
-| `dota::fx::Handle::Get` | `sdk/include/dota/services.hpp` | переопросить ядро и вернуть живой интерфейс или причину отказа. |
-| `dota::fx::Handle::Has` | `sdk/include/dota/services.hpp` | проверить наличие живого провайдера без открытия. |
-| `dota::fx::Handle::Open` | `sdk/include/dota/services.hpp` | взять захват сервиса (пустой, пока Get не вернул Ok). |
-| `dota::fx::Mailbox::Clear` | `sdk/include/dota/services.hpp` | сбросить очередь без чтения. |
-| `dota::fx::Mailbox::Receive` | `sdk/include/dota/services.hpp` | ожидание сообщения (`co_await mailbox.Receive()` из dota::Task: |
-| `dota::fx::Mailbox::Size` | `sdk/include/dota/services.hpp` | число непрочитанных сообщений. |
-| `dota::fx::Mailbox::TryPop` | `sdk/include/dota/services.hpp` | забрать старейшее сообщение; false — очередь пуста. |
-| `dota::fx::Mailbox::TryPush` | `sdk/include/dota/services.hpp` | положить сообщение; false — очередь полна (сообщение отброшено). |
-| `dota::fx::Need::Get` | `sdk/include/dota/services.hpp` | открыть обязательный сервис; null — провайдера нет или версия старее. |
-| `dota::fx::Need::Open` | `sdk/include/dota/services.hpp` | взять самопустеющий захват обязательного сервиса. |
-| `dota::fx::Publish::Generation` | `sdk/include/dota/services.hpp` | текущее поколение (для диагностики журнала). |
-| `dota::fx::Publish::Write` | `sdk/include/dota/services.hpp` | опубликовать новую версию значения (инкремент поколения). |
-| `dota::fx::Shared::Generation` | `sdk/include/dota/services.hpp` | текущее поколение (для диагностики журнала). |
-| `dota::fx::Shared::Publish` | `sdk/include/dota/services.hpp` | опубликовать новую версию снимка. |
-| `dota::fx::Shared::Snapshot` | `sdk/include/dota/services.hpp` | забрать снимок, если поколение новее seen; seen обновляется. |
-| `dota::fx::Subscribe::Read` | `sdk/include/dota/services.hpp` | забрать снимок, если поколение новее seen (seen обновляется). |
-| `dota::fx::Subscribe::Seen` | `sdk/include/dota/services.hpp` | последнее виденное поколение (для диагностики журнала). |
-| `dota::fx::Want::Get` | `sdk/include/dota/services.hpp` | открывает необязательный сервис; null — норма (провайдера нет). |
-| `dota::fx::Want::Has` | `sdk/include/dota/services.hpp` | проверяет наличие провайдера сервиса без открытия. |
-| `dota::fx::Want::Open` | `sdk/include/dota/services.hpp` | взять самопустеющий захват необязательного сервиса. |
 | `dota::game::BestResponseCol` | `sdk/include/dota/voigame.hpp` | лучший ответ колонки на смесь строк p (колонка минимизирует |
 | `dota::game::BestResponseRow` | `sdk/include/dota/voigame.hpp` | лучший ответ строки на смесь колонок q (ничья — нулевому ходу). |
 | `dota::game::BlendMix` | `sdk/include/dota/voigame.hpp` | смесь безопасного Нэша с эксплуатирующим: доля эксплуатации — |
@@ -655,21 +711,28 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::host_data::TalentsFor` | `sdk/include/dota/data_host.hpp` | Returns the level 10..25 talent abilities of a hero (may be empty). |
 | `dota::host_data::TetherBreakRange` | `sdk/include/dota/data_host.hpp` | Returns the range at which a tether buff breaks as a typed Distance, 0 when unknown. |
 | `dota::host_data::ThreatCounterMask` | `sdk/include/dota/data_host.hpp` | Returns which save kinds counter a threat (None when unknown). |
+| `dota::hotkey::ConflictCount` | `sdk/include/dota/ui_canvas.hpp` | how many bindings claim vk (0/1 = free, >=2 = conflict to resolve in |
+| `dota::hotkey::ConflictsInto` | `sdk/include/dota/ui_canvas.hpp` | copy every binding on vk into caller storage (conflict = >1 row, or |
+| `dota::hotkey::NameHash` | `sdk/include/dota/ui_canvas.hpp` | hash a hotkey name at compile time (FNV-1a, matches dota::Hash). |
+| `dota::hotkey::OwnerToken` | `sdk/include/dota/ui_canvas.hpp` | owner id for board rows, stable across InitCompatHost. |
+| `dota::hotkey::Register` | `sdk/include/dota/ui_canvas.hpp` | publish (owner, name) -> (vk, mode); re-registration updates in place. |
+| `dota::hotkey::SharedBoard` | `sdk/include/dota/ui_canvas.hpp` | open the shared board cell (one bind per call). |
+| `dota::hotkey::Unregister` | `sdk/include/dota/ui_canvas.hpp` | withdraw a binding (RAII Hotkey dtor, plugin unload path). |
 | `dota::inv::CanSwap` | `sdk/include/dota/fight_items.hpp` | можно ли переложить предмет (валиден, лежит у me, слот отличается). |
 | `dota::inv::Swap` | `sdk/include/dota/fight_items.hpp` | переложить предмет из слота в слот (профиль раскладки, kCapOrders). |
-| `dota::jobs::ll::LaneOf` | `sdk/include/dota/jobs.hpp` | транспортная полоса для логического приоритета (SAM-163, R-02). |
-| `dota::jobs::ll::TaskDesc::Inline` | `sdk/include/dota/jobs.hpp` | задача с inline-состоянием (до 64 байт); полоса Inherit. |
-| `dota::jobs::ll::TaskDesc::OnLane` | `sdk/include/dota/jobs.hpp` | явная транспортная полоса (перезаписывает Inherit из Single/Inline). |
-| `dota::jobs::ll::TaskDesc::Single` | `sdk/include/dota/jobs.hpp` | задача на внешнем ctx (памятью владеет модуль); полоса Inherit. |
-| `dota::jobs::ll::TaskDesc::WithDeadline` | `sdk/include/dota/jobs.hpp` | явный срок в тиках хоста (0 = без дедлайна). |
-| `dota::jobs::ll::TaskDesc::WithPriority` | `sdk/include/dota/jobs.hpp` | приоритет со сроком по умолчанию (SAM-163, R-03): Reflex — тик |
-| `dota::jobs::ll::TaskDesc::WithPriority` | `sdk/include/dota/jobs.hpp` | явный логический приоритет задачи (SAM-163, R-02). |
-| `dota::jobs::ll::TaskDesc::WithStop` | `sdk/include/dota/jobs.hpp` | флаг кооперативной остановки (неатомарный, проверяется хостом). |
-| `dota::jobs::ll::pool_info` | `sdk/include/dota/jobs.hpp` | снимок состояния пула (число воркеров, очереди, флаги потоков). |
+| `dota::jobs::LaneOf` | `sdk/include/dota/jobs.hpp` | транспортная полоса для логического приоритета (SAM-163, R-02). |
+| `dota::jobs::TaskDesc::Inline` | `sdk/include/dota/jobs.hpp` | задача с inline-состоянием (до 64 байт); полоса Inherit. |
+| `dota::jobs::TaskDesc::OnLane` | `sdk/include/dota/jobs.hpp` | явная транспортная полоса (перезаписывает Inherit из Single/Inline). |
+| `dota::jobs::TaskDesc::Single` | `sdk/include/dota/jobs.hpp` | задача на внешнем ctx (памятью владеет модуль); полоса Inherit. |
+| `dota::jobs::TaskDesc::WithDeadline` | `sdk/include/dota/jobs.hpp` | явный срок в тиках хоста (0 = без дедлайна). |
+| `dota::jobs::TaskDesc::WithPriority` | `sdk/include/dota/jobs.hpp` | приоритет со сроком по умолчанию (SAM-163, R-03): Reflex — тик |
+| `dota::jobs::TaskDesc::WithPriority` | `sdk/include/dota/jobs.hpp` | явный логический приоритет задачи (SAM-163, R-02). |
+| `dota::jobs::TaskDesc::WithStop` | `sdk/include/dota/jobs.hpp` | флаг кооперативной остановки (неатомарный, проверяется хостом). |
 | `dota::jobs::ll::pool_info` | `sdk/include/dota/jobs.hpp` | снимок состояния пула (число воркеров, очереди, флаги потоков). |
 | `dota::jobs::ll::pool_stats` | `sdk/include/dota/jobs.hpp` | счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек. |
-| `dota::jobs::ll::pool_stats` | `sdk/include/dota/jobs.hpp` | счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек. |
-| `dota::jobs::ll::spawn` | `sdk/include/dota/jobs.hpp` | постановка задачи в пул (фасад Spawn: разовая работа с результатом |
+| `dota::jobs::pool_info` | `sdk/include/dota/jobs.hpp` | снимок состояния пула (число воркеров, очереди, флаги потоков). |
+| `dota::jobs::pool_stats` | `sdk/include/dota/jobs.hpp` | счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек. |
+| `dota::jobs::spawn` | `sdk/include/dota/jobs.hpp` | постановка задачи в пул (фасад Spawn: разовая работа с результатом |
 | `dota::lane::Equilibrium` | `sdk/include/dota/map_farm.hpp` | фронт линии и прогноз смещения (валидность — поле is_valid). |
 | `dota::lane::Meet` | `sdk/include/dota/map_farm.hpp` | точка встречи волн на линии (центр будущего столкновения). |
 | `dota::locale::AppendGrouped` | `sdk/include/dota/locale.hpp` | целая часть числа группами по три с языковым разделителем. |
@@ -680,6 +743,11 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::locale::FormatNumber` | `sdk/include/dota/locale.hpp` | целое со знаком с группировкой ("1 234 567" / "1,234,567"). |
 | `dota::locale::GroupSep` | `sdk/include/dota/locale.hpp` | разделитель групп разрядов: RU — пробел, EN — запятая. |
 | `dota::locale::Resolve` | `sdk/include/dota/locale.hpp` | разрешить ключ: сначала активная таблица языка, затем запасная |
+| `dota::map::BvhIndex::Build` | `sdk/include/dota/map_index.hpp` | Recursively builds one subtree over order_[start, start + count). |
+| `dota::map::BvhIndex::Coord` | `sdk/include/dota/map_index.hpp` | Reads one axis coordinate of a point (0 for x, 1 for y). |
+| `dota::map::BvhIndex::QueryRadius` | `sdk/include/dota/map_index.hpp` | Writes the indices of points within r of c (2D) into out; returns the written count. |
+| `dota::map::BvhIndex::Rebuild` | `sdk/include/dota/map_index.hpp` | Rebuilds the index over pts (copies the points); false when pts exceeds capacity. |
+| `dota::map::BvhIndex::Size` | `sdk/include/dota/map_index.hpp` | Returns the number of indexed points (0 after an empty or failed rebuild). |
 | `dota::map::CircleZone::Contains` | `sdk/include/dota/map_index.hpp` | true when p falls inside the disc (2D); empty radius holds nothing. |
 | `dota::map::CircleZone::DistanceToBorder` | `sdk/include/dota/map_index.hpp` | distance from p to the border (2D): radius at the center, gap |
 | `dota::map::CircleZone::Draw` | `sdk/include/dota/map_index.hpp` | draws the disc outline (B3-9): tessellated ring through the |
@@ -700,11 +768,6 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::map::Region::Intersects` | `sdk/include/dota/map_index.hpp` | true when two regions overlap (2D); empty never intersects. |
 | `dota::map::Zone::Contains` | `sdk/include/dota/map_index.hpp` | Tests whether a world point falls inside the zone disc (2D). |
 | `dota::map::ZoneToCircle` | `sdk/include/dota/map_index.hpp` | converts a static map zone (camp block box, fountain pin) into a |
-| `dota::map::zone_checks::Build` | `sdk/include/dota/map_index.hpp` | Recursively builds one subtree over order_[start, start + count). |
-| `dota::map::zone_checks::Coord` | `sdk/include/dota/map_index.hpp` | Reads one axis coordinate of a point (0 for x, 1 for y). |
-| `dota::map::zone_checks::QueryRadius` | `sdk/include/dota/map_index.hpp` | Writes the indices of points within r of c (2D) into out; returns the written count. |
-| `dota::map::zone_checks::Rebuild` | `sdk/include/dota/map_index.hpp` | Rebuilds the index over pts (copies the points); false when pts exceeds capacity. |
-| `dota::map::zone_checks::Size` | `sdk/include/dota/map_index.hpp` | Returns the number of indexed points (0 after an empty or failed rebuild). |
 | `dota::mapobj::NearestCamp` | `sdk/include/dota/battlefield.hpp` | ближайший нейтральный лагерь к точке (пусто — лагеря неизвестны). |
 | `dota::mapobj::NextWindowIn` | `sdk/include/dota/battlefield.hpp` | секунд до ближайшей границы окна с фазой (0 — граница сейчас). |
 | `dota::mapobj::SecondsIntoPeriod` | `sdk/include/dota/battlefield.hpp` | секунд с начала текущего периода (чистая математика окна). |
@@ -765,6 +828,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::mind::Journal::TraceSize` | `sdk/include/dota/mind.hpp` | число записей в кольце трассы узла (не больше kTraceCap). |
 | `dota::mind::Journal::TraceTotal` | `sdk/include/dota/mind.hpp` | всего записей за жизнь узла (кольцо хранит последние). |
 | `dota::mind::LoadRulesJson` | `sdk/include/dota/mind.hpp` | разобрать JSON-правила в набор (false — текст ошибки в err). |
+| `dota::mind::NearestName` | `sdk/include/dota/mind.hpp` | ближайший кандидат из таблицы (подсказка при опечатке, O-12): |
 | `dota::mind::RuleSet::Clear` | `sdk/include/dota/mind.hpp` | сбросить факты, правила и грязь (узел и имя сохраняются). |
 | `dota::mind::RuleSet::DeclareFact` | `sdk/include/dota/mind.hpp` | объявить факт по хэшу (имя неизвестно — подсказок по нему нет). |
 | `dota::mind::RuleSet::DeclareImpl` | `sdk/include/dota/mind.hpp` | объявить слот факта (общее тело двух DeclareFact). |
@@ -803,6 +867,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::mind::Solver::TraceTotal` | `sdk/include/dota/mind.hpp` | всего записей за жизнь узла (кольцо хранит последние). |
 | `dota::mind::Solver::VarCount` | `sdk/include/dota/mind.hpp` | число переменных. |
 | `dota::mind::When` | `sdk/include/dota/mind.hpp` | построить условие (факт должен быть/не быть истинным). |
+| `dota::motion::Hash` | `sdk/include/dota/voigame.hpp` | provenance-метка прогноза трека (кинематика + намерения). |
 | `dota::motion::MotionTrack::Clear` | `sdk/include/dota/voigame.hpp` | сбросить трек (юнит сменился/нерелевантен). |
 | `dota::motion::MotionTrack::Last` | `sdk/include/dota/voigame.hpp` | последний замер (пусто — нулевой TrackSample). |
 | `dota::motion::MotionTrack::Push` | `sdk/include/dota/voigame.hpp` | добавить замер (кольцо: старый вытесняется сдвигом). |
@@ -811,14 +876,18 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::motion::MotionTrack::TurnRate` | `sdk/include/dota/voigame.hpp` | угловая скорость между двумя последними сегментами (\|dPsi\|/dt; |
 | `dota::motion::MotionTrack::Velocity` | `sdk/include/dota/voigame.hpp` | МНК-наклон скорости по осям (две точки/нулевой разброс времени — |
 | `dota::nav::CountTurns` | `sdk/include/dota/nav.hpp` | counts turns of a route by octant change between consecutive legs |
+| `dota::nav::EdgeLandings` | `sdk/include/dota/nav.hpp` | distinct furthest-passable landings along the from->goal ray at |
+| `dota::nav::Eta` | `sdk/include/dota/nav.hpp` | ETA for a distance at speed with danger discount (O-17 Estimate). |
 | `dota::nav::EtaAsync` | `sdk/include/dota/nav_async.hpp` | route ETA as a Task<Estimate> coroutine (O-17 Estimate vocabulary). |
 | `dota::nav::EtaDist` | `sdk/include/dota/nav.hpp` | arrival-time distribution for a solved route (O-17): 8 deterministic |
+| `dota::nav::EtaForRoute` | `sdk/include/dota/nav.hpp` | ETA for an already solved route (sums nothing, wraps route cost). |
 | `dota::nav::EtaSpread::Quantile` | `sdk/include/dota/nav.hpp` | linear quantile of the spread: q <= 0 gives min, q >= 1 max. |
 | `dota::nav::EtaSpreadForRoute` | `sdk/include/dota/nav.hpp` | arrival-time spread for an already solved route (O-17) from four |
 | `dota::nav::HashMobility` | `sdk/include/dota/nav.hpp` | quantize mobility readiness into a cache-key word: every range and |
 | `dota::nav::HashOpts` | `sdk/include/dota/nav.hpp` | quantize solve tuning into a cache-key word (sign-preserving: a |
 | `dota::nav::HashValue` | `sdk/include/dota/nav.hpp` | field-wise FNV-1a hash of a RouteKey (ADL-found by fn::LruCache). |
 | `dota::nav::IsPassable` | `sdk/include/dota/nav.hpp` | passability of one cell for a unit profile (O-15 profile rule). |
+| `dota::nav::IsReachable` | `sdk/include/dota/nav.hpp` | true when goal is reachable from `from` within a time budget. |
 | `dota::nav::NavHostModel::ApplyTick` | `sdk/include/dota/nav.hpp` | per-tick host maintenance: cut trees regrow on schedule (O-15). |
 | `dota::nav::NavHostModel::Attach` | `sdk/include/dota/nav.hpp` | bind host-owned storage (no copy, no ownership taken). |
 | `dota::nav::NavHostModel::AttachDouble` | `sdk/include/dota/nav.hpp` | bind host-owned double-buffered storage (no copy, no ownership). |
@@ -839,6 +908,10 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::nav::NavSnapshot::SetWalkable` | `sdk/include/dota/nav.hpp` | set base walkability of one cell (O-15 tick updates). |
 | `dota::nav::NavSnapshot::SetZone` | `sdk/include/dota/nav.hpp` | set zone id of one cell (O-19 ids assigned by the caller). |
 | `dota::nav::NavSnapshot::WorldToCell` | `sdk/include/dota/nav.hpp` | cell containing a world point; empty when outside the snapshot. |
+| `dota::nav::NearestWalkable` | `sdk/include/dota/nav.hpp` | nearest passable cell to a world point within radius (O-15 Nearest). |
+| `dota::nav::NearestWalkableLive` | `sdk/include/dota/nav.hpp` | nearest live-walkable point to p (verb layer over live GridNav). |
+| `dota::nav::RayLanding` | `sdk/include/dota/nav.hpp` | furthest passable cell from `from` along the Bresenham ray to goal |
+| `dota::nav::ReachableInto` | `sdk/include/dota/nav.hpp` | flood cells reachable within a time budget (O-15 Reachable). |
 | `dota::nav::Route::BranchFrom` | `sdk/include/dota/nav.hpp` | branch route starting at checkpoint idx (O-18 fork): suffix |
 | `dota::nav::Route::CopyFrom` | `sdk/include/dota/nav.hpp` | copies a solved path into checkpoints (truncates to Cap). |
 | `dota::nav::Route::Draw` | `sdk/include/dota/nav.hpp` | draws the checkpoint polyline (B3-9): one Line3D per leg, no-op |
@@ -851,10 +924,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::nav::RouteCache::Hits` | `sdk/include/dota/nav.hpp` | cache hit count since construction/last Clear. |
 | `dota::nav::RouteCache::Misses` | `sdk/include/dota/nav.hpp` | cache probe-miss count since construction/last Clear (every |
 | `dota::nav::ScratchCells` | `sdk/include/dota/nav.hpp` | scratch cell count for one snapshot shape (sizes all spans above). |
+| `dota::nav::Solve` | `sdk/include/dota/nav.hpp` | shortest walk route on a snapshot (A*, O-16; worker entry point). |
 | `dota::nav::SolveAsync` | `sdk/include/dota/nav_async.hpp` | walk route as an inline Task<Path> coroutine (O-16 Task vocabulary). |
+| `dota::nav::SolveHierarchical` | `sdk/include/dota/nav.hpp` | two-level route: coarse A* with `stride` steps, then fine A* per |
 | `dota::nav::SolveHierarchicalAsync` | `sdk/include/dota/nav_async.hpp` | hierarchical route as an inline Task<Path> coroutine (O-16 HPA*). |
 | `dota::nav::SolveHierarchicalSender` | `sdk/include/dota/nav_async.hpp` | hierarchical route as a worker-bound sender (O-16 HPA*-lite). |
 | `dota::nav::SolveSender` | `sdk/include/dota/nav_async.hpp` | walk route as a worker-bound sender (O-16 always-async-on-worker). |
+| `dota::nav::SolveWithEdges` | `sdk/include/dota/nav.hpp` | cheapest route over walk + ready ability edges (O-16 graph edges). |
 | `dota::nav::SolveWithEdgesAsync` | `sdk/include/dota/nav_async.hpp` | walk + ability-edges route as an inline Task<Path> coroutine (O-16). |
 | `dota::nav::SolveWithEdgesSender` | `sdk/include/dota/nav_async.hpp` | walk + ability-edges route as a worker-bound sender (O-16). |
 | `dota::net::InterpWindow` | `sdk/include/dota/net.hpp` | окно интерполяции клиента как Estimate (O-22/§24.36): живых |
@@ -939,7 +1015,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::order_pipe::UserGuardRepeat::ShouldBypass` | `sdk/include/dota/order_pipeline.hpp` | та же команда в окне — пропустить мимо UserGuard (true); чужая |
 | `dota::order_pipe::ValidateOrder` | `sdk/include/dota/order_pipeline.hpp` | проверка присутствия полей спеки (M-02 validate): тот же |
 | `dota::orders::Describe` | `sdk/include/dota/orders.hpp` | human-readable text for the error value (static string, never null). |
-| `dota::orders::deprecated` | `sdk/include/dota/orders.hpp` | fire-and-forget sender over Submit (receipt следующим тиком). |
+| `dota::orders::SubmitAsync` | `sdk/include/dota/orders.hpp` | fire-and-forget sender over Submit (receipt следующим тиком). |
+| `dota::orders::draft::Draft::SubmitAsync` | `sdk/include/dota/orders.hpp` | B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no |
 | `dota::pack::ComboSeed` | `sdk/include/dota/hero_pack.hpp` | Fills out with the hero's combo-ready abilities (caller storage), disables first and ultimate last. |
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a hero id (invalid view when the hero is unknown). |
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId). |
@@ -967,6 +1044,66 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::q::LaneRange::Matches` | `sdk/include/dota/q.hpp` | tests one lane value (NaN lane never matches: every lane compare |
 | `dota::q::Mana` | `sdk/include/dota/q.hpp` | column tag for Mana() expressions. |
 | `dota::q::MaxHp` | `sdk/include/dota/q.hpp` | column tag for MaxHp() expressions. |
+| `dota::q::Query::Alive` | `sdk/include/dota/q.hpp` | fused alive filter; stays fused while pending. |
+| `dota::q::Query::AliveOf` | `sdk/include/dota/q.hpp` | element liveness (probe for Live, frozen bit for Snap/Sim). |
+| `dota::q::Query::Ally` | `sdk/include/dota/q.hpp` | allies of the local hero (live world read: Live queries only — |
+| `dota::q::Query::AllyOf` | `sdk/include/dota/q.hpp` | allies of a Live handle. |
+| `dota::q::Query::AllyOf` | `sdk/include/dota/q.hpp` | allies of a Snap pin (frozen team, worker-safe). |
+| `dota::q::Query::AllyOf` | `sdk/include/dota/q.hpp` | allies of an entity. |
+| `dota::q::Query::AllyOf` | `sdk/include/dota/q.hpp` | fused team filter (allies of a team); stays fused while pending. |
+| `dota::q::Query::Any` | `sdk/include/dota/q.hpp` | true when any element satisfies the predicate. |
+| `dota::q::Query::Any` | `sdk/include/dota/q.hpp` | true when the query holds at least one element. |
+| `dota::q::Query::AsSpan` | `sdk/include/dota/q.hpp` | elements as a span (for range-for and manual loops). |
+| `dota::q::Query::CastableBy` | `sdk/include/dota/q.hpp` | ready-to-cast filter for one ability (target suitability only: |
+| `dota::q::Query::CellOf` | `sdk/include/dota/q.hpp` | one scalar lane value for a column predicate (probe getters for |
+| `dota::q::Query::ClearAll` | `sdk/include/dota/q.hpp` | empties the query and drops the pending pass (empty by construction, |
+| `dota::q::Query::ClosestTo` | `sdk/include/dota/q.hpp` | element nearest to a Live observer. |
+| `dota::q::Query::ClosestTo` | `sdk/include/dota/q.hpp` | element nearest to a Snap pin (frozen pos, worker-safe). |
+| `dota::q::Query::ClosestTo` | `sdk/include/dota/q.hpp` | element nearest to a point. |
+| `dota::q::Query::ClosestTo` | `sdk/include/dota/q.hpp` | element nearest to an entity. |
+| `dota::q::Query::Count` | `sdk/include/dota/q.hpp` | number of elements. |
+| `dota::q::Query::Data` | `sdk/include/dota/q.hpp` | raw data pointer for caller-owned copies. |
+| `dota::q::Query::DormantOf` | `sdk/include/dota/q.hpp` | element dormancy (probe for Live, frozen bit for Snap/Sim). |
+| `dota::q::Query::EmitOne` | `sdk/include/dota/q.hpp` | builds one result element from a fused SoA row (index, not just |
+| `dota::q::Query::EmitRow` | `sdk/include/dota/q.hpp` | shared accept-tail for one absolute row: kind check, fused lane |
+| `dota::q::Query::Empty` | `sdk/include/dota/q.hpp` | true when the query holds no elements. |
+| `dota::q::Query::Enemy` | `sdk/include/dota/q.hpp` | enemies of the local hero (live world read: Live queries only — |
+| `dota::q::Query::EnemyOf` | `sdk/include/dota/q.hpp` | enemies of a Live handle. |
+| `dota::q::Query::EnemyOf` | `sdk/include/dota/q.hpp` | enemies of a Snap pin (frozen team, worker-safe). |
+| `dota::q::Query::EnemyOf` | `sdk/include/dota/q.hpp` | enemies of an entity (team read from the probe or frozen bytes). |
+| `dota::q::Query::EnemyOf` | `sdk/include/dota/q.hpp` | fused team filter (enemies of a team); stays fused while pending. |
+| `dota::q::Query::ExcludeIllusions` | `sdk/include/dota/q.hpp` | fused illusion filter; stays fused while pending. |
+| `dota::q::Query::FilterScalar` | `sdk/include/dota/q.hpp` | scalar tail over the materialized array (used once pending_ is false). |
+| `dota::q::Query::First` | `sdk/include/dota/q.hpp` | first element, if any (OrderBy + First == MinBy). |
+| `dota::q::Query::FromView` | `sdk/include/dota/q.hpp` | builds a query over a SoA view; pin_now materializes immediately |
+| `dota::q::Query::Fused` | `sdk/include/dota/q.hpp` | true while the fused pass has not run yet (live entries only). |
+| `dota::q::Query::InCone` | `sdk/include/dota/q.hpp` | cone filter from explicit observer data (uniform on all paths: the |
+| `dota::q::Query::InConeOf` | `sdk/include/dota/q.hpp` | cone filter around a Live observer. |
+| `dota::q::Query::InConeOf` | `sdk/include/dota/q.hpp` | cone filter around a unit observer (pos + facing from the probe). |
+| `dota::q::Query::InRadius` | `sdk/include/dota/q.hpp` | fused radius filter around a point (typed distance). |
+| `dota::q::Query::InRadius` | `sdk/include/dota/q.hpp` | fused radius filter around a point; stays fused while pending. |
+| `dota::q::Query::InRadiusOf` | `sdk/include/dota/q.hpp` | radius filter around a Live/Snap observer (frozen-safe). |
+| `dota::q::Query::InRadiusOf` | `sdk/include/dota/q.hpp` | radius filter around a Snap pin (frozen pos, worker-safe). |
+| `dota::q::Query::InRadiusOf` | `sdk/include/dota/q.hpp` | radius filter around an entity. |
+| `dota::q::Query::LaneMatchesRow` | `sdk/include/dota/q.hpp` | one fused lane test for an absolute row (Hp/MaxHp/Mana ranges from |
+| `dota::q::Query::LaneOf` | `sdk/include/dota/q.hpp` | fused lane bucket for a column member (Hp/MaxHp/Mana only; the |
+| `dota::q::Query::MatchCol` | `sdk/include/dota/q.hpp` | evaluates one column predicate against an element. |
+| `dota::q::Query::Materialize` | `sdk/include/dota/q.hpp` | runs the fused pass (or no-op when already materialized). The fast |
+| `dota::q::Query::OrderBy` | `sdk/include/dota/q.hpp` | sorts ascending by a score over elements (OrderBy + Take == Top, |
+| `dota::q::Query::Overflowed` | `sdk/include/dota/q.hpp` | true when the source held more than Cap elements. |
+| `dota::q::Query::PosOf` | `sdk/include/dota/q.hpp` | element position (probe for Live, frozen bytes for Snap/Sim, the |
+| `dota::q::Query::Push` | `sdk/include/dota/q.hpp` | pushes one element (cap overflow sets Overflowed(), never silent). |
+| `dota::q::Query::RowMatches` | `sdk/include/dota/q.hpp` | one fused spec test for an absolute row — the same predicate |
+| `dota::q::Query::ScoreOf` | `sdk/include/dota/q.hpp` | normalizes an OrderBy score to float (arithmetic or |
+| `dota::q::Query::Size` | `sdk/include/dota/q.hpp` | number of elements (span-compatible name). |
+| `dota::q::Query::Spec` | `sdk/include/dota/q.hpp` | recorded fused filter projection for the pending pass. |
+| `dota::q::Query::Take` | `sdk/include/dota/q.hpp` | keeps the first n elements. |
+| `dota::q::Query::TeamOf` | `sdk/include/dota/q.hpp` | element team (probe for Live, frozen bytes for Snap/Sim, entity |
+| `dota::q::Query::Visible` | `sdk/include/dota/q.hpp` | visibility filter (fog-of-war aware on Live, not-dormant on Snap). |
+| `dota::q::Query::Where` | `sdk/include/dota/q.hpp` | ad-hoc predicate filter (breaks fusion: runs the fused pass first). |
+| `dota::q::Query::Where` | `sdk/include/dota/q.hpp` | column-expression filter (Where(Hp() < 200_hp)). While the query is |
+| `dota::q::Query::begin` | `sdk/include/dota/q.hpp` | range-for begin (materializes the pending fused pass first). |
+| `dota::q::Query::end` | `sdk/include/dota/q.hpp` | range-for end (materializes the pending fused pass first). |
 | `dota::q::Runes` | `sdk/include/dota/q.hpp` | runes as Live<CRune> (verb-fetched handle list, scalar filters only: |
 | `dota::q::SimCreeps` | `sdk/include/dota/q.hpp` | branch creeps as Sim<CNPC> (the snapshot carries no creep lane: the |
 | `dota::q::SimHeroes` | `sdk/include/dota/q.hpp` | heroes of a branch as Sim<CHero> (pins at build). |
@@ -982,8 +1119,17 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::raw::Step` | `sdk/include/dota/raw.hpp` | ручной шаг задачи — продвинуть фрейм до следующего ожидания. |
 | `dota::raw::Table` | `sdk/include/dota/raw.hpp` | прямой доступ к X-таблице вербов — единственный легальный путь |
 | `dota::reload::CarryBranch` | `sdk/include/dota/reload.hpp` | carries one branch/search anchor across the reload and journals why. |
+| `dota::reload::CarryStashedBranches` | `sdk/include/dota/reload.hpp` | carries every BranchAnchor stored in the restored state, journaling |
 | `dota::reload::DecideBranchFate` | `sdk/include/dota/reload.hpp` | picks the Z-07 owner decision for a branch payload version. |
+| `dota::reload::ReloadEntryMayProceed` | `sdk/include/dota/reload.hpp` | the entry may proceed after a restore (fail-closed only on data loss). |
 | `dota::reload::ReloadStepName` | `sdk/include/dota/reload.hpp` | names one K-10 transaction step for logs and the overlay. |
+| `dota::reload::RestoreMigrated` | `sdk/include/dota/reload.hpp` | restores versioned plugin state, migrating or refusing with a reason. |
+| `dota::reload::RestoreReloadedState` | `sdk/include/dota/reload.hpp` | restores reload state and reports it as ReloadInfo (K-10 hook payload). |
+| `dota::reload::RestoreWithFroms` | `sdk/include/dota/reload.hpp` | restores through the declared Migrator set, or legacy when unversioned. |
+| `dota::reload::StashReloadedState` | `sdk/include/dota/reload.hpp` | versioned-or-legacy stash on the framework unload path. |
+| `dota::reload::StashStateVersioned` | `sdk/include/dota/reload.hpp` | stashes reflectable plugin state with its schema version. |
+| `dota::reload::WireReloadedState` | `sdk/include/dota/reload.hpp` | Plugin<T> load path — versioned-or-legacy restore, persisted-config |
+| `dota::reload::WireScriptReload` | `sdk/include/dota/reload.hpp` | DOTA_SCRIPT load path — versioned restore, branch carry, hook. |
 | `dota::rules::ApplyPolicyRules` | `sdk/include/dota/order_rules.hpp` | стадия политик ордера (O-12/O-14): прогнать правила в порядке массива |
 | `dota::rules::BuiltinRules` | `sdk/include/dota/order_rules.hpp` | заполнить массив встроенными правилами каталога (порядок — |
 | `dota::rules::Describe` | `sdk/include/dota/order_rules.hpp` | человекочитаемое имя действия (каноническое имя JSON-схемы). |
@@ -1134,6 +1280,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::squad::Scenario::StepCount` | `sdk/include/dota/squad.hpp` | число шагов сценария. |
 | `dota::squad::Scenario::Tick` | `sdk/include/dota/squad.hpp` | тик выполнения: abort — сразу Aborted (важнее шага); step_done — |
 | `dota::stack::PullTime` | `sdk/include/dota/map_farm.hpp` | время подхода героя к центру лагеря (геометрия, без магии). |
+| `dota::state_sources_detail::FindStateSource` | `sdk/include/dota/buff_types.hpp` | reference source row for a buff id, or null when no row names it. |
+| `dota::state_sources_detail::SourceStates` | `sdk/include/dota/buff_types.hpp` | states the reference row attributes to a buff (empty when unknown). |
 | `dota::styles::CanIssueOrders` | `sdk/include/dota/styles.hpp` | разрешены ли форме приказы (только игровая дорожка; Y-20). |
 | `dota::styles::CanNest` | `sdk/include/dota/styles.hpp` | структурное вложение (отмена outer через Defer-гард гасит inner). |
 | `dota::styles::Describe` | `sdk/include/dota/styles.hpp` | имя стиля для инспектора и choose-style (статика, никогда null). |
@@ -1143,11 +1291,43 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::styles::StyleCanIssueOrders` | `sdk/include/dota/styles.hpp` | разрешены ли форме стиля приказы (свёртка LaneOf; Y-20). |
 | `dota::styles::StyleNodeOf` | `sdk/include/dota/styles.hpp` | строка инспектора из живой формы (последняя запись её Node). |
 | `dota::survive::WillSurvive` | `sdk/include/dota/fight_items.hpp` | проживу ли под этим уроном окно (план §24.24). |
+| `dota::svc::CircuitBreaker::BeginMatch` | `sdk/include/dota/services.hpp` | начало матча — то же, что Reset (игровое время сброшено в 0). |
+| `dota::svc::CircuitBreaker::IsOpen` | `sdk/include/dota/services.hpp` | разомкнут ли сейчас (для инспектора и метрик). |
+| `dota::svc::CircuitBreaker::IsProbing` | `sdk/include/dota/services.hpp` | летит ли единственная полуоткрытая проба (для инспектора). |
+| `dota::svc::CircuitBreaker::ReportFail` | `sdk/include/dota/services.hpp` | зафиксировать сбой (размыкание по достижении порога; упавшая |
+| `dota::svc::CircuitBreaker::ReportOk` | `sdk/include/dota/services.hpp` | зафиксировать успех (закрытие; сброс счётчика подряд идущих сбоев). |
+| `dota::svc::CircuitBreaker::Reset` | `sdk/include/dota/services.hpp` | сбросить в закрытое (звать при старте матча / выгрузке). |
+| `dota::svc::Contract::Expose` | `sdk/include/dota/services.hpp` | опубликовать ячейку контракта под версией (вызывает писатель в OnLoad). |
+| `dota::svc::Contract::Open` | `sdk/include/dota/services.hpp` | открыть ячейку контракта (null — нет провайдера или версия старше). |
+| `dota::svc::Extension::Add` | `sdk/include/dota/services.hpp` | добавить реализацию под id; false — нет места или fn null. |
+| `dota::svc::Extension::Find` | `sdk/include/dota/services.hpp` | найти реализацию под id; null — не зарегистрирована. |
+| `dota::svc::Extension::Size` | `sdk/include/dota/services.hpp` | число зарегистрированных реализаций. |
+| `dota::svc::GuardedCall` | `sdk/include/dota/services.hpp` | выполнить синхронный вызов сервиса (attempt возвращает bool): |
+| `dota::svc::Handle::Get` | `sdk/include/dota/services.hpp` | переопросить ядро и вернуть живой интерфейс или причину отказа. |
+| `dota::svc::Handle::Has` | `sdk/include/dota/services.hpp` | проверить наличие живого провайдера без открытия. |
+| `dota::svc::Handle::Open` | `sdk/include/dota/services.hpp` | взять захват сервиса (пустой, пока Get не вернул Ok). |
+| `dota::svc::Mailbox::Clear` | `sdk/include/dota/services.hpp` | сбросить очередь без чтения. |
+| `dota::svc::Mailbox::Receive` | `sdk/include/dota/services.hpp` | ожидание сообщения (`co_await mailbox.Receive()` из dota::Task: |
+| `dota::svc::Mailbox::Size` | `sdk/include/dota/services.hpp` | число непрочитанных сообщений. |
+| `dota::svc::Mailbox::TryPop` | `sdk/include/dota/services.hpp` | забрать старейшее сообщение; false — очередь пуста. |
+| `dota::svc::Mailbox::TryPush` | `sdk/include/dota/services.hpp` | положить сообщение; false — очередь полна (сообщение отброшено). |
 | `dota::svc::MailboxReceive::Connect` | `sdk/include/dota/bricks.hpp` | связать приём с получателем (rvalue-сендер). |
 | `dota::svc::MailboxReceive::Connect` | `sdk/include/dota/bricks.hpp` | связать приём с получателем (константный доступ). |
 | `dota::svc::MailboxReceive::Op::Dispatch` | `sdk/include/dota/bricks.hpp` | GameTick-диспетч: сообщение, кап бюджета или перепроверка. |
 | `dota::svc::MailboxReceive::Op::Start` | `sdk/include/dota/bricks.hpp` | быстрый путь (сообщение уже в ящике), иначе встать на GameTick. |
+| `dota::svc::Need::Get` | `sdk/include/dota/services.hpp` | открыть обязательный сервис; null — провайдера нет или версия старее. |
+| `dota::svc::Need::Open` | `sdk/include/dota/services.hpp` | взять самопустеющий захват обязательного сервиса. |
+| `dota::svc::Publish::Generation` | `sdk/include/dota/services.hpp` | текущее поколение (для диагностики журнала). |
+| `dota::svc::Publish::Write` | `sdk/include/dota/services.hpp` | опубликовать новую версию значения (инкремент поколения). |
 | `dota::svc::Receive` | `sdk/include/dota/bricks.hpp` | определение Mailbox::Receive (объявлена в services.hpp). |
+| `dota::svc::Shared::Generation` | `sdk/include/dota/services.hpp` | текущее поколение (для диагностики журнала). |
+| `dota::svc::Shared::Publish` | `sdk/include/dota/services.hpp` | опубликовать новую версию снимка. |
+| `dota::svc::Shared::Snapshot` | `sdk/include/dota/services.hpp` | забрать снимок, если поколение новее seen; seen обновляется. |
+| `dota::svc::Subscribe::Read` | `sdk/include/dota/services.hpp` | забрать снимок, если поколение новее seen (seen обновляется). |
+| `dota::svc::Subscribe::Seen` | `sdk/include/dota/services.hpp` | последнее виденное поколение (для диагностики журнала). |
+| `dota::svc::Want::Get` | `sdk/include/dota/services.hpp` | открывает необязательный сервис; null — норма (провайдера нет). |
+| `dota::svc::Want::Has` | `sdk/include/dota/services.hpp` | проверяет наличие провайдера сервиса без открытия. |
+| `dota::svc::Want::Open` | `sdk/include/dota/services.hpp` | взять самопустеющий захват необязательного сервиса. |
 | `dota::sys::AccessGuard::Enter` | `sdk/include/dota/systems.hpp` | acquires read (write=false) or write (write=true) on a resource. |
 | `dota::sys::AccessGuard::Exit` | `sdk/include/dota/systems.hpp` | releases the hold this system acquired by Enter (no-op when this |
 | `dota::sys::AccessGuard::FormatConflict` | `sdk/include/dota/systems.hpp` | formats the last conflict so both system names are inside. |
@@ -1167,8 +1347,6 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::sys::ev::Latest` | `sdk/include/dota/systems.hpp` | Latest policy — only the newest event of the tick (by change tick). |
 | `dota::sys::ev::Merge` | `sdk/include/dota/systems.hpp` | Merge policy — folds the whole tick batch with f (e.g. total |
 | `dota::sys::ev::UpTo` | `sdk/include/dota/systems.hpp` | Up<N> policy — at most n events per tick, the rest is a loss counter. |
-| `dota::tags_detail::FindStateSource` | `sdk/include/dota/buff_types.hpp` | reference source row for a buff id, or null when no row names it. |
-| `dota::tags_detail::SourceStates` | `sdk/include/dota/buff_types.hpp` | states the reference row attributes to a buff (empty when unknown). |
 | `dota::think::CautiousScore` | `sdk/include/dota/thinking.hpp` | осторожная оценка варианта (I-09: MeanVariance с λ): среднее минус |
 | `dota::think::CheckRobust` | `sdk/include/dota/thinking.hpp` | проверка устойчивости решения к шуму входов (I-10): probes прогонов |
 | `dota::think::ChooseCautious` | `sdk/include/dota/thinking.hpp` | выбор с учётом риска (I-09): отсев ниже min_mean/min_worst |
@@ -1183,6 +1361,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::think::Thinking::Size` | `sdk/include/dota/thinking.hpp` | число кандидатов в таблице. |
 | `dota::think::Thinking::Step` | `sdk/include/dota/thinking.hpp` | оценить до budget неоценённых кандидатов (I-19): каждый узел — |
 | `dota::think::float` | `sdk/include/dota/thinking.hpp` | подключаемая оценка кандидата автором (I-18): число, выше — лучше; |
+| `dota::timers::Timers::Next` | `sdk/include/dota/timers.hpp` | обратный отсчёт до события матча по тегу (руна, ночь, Рошан, ...). |
+| `dota::trackers::FindByNameHashInto` | `sdk/include/dota/monitors.hpp` | все активные частицы с данным хешем имени в caller-буфер. |
+| `dota::trackers::FindByNameHashStream` | `sdk/include/dota/monitors.hpp` | все активные частицы с данным хешем имени (value-вариант). |
 | `dota::traits::AcceptsPointTarget` | `sdk/include/dota/ability_traits.hpp` | true when the behavior flags accept a point target. |
 | `dota::traits::AcceptsUnitTarget` | `sdk/include/dota/ability_traits.hpp` | true when the behavior flags accept a unit target. |
 | `dota::traits::DamageTypeOf` | `sdk/include/dota/ability_traits.hpp` | damage type of an ability; unknown ids read as zero (no damage). |
@@ -1203,13 +1384,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::tree::MinimaxBest` | `sdk/include/dota/tree_search.hpp` | лучший ответ minimax в любой момент (I-19 anytime): валиден после |
 | `dota::tree::MinimaxNextTick` | `sdk/include/dota/tree_search.hpp` | продолжение между тиками (I-21): корень заменяется свежим, таблица |
 | `dota::tree::MinimaxStep` | `sdk/include/dota/tree_search.hpp` | кусок minimax до budget_nodes промахов листьев (I-12/I-19): промах — |
-| `dota::ui::Bar` | `sdk/include/dota/ui_canvas.hpp` | horizontal fraction bar with background (golden component 2). |
 | `dota::ui::Body` | `sdk/include/dota/ui_canvas.hpp` | load-once Body handle (definition; declared in ui::Font above). |
-| `dota::ui::CanvasCircle` | `sdk/include/dota/ui_canvas.hpp` | circle of game radius (all surfaces, thickness in dp). |
-| `dota::ui::CanvasDot` | `sdk/include/dota/ui_canvas.hpp` | filled dot at a world point (all surfaces, size in dp). |
-| `dota::ui::CanvasLine` | `sdk/include/dota/ui_canvas.hpp` | segment between two world points (all surfaces, thickness in dp). |
-| `dota::ui::CanvasProject` | `sdk/include/dota/ui_canvas.hpp` | project a world point to surface pixels (false when not drawable). |
-| `dota::ui::CanvasText` | `sdk/include/dota/ui_canvas.hpp` | text label at a world point (all surfaces, size in dp). |
 | `dota::ui::Color::Ally` | `sdk/include/dota/ui_canvas.hpp` | allied / safe action. |
 | `dota::ui::Color::BarBg` | `sdk/include/dota/ui_canvas.hpp` | empty part of a bar behind the fill. |
 | `dota::ui::Color::Danger` | `sdk/include/dota/ui_canvas.hpp` | enemy action / failure (kill window, incoming damage). |
@@ -1221,33 +1396,18 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::ui::Color::Range` | `sdk/include/dota/ui_canvas.hpp` | range rings and reachable-zone outlines. |
 | `dota::ui::Color::Text` | `sdk/include/dota/ui_canvas.hpp` | primary text on panels. |
 | `dota::ui::Color::TextDim` | `sdk/include/dota/ui_canvas.hpp` | secondary / dimmed text. |
-| `dota::ui::ConflictCount` | `sdk/include/dota/ui_canvas.hpp` | how many bindings claim vk (0/1 = free, >=2 = conflict to resolve in |
-| `dota::ui::ConflictsInto` | `sdk/include/dota/ui_canvas.hpp` | copy every binding on vk into caller storage (conflict = >1 row, or |
 | `dota::ui::Dp` | `sdk/include/dota/ui_canvas.hpp` | scale a dp/device-independent size to physical pixels. |
+| `dota::ui::Effect` | `sdk/include/dota/ui_canvas.hpp` | run fn once per dependency change, like a React effect (plan v3 A-14). |
 | `dota::ui::Font::Body` | `sdk/include/dota/ui_canvas.hpp` | proportional UI font for labels and panels. |
 | `dota::ui::Font::Mono` | `sdk/include/dota/ui_canvas.hpp` | monospace font for numbers, timers and debug readouts. |
-| `dota::ui::Icon::CMenuWidget::Set` | `sdk/include/dota/menu_and_callbacks.hpp` | writes the widget value into the host (switch/slider/picker). |
-| `dota::ui::Icon::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | domain-вариант предиката слышимости (декодированное событие + позиция). |
-| `dota::ui::Icon::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции). |
-| `dota::ui::Icon::Topic::IsLifecycleTopic` | `sdk/include/dota/menu_and_callbacks.hpp` | tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost). |
-| `dota::ui::Label` | `sdk/include/dota/ui_canvas.hpp` | screen-space text label (golden component 3). |
-| `dota::ui::MinimapDot` | `sdk/include/dota/ui_canvas.hpp` | minimap dot for a world point (golden component 5). |
+| `dota::ui::HashBytes` | `sdk/include/dota/ui_canvas.hpp` | FNV-1a over raw bytes (Effect dependency hashing). |
+| `dota::ui::LayerHidden` | `sdk/include/dota/ui_canvas.hpp` | true while the layer is hidden by streamer mode. |
+| `dota::ui::LayerScope` | `sdk/include/dota/ui_canvas.hpp` | draw body unless streamer mode hides the layer (M-15 middleware: |
 | `dota::ui::Mono` | `sdk/include/dota/ui_canvas.hpp` | load-once Mono handle (definition; declared in ui::Font above). |
-| `dota::ui::NameHash` | `sdk/include/dota/ui_canvas.hpp` | hash a hotkey name at compile time (FNV-1a, matches dota::Hash). |
-| `dota::ui::OwnerToken` | `sdk/include/dota/ui_canvas.hpp` | owner id for board rows, stable across InitCompatHost. |
-| `dota::ui::Panel` | `sdk/include/dota/ui_canvas.hpp` | titled panel: background fill plus a title line (golden component 1). |
-| `dota::ui::Register` | `sdk/include/dota/ui_canvas.hpp` | publish (owner, name) -> (vk, mode); re-registration updates in place. |
-| `dota::ui::SharedBoard` | `sdk/include/dota/ui_canvas.hpp` | open the shared board cell (one bind per call). |
-| `dota::ui::Unregister` | `sdk/include/dota/ui_canvas.hpp` | withdraw a binding (RAII Hotkey dtor, plugin unload path). |
-| `dota::ui::WorldRange` | `sdk/include/dota/ui_canvas.hpp` | range ring around a world point (golden component 4). |
-| `dota::ui::ui::Effect` | `sdk/include/dota/ui_canvas.hpp` | run fn once per dependency change, like a React effect (plan v3 A-14). |
-| `dota::ui::ui::HashBytes` | `sdk/include/dota/ui_canvas.hpp` | FNV-1a over raw bytes (Effect dependency hashing). |
-| `dota::ui::ui::LayerHidden` | `sdk/include/dota/ui_canvas.hpp` | true while the layer is hidden by streamer mode. |
-| `dota::ui::ui::LayerScope` | `sdk/include/dota/ui_canvas.hpp` | draw body unless streamer mode hides the layer (M-15 middleware: |
-| `dota::ui::ui::SetLayerHidden` | `sdk/include/dota/ui_canvas.hpp` | hide/show one layer under streamer mode (menu toggle target). |
-| `dota::ui::ui::SetStreamerEnabled` | `sdk/include/dota/ui_canvas.hpp` | switch streamer mode on/off (menu toggle target). |
-| `dota::ui::ui::StreamerCell` | `sdk/include/dota/ui_canvas.hpp` | open the shared streamer cell (one bind per call). |
-| `dota::ui::ui::StreamerEnabled` | `sdk/include/dota/ui_canvas.hpp` | true while streamer mode hides selected layers (M-15). |
+| `dota::ui::SetLayerHidden` | `sdk/include/dota/ui_canvas.hpp` | hide/show one layer under streamer mode (menu toggle target). |
+| `dota::ui::SetStreamerEnabled` | `sdk/include/dota/ui_canvas.hpp` | switch streamer mode on/off (menu toggle target). |
+| `dota::ui::StreamerCell` | `sdk/include/dota/ui_canvas.hpp` | open the shared streamer cell (one bind per call). |
+| `dota::ui::StreamerEnabled` | `sdk/include/dota/ui_canvas.hpp` | true while streamer mode hides selected layers (M-15). |
 | `dota::user::AppendJsonStr` | `sdk/include/dota/user_panel.hpp` | JSON-строка с экранированием: имя из манифеста может содержать |
 | `dota::user::ApplyConflict` | `sdk/include/dota/user_panel.hpp` | записать бой из арбитража в панель (U-19): журнал + счётчики |
 | `dota::user::CapKey` | `sdk/include/dota/user_panel.hpp` | ключ локализации одного права для файлов перевода пакета (U-24). |
@@ -1354,6 +1514,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::AsyncLine` | `sdk/include/fn/coro.hpp` | строка co_await, создавшего кадр. |
 | `fn::Channel::CurrentTask` | `sdk/include/fn/sync_send.hpp` | handle текущей задачи пула (0 вне пула/без верба) для producer_task_. |
 | `fn::Channel::RecvOp::Undonate` | `sdk/include/fn/sync_send.hpp` | снять одну донацию с продюсера (один эпизод ожидания). |
+| `fn::CheckManifest` | `sdk/include/fn/manifest.hpp` | проверить манифест плагина (имя, версия, биты прав, зависимости). |
 | `fn::ClosestPointOnSegment` | `sdk/include/fn/geom.hpp` | ближайшая к точке точка отрезка (вырожденный отрезок даёт a). |
 | `fn::Contains` | `sdk/include/fn/geom.hpp` | точка внутри 3D-конуса (ось обязана быть единичной). |
 | `fn::Contains` | `sdk/include/fn/geom.hpp` | точка внутри земного круга (строго 2D, z игнорируется). |
@@ -1414,6 +1575,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Distribution::Size` | `sdk/include/fn/estimate.hpp` | число хранимых выборок (0..Cap). |
 | `fn::Done` | `sdk/include/fn/bricks.hpp` | реализация Node::Done (объявлен выше, узел уже полон). |
 | `fn::EngineTime::FromSeconds` | `sdk/include/fn/clock.hpp` | точка из секунд движка (чтение Clock_GetEngineTime на стороне хоста). |
+| `fn::EnumMap::At` | `sdk/include/fn/enum_map.hpp` | checked const element access, empty Option on bad enumerators. |
+| `fn::EnumMap::At` | `sdk/include/fn/enum_map.hpp` | checked element access, empty Option on bad enumerators. |
+| `fn::EnumMap::Len` | `sdk/include/fn/enum_map.hpp` | enumerator count, fn spelling of size(). |
 | `fn::EnumSet::Bit` | `sdk/include/fn/enum_map.hpp` | bit mask of one enumerator. |
 | `fn::EnumSet::Clear` | `sdk/include/fn/enum_map.hpp` | remove all elements. |
 | `fn::EnumSet::Contains` | `sdk/include/fn/enum_map.hpp` | membership test. |
@@ -1426,6 +1590,12 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::ErrorTraits::EmptyOption` | `sdk/include/fn/inplace_vec.hpp` | error standing in for an empty awaited Option. |
 | `fn::ErrorTraits::OutOfMemory` | `sdk/include/fn/fault.hpp` | default error for a Fault-coroutine frame allocation failure. |
 | `fn::ErrorTraits::OutOfMemory` | `sdk/include/fn/inplace_vec.hpp` | error standing in for coroutine out-of-memory. |
+| `fn::Estimate::Combine` | `sdk/include/fn/estimate.hpp` | слияние двух независимых оценок: среднее взвешенное по доверию, |
+| `fn::Estimate::Confidence` | `sdk/include/fn/estimate.hpp` | доверие оценки в [0, 1] (NaN на входе хранится как 0). |
+| `fn::Estimate::Model` | `sdk/include/fn/estimate.hpp` | источник модели (0 = неизвестен/смешанный). |
+| `fn::Estimate::Value` | `sdk/include/fn/estimate.hpp` | значение, только если доверия хватает (иначе None). |
+| `fn::Estimate::WriteJson` | `sdk/include/fn/estimate.hpp` | запись {"v":..,"c":..,"m":..} в JSON-строитель (вид, совместимый |
+| `fn::Exp` | `sdk/include/fn/math.hpp` | e^x, overflow to +inf, underflow flushes to +0, NaN propagates. |
 | `fn::Expect` | `sdk/include/fn/result_ops.hpp` | checked condition as Result<void, Fault>; Err carries the Fault. |
 | `fn::Expect` | `sdk/include/fn/result_ops.hpp` | checked condition as Result<void, Fault>; message becomes an Assert Fault. |
 | `fn::Fault::At` | `sdk/include/fn/fault.hpp` | same fault annotated with one more trace frame (no mutation). |
@@ -1434,6 +1604,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Fault::TracePush` | `sdk/include/fn/fault.hpp` | push one async-trace frame (co_await Try() sites, R-16). |
 | `fn::FaultECode` | `sdk/include/fn/fault.hpp` | presentation code of a FaultCode in the unified error index (R-15). |
 | `fn::FaultName` | `sdk/include/fn/fault.hpp` | short name of a FaultCode for logs/overlay. |
+| `fn::Filter` | `sdk/include/fn/algo.hpp` | copy matching elements into out; safe in place (SAM-184). |
 | `fn::Filter` | `sdk/include/fn/result_ops.hpp` | keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184). |
 | `fn::Filter` | `sdk/include/fn/result_ops.hpp` | keep Ok only if pred holds, else Err(make_err(value)) (SAM-184). |
 | `fn::FixedBitset::At` | `sdk/include/fn/bitset.hpp` | checked bit test, empty Option when out of range. |
@@ -1453,6 +1624,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::FlatMap::Len` | `sdk/include/fn/flat_map.hpp` | live entry count, fn spelling. |
 | `fn::FlatMap::Mutation` | `sdk/include/fn/flat_map.hpp` | mutation generation, bumps on every mutating op. |
 | `fn::FnRef` | `sdk/include/fn/fn_ref.hpp` | deduction guide for plain function pointers. |
+| `fn::Fold` | `sdk/include/fn/algo.hpp` | fold left with op, same engine as Accumulate (F-08 name). |
 | `fn::FromCoro` | `sdk/include/fn/option_ops.hpp` | drain an Option coroutine ramp into a value (CoroCarrier conversion). |
 | `fn::FromCoro` | `sdk/include/fn/option_ops.hpp` | drain an Option<T&> coroutine ramp into a value (CoroCarrier conversion). |
 | `fn::FromCoro` | `sdk/include/fn/result_ops.hpp` | drain a Result coroutine ramp into a value (CoroCarrier conversion). |
@@ -1467,6 +1639,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Generator::Reset` | `sdk/include/fn/coro.hpp` | освободить кадр генератора. |
 | `fn::Generator::begin` | `sdk/include/fn/coro.hpp` | начало range-for (первый MoveNext внутри). |
 | `fn::Generator::end` | `sdk/include/fn/coro.hpp` | конец range-for. |
+| `fn::GroupBy` | `sdk/include/fn/algo.hpp` | start offsets of consecutive-equal runs; returns the group count. |
 | `fn::InplaceVec::At` | `sdk/include/fn/inplace_vec.hpp` | checked const element access, empty Option when out of range. |
 | `fn::InplaceVec::At` | `sdk/include/fn/inplace_vec.hpp` | checked element access, empty Option when out of range. |
 | `fn::InplaceVec::Back` | `sdk/include/fn/inplace_vec.hpp` | last element, FN_ASSERT on empty. |
@@ -1518,6 +1691,14 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Intersects` | `sdk/include/fn/geom.hpp` | пересечение земных кругов (строго 2D). |
 | `fn::Intersects` | `sdk/include/fn/geom.hpp` | пересечение осевых ящиков (границы включительно). |
 | `fn::IsTerminal` | `sdk/include/fn/bricks.hpp` | терминален ли статус (дальше не поменяется без сброса). |
+| `fn::JsonWriter::Overflowed` | `sdk/include/fn/str.hpp` | было ли отсечение слишком глубокого поддерева (см. класс). |
+| `fn::JsonWriter::beginComposite` | `sdk/include/fn/str.hpp` | открыть контейнер или null-заглушку за лимитом глубины. |
+| `fn::JsonWriter::endComposite` | `sdk/include/fn/str.hpp` | закрыть контейнер (за лимитом — проглотить до баланса). |
+| `fn::Log` | `sdk/include/fn/math.hpp` | natural log; Log(0) is -inf, negatives and NaN give quiet NaN. |
+| `fn::ManifestErrorName` | `sdk/include/fn/manifest.hpp` | текст кода проверки манифеста для ошибок и журнала. |
+| `fn::ManifestExportsMatch` | `sdk/include/fn/manifest.hpp` | tie the raw pre-load exports (DotaPluginName/DotaPluginDeps, read by |
+| `fn::ManifestOrderLinksMatch` | `sdk/include/fn/manifest.hpp` | tie the raw pre-load export (DotaPluginOrderLinks, read by the host |
+| `fn::Map` | `sdk/include/fn/algo.hpp` | eager transform into out (F-08 Map over spans, no lazy views). |
 | `fn::Mask8::All` | `sdk/include/fn/simd.hpp` | истинны ли все 8 лейнов |
 | `fn::Mask8::Any` | `sdk/include/fn/simd.hpp` | истинен ли хотя бы один лейн |
 | `fn::Mask8::Count` | `sdk/include/fn/simd.hpp` | число истинных лейнов (0..8) |
@@ -1525,9 +1706,14 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Mask8::FromF32x8` | `sdk/include/fn/simd.hpp` | маска из векторного сравнения float-лейнов ширины 8 |
 | `fn::Mask8::Not` | `sdk/include/fn/simd.hpp` | побитовое отрицание в пределах 8 лейнов |
 | `fn::Mask8::SelectF32` | `sdk/include/fn/simd.hpp` | выбор лейнов по маске (истина — из t, ложь — из f) |
+| `fn::Match` | `sdk/include/dota/hero_base.hpp` | Runs the handler for the hero's dynamic type (heroes::Lion, ...), |
+| `fn::MaxBy` | `sdk/include/fn/algo.hpp` | element with the largest projection (member pointer or scorer). |
 | `fn::MessageSink::Push` | `sdk/include/dota/bricks.hpp` | доставить запись (false — ящик полон, запись отброшена). |
 | `fn::MessageSink::Size` | `sdk/include/dota/bricks.hpp` | число недоставленных (непрочитанных) записей. |
 | `fn::Migrator::Apply` | `sdk/include/fn/migrate.hpp` | migrates one stored hop into the live state (same-layout default). |
+| `fn::MinBy` | `sdk/include/fn/algo.hpp` | element with the smallest projection (member pointer or scorer). |
+| `fn::ModeAllowed` | `sdk/include/fn/manifest.hpp` | работает ли плагин с маской `modes` в режиме хоста `mode`. |
+| `fn::ModeName` | `sdk/include/fn/manifest.hpp` | короткое имя одного бита режима для ошибок и журнала. |
 | `fn::Mutex::CurrentTask` | `sdk/include/fn/sync.hpp` | handle текущей задачи пула (0 вне пула/без верба) для holder_task_. |
 | `fn::Node::Cancel` | `sdk/include/fn/bricks.hpp` | структурная отмена (R-12): узел снят владельцем. |
 | `fn::Node::Complete` | `sdk/include/fn/bricks.hpp` | терминальный успех (пишет трассу с выходом). |
@@ -1547,11 +1733,20 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::NormDeg180` | `sdk/include/fn/geom.hpp` | нормализация угла в градусах к [-180, 180) (\|d\| <= 1e9, иначе NaN). |
 | `fn::Opaque::Raw` | `sdk/include/fn/opaque.hpp` | голое значение индекса (единственный явный выход из обёртки). |
 | `fn::Option::FromCoro` | `sdk/include/fn/option_core.hpp` | drain an Option coroutine ramp into a value (CoroCarrier conversion). |
+| `fn::Option::HasValue` | `sdk/include/fn/option_ops.hpp` | true when a reference is bound. |
 | `fn::Option::Inspect` | `sdk/include/fn/option_core.hpp` | observe the value without changing it (Tap alias, SAM-184). |
 | `fn::Option::Inspect` | `sdk/include/fn/option_core.hpp` | observe the value without changing it (Tap alias, SAM-184). |
+| `fn::Option::Inspect` | `sdk/include/fn/option_ops.hpp` | observe the borrowed value without changing it (Tap alias). |
+| `fn::Option::Inspect` | `sdk/include/fn/option_ops.hpp` | observe the borrowed value without changing it (Tap alias). |
 | `fn::Option::Try` | `sdk/include/fn/option_core.hpp` | named early-exit point; co_await it to leave on empty (SAM-184). |
 | `fn::Option::Try` | `sdk/include/fn/option_core.hpp` | named early-exit point; co_await it to leave on empty (SAM-184). |
 | `fn::Option::Try` | `sdk/include/fn/option_core.hpp` | named early-exit point; co_await it to leave on empty (SAM-184). |
+| `fn::Option::Try` | `sdk/include/fn/option_ops.hpp` | named early-exit point; co_await it to leave on empty (SAM-184). |
+| `fn::Option::Try` | `sdk/include/fn/option_ops.hpp` | named early-exit point; co_await it to leave on empty (SAM-184). |
+| `fn::Option::Try` | `sdk/include/fn/option_ops.hpp` | named early-exit point; co_await it to leave on empty (SAM-184). |
+| `fn::Option::Value` | `sdk/include/fn/option_ops.hpp` | bound reference (checked; FN_ASSERT reports the site in release). |
+| `fn::Option::Value` | `sdk/include/fn/option_ops.hpp` | bound reference, read-only (checked). |
+| `fn::Option::ValueOr` | `sdk/include/fn/option_ops.hpp` | bound reference or the fallback reference. |
 | `fn::Point2::Dist` | `sdk/include/fn/geom.hpp` | расстояние до другой точки в плоскости. |
 | `fn::Point3::Dist` | `sdk/include/fn/geom.hpp` | расстояние до другой точки. |
 | `fn::Point3::Dist2D` | `sdk/include/fn/geom.hpp` | расстояние в плоскости земли (без высоты). |
@@ -1573,6 +1768,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Refined::Make` | `sdk/include/fn/refined.hpp` | проверяемое создание; вне диапазона предиката — Err(OutOfRange). |
 | `fn::Refined::MakeChecked` | `sdk/include/fn/refined.hpp` | создание с проверкой при компиляции; вне диапазона — [SAM166-E30]. |
 | `fn::Refined::Value` | `sdk/include/fn/refined.hpp` | голое значение (единственный явный выход из обёртки). |
+| `fn::RestartName` | `sdk/include/fn/manifest.hpp` | короткое имя стратегии перезапуска для журнала и ошибок. |
 | `fn::Result::Err` | `sdk/include/fn/result_core.hpp` | error as Option (Some on Err, empty on Ok). |
 | `fn::Result::Err` | `sdk/include/fn/result_core.hpp` | error as Option (Some on Err, empty on Ok). |
 | `fn::Result::Filter` | `sdk/include/fn/result_core.hpp` | keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184). |
@@ -1614,6 +1810,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Rng::Save` | `sdk/include/fn/rand.hpp` | снимок состояния для replay. |
 | `fn::Rng::Seed` | `sdk/include/fn/rand.hpp` | перезапуск потока с явным сидом. |
 | `fn::Rng::SplitMix64` | `sdk/include/fn/rand.hpp` | один шаг splitmix64 (наполнение состояния из сида). |
+| `fn::Rotate` | `sdk/include/fn/algo.hpp` | rotate left by mid ([0,mid) moves to the end, in place). |
 | `fn::SchemaHash::FromRaw` | `sdk/include/fn/hash_types.hpp` | wrap an engine schema hash obtained from the host or the dumper IR. |
 | `fn::Signal::Get` | `sdk/include/fn/signal.hpp` | current value (pull read; no dependency tracking here). |
 | `fn::Signal::Peek` | `sdk/include/fn/signal.hpp` | current value without notifying semantics (same bytes as Get; |
@@ -1625,6 +1822,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Signal::VersionSlot` | `sdk/include/fn/signal.hpp` | registration address of the version counter for Computed deps. |
 | `fn::SignalUntil::Connect` | `sdk/include/fn/signal.hpp` | bind the wait to a receiver (const access). |
 | `fn::SignalUntil::Connect` | `sdk/include/fn/signal.hpp` | bind the wait to a receiver (rvalue sender). |
+| `fn::Skip` | `sdk/include/fn/algo.hpp` | drop the first n elements, rest as a span (eager O(1) slice). |
 | `fn::SlotMap::Contains` | `sdk/include/fn/slot_map.hpp` | true when the weak handle still names its live object. |
 | `fn::SlotMap::Emplace` | `sdk/include/fn/slot_map.hpp` | build a T in a free slot and hand out a generational handle. |
 | `fn::SlotMap::Get` | `sdk/include/fn/slot_map.hpp` | resolve a weak handle to a live object, empty when stale. |
@@ -1646,6 +1844,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Stream::Slot` | `sdk/include/fn/coro.hpp` | адрес слота потока (без проверок). |
 | `fn::Stream::Slot` | `sdk/include/fn/coro.hpp` | адрес слота потока, const-вид. |
 | `fn::Stream::Wake` | `sdk/include/fn/coro.hpp` | разбудить припаркованного потребителя (Push/Close/dtor). |
+| `fn::SumBy` | `sdk/include/fn/algo.hpp` | sum of projections (member pointer or scorer); S{} when empty. |
 | `fn::System::After` | `sdk/include/dota/systems.hpp` | orders this system after G (edge G -> this; a cycle is an error). |
 | `fn::System::Before` | `sdk/include/dota/systems.hpp` | orders this system before G (edge this -> G; a cycle is an error). |
 | `fn::System::In` | `sdk/include/dota/systems.hpp` | pins the tick phase this system belongs to (Think default). |
@@ -1654,6 +1853,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Systems::Describe` | `sdk/include/dota/systems.hpp` | dumps the graph (nodes, edges, waves) and poll counters as text. |
 | `fn::Systems::Run` | `sdk/include/dota/systems.hpp` | runs all waves (parallel intra-wave; one deterministic topo |
 | `fn::Systems::Validate` | `sdk/include/dota/systems.hpp` | validates order edges and reports cycles/duplicates/unknowns. |
+| `fn::Take` | `sdk/include/fn/algo.hpp` | first n elements as a span (eager O(1) slice, no allocation). |
+| `fn::Tick::FromDuration` | `sdk/include/fn/clock.hpp` | длительность в тик с округлением до ближайшего (RoundToTicks). |
+| `fn::Tick::ToDuration` | `sdk/include/fn/clock.hpp` | тик в длительность через частоту тика хоста (30 тиков/с). |
 | `fn::TicksToDuration` | `sdk/include/fn/units.hpp` | тики игрового времени в Duration (дефолт kDefaultTickHz). |
 | `fn::TimerHub::ArmPump` | `sdk/include/fn/timer_wheel.hpp` | marks the GameTick pump dispatch armed. |
 | `fn::TimerHub::Cancel` | `sdk/include/fn/timer_wheel.hpp` | unlinks a node from either scale. |
@@ -1745,6 +1947,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::bench::HasClock` | `sdk/include/fn/bench.hpp` | известен ли источник времени (часы теста или верб хоста). |
 | `fn::bench::IsRegression` | `sdk/include/fn/bench.hpp` | регрессия ли текущий замер против базового (сигнал CI, R-20). |
 | `fn::bench::NowNs` | `sdk/include/fn/bench.hpp` | текущее время в наносекундах (часы теста, CrtApi::NanoTime, иначе 0). |
+| `fn::bench::SetClockForTests` | `sdk/include/fn/bench.hpp` | подмена часов детерминированным источником для тестов. |
 | `fn::bench::WriteGatewayJson` | `sdk/include/fn/bench.hpp` | отчёт в JSON схемы шлюза (schema 1, как bench/sdk_current.json). |
 | `fn::bench::double` | `sdk/include/fn/bench.hpp` | часы замера в наносекундах (тесты или CrtApi::NanoTime). |
 | `fn::bt::Board::Clear` | `sdk/include/fn/bt.hpp` | сбросить все слоты (дерево начинает с чистой доски). |
@@ -1752,12 +1955,69 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::bt::Board::Set` | `sdk/include/fn/bt.hpp` | записать слот (false — нет места; старое значение затирается). |
 | `fn::bt::Board::Size` | `sdk/include/fn/bt.hpp` | число занятых слотов (диагностика переполнения доской). |
 | `fn::bt::BrickStatus` | `sdk/include/fn/bt.hpp` | действие листа (вызывается из Tick вызывающего). |
+| `fn::bt::ComputeSpecId` | `sdk/include/fn/bt.hpp` | FNV-свёртка спеки (привязка снимка к статике; смена спеки = сброс). |
+| `fn::bt::Tree::AbortRunning` | `sdk/include/fn/bt.hpp` | сбросить всех Running-детей (решение Parallel принято). |
+| `fn::bt::Tree::AbortSiblings` | `sdk/include/fn/bt.hpp` | сбросить Running-братьев (условие опередило работающую ветвь). |
+| `fn::bt::Tree::BoardRef` | `sdk/include/fn/bt.hpp` | общая доска дерева (ключи плагина, значения перетиков). |
+| `fn::bt::Tree::BoardRef` | `sdk/include/fn/bt.hpp` | общая доска дерева (константный доступ). |
+| `fn::bt::Tree::NodeStatus` | `sdk/include/fn/bt.hpp` | последний статус узла (живые статусы для инспектора U). |
+| `fn::bt::Tree::Note` | `sdk/include/fn/bt.hpp` | записать смену статуса узла (Running — только корень/аборты). |
+| `fn::bt::Tree::Reset` | `sdk/include/fn/bt.hpp` | сбросить поддерево в Idle (прерывание Running-ветви). |
+| `fn::bt::Tree::ResetSubtree` | `sdk/include/fn/bt.hpp` | сбросить поддерево (аборт Running-ветви условием). |
+| `fn::bt::Tree::Restore` | `sdk/include/fn/bt.hpp` | восстановить рантайм (чужой/битый снимок — false, живой конфиг |
+| `fn::bt::Tree::Save` | `sdk/include/fn/bt.hpp` | сохранить рантайм в буфер вызывающего (перезагрузка K). |
+| `fn::bt::Tree::SpecId` | `sdk/include/fn/bt.hpp` | FNV-свёртка спеки (привязка снимков и дампов). |
+| `fn::bt::Tree::Tick` | `sdk/include/fn/bt.hpp` | тикнуть дерево от корня (рекурсия по глубине, не по числу узлов). |
+| `fn::bt::Tree::TickCooldown` | `sdk/include/fn/bt.hpp` | Cooldown (не чаще раза в budget_sec; в окне — Failure со сбросом |
+| `fn::bt::Tree::TickNode` | `sdk/include/fn/bt.hpp` | тикнуть узел (диспетч по Kind, рекурсия по глубине). |
+| `fn::bt::Tree::TickParallel` | `sdk/include/fn/bt.hpp` | Parallel (всех детей каждый тик; успех при succ>=need; Idle или |
+| `fn::bt::Tree::TickRepeat` | `sdk/include/fn/bt.hpp` | Repeat (ребёнок param раз подряд; провал ребёнка, его Idle или |
+| `fn::bt::Tree::TickRetry` | `sdk/include/fn/bt.hpp` | Retry (повторы при провале; param попыток сверх первой). |
+| `fn::bt::Tree::TickSequence` | `sdk/include/fn/bt.hpp` | Sequence/Selector (память или реактивный с прерыванием). |
+| `fn::bt::Tree::TickTimeout` | `sdk/include/fn/bt.hpp` | Timeout (провал ребёнка по истечении budget_sec, со сбросом). |
+| `fn::bt::Tree::Trace` | `sdk/include/fn/bt.hpp` | трасса узла (константный доступ для инспектора). |
+| `fn::bt::Tree::Trace` | `sdk/include/fn/bt.hpp` | трасса узла (общий формат Y-23; fn::AsTask(trace) ждёт дерево). |
+| `fn::bt::Tree::Validate` | `sdk/include/fn/bt.hpp` | структурная проверка спеки (диапазоны, арности, счётчики, |
+| `fn::bt::Tree::WriteDot` | `sdk/include/fn/bt.hpp` | выгрузить схему в Graphviz dot (документация, Y: "одной командой"). |
+| `fn::bt::Tree::WriteJson` | `sdk/include/fn/bt.hpp` | выгрузить схему, рантайм и доску в JSON (инспектор U). |
 | `fn::bt::TypeKey` | `sdk/include/fn/bt.hpp` | ключ из типа-тэга (ид без строк: TypeId<Tag>()). |
 | `fn::caps::CapName` | `sdk/include/fn/manifest.hpp` | короткое имя одного бита права для текстов ошибок и журнала. |
-| `fn::caps::ManifestErrorName` | `sdk/include/fn/manifest.hpp` | текст кода проверки манифеста для ошибок и журнала. |
-| `fn::caps::ModeAllowed` | `sdk/include/fn/manifest.hpp` | работает ли плагин с маской `modes` в режиме хоста `mode`. |
-| `fn::caps::ModeName` | `sdk/include/fn/manifest.hpp` | короткое имя одного бита режима для ошибок и журнала. |
-| `fn::caps::RestartName` | `sdk/include/fn/manifest.hpp` | короткое имя стратегии перезапуска для журнала и ошибок. |
+| `fn::chart::Chart::ActiveSize` | `sdk/include/fn/chart.hpp` | число активных листьев (регионов). |
+| `fn::chart::Chart::ActiveType` | `sdk/include/fn/chart.hpp` | i-й активный лист (тип состояния для тестов/инспектора). |
+| `fn::chart::Chart::CheckTerminal` | `sdk/include/fn/chart.hpp` | зафиксировать терминал (липкий статус + запись Node). |
+| `fn::chart::Chart::Depth` | `sdk/include/fn/chart.hpp` | глубина узла (число подъёмов до корня; корень — 0). |
+| `fn::chart::Chart::Descend` | `sdk/include/fn/chart.hpp` | спуск от уже активного состояния (initial/регионы/история/лист). |
+| `fn::chart::Chart::EnterCost` | `sdk/include/fn/chart.hpp` | листья, добавляемые входом в to при скоупе выхода lca (lca=-1: |
+| `fn::chart::Chart::EnterPath` | `sdk/include/fn/chart.hpp` | войти в цель от LCA вниз (on_enter наружу-внутрь, спуск к листам). |
+| `fn::chart::Chart::EnterState` | `sdk/include/fn/chart.hpp` | войти в состояние (хук, метка времени, спуск/регионы/история). |
+| `fn::chart::Chart::ExclLeaves` | `sdk/include/fn/chart.hpp` | худшее число активных листьев под s без поддерева excl (вклад |
+| `fn::chart::Chart::ExitScope` | `sdk/include/fn/chart.hpp` | выход из скоупа от листьев вверх (общий предок параллельных |
+| `fn::chart::Chart::FindEventTransForLeaf` | `sdk/include/fn/chart.hpp` | первый переход по событию из одного листа (пузырь к корню). |
+| `fn::chart::Chart::FindTimeoutTrans` | `sdk/include/fn/chart.hpp` | первый созревший таймаут (from активен, срок вышел). |
+| `fn::chart::Chart::IsActive` | `sdk/include/fn/chart.hpp` | активен ли тип (сам или через потомка) — для тестов переходов. |
+| `fn::chart::Chart::IsStateActive` | `sdk/include/fn/chart.hpp` | активен ли s (сам лист или предок активного листа). |
+| `fn::chart::Chart::KeepMax` | `sdk/include/fn/chart.hpp` | листья, уцелевшие вне скоупа выхода lca (lca=-1: уцелевших нет). |
+| `fn::chart::Chart::Lca` | `sdk/include/fn/chart.hpp` | наименьший общий предок (для объёма exit/enter; -1 = корень). |
+| `fn::chart::Chart::MarkScopeFired` | `sdk/include/fn/chart.hpp` | отметить регионы скоупа выхода как двинутые в этом Tick. |
+| `fn::chart::Chart::MaxLeaves` | `sdk/include/fn/chart.hpp` | худшее число активных листьев под s (для Validate против капа). |
+| `fn::chart::Chart::RegionOf` | `sdk/include/fn/chart.hpp` | регион листа для правила «не больше одного перехода на регион |
+| `fn::chart::Chart::RememberHistory` | `sdk/include/fn/chart.hpp` | запомнить прямых детей для history-предков нового конфига. |
+| `fn::chart::Chart::RepairParallels` | `sdk/include/fn/chart.hpp` | до-вход регионов параллелей, потерянных выходом под lca (сам lca — |
+| `fn::chart::Chart::Reset` | `sdk/include/fn/chart.hpp` | вход в начальную конфигурацию (on_exit уходящих, затем on_enter |
+| `fn::chart::Chart::Restore` | `sdk/include/fn/chart.hpp` | восстановить рантайм (чужой/битый снимок — false, живой конфиг |
+| `fn::chart::Chart::Save` | `sdk/include/fn/chart.hpp` | сохранить рантайм в буфер вызывающего (перезагрузка K). |
+| `fn::chart::Chart::ScopeTouchesFired` | `sdk/include/fn/chart.hpp` | касается ли скоуп выхода уже двинутых в этом Tick регионов. |
+| `fn::chart::Chart::SpecId` | `sdk/include/fn/chart.hpp` | FNV-свёртка спеки (привязка снимков и дампов). |
+| `fn::chart::Chart::Status` | `sdk/include/fn/chart.hpp` | агрегатный статус (Running — активен, терминал — залипает). |
+| `fn::chart::Chart::TakeTrans` | `sdk/include/fn/chart.hpp` | выполнить переход (exit до LCA, enter к цели, история, трасса). |
+| `fn::chart::Chart::Tick` | `sdk/include/fn/chart.hpp` | продвинуть автомат (событие + таймауты; 0 = только таймауты). |
+| `fn::chart::Chart::Trace` | `sdk/include/fn/chart.hpp` | трасса узла (константный доступ для инспектора). |
+| `fn::chart::Chart::Trace` | `sdk/include/fn/chart.hpp` | трасса узла (общий формат Y-23; fn::AsTask(trace) ждёт Chart). |
+| `fn::chart::Chart::UnderScope` | `sdk/include/fn/chart.hpp` | входит ли лист в скоуп выхода (потомок скоупа; скоуп -1 = всё). |
+| `fn::chart::Chart::Validate` | `sdk/include/fn/chart.hpp` | структурная проверка спеки (корень один, индексы в диапазоне, |
+| `fn::chart::Chart::WriteDot` | `sdk/include/fn/chart.hpp` | выгрузить схему в Graphviz dot (документация, Y: "одной командой"). |
+| `fn::chart::Chart::WriteJson` | `sdk/include/fn/chart.hpp` | выгрузить схему и рантайм в JSON (инспектор U). |
+| `fn::chart::ComputeSpecId` | `sdk/include/fn/chart.hpp` | FNV-свёртка спеки (привязка снимка к статике; смена спеки = сброс). |
 | `fn::compat::Assume` | `sdk/include/fn/compat.hpp` | предположение для оптимизатора (cond истинно, нарушение — UB). |
 | `fn::compat::BitCast` | `sdk/include/fn/compat.hpp` | побитовая копия значения в другой тривиально копируемый тип. |
 | `fn::compat::InConsteval` | `sdk/include/fn/compat.hpp` | true в константном вычислении, false в рантайме. |
@@ -1860,15 +2120,38 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::io::ValidatePluginPath` | `sdk/include/fn/io.hpp` | проверить путь до обращения к ядру (та же функция режет побеги в хосте). |
 | `fn::io::Write` | `sdk/include/fn/io.hpp` | перезаписать файл плагина целиком (settings.json пишет этим). |
 | `fn::json::Describe` | `sdk/include/fn/json.hpp` | текст ошибки парсера (статическая строка, never null). |
+| `fn::json::Doc::AppendChild` | `sdk/include/fn/json.hpp` | добавить ребёнка к узлу (kNone = новый корень). |
+| `fn::json::Doc::AsBool` | `sdk/include/fn/json.hpp` | логическое значение узла (строки "true"/"false" тоже). |
+| `fn::json::Doc::AsDouble` | `sdk/include/fn/json.hpp` | вещественное значение узла (fallback когда не число). |
+| `fn::json::Doc::AsInt` | `sdk/include/fn/json.hpp` | целое значение узла (fallback когда не число/строка-число). |
+| `fn::json::Doc::At` | `sdk/include/fn/json.hpp` | узел по индексу (nullptr вне диапазона). |
+| `fn::json::Doc::ChildAt` | `sdk/include/fn/json.hpp` | n-й прямой ребёнок узла (kNone когда нет). |
+| `fn::json::Doc::Children` | `sdk/include/fn/json.hpp` | число прямых детей узла. |
+| `fn::json::Doc::Count` | `sdk/include/fn/json.hpp` | число узлов в дереве. |
+| `fn::json::Doc::Find` | `sdk/include/fn/json.hpp` | ребёнок объекта по ключу (пусто когда нет). |
+| `fn::json::Doc::Parse` | `sdk/include/fn/json.hpp` | разобрать JSON-текст в дерево (узлы — в арене вызывающего). |
+| `fn::json::Doc::Root` | `sdk/include/fn/json.hpp` | корень документа (kNone когда пуст). |
+| `fn::json::FormatDouble` | `sdk/include/fn/json.hpp` | записать double текстом с round-trip parse(write(x)) == x |
 | `fn::json::HexVal` | `sdk/include/fn/json.hpp` | значение hex-цифры (0xFF когда не hex). |
+| `fn::json::Parse` | `sdk/include/fn/json.hpp` | разобрать готовое дерево в агрегат (неизвестные поля — счётчик). |
+| `fn::json::SaxParse` | `sdk/include/fn/json.hpp` | разобрать JSON SAX-обработчиком без аллокаций. |
 | `fn::json::UnescapeTo` | `sdk/include/fn/json.hpp` | развернуть escapes JSON-строки в буфер вызывающего. |
+| `fn::json::Write` | `sdk/include/fn/json.hpp` | записать агрегат в JSON-строитель (аннотации пропускаются). |
+| `fn::json::WriteDoc` | `sdk/include/fn/json.hpp` | записать готовое дерево как JSON (для снимков и KV3-тела). |
+| `fn::json::WriteDoubleRaw` | `sdk/include/fn/json.hpp` | записать число в JsonWriter через FormatDouble (round-trip). |
+| `fn::kv::ParseKeyValues` | `sdk/include/fn/kv.hpp` | разобрать KeyValues1-текст в дерево (неявный корень-объект). |
+| `fn::kv::ParseKv3` | `sdk/include/fn/kv.hpp` | разобрать KV3-текст (шапка <!-- ... --> + JSON-тело) в дерево. |
+| `fn::kv::WriteKeyValues` | `sdk/include/fn/kv.hpp` | записать дерево как KeyValues1-текст (массивы — индексные блоки). |
+| `fn::kv::WriteKv3` | `sdk/include/fn/kv.hpp` | записать дерево как KV3-текст (шапка + JSON-тело). |
 | `fn::literals_detail::AllDec` | `sdk/include/fn/units.hpp` | проверка «строка — непустые десятичные цифры» для int-литералов |
 | `fn::literals_detail::ParseIntLiteral` | `sdk/include/fn/units.hpp` | значение десятичной строки на компиляции (движок int-литералов |
 | `fn::log::Allow` | `sdk/include/fn/log.hpp` | пропуск N-1 из N вызовов с одного места (лог в цикле не заливает). |
 | `fn::log::Debug` | `sdk/include/fn/log.hpp` | Debug-запись с формат-строкой, проверенной при компиляции. |
+| `fn::log::Dropped` | `sdk/include/fn/log.hpp` | число отброшенных записей (ниже уровня, без синка) плюс число |
 | `fn::log::Error` | `sdk/include/fn/log.hpp` | Error-запись с формат-строкой, проверенной при компиляции. |
 | `fn::log::Info` | `sdk/include/fn/log.hpp` | Info-запись с формат-строкой, проверенной при компиляции. |
 | `fn::log::InfoLimited` | `sdk/include/fn/log.hpp` | Info-запись не чаще одной на every_n вызовов с этого места. |
+| `fn::log::InstallSink` | `sdk/include/fn/log.hpp` | установка синхронного синка хоста (копирует запись до возврата). |
 | `fn::log::LevelForModule` | `sdk/include/fn/log.hpp` | действующий уровень модуля (свой или по умолчанию). |
 | `fn::log::LevelName` | `sdk/include/fn/log.hpp` | имя уровня строкой для текста записи. |
 | `fn::log::Log` | `sdk/include/fn/log.hpp` | запись с формат-строкой, проверенной при компиляции. |
@@ -1913,6 +2196,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::rx::Computed::Get` | `sdk/include/fn/signal.hpp` | cached value, recomputed when any dependency version moved since |
 | `fn::rx::Computed::Invalidate` | `sdk/include/fn/signal.hpp` | forget the cache (forces re-evaluation on the next Get). |
 | `fn::ser::Describe` | `sdk/include/fn/ser.hpp` | текст ошибки кодека (статическая строка, never null). |
+| `fn::ser::ParseMessage` | `sdk/include/fn/ser.hpp` | разобрать кадр (magic + версия, чужие поля — счётчик). |
 | `fn::ser::Reader::Fail` | `sdk/include/fn/ser.hpp` | липкая первая ошибка чтения с номером поля. |
 | `fn::ser::Reader::ReadBytes` | `sdk/include/fn/ser.hpp` | прочитать байты с u32 LE длиной (вид в исходный срез). |
 | `fn::ser::Reader::ReadFixed32` | `sdk/include/fn/ser.hpp` | прочитать fixed32 little-endian. |
@@ -1923,6 +2207,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::ser::Reader::Remaining` | `sdk/include/fn/ser.hpp` | непрочитанный остаток в байтах. |
 | `fn::ser::Reader::Skip` | `sdk/include/fn/ser.hpp` | пропустить поле по wire-типу (для неизвестных номеров). |
 | `fn::ser::Reader::Status` | `sdk/include/fn/ser.hpp` | первая ошибка чтения с номером поля. |
+| `fn::ser::WriteMessage` | `sdk/include/fn/ser.hpp` | записать кадр сообщения (заголовок + поля) поверх буфера. |
 | `fn::ser::Writer::Counting` | `sdk/include/fn/ser.hpp` | счётный прогон (без буфера, только длина). |
 | `fn::ser::Writer::Fail` | `sdk/include/fn/ser.hpp` | липкая первая ошибка записи с номером поля. |
 | `fn::ser::Writer::PutByte` | `sdk/include/fn/ser.hpp` | положить один байт (переполнение липкое). |
@@ -1979,6 +2264,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::stats::Poisson::Pmf` | `sdk/include/fn/stats.hpp` | P(X == k) = lambda^k e^-lambda / k! (k > 170 даёт 0: переполнение). |
 | `fn::stats::Sample` | `sdk/include/fn/stats.hpp` | сэмпл x/(x+y) из двух гамма-величин (см. Beta выше). |
 | `fn::stats::Sample` | `sdk/include/fn/stats.hpp` | сэмпл гамма-величины (см. Gamma выше). |
+| `fn::stats::Uniform::Cdf` | `sdk/include/fn/stats.hpp` | P(X <= x): 0/линейный рост/1 (вырожденный интервал — ступенька). |
+| `fn::stats::Uniform::Pdf` | `sdk/include/fn/stats.hpp` | плотность (0 вне [lo, hi), вырожденный интервал даёт 0). |
 | `fn::stats::WilsonInterval` | `sdk/include/fn/stats.hpp` | интервал Уилсона для доли k/n (z = 1.96 ~ 95%; n == 0 даёт [0, 1]). |
 | `fn::timers::After` | `sdk/include/fn/timers.hpp` | поставить одно-shot срабатывание на тик (тип точки = часы Tick). |
 | `fn::timers::After` | `sdk/include/fn/timers.hpp` | поставить одно-shot срабатывание на точку движка. |

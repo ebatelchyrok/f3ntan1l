@@ -82,7 +82,7 @@ static_assert(!OrderTarget<float>);
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireDistance(const T &) noexcept {
@@ -99,7 +99,7 @@ constexpr void RequireDistance(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireDuration(const T &) noexcept {
@@ -116,7 +116,7 @@ constexpr void RequireDuration(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A, typename B>
 constexpr void RequireSameUnits(const A &, const B &) noexcept {
@@ -135,7 +135,7 @@ constexpr void RequireSameUnits(const A &, const B &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequirePercent(const T &) noexcept {
@@ -152,7 +152,7 @@ constexpr void RequirePercent(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireGold(const T &) noexcept {
@@ -169,7 +169,7 @@ constexpr void RequireGold(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireAbilityId(const T &) noexcept {
@@ -186,7 +186,7 @@ constexpr void RequireAbilityId(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireItemId(const T &) noexcept {
@@ -203,7 +203,7 @@ constexpr void RequireItemId(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireBuffId(const T &) noexcept {
@@ -220,7 +220,7 @@ constexpr void RequireBuffId(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireDomainId() noexcept {
@@ -237,7 +237,7 @@ constexpr void RequireDomainId() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A, typename B>
 constexpr void RequireSameDomainId(const A &, const B &) noexcept {
@@ -256,7 +256,7 @@ constexpr void RequireSameDomainId(const A &, const B &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireOrderTarget(const T &) noexcept {
@@ -273,7 +273,7 @@ constexpr void RequireOrderTarget(const T &) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename Sched>
 constexpr void RequireGameThread() noexcept {
@@ -290,7 +290,7 @@ constexpr void RequireGameThread() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename P>
 constexpr void RequireVecPolicy() noexcept {
@@ -308,7 +308,7 @@ constexpr void RequireVecPolicy() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireOwnedStorage() noexcept {
@@ -325,7 +325,7 @@ constexpr void RequireOwnedStorage() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequirePluginState() noexcept {
@@ -344,7 +344,7 @@ constexpr void RequirePluginState() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireReloadableState() noexcept {
@@ -362,7 +362,7 @@ constexpr void RequireReloadableState() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireConfigField() noexcept {
@@ -379,7 +379,7 @@ constexpr void RequireConfigField() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename I>
 constexpr void RequirePriorityId() noexcept {
@@ -396,7 +396,7 @@ constexpr void RequirePriorityId() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename U>
 constexpr void RequireSliderUnit() noexcept {
@@ -413,7 +413,7 @@ constexpr void RequireSliderUnit() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireDamage(const T &) noexcept {
@@ -430,7 +430,7 @@ constexpr void RequireDamage(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename T>
 constexpr void RequireSpeed(const T &) noexcept {

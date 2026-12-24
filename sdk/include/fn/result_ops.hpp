@@ -243,7 +243,7 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     void TraceErr(std::source_location loc) noexcept {
         if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
@@ -392,7 +392,7 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one resume + destroy, no allocation).
+// Price: Cheap — zero (one resume + destroy, no allocation).
 // Source: —
 template <typename T, typename E>
 FN_NOINLINE Result<T, E> Result<T, E>::FromCoro(
@@ -583,7 +583,7 @@ Result<T, E>&& Result<T, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invoca
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one predicate + one error build on rejection.
+// Price: Cheap — one predicate + one error build on rejection.
 // Source: —
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
@@ -605,7 +605,7 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one predicate + one error build on rejection.
+// Price: Cheap — one predicate + one error build on rejection.
 // Source: —
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
@@ -627,7 +627,7 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename T, typename E>
 detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noexcept {
@@ -640,7 +640,7 @@ detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noe
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename T, typename E>
 detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
@@ -653,7 +653,7 @@ detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename T, typename E>
 detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept {
@@ -667,7 +667,7 @@ detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero.
+// Price: Cheap — zero.
 // Source: —
 inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
     return cond ? Result<void, Fault>::MakeOk() : Result<void, Fault>::MakeErr(fault);
@@ -679,7 +679,7 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero.
+// Price: Cheap — zero.
 // Source: —
 inline Result<void, Fault> Expect(bool cond, const char* why,
     std::source_location loc = std::source_location::current()) noexcept {
@@ -728,7 +728,7 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     void TraceErr(std::source_location loc) noexcept {
         if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
@@ -844,7 +844,7 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one resume + destroy, no allocation).
+// Price: Cheap — zero (one resume + destroy, no allocation).
 // Source: —
 template <typename E>
 FN_NOINLINE Result<void, E> Result<void, E>::FromCoro(
@@ -1006,7 +1006,7 @@ Result<void, E>&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename E>
 detail::ResVoidTryConst<E> Result<void, E>::Try(std::source_location loc) const noexcept {

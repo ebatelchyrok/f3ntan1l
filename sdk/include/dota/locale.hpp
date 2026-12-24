@@ -53,7 +53,7 @@ struct Entry {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(N) сравнений строк, без аллокаций.
+// Price: Cheap — O(N) сравнений строк, без аллокаций.
 // Source: —
 inline const char *FindText(const Entry *table, size_t n,
                             std::string_view key) noexcept {
@@ -87,7 +87,7 @@ struct Resolved {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(N), без аллокаций.
+// Price: Cheap — O(N), без аллокаций.
 // Source: —
 inline Resolved Resolve(std::string_view key, const Entry *table, size_t n,
                         const Entry *fallback_table,
@@ -108,7 +108,7 @@ inline Resolved Resolve(std::string_view key, const Entry *table, size_t n,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr char GroupSep(Lang lang) noexcept {
   return lang == Lang::Ru ? ' ' : ',';
@@ -121,7 +121,7 @@ constexpr char GroupSep(Lang lang) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr char DecimalSep(Lang lang) noexcept {
   return lang == Lang::Ru ? ',' : '.';
@@ -134,7 +134,7 @@ constexpr char DecimalSep(Lang lang) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(цифры), без аллокаций.
+// Price: Cheap — O(цифры), без аллокаций.
 // Source: —
 template <size_t N>
 void AppendGrouped(::fn::StrBuf<N> &out, uint64_t value, Lang lang) noexcept {
@@ -159,7 +159,7 @@ void AppendGrouped(::fn::StrBuf<N> &out, uint64_t value, Lang lang) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(цифры), без аллокаций.
+// Price: Cheap — O(цифры), без аллокаций.
 // Source: —
 template <size_t N>
 void FormatNumber(::fn::StrBuf<N> &out, int64_t value, Lang lang) noexcept {
@@ -181,7 +181,7 @@ void FormatNumber(::fn::StrBuf<N> &out, int64_t value, Lang lang) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(цифры), без аллокаций.
+// Price: Cheap — O(цифры), без аллокаций.
 // Source: —
 template <size_t N>
 void FormatNumber(::fn::StrBuf<N> &out, double value, int precision,
@@ -223,7 +223,7 @@ void FormatNumber(::fn::StrBuf<N> &out, double value, int precision,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 template <size_t N>
 void FormatClock(::fn::StrBuf<N> &out, double seconds) noexcept {

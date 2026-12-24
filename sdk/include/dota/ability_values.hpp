@@ -31,7 +31,7 @@ struct Gains {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one constexpr binary search; free at runtime after const-eval.
+// Price: Costly — one constexpr binary search; free at runtime after const-eval.
 // Source: —
 constexpr const ability_specials::AbilitySpecialRow* FindRow(
     uint32_t ability_hash, uint32_t key_hash) noexcept {
@@ -45,7 +45,7 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one constexpr binary search; free at runtime after const-eval.
+// Price: Costly — one constexpr binary search; free at runtime after const-eval.
 // Source: —
 constexpr const ability_specials::AbilitySpecialRow* FindRow(
     AbilityId ability, SpecialKey key) noexcept {
@@ -59,7 +59,7 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one constexpr binary search; free at runtime after const-eval.
+// Price: Costly — one constexpr binary search; free at runtime after const-eval.
 // Source: —
 constexpr const ability_specials::AbilitySpecialRow* FindRow(
     ItemId item, SpecialKey key) noexcept {
@@ -73,7 +73,7 @@ constexpr const ability_specials::AbilitySpecialRow* FindRow(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1); free at runtime after const-eval.
+// Price: Cheap — O(1); free at runtime after const-eval.
 // Source: —
 constexpr float SampleRun(ability_specials::PoolSpan span, uint32_t level,
                           const float* pool) noexcept {
@@ -94,7 +94,7 @@ constexpr float SampleRun(ability_specials::PoolSpan span, uint32_t level,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) span samples; free at runtime after const-eval.
+// Price: Cheap — O(1) span samples; free at runtime after const-eval.
 // Source: —
 constexpr float Resolve(const ability_specials::AbilitySpecialRow* row,
                         uint32_t level, Gains gains,
@@ -123,7 +123,7 @@ constexpr float Resolve(const ability_specials::AbilitySpecialRow* row,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one binary search + O(1) samples; free at runtime after const-eval.
+// Price: Costly — one binary search + O(1) samples; free at runtime after const-eval.
 // Source: —
 constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
   return Resolve(FindRow(ability, key), level, Gains{});
@@ -136,7 +136,7 @@ constexpr float At(AbilityId ability, SpecialKey key, uint32_t level) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one binary search + O(1) samples; free at runtime after const-eval.
+// Price: Costly — one binary search + O(1) samples; free at runtime after const-eval.
 // Source: —
 constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
   return Resolve(FindRow(item, key), level, Gains{});
@@ -149,7 +149,7 @@ constexpr float At(ItemId item, SpecialKey key, uint32_t level) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one binary search + O(1) samples; free at runtime after const-eval.
+// Price: Costly — one binary search + O(1) samples; free at runtime after const-eval.
 // Source: —
 constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level,
                         Gains gains) noexcept {
@@ -163,7 +163,7 @@ constexpr float AtGains(AbilityId ability, SpecialKey key, uint32_t level,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one binary search + O(1) samples; free at runtime after const-eval.
+// Price: Costly — one binary search + O(1) samples; free at runtime after const-eval.
 // Source: —
 constexpr float AtGains(ItemId item, SpecialKey key, uint32_t level,
                         Gains gains) noexcept {

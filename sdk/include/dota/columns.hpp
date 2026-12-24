@@ -60,7 +60,7 @@ struct Unit {
   // Unit: Health (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr Health Hp() const noexcept { return Health{}; }
   // What: NTTP key for Column<&Unit::MaxHp> (max-health snapshot column).
@@ -70,7 +70,7 @@ struct Unit {
   // Unit: Health (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr Health MaxHp() const noexcept { return Health{}; }
   // What: NTTP key for Column<&Unit::Mana> (mana snapshot column).
@@ -80,7 +80,7 @@ struct Unit {
   // Unit: Mana (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr ::dota::Mana Mana() const noexcept { return ::dota::Mana{}; }
   // What: NTTP key for Column<&Unit::Pos> (position snapshot column).
@@ -90,7 +90,7 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr WorldPos Pos() const noexcept { return WorldPos{}; }
   // What: NTTP key for Column<&Unit::Team> (team snapshot column).
@@ -100,7 +100,7 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr Enum::TeamNum Team() const noexcept {
     return Enum::TeamNum::None;
@@ -112,7 +112,7 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr uint32_t Flags() const noexcept { return 0u; }
   // What: NTTP key for Column<&Unit::Id> (handle snapshot column).
@@ -122,7 +122,7 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr Handle Id() const noexcept { return Handle{}; }
   // What: NTTP key for Column<&Unit::Armor> (verb-backed, no snapshot column).
@@ -132,7 +132,7 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: zero (compile time).
+  // Price: Cheap — zero (compile time).
   // Source: —
   constexpr float Armor() const noexcept { return 0.0f; }
 };
@@ -357,7 +357,7 @@ template <typename Col, typename Expected> struct CheckColumnValue {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no allocation.
+// Price: Cheap — O(1), no allocation.
 // Source: —
 template <typename Col>
 constexpr const typename Col::Value *ColumnLane(
@@ -391,7 +391,7 @@ constexpr const typename Col::Value *ColumnLane(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no allocation.
+// Price: Cheap — O(1), no allocation.
 // Source: —
 template <auto Member, typename Expected>
 constexpr Expected ColumnCell(const SoAEntityView &v, size_t row) noexcept {
@@ -421,7 +421,7 @@ constexpr Expected ColumnCell(const SoAEntityView &v, size_t row) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1).
+// Price: Cheap — O(1).
 // Source: —
 inline bool BitEq(float a, float b) noexcept {
   return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
@@ -434,7 +434,7 @@ inline bool BitEq(float a, float b) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1).
+// Price: Cheap — O(1).
 // Source: —
 inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
   return BitEq(a.x, b.x) && BitEq(a.y, b.y) && BitEq(a.z, b.z);
@@ -461,7 +461,7 @@ inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: any; both views and prev_ticks must outlive the call.
-// Price: O(rows * subscribed columns) cell work; one linear order pre-scan
+// Price: Heavy — O(rows * subscribed columns) cell work; one linear order pre-scan on the fast path (same handle order), one handle probe per row when the order moved (O(prev.rows * cur.rows) probes total, shared by all lanes). Caller-owned buffers, zero allocs.
 // Source: —
 inline size_t UpdateColumnTicks(const SoAEntityView &prev,
                                const SoAEntityView &cur, ColumnMask mask,
@@ -653,7 +653,7 @@ inline size_t UpdateColumnTicks(const SoAEntityView &prev,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no allocation.
+// Price: Cheap — O(1), no allocation.
 // Source: —
 inline bool IsChanged(ColumnId col, size_t row, uint32_t since_tick,
                       std::span<const uint32_t> cell_ticks,
@@ -674,7 +674,7 @@ inline bool IsChanged(ColumnId col, size_t row, uint32_t since_tick,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(rows), writes <= cap indices.
+// Price: Cheap — O(rows), writes <= cap indices.
 // Source: —
 inline size_t ChangedRows(ColumnId col, uint32_t since_tick,
                           std::span<const uint32_t> cell_ticks, size_t rows,
@@ -700,7 +700,7 @@ inline size_t ChangedRows(ColumnId col, uint32_t since_tick,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(prev.rows * cur.rows) handle compares, writes <= cap.
+// Price: Cheap — O(prev.rows * cur.rows) handle compares, writes <= cap.
 // Source: —
 inline size_t CountAdded(const SoAEntityView &prev, const SoAEntityView &cur,
                          std::span<uint32_t> out_rows) noexcept {
@@ -730,7 +730,7 @@ inline size_t CountAdded(const SoAEntityView &prev, const SoAEntityView &cur,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(prev.rows * cur.rows) handle compares, writes <= cap indices.
+// Price: Cheap — O(prev.rows * cur.rows) handle compares, writes <= cap indices.
 // Source: —
 inline size_t CountRemoved(const SoAEntityView &prev,
                            const SoAEntityView &cur,
@@ -771,7 +771,7 @@ struct ColumnPollGuard {
   // Unit: —
   // Thread level: Any
   // Phase: any; col_ticks must hold kColumnCount entries or be null.
-  // Price: O(1) (7 compares), no allocation.
+  // Price: Cheap — O(1) (7 compares), no allocation.
   // Source: —
   bool ShouldPoll(const uint32_t *col_ticks) noexcept {
     if (col_ticks == nullptr)
@@ -819,7 +819,7 @@ template <typename ColTicksFn, typename Pred> struct GuardedPredicate {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: moves three small callables, no allocation.
+// Price: Cheap — moves three small callables, no allocation.
 // Source: —
 template <typename ColTicksFn, typename Pred>
 GuardedPredicate<ColTicksFn, Pred>

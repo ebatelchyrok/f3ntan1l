@@ -55,7 +55,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero at runtime; no allocation, no verbs.
+    // Price: Costly — zero at runtime; no allocation, no verbs.
     // Source: db::FindHero db::HeroSpec
     static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
     using CHero::CHero;
@@ -67,7 +67,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation (inline SmallVec of 8); no locks.
+    // Price: Cheap — no allocation (inline SmallVec of 8); no locks.
     // Source: db::TalentsFor
     fn::SmallVec<AbilityId, 8> Talents() const noexcept {
         fn::SmallVec<AbilityId, 8> out;
@@ -82,7 +82,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, tick phase that may read entities.
-    // Price: no allocation; at most two level reads.
+    // Price: Cheap — no allocation; at most two level reads.
     // Source: db::TalentsFor
     fn::Option<AbilityId> TalentAt(int level) const noexcept {
         if (level < 10 || level > 25 || ((level - 10) % 5) != 0) return {};
@@ -124,7 +124,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, tick phase that may read entities.
-    // Price: no allocation; one level read.
+    // Price: Cheap — no allocation; one level read.
     // Source: —
     template <typename TalentT>
     bool Talent() const noexcept {
@@ -144,7 +144,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; constant data.
+    // Price: Cheap — no allocation; constant data.
     // Source: db::TalentsFor
     static constexpr int TalentTierOf(AbilityId talent) noexcept {
         std::span<const AbilityId> list = db::TalentsFor(kHeroId);
@@ -161,7 +161,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; constant data.
+    // Price: Cheap — no allocation; constant data.
     // Source: —
     template <typename Talent>
     static constexpr int TalentTier() noexcept {
@@ -180,7 +180,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation (inline SmallVec of 8); no locks.
+    // Price: Cheap — no allocation (inline SmallVec of 8); no locks.
     // Source: db::FacetsFor
     fn::SmallVec<FacetId, 8> Facets() const noexcept {
         fn::SmallVec<FacetId, 8> out;
@@ -195,7 +195,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, tick phase that may read entities.
-    // Price: no allocation; one schema read.
+    // Price: Costly — no allocation; one schema read.
     // Source: db::FacetsFor
     fn::Option<FacetId> Facet() const noexcept {
         const int32_t id = GetFacetID();
@@ -216,7 +216,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; binary search by hero id.
+    // Price: Costly — no allocation; binary search by hero id.
     // Source: db::FindHeroRoles
     HeroRoles Roles() const noexcept {
         const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId);
@@ -229,7 +229,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; binary search.
+    // Price: Costly — no allocation; binary search.
     // Source: db::FindHeroRoles
     uint8_t RoleLevel(HeroRole role) const noexcept {
         const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId);
@@ -245,7 +245,7 @@ struct HeroOf : CHero {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; binary search.
+    // Price: Costly — no allocation; binary search.
     // Source: db::FindHeroRoles
     int Complexity() const noexcept {
         if (const db::HeroRoleSpec* r = db::FindHeroRoles(kHeroId)) return r->complexity;
@@ -261,7 +261,7 @@ struct HeroOf : CHero {
     // Unit: Speed (тип возврата)
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; one table read.
+    // Price: Cheap — no allocation; one table read.
     // Source: —
     Speed BaseMoveSpeed() const noexcept {
         return Speed{kSpec ? static_cast<float>(kSpec->move_speed) : 300.0f};
@@ -273,7 +273,7 @@ struct HeroOf : CHero {
     // Unit: Distance (тип возврата)
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; one table read.
+    // Price: Cheap — no allocation; one table read.
     // Source: —
     Distance BaseAttackRange() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->attack_range) : 150.0f};
@@ -285,7 +285,7 @@ struct HeroOf : CHero {
     // Unit: Distance (тип возврата)
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; one table read.
+    // Price: Cheap — no allocation; one table read.
     // Source: —
     Distance BaseVisionDay() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->vision_day) : 1800.0f};
@@ -297,7 +297,7 @@ struct HeroOf : CHero {
     // Unit: Distance (тип возврата)
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; one table read.
+    // Price: Cheap — no allocation; one table read.
     // Source: —
     Distance BaseVisionNight() const noexcept {
         return Distance{kSpec ? static_cast<float>(kSpec->vision_night) : 800.0f};
@@ -431,6 +431,11 @@ inline void HeroTrySelect(V& v, ::dota::HeroId id, ::dota::CHero hero) {
 // hero view is held in a SAM-92 Variant and run by the SAM-92 fn::Match.
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, any tick phase that may read entities.
+// Price: Cheap — one verb per call; no allocation, no locks.
+// Source: —
 template <typename... Hs>
 inline auto Match(const ::dota::CHero &hero, Hs &&...hs) {
   static_assert((detail_hero_match::HeroHandlerOk<Hs>() && ...),

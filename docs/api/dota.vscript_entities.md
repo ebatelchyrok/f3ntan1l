@@ -14,8 +14,8 @@ inline bool CanBeUsedOutOfInventory(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bCanBeUsedOutOfInventory
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bCanBeUsedOutOfInventory (server)
+- **Since:** —
 
 ## `dota::vscript::GetAbilityTargetFlags`
 
@@ -31,8 +31,8 @@ inline int32_t GetAbilityTargetFlags(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAbilityTargetFlags
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAbilityTargetFlags (server)
+- **Since:** —
 
 ## `dota::vscript::GetAbilityTargetType`
 
@@ -48,8 +48,8 @@ inline int32_t GetAbilityTargetType(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAbilityTargetType
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAbilityTargetType (server)
+- **Since:** —
 
 ## `dota::vscript::GetAbilityType`
 
@@ -65,8 +65,8 @@ inline int32_t GetAbilityType(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAbilityType
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAbilityType (server)
+- **Since:** —
 
 ## `dota::vscript::GetBackswingTime`
 
@@ -82,8 +82,8 @@ inline Duration GetBackswingTime(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flBackswingTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flBackswingTime (server)
+- **Since:** —
 
 ## `dota::vscript::GetChannelStartTime`
 
@@ -99,8 +99,8 @@ inline Duration GetChannelStartTime(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flChannelStartTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flChannelStartTime (server)
+- **Since:** —
 
 ## `dota::vscript::GetCursorTarget`
 
@@ -116,8 +116,8 @@ inline CEntity GetCursorTarget(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_hCursorTarget
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_hCursorTarget (server)
+- **Since:** —
 
 ## `dota::vscript::GetCursorTargetingNothing`
 
@@ -133,8 +133,8 @@ inline bool GetCursorTargetingNothing(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bCursorTargetingNothing
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bCursorTargetingNothing (server)
+- **Since:** —
 
 ## `dota::vscript::GetHeroLevelRequiredToUpgrade`
 
@@ -150,8 +150,8 @@ inline int32_t GetHeroLevelRequiredToUpgrade(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iRequiredLevel
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iRequiredLevel (server)
+- **Since:** —
 
 ## `dota::vscript::GetInitialCharges`
 
@@ -167,8 +167,8 @@ inline int32_t GetInitialCharges(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iInitialCharges
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iInitialCharges (server)
+- **Since:** —
 
 ## `dota::vscript::GetMaxLevel`
 
@@ -184,8 +184,8 @@ inline int32_t GetMaxLevel(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iMaxLevel
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iMaxLevel (server)
+- **Since:** —
 
 ## `dota::vscript::GetModifierValue`
 
@@ -201,8 +201,8 @@ inline float GetModifierValue(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flModifierValue
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flModifierValue (server)
+- **Since:** —
 
 ## `dota::vscript::GetModifierValueBonus`
 
@@ -218,8 +218,8 @@ inline float GetModifierValueBonus(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flModifierValueBonus
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flModifierValueBonus (server)
+- **Since:** —
 
 ## `dota::vscript::GetPurchaseTime`
 
@@ -235,8 +235,8 @@ inline Duration GetPurchaseTime(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flPurchaseTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flPurchaseTime (server)
+- **Since:** —
 
 ## `dota::vscript::GetShareability`
 
@@ -252,8 +252,8 @@ inline int32_t GetShareability(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iSharability
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iSharability (server)
+- **Since:** —
 
 ## `dota::vscript::GetStolenActivityModifier`
 
@@ -269,8 +269,8 @@ inline int32_t GetStolenActivityModifier(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nStolenActivity
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nStolenActivity (server)
+- **Since:** —
 
 ## `dota::vscript::GetUpgradeRecommended`
 
@@ -286,8 +286,8 @@ inline bool GetUpgradeRecommended(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bUpgradeRecommended
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bUpgradeRecommended (server)
+- **Since:** —
 
 ## `dota::vscript::IsActivated`
 
@@ -303,8 +303,8 @@ inline bool IsActivated(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bActivated
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bActivated (server)
+- **Since:** —
 
 ## `dota::vscript::IsAlertableItem`
 
@@ -320,8 +320,8 @@ inline bool IsAlertableItem(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAlertable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAlertable (server)
+- **Since:** —
 
 ## `dota::vscript::IsCastOnPickup`
 
@@ -337,8 +337,8 @@ inline bool IsCastOnPickup(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bCastOnPickup
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bCastOnPickup (server)
+- **Since:** —
 
 ## `dota::vscript::IsCombinable`
 
@@ -354,8 +354,8 @@ inline bool IsCombinable(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bCombinable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bCombinable (server)
+- **Since:** —
 
 ## `dota::vscript::IsDroppable`
 
@@ -371,8 +371,8 @@ inline bool IsDroppable(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bDroppable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bDroppable (server)
+- **Since:** —
 
 ## `dota::vscript::IsKillable`
 
@@ -388,8 +388,8 @@ inline bool IsKillable(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bKillable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bKillable (server)
+- **Since:** —
 
 ## `dota::vscript::IsPermanent`
 
@@ -405,8 +405,8 @@ inline bool IsPermanent(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bPermanent
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bPermanent (server)
+- **Since:** —
 
 ## `dota::vscript::IsPurchasable`
 
@@ -422,8 +422,8 @@ inline bool IsPurchasable(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bPurchasable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bPurchasable (server)
+- **Since:** —
 
 ## `dota::vscript::IsSharedWithTeammates`
 
@@ -439,8 +439,8 @@ inline bool IsSharedWithTeammates(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsSharedWithTeammates; offline FieldId::m_bSharedWithTeammates
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsSharedWithTeammates (server); offline FieldId::m_bSharedWithTeammates (server)
+- **Since:** —
 
 ## `dota::vscript::IsStackable`
 
@@ -456,8 +456,8 @@ inline bool IsStackable(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bStackable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bStackable (server)
+- **Since:** —
 
 ## `dota::vscript::IsStealable`
 
@@ -473,8 +473,8 @@ inline bool IsStealable(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bStealable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bStealable (server)
+- **Since:** —
 
 ## `dota::vscript::IsStolen`
 
@@ -490,8 +490,8 @@ inline bool IsStolen(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bStolen
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bStolen (server)
+- **Since:** —
 
 ## `dota::vscript::ProcsMagicStick`
 
@@ -507,8 +507,8 @@ inline bool ProcsMagicStick(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bProcsMagicStick
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bProcsMagicStick (server)
+- **Since:** —
 
 ## `dota::vscript::RefCountsModifiers`
 
@@ -524,8 +524,8 @@ inline bool RefCountsModifiers(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bRefCountsModifiers
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bRefCountsModifiers (server)
+- **Since:** —
 
 ## `dota::vscript::RequiresCharges`
 
@@ -541,8 +541,8 @@ inline bool RequiresCharges(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bRequiresCharges
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bRequiresCharges (server)
+- **Since:** —
 
 ## `dota::vscript::ShouldUseResources`
 
@@ -558,8 +558,8 @@ inline bool ShouldUseResources(const CAbility &ability) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bShouldUseResources
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bShouldUseResources (server)
+- **Since:** —
 
 ## `dota::vscript::StacksWithOtherOwners`
 
@@ -575,8 +575,8 @@ inline bool StacksWithOtherOwners(const CItem &item) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bStackWithOtherOwners
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bStackWithOtherOwners (server)
+- **Since:** —
 
 ## `dota::vscript::GetClass`
 
@@ -593,7 +593,7 @@ inline std::string_view GetClass(const CModifier &modifier) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetElapsedTime`
 
@@ -609,8 +609,8 @@ inline Duration GetElapsedTime(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCreationTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCreationTime (server)
+- **Since:** —
 
 ## `dota::vscript::GetLastAppliedTime`
 
@@ -626,8 +626,8 @@ inline Duration GetLastAppliedTime(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flLastAppliedTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flLastAppliedTime (server)
+- **Since:** —
 
 ## `dota::vscript::GetSerialNumber`
 
@@ -643,8 +643,8 @@ inline int32_t GetSerialNumber(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iSerialNumber
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iSerialNumber (server)
+- **Since:** —
 
 ## `dota::vscript::GetAttributes`
 
@@ -660,8 +660,8 @@ inline int32_t GetAttributes(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAttributes
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAttributes (server)
+- **Since:** —
 
 ## `dota::vscript::GetAuraRadius`
 
@@ -677,8 +677,8 @@ inline Distance GetAuraRadius(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flAuraRadius
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flAuraRadius (server)
+- **Since:** —
 
 ## `dota::vscript::GetAuraSearchFlags`
 
@@ -694,8 +694,8 @@ inline int32_t GetAuraSearchFlags(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAuraSearchFlags
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAuraSearchFlags (server)
+- **Since:** —
 
 ## `dota::vscript::GetAuraSearchTeam`
 
@@ -711,8 +711,8 @@ inline int32_t GetAuraSearchTeam(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAuraSearchTeam
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAuraSearchTeam (server)
+- **Since:** —
 
 ## `dota::vscript::GetAuraSearchType`
 
@@ -728,8 +728,8 @@ inline int32_t GetAuraSearchType(const CModifier &modifier) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iAuraSearchType
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iAuraSearchType (server)
+- **Since:** —
 
 ## `dota::vscript::GetPrimaryStatValue`
 
@@ -746,7 +746,7 @@ inline float GetPrimaryStatValue(const CHero &hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetBaseManaRegen`
 
@@ -762,8 +762,8 @@ inline float GetBaseManaRegen(const CHero &hero) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flManaRegen
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flManaRegen (server)
+- **Since:** —
 
 ## `dota::vscript::GetNumItemsInStash`
 
@@ -780,7 +780,7 @@ inline int32_t GetNumItemsInStash(const CHero &hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetRespawnsDisabled`
 
@@ -796,8 +796,8 @@ inline bool GetRespawnsDisabled(const CHero &hero) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bScriptDisableRespawns
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bScriptDisableRespawns (server)
+- **Since:** —
 
 ## `dota::vscript::IsReincarnating`
 
@@ -813,8 +813,8 @@ inline bool IsReincarnating(const CHero &hero) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bReincarnating
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bReincarnating (server)
+- **Since:** —
 
 ## `dota::vscript::HasAnyAvailableInventorySpace`
 
@@ -831,7 +831,7 @@ inline bool HasAnyAvailableInventorySpace(const CHero &hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetAbsScale`
 
@@ -847,8 +847,8 @@ inline float GetAbsScale(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flAbsScale
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flAbsScale (server)
+- **Since:** —
 
 ## `dota::vscript::GetAngles`
 
@@ -864,8 +864,8 @@ inline QAngle GetAngles(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_angAbsRotation
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_angAbsRotation (server)
+- **Since:** —
 
 ## `dota::vscript::EyeAngles`
 
@@ -881,8 +881,8 @@ inline QAngle EyeAngles(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_angRotation
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_angRotation (server)
+- **Since:** —
 
 ## `dota::vscript::GetAnglesAsVector`
 
@@ -899,7 +899,7 @@ inline Vec3 GetAnglesAsVector(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetAngularVelocity`
 
@@ -915,8 +915,8 @@ inline Vec3 GetAngularVelocity(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_vecAngVelocity
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_vecAngVelocity (server)
+- **Since:** —
 
 ## `dota::vscript::GetLocalAngularVelocity`
 
@@ -933,7 +933,7 @@ inline Vec3 GetLocalAngularVelocity(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetBoundingMaxs`
 
@@ -949,8 +949,8 @@ inline Vec3 GetBoundingMaxs(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_vecMaxs
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_vecMaxs (server)
+- **Since:** —
 
 ## `dota::vscript::GetBoundingMins`
 
@@ -966,8 +966,8 @@ inline Vec3 GetBoundingMins(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_vecMins
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_vecMins (server)
+- **Since:** —
 
 ## `dota::vscript::GetBounds`
 
@@ -984,7 +984,7 @@ inline EntityBounds GetBounds(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetCenter`
 
@@ -1001,7 +1001,7 @@ inline Vec3 GetCenter(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetForwardVector`
 
@@ -1018,7 +1018,7 @@ inline Vec3 GetForwardVector(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetRightVector`
 
@@ -1035,7 +1035,7 @@ inline Vec3 GetRightVector(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetUpVector`
 
@@ -1052,7 +1052,7 @@ inline Vec3 GetUpVector(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetLocalAngles`
 
@@ -1069,7 +1069,7 @@ inline QAngle GetLocalAngles(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetLocalOrigin`
 
@@ -1085,8 +1085,8 @@ inline Vec3 GetLocalOrigin(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_vecWrappedLocalOrigin
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_vecWrappedLocalOrigin (server)
+- **Since:** —
 
 ## `dota::vscript::GetLocalScale`
 
@@ -1102,8 +1102,8 @@ inline float GetLocalScale(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flScale
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flScale (server)
+- **Since:** —
 
 ## `dota::vscript::GetModelScale`
 
@@ -1119,8 +1119,8 @@ inline float GetModelScale(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flModelScale
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flModelScale (server)
+- **Since:** —
 
 ## `dota::vscript::IsNPC`
 
@@ -1137,7 +1137,7 @@ inline bool IsNPC(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::IsPlayer`
 
@@ -1154,7 +1154,7 @@ inline bool IsPlayer(const CEntity &entity) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::TransformPointEntityToWorld`
 
@@ -1171,7 +1171,7 @@ inline Vec3 TransformPointEntityToWorld(const CEntity &entity, Vec3 point) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::TransformPointWorldToEntity`
 
@@ -1188,7 +1188,7 @@ inline Vec3 TransformPointWorldToEntity(const CEntity &entity, Vec3 point) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetCycle`
 
@@ -1204,8 +1204,8 @@ inline float GetCycle(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCycle
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCycle (server)
+- **Since:** —
 
 ## `dota::vscript::IsSequenceFinished`
 
@@ -1221,8 +1221,8 @@ inline bool IsSequenceFinished(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bSequenceFinished
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bSequenceFinished (server)
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

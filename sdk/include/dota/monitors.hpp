@@ -267,6 +267,11 @@ FindParticlesFor(CEntity ent) noexcept {
 // Low-level: ActiveParticlesInto + сравнение name_hash, без вербов сверх чтения.
 // Cost: O(активных частиц), без аллокаций.
 // Thread: игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — O(активных частиц), без аллокаций.
+// Source: —
 inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi> out) noexcept {
   if (out.empty()) return 0;
   TrackedParticleAbi buf[128]{};
@@ -282,6 +287,11 @@ inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi>
 // Low-level: FindByNameHashInto в caller-owned Vec, без вербов сверх чтения.
 // Cost: одна копия на частицу, без блокировок.
 // Thread: игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — одна копия на частицу, без блокировок.
+// Source: —
 inline fn::Vec<TrackedParticleAbi, 128> FindByNameHashStream(Hash32 name_hash) noexcept {
   fn::Vec<TrackedParticleAbi, 128> s;
   TrackedParticleAbi buf[128]{};

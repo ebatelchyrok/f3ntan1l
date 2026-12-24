@@ -15,7 +15,7 @@ inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability, CNPC v
 - **Phase:** —
 - **Price:** —
 - **Source:** kv SpecialKey::Damage; offline fields::DamageType
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::EvalDamageInstance`
 
@@ -32,7 +32,7 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::EvalDamage`
 
@@ -49,7 +49,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::EvalAttackDamage`
 
@@ -66,7 +66,7 @@ inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::TimeToKill`
 
@@ -83,7 +83,7 @@ inline Duration TimeToKill(CNPC src, CNPC dst, std::span<const CAbility> spells)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::Predict`
 
@@ -93,14 +93,14 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell, CNPC dst) noexcept
 
 - **What:** What: прогноз урона как значение с доверием (план v3 O-07): итог
 - **Low-level:** Low-level: EvalDamageInstance, без новых вербов и формул.
-- **Cost:** Cost: как один EvalDamage; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
+- **Cost:** как один EvalDamage; без аллокаций.
+- **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
-- **Price:** как один EvalDamage; без аллокаций.
+- **Price:** Cheap — как один EvalDamage; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::Predict`
 
@@ -110,14 +110,14 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in, CNPC dst
 
 - **What:** What: то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
 - **Low-level:** Low-level: EvalDamageInstance, без новых вербов и формул.
-- **Cost:** Cost: как один EvalDamageInstance; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
+- **Cost:** как один EvalDamageInstance; без аллокаций.
+- **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
-- **Price:** как один EvalDamageInstance; без аллокаций.
+- **Price:** Cheap — как один EvalDamageInstance; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::RawHealAmount`
 
@@ -127,14 +127,14 @@ inline Health RawHealAmount(CAbility spell) noexcept {
 
 - **What:** What: плоская величина лечения способности (план v3 A-06, heal-сторона
 - **Low-level:** Low-level: CAbility::Special, без новых вербов и формул.
-- **Cost:** Cost: до трёх чтений спецов; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
+- **Cost:** до трёх чтений спецов; без аллокаций.
+- **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Health
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
-- **Price:** до трёх чтений спецов; без аллокаций.
-- **Source:** kv SpecialKey::Heal; kv SpecialKey::HealAmount; kv SpecialKey::HealthRestore
-- **Since:** build 11300839
+- **Price:** Cheap — до трёх чтений спецов; без аллокаций.
+- **Source:** kv SpecialKey::Heal (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HealAmount (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HealthRestore (scripts/npc/npc_abilities.txt + npc_items.txt)
+- **Since:** —
 
 ## `dota::damage::PredictHeal`
 
@@ -144,14 +144,14 @@ inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell, CNPC dst) noex
 
 - **What:** What: прогноз лечения как значение с доверием — симметрия Predict
 - **Low-level:** Low-level: RawHealAmount, без новых вербов и формул.
-- **Cost:** Cost: как RawHealAmount; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
+- **Cost:** как RawHealAmount; без аллокаций.
+- **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Health (тип возврата)
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
-- **Price:** как RawHealAmount; без аллокаций.
+- **Price:** Cheap — как RawHealAmount; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::Kills`
 
@@ -161,14 +161,14 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
 
 - **What:** What: убьёт ли каст с учётом регена цели до попадания
 - **Low-level:** Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
-- **Cost:** Cost: один EvalDamage плюс прогноз HP; без аллокаций.
-- **Thread:** Thread: game thread, любая фаза чтения сущностей. Thread level: Game Phase: game thread, любая фаза чтения сущностей.
+- **Cost:** один EvalDamage плюс прогноз HP; без аллокаций.
+- **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, любая фаза чтения сущностей.
-- **Price:** один EvalDamage плюс прогноз HP; без аллокаций.
+- **Price:** Cheap — один EvalDamage плюс прогноз HP; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::damage::EvalDamageInstance`
 
@@ -185,7 +185,7 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

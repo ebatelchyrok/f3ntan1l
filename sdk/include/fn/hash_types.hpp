@@ -52,7 +52,7 @@ struct SchemaHash {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations, no locks, constexpr.
+    // Price: Cheap — no allocations, no locks, constexpr.
     // Source: —
     static constexpr SchemaHash FromRaw(uint32_t v) noexcept {
         SchemaHash h;

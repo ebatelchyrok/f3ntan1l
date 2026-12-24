@@ -437,7 +437,7 @@ inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase; no shared state.
-// Price: O(1) compares; no allocation, no locks, constexpr-evaluable.
+// Price: Cheap — O(1) compares; no allocation, no locks, constexpr-evaluable.
 // Source: —
 constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
   return topic == OnUpdate || topic == OnDraw || topic == OnFrame ||
@@ -492,7 +492,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game tick; do not call from worker threads.
-  // Price: one host verb per call; no allocations, no locks.
+  // Price: Cheap — one host verb per call; no allocations, no locks.
   // Source: —
   void Set(ValT v) noexcept {
     if (!detail::g_Api || !widget_id_)
@@ -1176,7 +1176,7 @@ struct SoundEvent {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль, без аллокаций.
+// Price: Cheap — ноль, без аллокаций.
 // Source: —
 inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float radius_units) noexcept {
   const float dx = ev.pos.x - listener_pos.x;
@@ -1192,7 +1192,7 @@ inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float rad
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль, без аллокаций.
+// Price: Cheap — ноль, без аллокаций.
 // Source: —
 inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius_units) noexcept {
   SoundEventAbi abi{};

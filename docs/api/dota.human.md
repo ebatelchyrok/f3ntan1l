@@ -15,7 +15,7 @@ template <typename SpellT> inline CastError ReadyOrWhy(const SpellT &spell, cons
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::CanCastOn`
 
@@ -32,7 +32,7 @@ template <typename SpellT> inline fn::Result<bool, CastError> CanCastOn(const Sp
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::BestByOption`
 
@@ -49,7 +49,7 @@ template <typename T, size_t Cap, typename ScoreFn> inline fn::Option<T> BestByO
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::BestByOption`
 
@@ -66,7 +66,7 @@ template <typename T, size_t Cap, typename ScoreFn> inline fn::Option<T> BestByO
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::InRangeOf`
 
@@ -83,7 +83,7 @@ inline bool InRangeOf(const CNPC &me, Vector pos, Distance range) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::InRangeOf`
 
@@ -100,7 +100,7 @@ inline bool InRangeOf(const CNPC &me, const CEntity &other, Distance range) noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ExactScoreOf`
 
@@ -117,7 +117,7 @@ inline fn::Option<int32_t> ExactScoreOf(Enum::TeamNum team) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ExactScoreOf`
 
@@ -134,7 +134,7 @@ inline fn::Option<int32_t> ExactScoreOf(const Team &team) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ExactHeroKillsOf`
 
@@ -151,7 +151,7 @@ inline fn::Option<int32_t> ExactHeroKillsOf(Enum::TeamNum team) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ExactTowerKillsOf`
 
@@ -168,7 +168,7 @@ inline fn::Option<int32_t> ExactTowerKillsOf(Enum::TeamNum team) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ExactBarracksKillsOf`
 
@@ -185,7 +185,7 @@ inline fn::Option<int32_t> ExactBarracksKillsOf(Enum::TeamNum team) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::BreakShield`
 
@@ -202,7 +202,7 @@ inline play::CastStep BreakShield(CHero me, const CNPC &target, Enum::OrderPrior
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::OrbwalkTick`
 
@@ -219,7 +219,7 @@ inline combat::Orbwalker::Action OrbwalkTick(OrbwalkerState &walker, CHero hero,
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::DirectAttack`
 
@@ -236,7 +236,7 @@ inline void DirectAttack(CNPC me, const CNPC &target, Enum::OrderPriority prio =
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::DirectMove`
 
@@ -253,7 +253,7 @@ inline void DirectMove(CNPC me, Vector pos, Enum::OrderPriority prio = Enum::Ord
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ArbitratedAttack`
 
@@ -270,7 +270,7 @@ inline bool ArbitratedAttack(CEntity issuer, CEntity target, Hash32 tag = 0) noe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ArbitratedMove`
 
@@ -287,7 +287,7 @@ inline bool ArbitratedMove(CEntity issuer, Vector pos, Hash32 tag = 0) noexcept 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::WorldCircle`
 
@@ -304,7 +304,7 @@ inline void WorldCircle(Vector center, Distance radius, Color col, float thickne
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::WorldLine`
 
@@ -321,7 +321,7 @@ inline void WorldLine(Vector a, Vector b, Color col, float thickness = 1.5f) noe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ScreenText`
 
@@ -338,7 +338,7 @@ inline void ScreenText(Vec2 pos, std::string_view text, Color col, float size = 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::ScreenPosOf`
 
@@ -355,7 +355,7 @@ inline fn::Option<Vec2> ScreenPosOf(Vector world) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::MinimapLine`
 
@@ -372,7 +372,7 @@ inline void MinimapLine(Vector from, Vector to, Color col, float thickness = 2.0
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::MinimapDot`
 
@@ -389,7 +389,7 @@ inline void MinimapDot(Vector at, Color col, float size = 6.0f) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::HeroesInto`
 
@@ -406,7 +406,7 @@ inline size_t HeroesInto(std::span<CHero> out) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::HeroesValue`
 
@@ -423,7 +423,7 @@ inline UnitStream<CHero, 32> HeroesValue() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::human::EnemiesInto`
 
@@ -440,7 +440,109 @@ inline size_t EnemiesInto(CNPC me, std::span<CNPC> out, Distance radius) noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `dota::Humanizer::IsInServerCameraBounds`
+
+```cpp
+inline bool IsInServerCameraBounds(Vector pos) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Humanizer::GetServerCameraPos`
+
+```cpp
+inline Vector GetServerCameraPos() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Humanizer::GetServerCursorPos`
+
+```cpp
+inline Vector GetServerCursorPos() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Humanizer::IsSafeTarget`
+
+```cpp
+inline bool IsSafeTarget(CEntity ent) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Humanizer::IsSafeToCastOrder`
+
+```cpp
+inline bool IsSafeToCastOrder() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Humanizer::OrdersCanBeCastedThisTick`
+
+```cpp
+inline int32_t OrdersCanBeCastedThisTick() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -14,8 +14,8 @@ inline bool AreWeatherEffectsDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAreWeatherEffectsDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAreWeatherEffectsDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetAlwaysShowPlayerInventory`
 
@@ -31,8 +31,8 @@ inline bool GetAlwaysShowPlayerInventory(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAlwaysShowPlayerInventory
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAlwaysShowPlayerInventory (server)
+- **Since:** —
 
 ## `dota::vscript::GetAlwaysShowPlayerNames`
 
@@ -48,8 +48,8 @@ inline bool GetAlwaysShowPlayerNames(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAlwaysShowPlayerNames
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAlwaysShowPlayerNames (server)
+- **Since:** —
 
 ## `dota::vscript::GetAnnouncerDisabled`
 
@@ -65,8 +65,8 @@ inline bool GetAnnouncerDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAnnouncerDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAnnouncerDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetCameraDistanceOverride`
 
@@ -82,8 +82,8 @@ inline float GetCameraDistanceOverride(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCameraDistanceOverride
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCameraDistanceOverride (server)
+- **Since:** —
 
 ## `dota::vscript::GetCustomBackpackCooldownPercent`
 
@@ -99,8 +99,8 @@ inline float GetCustomBackpackCooldownPercent(const CEntity &game_mode) noexcept
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCustomBackpackCooldownPercent
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCustomBackpackCooldownPercent (server)
+- **Since:** —
 
 ## `dota::vscript::GetCustomBackpackSwapCooldown`
 
@@ -116,8 +116,8 @@ inline float GetCustomBackpackSwapCooldown(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCustomBackpackSwapCooldown
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCustomBackpackSwapCooldown (server)
+- **Since:** —
 
 ## `dota::vscript::GetCustomGlyphCooldown`
 
@@ -133,8 +133,8 @@ inline float GetCustomGlyphCooldown(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCustomGlyphCooldown
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCustomGlyphCooldown (server)
+- **Since:** —
 
 ## `dota::vscript::GetCustomScanCooldown`
 
@@ -150,8 +150,8 @@ inline float GetCustomScanCooldown(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCustomScanCooldown
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCustomScanCooldown (server)
+- **Since:** —
 
 ## `dota::vscript::GetFixedRespawnTime`
 
@@ -167,8 +167,8 @@ inline float GetFixedRespawnTime(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flFixedRespawnTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flFixedRespawnTime (server)
+- **Since:** —
 
 ## `dota::vscript::GetFogOfWarDisabled`
 
@@ -184,8 +184,8 @@ inline bool GetFogOfWarDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bFogOfWarDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bFogOfWarDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetGoldSoundDisabled`
 
@@ -201,8 +201,8 @@ inline bool GetGoldSoundDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bGoldSoundDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bGoldSoundDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetMaximumAttackSpeed`
 
@@ -218,8 +218,8 @@ inline int32_t GetMaximumAttackSpeed(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flMaximumAttackSpeed
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flMaximumAttackSpeed (server)
+- **Since:** —
 
 ## `dota::vscript::GetMinimumAttackSpeed`
 
@@ -235,8 +235,8 @@ inline int32_t GetMinimumAttackSpeed(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flMinimumAttackSpeed
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flMinimumAttackSpeed (server)
+- **Since:** —
 
 ## `dota::vscript::GetRecommendedItemsDisabled`
 
@@ -252,8 +252,8 @@ inline bool GetRecommendedItemsDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bRecommendedItemsDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bRecommendedItemsDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetRespawnTimeScale`
 
@@ -269,8 +269,8 @@ inline float GetRespawnTimeScale(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flRespawnTimeScale
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flRespawnTimeScale (server)
+- **Since:** —
 
 ## `dota::vscript::GetStashPurchasingDisabled`
 
@@ -286,8 +286,8 @@ inline bool GetStashPurchasingDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bStashPurchasingDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bStashPurchasingDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetStickyItemDisabled`
 
@@ -303,8 +303,8 @@ inline bool GetStickyItemDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bStickyItemDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bStickyItemDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetTopBarTeamValuesOverride`
 
@@ -320,8 +320,8 @@ inline bool GetTopBarTeamValuesOverride(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bTopBarTeamValuesOverride
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bTopBarTeamValuesOverride (server)
+- **Since:** —
 
 ## `dota::vscript::GetTopBarTeamValuesVisible`
 
@@ -337,8 +337,8 @@ inline bool GetTopBarTeamValuesVisible(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bTopBarTeamValuesVisible
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bTopBarTeamValuesVisible (server)
+- **Since:** —
 
 ## `dota::vscript::GetTowerBackdoorProtectionEnabled`
 
@@ -354,8 +354,8 @@ inline bool GetTowerBackdoorProtectionEnabled(const CEntity &game_mode) noexcept
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bTowerBackdoorProtectionEnabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bTowerBackdoorProtectionEnabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetUseCustomHeroLevels`
 
@@ -371,8 +371,8 @@ inline bool GetUseCustomHeroLevels(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bUseCustomHeroLevels
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bUseCustomHeroLevels (server)
+- **Since:** —
 
 ## `dota::vscript::IsBuybackEnabled`
 
@@ -388,8 +388,8 @@ inline bool IsBuybackEnabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bBuybackEnabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bBuybackEnabled (server)
+- **Since:** —
 
 ## `dota::vscript::IsDaynightCycleDisabled`
 
@@ -405,8 +405,8 @@ inline bool IsDaynightCycleDisabled(const CEntity &game_mode) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsDaynightCycleDisabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsDaynightCycleDisabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetCustomGameDifficulty`
 
@@ -422,8 +422,8 @@ inline int32_t GetCustomGameDifficulty(const CGameRules &rules) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nCustomGameDifficulty
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nCustomGameDifficulty (server)
+- **Since:** —
 
 ## `dota::vscript::GetCustomGameTeamMaxPlayers`
 
@@ -440,7 +440,7 @@ inline int32_t GetCustomGameTeamMaxPlayers(const CGameRules &rules, int32_t team
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetGameModeEntity`
 
@@ -456,8 +456,8 @@ inline CEntity GetGameModeEntity(const CGameRules &rules) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_hGameModeEntity
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_hGameModeEntity (server)
+- **Since:** —
 
 ## `dota::vscript::GetMatchSignoutComplete`
 
@@ -473,8 +473,8 @@ inline bool GetMatchSignoutComplete(const CGameRules &rules) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bMatchSignoutComplete
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bMatchSignoutComplete (server)
+- **Since:** —
 
 ## `dota::vscript::GetWeatherWindDirection`
 
@@ -490,8 +490,8 @@ inline Vec3 GetWeatherWindDirection(const CGameRules &rules) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_vWeatherWindDirection
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_vWeatherWindDirection (server)
+- **Since:** —
 
 ## `dota::vscript::IsHeroRespawnEnabled`
 
@@ -507,8 +507,8 @@ inline bool IsHeroRespawnEnabled(const CGameRules &rules) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bHeroRespawnEnabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bHeroRespawnEnabled (server)
+- **Since:** —
 
 ## `dota::vscript::IsTemporaryNight`
 
@@ -524,8 +524,8 @@ inline bool IsTemporaryNight(const CGameRules &rules) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsTemporaryNight
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsTemporaryNight (server)
+- **Since:** —
 
 ## `dota::vscript::GetRenderColor`
 
@@ -541,8 +541,8 @@ inline Vec3 GetRenderColor(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_clrRender
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_clrRender (server)
+- **Since:** —
 
 ## `dota::vscript::GetRenderAlpha`
 
@@ -558,8 +558,8 @@ inline int32_t GetRenderAlpha(const CEntity &entity) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_clrRender
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_clrRender (server)
+- **Since:** —
 
 ## `dota::vscript::IsPlayingBack`
 
@@ -575,8 +575,8 @@ inline bool IsPlayingBack(const CEntity &scene) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsPlayingBack
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsPlayingBack (server)
+- **Since:** —
 
 ## `dota::vscript::IsGrabbable`
 
@@ -592,8 +592,8 @@ inline bool IsGrabbable(const CEntity &panel) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bGrabbable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bGrabbable (server)
+- **Since:** —
 
 ## `dota::vscript::IsEnabled`
 
@@ -609,8 +609,8 @@ inline bool IsEnabled(const CEntity &obstruction) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bEnabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bEnabled (server)
+- **Since:** —
 
 ## `dota::vscript::GetSubquest`
 
@@ -627,7 +627,7 @@ inline CEntity GetSubquest(const CEntity &quest, int32_t index) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::vscript::GetSubquestByName`
 
@@ -644,7 +644,7 @@ inline CEntity GetSubquestByName(const CEntity &quest, std::string_view name) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

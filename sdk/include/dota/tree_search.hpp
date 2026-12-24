@@ -536,7 +536,7 @@ struct TreeSearchDetailSync;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия корня (8 КиБ) + O(ветви), без аллокаций и локов.
+// Price: Cheap — копия корня (8 КиБ) + O(ветви), без аллокаций и локов.
 // Source: —
 inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
                      const sim::SearchConfig &cfg, const TreeCfg &tcfg) noexcept {
@@ -582,7 +582,7 @@ inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(budget x (строки + strikes)) на промахах кэша, без аллокаций и локов.
+// Price: Free — O(budget x (строки + strikes)) на промахах кэша, без аллокаций и локов.
 // Source: —
 inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
   if (!st.started || st.arm_count == 0u || st.cfg.max_nodes == 0u)
@@ -744,7 +744,7 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия плана (~100 Б), без аллокаций и локов.
+// Price: Cheap — копия плана (~100 Б), без аллокаций и локов.
 // Source: —
 inline TreeBest MctsBest(const Mcts &st) noexcept {
   TreeBest b{};
@@ -765,7 +765,7 @@ inline TreeBest MctsBest(const Mcts &st) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия корня, без аллокаций и локов.
+// Price: Cheap — копия корня, без аллокаций и локов.
 // Source: —
 inline void MctsNextTick(Mcts &st, const sim::World &fresh) noexcept {
   if (!st.started)
@@ -790,7 +790,7 @@ inline void MctsNextTick(Mcts &st, const sim::World &fresh) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
+// Price: Cheap — копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
 // Source: —
 inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
                            const sim::SearchConfig &cfg, const TreeCfg &tcfg) noexcept {
@@ -844,7 +844,7 @@ inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(промахов ≤ budget x (строки + strikes)) + рекурсия глубины ≤ 4,
+// Price: Cheap — O(промахов ≤ budget x (строки + strikes)) + рекурсия глубины ≤ 4, без аллокаций; хиты бесплатны — шаг с одними хитами обходит дерево целиком.
 // Source: —
 inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
   if (!st.started || st.combos == 0u || st.cfg.max_nodes == 0u || budget_nodes == 0u)
@@ -909,7 +909,7 @@ inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия плана (~100 Б), без аллокаций и локов.
+// Price: Cheap — копия плана (~100 Б), без аллокаций и локов.
 // Source: —
 inline TreeBest MinimaxBest(const Minimax &st) noexcept {
   TreeBest b{};
@@ -931,7 +931,7 @@ inline TreeBest MinimaxBest(const Minimax &st) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия корня, без аллокаций и локов.
+// Price: Cheap — копия корня, без аллокаций и локов.
 // Source: —
 inline void MinimaxNextTick(Minimax &st, const sim::World &fresh) noexcept {
   if (!st.started)

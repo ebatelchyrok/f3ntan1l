@@ -67,7 +67,7 @@ struct Zone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1) arithmetic, no allocation.
+  // Price: Cheap — O(1) arithmetic, no allocation.
   // Source: —
   bool Contains(Vec3 p) const noexcept { return center.IsInRange2D(p, radius); }
 };
@@ -80,7 +80,7 @@ struct Zone {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one pass over the tables, truncated to cap.
+// Price: Cheap — no allocation; one pass over the tables, truncated to cap.
 // Source: —
 inline size_t CollectStaticZones(Zone *out, size_t cap) noexcept {
   if (out == nullptr || cap == 0) {
@@ -131,7 +131,7 @@ struct CircleZone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   constexpr bool Contains(Vec3 p) const noexcept {
     return radius.units > 0.0f && center.IsInRange2D(p, radius.units);
@@ -144,7 +144,7 @@ struct CircleZone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   constexpr bool Intersects(const CircleZone &o) const noexcept {
     if (!(radius.units > 0.0f) || !(o.radius.units > 0.0f)) {
@@ -162,7 +162,7 @@ struct CircleZone {
   // Unit: Distance (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   Distance DistanceToBorder(Vec3 p) const noexcept {
     const float d = center.Dist2D(p);
@@ -180,7 +180,7 @@ struct CircleZone {
   // Unit: —
   // Thread level: Game
   // Phase: game thread (draw phase).
-  // Price: O(segments) stack arithmetic + one verb, no allocation.
+  // Price: Cheap — O(segments) stack arithmetic + one verb, no allocation.
   // Source: —
   void Draw(Color border, Color fill, float thickness = 1.5f,
             uint32_t segments = 24) const noexcept {
@@ -226,7 +226,7 @@ template <size_t Cap = 8> struct PolyZone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   constexpr bool Push(Vec3 p) noexcept {
     if (n >= Cap) {
@@ -246,7 +246,7 @@ template <size_t Cap = 8> struct PolyZone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n), no allocation.
+  // Price: Cheap — O(n), no allocation.
   // Source: —
   constexpr bool Contains(Vec3 p) const noexcept {
     if (n < 3) {
@@ -280,7 +280,7 @@ template <size_t Cap = 8> struct PolyZone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n), no allocation.
+  // Price: Cheap — O(n), no allocation.
   // Source: —
   constexpr bool Intersects(const CircleZone &c) const noexcept {
     if (n < 3 || !(c.radius.units > 0.0f)) {
@@ -308,7 +308,7 @@ template <size_t Cap = 8> struct PolyZone {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n*m), no allocation.
+  // Price: Cheap — O(n*m), no allocation.
   // Source: —
   template <size_t C>
   constexpr bool Intersects(const PolyZone<C> &o) const noexcept {
@@ -346,7 +346,7 @@ template <size_t Cap = 8> struct PolyZone {
   // Unit: Distance (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: O(n), no allocation.
+  // Price: Cheap — O(n), no allocation.
   // Source: —
   Distance DistanceToBorder(Vec3 p) const noexcept {
     if (n == 0) {
@@ -378,7 +378,7 @@ template <size_t Cap = 8> struct PolyZone {
   // Unit: —
   // Thread level: Game
   // Phase: game thread (draw phase).
-  // Price: one verb call, no allocation.
+  // Price: Cheap — one verb call, no allocation.
   // Source: —
   void Draw(Color border, Color fill, float thickness = 1.5f) const noexcept {
     const auto *api = ::dota::detail::g_Api;
@@ -416,7 +416,7 @@ struct Region {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   static constexpr Region FromDisc(CircleZone z) noexcept {
     Region r{};
@@ -434,7 +434,7 @@ struct Region {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(vertices), no allocation.
+  // Price: Cheap — O(vertices), no allocation.
   // Source: —
   template <size_t C>
   static constexpr Region FromPoly(const PolyZone<C> &p) noexcept {
@@ -455,7 +455,7 @@ struct Region {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: shape query cost, no allocation.
+  // Price: Cheap — shape query cost, no allocation.
   // Source: —
   constexpr bool Contains(Vec3 p) const noexcept {
     if (kind == Kind::Disc) {
@@ -474,7 +474,7 @@ struct Region {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: shape-pair query cost, no allocation.
+  // Price: Cheap — shape-pair query cost, no allocation.
   // Source: —
   constexpr bool Intersects(const Region &o) const noexcept {
     if (kind == Kind::Disc && o.kind == Kind::Disc) {
@@ -499,7 +499,7 @@ struct Region {
   // Unit: Distance (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: shape query cost, no allocation.
+  // Price: Cheap — shape query cost, no allocation.
   // Source: —
   Distance DistanceToBorder(Vec3 p) const noexcept {
     if (kind == Kind::Disc) {
@@ -518,7 +518,7 @@ struct Region {
   // Unit: —
   // Thread level: Game
   // Phase: game thread (draw phase).
-  // Price: shape draw cost, no allocation.
+  // Price: Cheap — shape draw cost, no allocation.
   // Source: —
   void Draw(Color border, Color fill, float thickness = 1.5f) const noexcept {
     if (kind == Kind::Disc) {
@@ -537,7 +537,7 @@ struct Region {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no allocation.
+// Price: Cheap — O(1), no allocation.
 // Source: —
 constexpr CircleZone ZoneToCircle(const Zone &z) noexcept {
   return CircleZone{z.center, Distance{z.radius}};
@@ -552,7 +552,7 @@ constexpr CircleZone ZoneToCircle(const Zone &z) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(regions), no allocation.
+// Price: Cheap — O(regions), no allocation.
 // Source: —
 inline fn::Option<uint32_t> FindContaining(std::span<const Region> regions,
                                            Vec3 p) noexcept {
@@ -633,7 +633,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n log n) average; copies n points into index storage.
+  // Price: Cheap — O(n log n) average; copies n points into index storage.
   // Source: —
   bool Rebuild(std::span<const Vec3> pts) noexcept {
     // Index 0 is the root; children allocate from 1.
@@ -662,7 +662,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(log n + hits) average; truncated to out.size(), extra hits are dropped.
+  // Price: Cheap — O(log n + hits) average; truncated to out.size(), extra hits are dropped.
   // Source: —
   size_t QueryRadius(Vec3 c, float r,
                      std::span<uint32_t> out) const noexcept {
@@ -728,7 +728,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   size_t Size() const noexcept { return static_cast<size_t>(size_); }
 
@@ -743,7 +743,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   static float Coord(const Vec3 &p, int axis) noexcept {
     return axis == 0 ? p.x : p.y;
@@ -757,7 +757,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(count log count) average; writes into the index node storage.
+  // Price: Cheap — O(count log count) average; writes into the index node storage.
   // Source: —
   void Build(int32_t node, int32_t start, int32_t count, int depth) noexcept {
     Node &nd = nodes_[node];

@@ -1,5 +1,90 @@
 # API: `sdk/include/dota/rx.hpp`
 
+## `dota::rx::Signal::slot_`
+
+```cpp
+public: explicit Signal(T initial = T{}) noexcept : slot_(detail_rx::g_NextSignalId++ % detail_rx::kMaxSignalSlots), value_(std::move(initial)) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::rx::Signal::Get`
+
+```cpp
+const T& Get() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::rx::Signal::Peek`
+
+```cpp
+const T& Peek() const noexcept { return value_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::rx::Signal::Set`
+
+```cpp
+void Set(T new_value) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::rx::Signal::Version`
+
+```cpp
+uint64_t Version() const noexcept { return detail_rx::g_SignalVersions[slot_]; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
 ## `dota::rx::Computed::Invalidate`
 
 ```cpp
@@ -15,7 +100,7 @@ void Invalidate() noexcept { evaluated_ = false; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::BakedCanvas::Invalidate`
 
@@ -32,7 +117,7 @@ void Invalidate() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::BakedCanvas::Render`
 
@@ -49,7 +134,7 @@ template <typename BakeFn> void Render(ScreenPos pos, BakeFn&& bake_commands, fl
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::BakedCanvas::ApplyGaussianBlur`
 
@@ -66,7 +151,7 @@ void ApplyGaussianBlur(float radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::ChangedSender::Op::Start`
 
@@ -83,7 +168,7 @@ void Start() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::ChangedSender::Op::Dispatch`
 
@@ -100,7 +185,7 @@ static void Dispatch(void* ctx) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::ChangedSender::Connect`
 
@@ -117,7 +202,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::ChangedSender::Connect`
 
@@ -134,7 +219,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::rx::WhenChanged`
 
@@ -151,7 +236,7 @@ template <typename T> inline ChangedSender<T> WhenChanged(const Signal<T>& sig) 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

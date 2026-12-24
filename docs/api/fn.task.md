@@ -15,7 +15,7 @@ inline void AssertNotMainThread(const char *op) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::Start`
 
@@ -32,7 +32,7 @@ template <typename Sender> requires exec::detail::IsSender<std::remove_cvref_t<S
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::IsStarted`
 
@@ -49,7 +49,7 @@ bool IsStarted() const noexcept { return started_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::IsPending`
 
@@ -66,7 +66,7 @@ bool IsPending() const noexcept { return started_ && slot_.IsPending(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::IsReady`
 
@@ -83,7 +83,7 @@ bool IsReady() const noexcept { return started_ && slot_.IsReady(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::Cancel`
 
@@ -100,7 +100,7 @@ void Cancel() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::TryJoin`
 
@@ -117,7 +117,7 @@ Option<Result<T, exec::ExecError>> TryJoin() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::Join`
 
@@ -134,7 +134,7 @@ Result<T, exec::ExecError> Join(dota::Duration timeout) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::JoinHandle::Join`
 
@@ -151,7 +151,7 @@ Result<T, exec::ExecError> Join() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::spawn`
 
@@ -168,7 +168,7 @@ template <typename Fn> auto spawn(Fn &&fn) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Block::Ready`
 
@@ -185,7 +185,7 @@ static bool Ready(void *p) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Block::Cancel`
 
@@ -202,7 +202,7 @@ static void Cancel(void *p) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Block::Destroy`
 
@@ -219,7 +219,7 @@ static void Destroy(void *p, size_t bytes, size_t align, uint8_t kind) noexcept 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::DestroyAt`
 
@@ -236,7 +236,7 @@ void DestroyAt(uint8_t idx) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::ActiveCount`
 
@@ -253,7 +253,7 @@ uint8_t ActiveCount() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::PendingCount`
 
@@ -270,7 +270,7 @@ size_t PendingCount() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Spawn`
 
@@ -287,7 +287,7 @@ template <typename Sender> requires exec::detail::IsSender<std::remove_cvref_t<S
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Token`
 
@@ -304,7 +304,7 @@ StopToken Token() const noexcept { return stop_.token(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Stop`
 
@@ -321,7 +321,7 @@ StopSource &Stop() noexcept { return stop_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::CancelAll`
 
@@ -338,7 +338,7 @@ void CancelAll() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::PollReady`
 
@@ -355,7 +355,7 @@ bool PollReady() const noexcept { return PendingCount() == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::JoinAll`
 
@@ -372,7 +372,7 @@ bool JoinAll(dota::Duration timeout) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::JoinAll`
 
@@ -389,7 +389,7 @@ bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Scope::Clear`
 
@@ -406,7 +406,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::Spawn`
 
@@ -423,7 +423,7 @@ template <typename Sender> requires exec::detail::IsSender<std::remove_cvref_t<S
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::CancelAll`
 
@@ -440,7 +440,7 @@ void CancelAll() noexcept { inner_.CancelAll(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::PollReady`
 
@@ -457,7 +457,7 @@ bool PollReady() const noexcept { return inner_.PollReady(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::JoinAll`
 
@@ -474,7 +474,7 @@ bool JoinAll(dota::Duration timeout) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::JoinAll`
 
@@ -491,7 +491,7 @@ bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::Owner`
 
@@ -508,7 +508,7 @@ uint64_t Owner() const noexcept { return owner_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::HostScope`
 
@@ -525,7 +525,7 @@ uint64_t HostScope() const noexcept { return scope_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::par::Scope::ExitHostScope`
 
@@ -542,7 +542,7 @@ private: bool ExitHostScope() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -59,7 +59,7 @@ struct Result {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один вызов на границу замера.
+// Price: Cheap — один вызов на границу замера.
 // Source: —
 using ClockFn = double (*)() noexcept; // наносекунды, монотонные
 
@@ -71,6 +71,11 @@ inline ClockFn g_clock = nullptr;
 // Low-level: чтение/запись указателя, ни во что не lowers.
 // Cost: один указатель; ноль в замере.
 // Thread: вызывать до замеров, не во время.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — один указатель; ноль в замере.
+// Source: —
 inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 
 // What: текущее время в наносекундах (часы теста, CrtApi::NanoTime, иначе 0).
@@ -80,7 +85,7 @@ inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один вызов верба.
+// Price: Cheap — один вызов верба.
 // Source: —
 inline double NowNs() noexcept {
   if (detail::g_clock != nullptr)
@@ -98,7 +103,7 @@ inline double NowNs() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль в замере.
+// Price: Cheap — ноль в замере.
 // Source: —
 inline bool HasClock() noexcept {
   if (detail::g_clock != nullptr)
@@ -194,7 +199,7 @@ struct Entry {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(число сценариев).
+// Price: Cheap — O(число сценариев).
 // Source: —
 template <size_t N>
 void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> entries,
@@ -254,7 +259,7 @@ void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> entries,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr bool IsRegression(double base_ns, double cur_ns,
                             double threshold_pct) noexcept {

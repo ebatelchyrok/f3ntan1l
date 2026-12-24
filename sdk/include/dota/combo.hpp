@@ -95,7 +95,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: чтения состояния; без аллокаций.
+// Price: Cheap — чтения состояния; без аллокаций.
 // Source: —
 inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
   if (!me || !me.IsAlive())

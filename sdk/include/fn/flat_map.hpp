@@ -34,7 +34,7 @@ class FlatMap {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     void Bump() noexcept { ++mut_; }
 
@@ -160,7 +160,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: one branch, no locks.
+        // Price: Cheap — one branch, no locks.
         // Source: —
         void Check() const noexcept {
             FN_ASSERT(map_ != nullptr, "FlatMap iterator is null");
@@ -387,7 +387,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Len() const noexcept { return count_; }
 
@@ -398,7 +398,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     Option<V*> At(const K& key) noexcept {
         V* p = Find(key);
@@ -413,7 +413,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     Option<const V*> At(const K& key) const noexcept {
         const V* p = Find(key);
@@ -428,7 +428,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 

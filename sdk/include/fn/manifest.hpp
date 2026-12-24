@@ -50,7 +50,7 @@ inline constexpr uint64_t kBenign = kCapNet | kCapOrders | kCapDraw | kCapFiles;
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view CapName(uint64_t cap) noexcept {
   switch (cap) {
@@ -108,7 +108,7 @@ inline constexpr uint32_t kModeKnownMask = kModeMenu | kModeLobby | kModeMatch |
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
   return (modes & mode) != 0;
@@ -121,7 +121,7 @@ constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view ModeName(uint32_t mode) noexcept {
   switch (mode) {
@@ -213,7 +213,7 @@ struct Manifest {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view RestartName(RestartStrategy s) noexcept {
   switch (s) {
@@ -249,7 +249,7 @@ enum class ManifestError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
   switch (e) {
@@ -486,6 +486,11 @@ constexpr bool IsDepEntry(std::string_view s) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
 constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
   if (m.name.empty())
     return ManifestError::EmptyName;
@@ -530,6 +535,11 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
 // Low-level: чистое constexpr-сравнение строк, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — compile time only.
+// Source: —
 constexpr bool ManifestExportsMatch(std::string_view name_export,
                                     std::string_view deps_export,
                                     const Manifest &m) noexcept {
@@ -545,6 +555,11 @@ constexpr bool ManifestExportsMatch(std::string_view name_export,
 // Low-level: чистое constexpr-сравнение строк, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — compile time only.
+// Source: —
 constexpr bool ManifestOrderLinksMatch(std::string_view order_links_export,
                                        const Manifest &m) noexcept {
   return order_links_export == m.order_links;

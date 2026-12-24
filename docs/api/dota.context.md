@@ -15,7 +15,7 @@ inline Live<CHero> Me() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Me`
 
@@ -25,14 +25,14 @@ template <typename HeroT> inline Live<HeroT> Me() noexcept {
 
 - **What:** What: local hero narrowed to a generated hero type (heroes::Lion, ...);
 - **Low-level:** Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
-- **Cost:** Cost: one verb per call; no allocation, no locks.
-- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
+- **Cost:** one verb per call; no allocation, no locks.
+- **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
-- **Price:** one verb per call; no allocation, no locks.
+- **Price:** Cheap — one verb per call; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Me`
 
@@ -42,14 +42,14 @@ template <typename HeroT> Live<HeroT> Me() const noexcept {
 
 - **What:** What: local hero narrowed to a generated hero type (heroes::Lion, ...);
 - **Low-level:** Low-level: World::Me<HeroT> (Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>()).
-- **Cost:** Cost: one verb per call; no allocation, no locks.
-- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
+- **Cost:** one verb per call; no allocation, no locks.
+- **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
-- **Price:** one verb per call; no allocation, no locks.
+- **Price:** Cheap — one verb per call; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Me`
 
@@ -59,14 +59,14 @@ Live<CHero> Me() const noexcept {
 
 - **What:** What: local hero as Live<CHero>; empty when there is no local hero.
 - **Low-level:** Low-level: World::Me() (Heroes::GetLocal).
-- **Cost:** Cost: one verb per call; no allocation, no locks.
-- **Thread:** Thread: game thread, any tick phase that may read entities. Thread level: Game Phase: game thread, any tick phase that may read entities.
+- **Cost:** one verb per call; no allocation, no locks.
+- **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read entities.
-- **Price:** one verb per call; no allocation, no locks.
+- **Price:** Cheap — one verb per call; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Now`
 
@@ -76,14 +76,14 @@ GameTime Now() const noexcept {
 
 - **What:** What: игровое время кадра (стоит на паузе; не смешивать с wall-часами).
 - **Low-level:** Low-level: GameRules_GetGameTime.
-- **Cost:** Cost: один верб; без аллокаций.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** один верб; без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** один верб; без аллокаций.
+- **Price:** Cheap — один верб; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::TickNo`
 
@@ -93,14 +93,14 @@ uint32_t TickNo() const noexcept {
 
 - **What:** What: номер текущего серверного тика.
 - **Low-level:** Low-level: GameRules_GetTick.
-- **Cost:** Cost: один верб; без аллокаций.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** один верб; без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** один верб; без аллокаций.
+- **Price:** Cheap — один верб; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::DayNight`
 
@@ -110,14 +110,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: true — ночь (включая ночь Night Stalker).
 - **Low-level:** Low-level: GameRules::IsNighttime (внутри — IsDaytime +
-- **Cost:** Cost: до двух вербов; без аллокаций.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** до двух вербов; без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** до двух вербов; без аллокаций.
+- **Price:** Cheap — до двух вербов; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Timers`
 
@@ -127,14 +127,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: таймеры матча (руны, ночь, Рошан, аванпосты, лотосы, тормент).
 - **Low-level:** Low-level: чистый фасад без вербов; вербы — внутри Next<Tag>().
-- **Cost:** Cost: нет; без аллокаций.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** нет; без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** нет; без аллокаций.
+- **Price:** Cheap — нет; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Net`
 
@@ -143,15 +143,15 @@ bool DayNight() const noexcept {
 ```
 
 - **What:** What: сеть и задержки как данные (O-22/§24.36): g.Net().OrderLatency(),
-- **Low-level:** ордеров вне Match/Test недоступны (см. coff::ModeAllowsOrders). Low-level: stateless net::NetRef, вербы — внутри каждого замера.
-- **Cost:** Cost: ноль; без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика (как сам net::NetRef). Thread level: Any
+- **Low-level:** Low-level: stateless net::NetRef, вербы — внутри каждого замера.
+- **Cost:** ноль; без аллокаций.
+- **Thread:** любой поток, любая фаза тика (как сам net::NetRef).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика (как сам net::NetRef).
-- **Price:** ноль; без аллокаций.
+- **Price:** Cheap — ноль; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Heroes`
 
@@ -161,14 +161,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: live heroes as Live<CHero> (SAM-197 single query engine).
 - **Low-level:** Low-level: ::dota::q::Heroes, one fused pass, no allocation.
-- **Cost:** Cost: O(1) at build; no locks.
-- **Thread:** Thread: game thread, tick-local (do not store the lazy query). Thread level: Game Phase: game thread, tick-local (do not store the lazy query).
+- **Cost:** O(1) at build; no locks.
+- **Thread:** game thread, tick-local (do not store the lazy query).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick-local (do not store the lazy query).
-- **Price:** O(1) at build; no locks.
+- **Price:** Cheap — O(1) at build; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Units`
 
@@ -178,14 +178,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: live units as Live<CNPC> (every SoA row: heroes, creeps, NPCs).
 - **Low-level:** Low-level: ::dota::q::Units, one fused pass, no allocation.
-- **Cost:** Cost: O(1) at build; no locks.
-- **Thread:** Thread: game thread, tick-local (do not store the lazy query). Thread level: Game Phase: game thread, tick-local (do not store the lazy query).
+- **Cost:** O(1) at build; no locks.
+- **Thread:** game thread, tick-local (do not store the lazy query).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick-local (do not store the lazy query).
-- **Price:** O(1) at build; no locks.
+- **Price:** Cheap — O(1) at build; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Creeps`
 
@@ -195,14 +195,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: live creeps as Live<CNPC>.
 - **Low-level:** Low-level: ::dota::q::Creeps, one fused pass plus a kind tail.
-- **Cost:** Cost: O(1) at build; no locks.
-- **Thread:** Thread: game thread, tick-local (do not store the lazy query). Thread level: Game Phase: game thread, tick-local (do not store the lazy query).
+- **Cost:** O(1) at build; no locks.
+- **Thread:** game thread, tick-local (do not store the lazy query).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick-local (do not store the lazy query).
-- **Price:** O(1) at build; no locks.
+- **Price:** Cheap — O(1) at build; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Items`
 
@@ -212,14 +212,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: dropped items as values.
 - **Low-level:** Low-level: ::dota::q::Items, verb-fetched, no allocation.
-- **Cost:** Cost: one verb; no locks.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** one verb; no locks.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb; no locks.
+- **Price:** Cheap — one verb; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Runes`
 
@@ -229,14 +229,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: live runes as Live<CRune>.
 - **Low-level:** Low-level: ::dota::q::Runes, verb-fetched, no allocation.
-- **Cost:** Cost: one verb; no locks.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** one verb; no locks.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb; no locks.
+- **Price:** Cheap — one verb; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::SnapHeroes`
 
@@ -246,14 +246,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: snapshot heroes as Snap<CHero> (pins at build, worker-safe after).
 - **Low-level:** Low-level: ::dota::q::SnapHeroes, one fused pass over snap.cols.
-- **Cost:** Cost: one pass; no locks.
-- **Thread:** Thread: game thread (build from a fresh snapshot). Thread level: Game
+- **Cost:** one pass; no locks.
+- **Thread:** game thread (build from a fresh snapshot).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one pass; no locks.
+- **Price:** Cheap — one pass; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::SnapUnits`
 
@@ -263,14 +263,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: snapshot units as Snap<CNPC>.
 - **Low-level:** Low-level: ::dota::q::SnapUnits, one fused pass over snap.cols.
-- **Cost:** Cost: one pass; no locks.
-- **Thread:** Thread: game thread (build from a fresh snapshot). Thread level: Game
+- **Cost:** one pass; no locks.
+- **Thread:** game thread (build from a fresh snapshot).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one pass; no locks.
+- **Price:** Cheap — one pass; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::SnapCreeps`
 
@@ -280,14 +280,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep
 - **Low-level:** Low-level: ::dota::q::SnapCreeps, one fused pass plus a live kind tail.
-- **Cost:** Cost: one pass; no locks.
-- **Thread:** Thread: game thread (build from a fresh snapshot). Thread level: Game
+- **Cost:** one pass; no locks.
+- **Thread:** game thread (build from a fresh snapshot).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one pass; no locks.
+- **Price:** Cheap — one pass; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::SnapItems`
 
@@ -297,14 +297,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: snapshot items as values.
 - **Low-level:** Low-level: ::dota::q::SnapItems, verb-fetched, no allocation.
-- **Cost:** Cost: one verb; no locks.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** one verb; no locks.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb; no locks.
+- **Price:** Cheap — one verb; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::SnapRunes`
 
@@ -314,14 +314,14 @@ bool DayNight() const noexcept {
 
 - **What:** What: snapshot runes as Snap<CRune>.
 - **Low-level:** Low-level: ::dota::q::SnapRunes, verb-fetched list pinned at build.
-- **Cost:** Cost: one verb; no locks.
-- **Thread:** Thread: game thread. Thread level: Game
+- **Cost:** one verb; no locks.
+- **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb; no locks.
+- **Price:** Cheap — one verb; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Orders`
 
@@ -331,14 +331,14 @@ GameOrders Orders() const noexcept;
 
 - **What:** What: game-level order verbs bound to this context (the only callable
 - **Low-level:** Low-level: ctx::Orders free functions below, dropped when moved-from.
-- **Cost:** Cost: no allocation, no locks; one verb batch per call at most.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** no allocation, no locks; one verb batch per call at most.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** no allocation, no locks; one verb batch per call at most.
+- **Price:** Cheap — no allocation, no locks; one verb batch per call at most.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Next`
 
@@ -348,14 +348,14 @@ template <typename Ev> requires HasMemberKEvent<Ev> NextEvent Next(float timeout
 
 - **What:** What: wait for the next event of type Ev (`co_await g.Next<ev::Death>()`
 - **Low-level:** Low-level: NextEvent over the Events ring (seq-cursor ListenSince).
-- **Cost:** Cost: ноль до постановки; опрос каждый тик пока нет события.
-- **Thread:** Thread: постановка — игровой тик внутри Task. Thread level: Game
+- **Cost:** ноль до постановки; опрос каждый тик пока нет события.
+- **Thread:** постановка — игровой тик внутри Task.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** постановка — игровой тик внутри Task.
-- **Price:** ноль до постановки; опрос каждый тик пока нет события.
+- **Price:** Cheap — ноль до постановки; опрос каждый тик пока нет события.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameCtx::Rec`
 
@@ -365,14 +365,14 @@ RecRef Rec() const noexcept { return RecRef{}; }
 
 - **What:** What: рекордер решений этого контекста (plan_v3 A-19):
 - **Low-level:** Low-level: stateless RecRef над FlightRecorder, без вербов при создании.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** ноль.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::HookCtx::Cancel`
 
@@ -381,15 +381,15 @@ void Cancel() noexcept {
 ```
 
 - **What:** What: cancel the intercepted call (the hook returns Flow::Consume).
-- **Low-level:** What: cancel the intercepted call (the hook returns Flow::Consume). Low-level: records the decision; no verbs.
-- **Cost:** Cost: none.
-- **Thread:** Thread: engine hook thread only. Thread level: Any
+- **Low-level:** Low-level: records the decision; no verbs.
+- **Cost:** none.
+- **Thread:** engine hook thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** none.
+- **Price:** Cheap — none.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::HookCtx::Allow`
 
@@ -398,15 +398,15 @@ void Allow() noexcept {
 ```
 
 - **What:** What: let the intercepted call through (the hook returns Flow::Continue).
-- **Low-level:** What: let the intercepted call through (the hook returns Flow::Continue). Low-level: records the decision; no verbs.
-- **Cost:** Cost: none.
-- **Thread:** Thread: engine hook thread only. Thread level: Any
+- **Low-level:** Low-level: records the decision; no verbs.
+- **Cost:** none.
+- **Thread:** engine hook thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** none.
+- **Price:** Cheap — none.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::HookCtx::Decision`
 
@@ -416,14 +416,14 @@ Flow Decision() const noexcept {
 
 - **What:** What: the recorded hook decision for the hook callback to return.
 - **Low-level:** Low-level: reads handle state; no verbs.
-- **Cost:** Cost: none.
-- **Thread:** Thread: engine hook thread only. Thread level: Any
+- **Cost:** none.
+- **Thread:** engine hook thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** none.
+- **Price:** Cheap — none.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::HookCtx::Orders`
 
@@ -433,14 +433,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: compile guard: Orders() is Game-only, so any call from HookCtx
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::DrawCtx::Orders`
 
@@ -450,14 +450,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: compile guard: Orders() is Game-only, so any call from DrawCtx
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::Orders`
 
@@ -467,14 +467,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: compile guard: Orders() is Game-only, so any call from WorkerCtx
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SnapHeroes`
 
@@ -484,14 +484,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: snapshot heroes as Snap<CHero> (SAM-197: the worker carries Snap
 - **Low-level:** Low-level: ::dota::q::SnapHeroes, one fused pass over snap.cols.
-- **Cost:** Cost: one pass; no locks.
-- **Thread:** queries only; live world reads stay on the game thread). Thread: worker pool threads (build from a live snapshot). Thread level: Any
+- **Cost:** one pass; no locks.
+- **Thread:** worker pool threads (build from a live snapshot).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** one pass; no locks.
+- **Price:** Cheap — one pass; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SnapUnits`
 
@@ -501,14 +501,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: snapshot units as Snap<CNPC>.
 - **Low-level:** Low-level: ::dota::q::SnapUnits, one fused pass over snap.cols.
-- **Cost:** Cost: one pass; no locks.
-- **Thread:** Thread: worker pool threads (build from a live snapshot). Thread level: Any
+- **Cost:** one pass; no locks.
+- **Thread:** worker pool threads (build from a live snapshot).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** one pass; no locks.
+- **Price:** Cheap — one pass; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SnapCreeps`
 
@@ -518,14 +518,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: snapshot creeps as Snap<CNPC> (the snapshot carries no creep
 - **Low-level:** Low-level: ::dota::q::SnapCreeps, one fused pass plus a kind tail.
-- **Cost:** Cost: one pass; no locks.
-- **Thread:** the game thread via g.SnapCreeps(snap) and move the built query here; Thread: game thread (build from a fresh snapshot). Thread level: Game
+- **Cost:** one pass; no locks.
+- **Thread:** game thread (build from a fresh snapshot).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one pass; no locks.
+- **Price:** Cheap — one pass; no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SnapItems`
 
@@ -535,14 +535,14 @@ template <typename... A> void SnapItems(A&&...) const {
 
 - **What:** What: compile guard: item/rune lists are game-thread verb fetches (the
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** What: compile guard: item/rune lists are game-thread verb fetches (the Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SnapRunes`
 
@@ -552,14 +552,14 @@ template <typename... A> void SnapRunes(A&&...) const {
 
 - **What:** What: compile guard (see SnapItems above: rune lists are game-thread
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** What: compile guard (see SnapItems above: rune lists are game-thread Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::Heroes`
 
@@ -569,14 +569,14 @@ template <typename... A> void Heroes(A&&...) const {
 
 - **What:** What: compile guard: the worker carries Snap queries only, so any live
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::Units`
 
@@ -586,14 +586,14 @@ template <typename... A> void Units(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::Creeps`
 
@@ -603,14 +603,14 @@ template <typename... A> void Creeps(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::Items`
 
@@ -620,14 +620,14 @@ template <typename... A> void Items(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::Runes`
 
@@ -637,14 +637,14 @@ template <typename... A> void Runes(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SimHeroes`
 
@@ -654,14 +654,14 @@ template <typename... A> void SimHeroes(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SimUnits`
 
@@ -671,14 +671,14 @@ template <typename... A> void SimUnits(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SimCreeps`
 
@@ -688,14 +688,14 @@ template <typename... A> void SimCreeps(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::WorkerCtx::SimRunes`
 
@@ -705,14 +705,14 @@ template <typename... A> void SimRunes(A&&...) const {
 
 - **What:** What: compile guard (see Heroes above).
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::IdleCtx::Orders`
 
@@ -722,14 +722,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: compile guard: Orders() is Game-only, so any call from IdleCtx
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::InitCtx::Orders`
 
@@ -739,14 +739,14 @@ template <typename... A> void Orders(A&&...) const {
 
 - **What:** What: compile guard: Orders() is Game-only, so any call from InitCtx
 - **Low-level:** Low-level: static_assert on instantiation; no code is generated.
-- **Cost:** Cost: compile time only.
-- **Thread:** Thread: any (rejected everywhere). Thread level: Any
+- **Cost:** compile time only.
+- **Thread:** any (rejected everywhere).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** compile time only.
+- **Price:** Cheap — compile time only.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::TempestDouble`
 
@@ -763,7 +763,7 @@ inline Live<CHero> TempestDouble() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Player`
 
@@ -780,7 +780,7 @@ inline CPlayer Player() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Courier`
 
@@ -797,7 +797,7 @@ inline Live<CCourier> Courier() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::InGame`
 
@@ -814,7 +814,7 @@ inline bool InGame() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Time`
 
@@ -831,7 +831,7 @@ inline float Time() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::DotaTime`
 
@@ -848,7 +848,7 @@ inline float DotaTime(bool pregame = false, bool negative = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Ping`
 
@@ -865,7 +865,7 @@ inline float Ping() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::HalfPing`
 
@@ -882,7 +882,7 @@ inline float HalfPing() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::IsDaytime`
 
@@ -899,7 +899,7 @@ inline bool IsDaytime() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Enemies`
 
@@ -916,7 +916,7 @@ inline fn::Vec<Live<CHero>, 32> Enemies() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::EnemiesAll`
 
@@ -933,7 +933,7 @@ inline fn::Vec<Live<CHero>, 32> EnemiesAll() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::EnemiesInRadius`
 
@@ -950,7 +950,7 @@ inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius, Vector center) 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::EnemiesInRadius`
 
@@ -967,7 +967,7 @@ inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Allies`
 
@@ -984,7 +984,7 @@ inline fn::Vec<Live<CHero>, 32> Allies() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::AlliesInRadius`
 
@@ -1001,7 +1001,7 @@ inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius, Vector center) n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::AlliesInRadius`
 
@@ -1018,7 +1018,7 @@ inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::CreepsInRadius`
 
@@ -1035,7 +1035,7 @@ inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius, Vector center) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::CreepsInRadius`
 
@@ -1052,7 +1052,7 @@ inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::EnemyCreepsInRadius`
 
@@ -1069,7 +1069,7 @@ inline fn::Vec<Live<CNPC>, 64> EnemyCreepsInRadius(Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::AllyCreepsInRadius`
 
@@ -1086,7 +1086,7 @@ inline fn::Vec<Live<CNPC>, 64> AllyCreepsInRadius(Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::IncomingProjectiles`
 
@@ -1096,14 +1096,14 @@ inline fn::Vec<Live<CProjectile>, 64> IncomingProjectiles(CEntity target) noexce
 
 - **What:** What: incoming tracking projectiles on a unit as Live handles.
 - **Low-level:** Low-level: Projectiles::IncomingToStream (up to 64 of the 128-entry scan
-- **Cost:** Cost: one verb batch + one Vec; no allocation, no locks.
-- **Thread:** Thread: game thread, any tick phase that may read projectiles. Thread level: Game Phase: game thread, any tick phase that may read projectiles.
+- **Cost:** one verb batch + one Vec; no allocation, no locks.
+- **Thread:** game thread, any tick phase that may read projectiles.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, any tick phase that may read projectiles.
-- **Price:** one verb batch + one Vec; no allocation, no locks.
+- **Price:** Cheap — one verb batch + one Vec; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::SelectTarget`
 
@@ -1120,7 +1120,7 @@ inline Live<CHero> SelectTarget( Distance range, combat::TargetPriority prio = c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::Submit`
 
@@ -1130,14 +1130,14 @@ template <typename Ctx> inline bool Submit( const Ctx& ctx, const OrderEvent& ev
 
 - **What:** What: submit a composed order event from an owning execution context.
 - **Low-level:** Low-level: Order_Submit verb; the caller's level is checked against the
-- **Cost:** Cost: one verb; no allocation, no locks.
-- **Thread:** Thread: game side only (GameCtx; HookCtx where the hook re-enters). Thread level: Game
+- **Cost:** one verb; no allocation, no locks.
+- **Thread:** game side only (GameCtx; HookCtx where the hook re-enters).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb; no allocation, no locks.
+- **Price:** Cheap — one verb; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::MoveTo`
 
@@ -1154,7 +1154,7 @@ inline bool MoveTo( Vector pos, Enum::OrderPriority prio = Enum::OrderPriority::
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::AttackMove`
 
@@ -1171,7 +1171,7 @@ inline bool AttackMove(Vector pos, bool queue = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::Attack`
 
@@ -1188,7 +1188,7 @@ inline bool Attack( const CNPC& target, Enum::OrderPriority prio = Enum::OrderPr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::Hold`
 
@@ -1205,7 +1205,7 @@ inline bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::CastNoTarget`
 
@@ -1222,7 +1222,7 @@ inline bool CastNoTarget( const CAbility& ab, Enum::OrderPriority prio = Enum::O
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::CastPosition`
 
@@ -1239,7 +1239,7 @@ inline bool CastPosition( const CAbility& ab, Vector pos, Enum::OrderPriority pr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::CastTarget`
 
@@ -1256,7 +1256,7 @@ inline bool CastTarget( const CAbility& ab, const CNPC& target, Enum::OrderPrior
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders::CastSmart`
 
@@ -1273,7 +1273,7 @@ inline bool CastSmart( const CAbility& ab, const CNPC& target, Enum::OrderPriori
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::Live`
 
@@ -1283,14 +1283,14 @@ bool Live() const noexcept { return gen_ != nullptr && *gen_ != detail::kMovedGe
 
 - **What:** What: whether this view still belongs to a live context.
 - **Low-level:** Low-level: borrowed generation compare; no verbs.
-- **Cost:** Cost: none.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** none.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** none.
+- **Price:** Cheap — none.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::Submit`
 
@@ -1300,14 +1300,14 @@ bool Submit( const OrderEvent& ev, Enum::OrderPriority prio = Enum::OrderPriorit
 
 - **What:** What: submit a composed order event.
 - **Low-level:** Low-level: Orders::Submit, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb; no allocation, no locks.
+- **Price:** Cheap — one verb; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::MoveTo`
 
@@ -1317,14 +1317,14 @@ bool MoveTo( Vector pos, Enum::OrderPriority prio = Enum::OrderPriority::Move, b
 
 - **What:** What: order the local hero to move to a point.
 - **Low-level:** Low-level: Orders::MoveTo, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::AttackMove`
 
@@ -1334,14 +1334,14 @@ bool AttackMove(Vector pos, bool queue = false) const noexcept {
 
 - **What:** What: order the local hero to attack-move to a point.
 - **Low-level:** Low-level: Orders::AttackMove, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::Attack`
 
@@ -1351,14 +1351,14 @@ bool Attack( const CNPC& target, Enum::OrderPriority prio = Enum::OrderPriority:
 
 - **What:** What: order the local hero to attack a target.
 - **Low-level:** Low-level: Orders::Attack, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::Hold`
 
@@ -1368,14 +1368,14 @@ bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = fal
 
 - **What:** What: order the local hero to hold position.
 - **Low-level:** Low-level: Orders::Hold, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::CastNoTarget`
 
@@ -1385,14 +1385,14 @@ bool CastNoTarget( const CAbility& ab, Enum::OrderPriority prio = Enum::OrderPri
 
 - **What:** What: cast a no-target ability with the local hero.
 - **Low-level:** Low-level: Orders::CastNoTarget, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::CastPosition`
 
@@ -1402,14 +1402,14 @@ bool CastPosition( const CAbility& ab, Vector pos, Enum::OrderPriority prio = En
 
 - **What:** What: cast a point-target ability with the local hero.
 - **Low-level:** Low-level: Orders::CastPosition, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::CastTarget`
 
@@ -1419,14 +1419,14 @@ bool CastTarget( const CAbility& ab, const CNPC& target, Enum::OrderPriority pri
 
 - **What:** What: cast a unit-target ability with the local hero.
 - **Low-level:** Low-level: Orders::CastTarget, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::GameOrders::CastSmart`
 
@@ -1436,14 +1436,14 @@ bool CastSmart( const CAbility& ab, const CNPC& target, Enum::OrderPriority prio
 
 - **What:** What: cast an ability picking the targeting mode from its behavior.
 - **Low-level:** Low-level: Orders::CastSmart, dropped with [SAM187-B21] when moved-from.
-- **Cost:** Cost: one verb batch; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** one verb batch; no allocation, no locks.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** one verb batch; no allocation, no locks.
+- **Price:** Cheap — one verb batch; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ctx::Orders`
 
@@ -1453,14 +1453,14 @@ inline GameOrders GameCtx::Orders() const noexcept {
 
 - **What:** What: game-level order verbs bound to this context (the only callable
 - **Low-level:** Low-level: ctx::Orders free functions above, dropped when moved-from.
-- **Cost:** Cost: no allocation, no locks; one verb batch per call at most.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** no allocation, no locks; one verb batch per call at most.
+- **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** no allocation, no locks; one verb batch per call at most.
+- **Price:** Cheap — no allocation, no locks; one verb batch per call at most.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

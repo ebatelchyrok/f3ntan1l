@@ -31,7 +31,7 @@ struct Decoded {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no locks, constexpr.
+// Price: Cheap — O(1), no locks, constexpr.
 // Source: —
 constexpr uint8_t SeqLen(uint8_t b) noexcept {
     if (b < 0x80u) return 1;
@@ -48,7 +48,7 @@ constexpr uint8_t SeqLen(uint8_t b) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no locks.
+// Price: Cheap — O(1), no locks.
 // Source: —
 inline Option<Decoded> DecodeAt(std::string_view s, size_t i) noexcept {
     if (i >= s.size()) return {};
@@ -77,7 +77,7 @@ inline Option<Decoded> DecodeAt(std::string_view s, size_t i) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n), no locks.
+// Price: Cheap — O(n), no locks.
 // Source: —
 inline bool IsValid(std::string_view s) noexcept {
     size_t i = 0;
@@ -105,7 +105,7 @@ inline bool IsValid(std::string_view s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n), no locks.
+// Price: Cheap — O(n), no locks.
 // Source: —
 inline size_t Count(std::string_view s) noexcept {
     size_t n = 0;
@@ -126,7 +126,7 @@ inline size_t Count(std::string_view s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(sequence length), no locks.
+// Price: Cheap — O(sequence length), no locks.
 // Source: —
 inline std::string_view Truncate(std::string_view s, size_t max_bytes) noexcept {
     if (s.size() <= max_bytes) return s;
@@ -147,7 +147,7 @@ inline std::string_view Truncate(std::string_view s, size_t max_bytes) noexcept 
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no locks.
+// Price: Cheap — O(1), no locks.
 // Source: —
 inline size_t Encode(char32_t cp, char* buf, size_t cap) noexcept {
     if (cp > kMaxCodePoint || (cp >= 0xD800u && cp <= 0xDFFFu)) return 0;

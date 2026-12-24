@@ -15,7 +15,7 @@
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::ItemsInto`
 
@@ -32,7 +32,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::InSlot`
 
@@ -49,7 +49,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::InActiveSlot`
 
@@ -66,7 +66,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::HasSlot`
 
@@ -83,7 +83,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Count`
 
@@ -100,7 +100,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Charges`
 
@@ -117,7 +117,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::SecondaryCharges`
 
@@ -134,7 +134,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::ById`
 
@@ -151,7 +151,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Has`
 
@@ -168,7 +168,7 @@ size_t ItemsInto(std::span<CItem> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Get`
 
@@ -185,7 +185,7 @@ template <typename ItemT> [[nodiscard]] fn::Option<ItemT> Get(bool include_backp
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Has`
 
@@ -202,7 +202,7 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Active`
 
@@ -212,14 +212,14 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 
 - **What:** What: Returns the items sitting in the six active inventory slots.
 - **Low-level:** Low-level: iterates slots 0..5 via the inventory schema reads.
-- **Cost:** Cost: no allocation (inline SmallVec of 6); up to six slot reads.
-- **Thread:** Thread: game thread, tick phase that may read entities. Thread level: Game Phase: game thread, tick phase that may read entities.
+- **Cost:** no allocation (inline SmallVec of 6); up to six slot reads.
+- **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread, tick phase that may read entities.
-- **Price:** no allocation (inline SmallVec of 6); up to six slot reads.
+- **Price:** Cheap — no allocation (inline SmallVec of 6); up to six slot reads.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::TotalCharges`
 
@@ -236,7 +236,7 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Value`
 
@@ -253,7 +253,7 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CInventory::Find`
 
@@ -270,7 +270,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::Resolve`
 
@@ -287,7 +287,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::Get`
 
@@ -304,7 +304,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::GameTime`
 
@@ -321,7 +321,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::DotaTime`
 
@@ -338,7 +338,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::Ping`
 
@@ -355,7 +355,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::Tick`
 
@@ -372,7 +372,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::State`
 
@@ -389,7 +389,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::Mode`
 
@@ -406,7 +406,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::IsDaytime`
 
@@ -423,7 +423,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::IsNight`
 
@@ -440,7 +440,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::TimeOfDay`
 
@@ -457,7 +457,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::Paused`
 
@@ -474,7 +474,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::FrameTime`
 
@@ -491,7 +491,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::NextBountyRuneIn`
 
@@ -508,7 +508,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::NextPowerRuneIn`
 
@@ -525,7 +525,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::NextLotusIn`
 
@@ -542,7 +542,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::NextWisdomIn`
 
@@ -559,7 +559,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::MatchId`
 
@@ -575,8 +575,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_unMatchID64
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_unMatchID64 (server)
+- **Since:** —
 
 ## `dota::CGameRules::RuneCycle`
 
@@ -592,8 +592,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nRuneCycle
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nRuneCycle (server)
+- **Since:** —
 
 ## `dota::CGameRules::StartingGold`
 
@@ -609,8 +609,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nStartingGold
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nStartingGold (server)
+- **Since:** —
 
 ## `dota::CGameRules::GoldPerTick`
 
@@ -626,8 +626,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nGoldPerTick
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nGoldPerTick (server)
+- **Since:** —
 
 ## `dota::CGameRules::GoldTickTime`
 
@@ -643,8 +643,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flGoldTickTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flGoldTickTime (server)
+- **Since:** —
 
 ## `dota::CGameRules::GameStartTime`
 
@@ -660,8 +660,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flGameStartTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flGameStartTime (server)
+- **Since:** —
 
 ## `dota::CGameRules::ActiveTeam`
 
@@ -677,8 +677,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iActiveTeam
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iActiveTeam (server)
+- **Since:** —
 
 ## `dota::CGameRules::HeroPickState`
 
@@ -694,8 +694,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nHeroPickState
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nHeroPickState (server)
+- **Since:** —
 
 ## `dota::CGameRules::ServerHeroPickState`
 
@@ -711,8 +711,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nServerHeroPickState
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nServerHeroPickState (server)
+- **Since:** —
 
 ## `dota::CGameRules::ServerGameState`
 
@@ -728,8 +728,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nServerGameState
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nServerGameState (server)
+- **Since:** —
 
 ## `dota::CGameRules::CreepsEnabled`
 
@@ -745,8 +745,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bCreepSpawningEnabled
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bCreepSpawningEnabled (server)
+- **Since:** —
 
 ## `dota::CGameRules::InCinematicMode`
 
@@ -762,8 +762,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsInCinematicMode
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsInCinematicMode (server)
+- **Since:** —
 
 ## `dota::CGameRules::FreeCourierMode`
 
@@ -779,8 +779,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bFreeCourierMode
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bFreeCourierMode (server)
+- **Since:** —
 
 ## `dota::CGameRules::GamePausedFlag`
 
@@ -796,8 +796,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bGamePaused
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bGamePaused (server)
+- **Since:** —
 
 ## `dota::CGameRules::PausingPlayerId`
 
@@ -813,8 +813,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_pausingPlayerId
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_pausingPlayerId (server)
+- **Since:** —
 
 ## `dota::CGameRules::UnpausingPlayerId`
 
@@ -830,8 +830,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_unpausingPlayerId
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_unpausingPlayerId (server)
+- **Since:** —
 
 ## `dota::CGameRules::PausesRemaining`
 
@@ -848,7 +848,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::LastPauseTime`
 
@@ -865,7 +865,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::PausesRemainingInto`
 
@@ -882,7 +882,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::HeroPickStateRaw`
 
@@ -899,7 +899,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::HeroPickPhase`
 
@@ -916,7 +916,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::HeroPickStateTransitionTime`
 
@@ -932,8 +932,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flHeroPickStateTransitionTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flHeroPickStateTransitionTime (server)
+- **Since:** —
 
 ## `dota::CGameRules::AllDraftPhase`
 
@@ -949,8 +949,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nAllDraftPhase
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nAllDraftPhase (server)
+- **Since:** —
 
 ## `dota::CGameRules::AllDraftRadiantFirst`
 
@@ -966,8 +966,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAllDraftRadiantFirst
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAllDraftRadiantFirst (server)
+- **Since:** —
 
 ## `dota::CGameRules::AbilityDraftPhase`
 
@@ -983,8 +983,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nAbilityDraftPhase
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nAbilityDraftPhase (server)
+- **Since:** —
 
 ## `dota::CGameRules::AbilityDraftRound`
 
@@ -1000,8 +1000,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nAbilityDraftRoundNumber
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nAbilityDraftRoundNumber (server)
+- **Since:** —
 
 ## `dota::CGameRules::AbilityDraftAdvanceSteps`
 
@@ -1017,8 +1017,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nAbilityDraftAdvanceSteps
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nAbilityDraftAdvanceSteps (server)
+- **Since:** —
 
 ## `dota::CGameRules::AbilityDraftPlayerTracker`
 
@@ -1034,8 +1034,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nAbilityDraftPlayerTracker
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nAbilityDraftPlayerTracker (server)
+- **Since:** —
 
 ## `dota::CGameRules::AbilityDraftCurrentPlayerPicked`
 
@@ -1051,8 +1051,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAbilityDraftCurrentPlayerHasPicked
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAbilityDraftCurrentPlayerHasPicked (server)
+- **Since:** —
 
 ## `dota::CGameRules::IsPlayerDraft`
 
@@ -1068,8 +1068,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsPlayerDraft
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsPlayerDraft (server)
+- **Since:** —
 
 ## `dota::CGameRules::PlayerDraftPhase`
 
@@ -1085,8 +1085,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_ePlayerDraftState
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_ePlayerDraftState (server)
+- **Since:** —
 
 ## `dota::CGameRules::PlayerDraftPick`
 
@@ -1102,8 +1102,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nPlayerDraftPick
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nPlayerDraftPick (server)
+- **Since:** —
 
 ## `dota::CGameRules::PlayerDraftActiveTeam`
 
@@ -1119,8 +1119,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nPlayerDraftActiveTeam
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nPlayerDraftActiveTeam (server)
+- **Since:** —
 
 ## `dota::CGameRules::PlayerDraftChooseTime`
 
@@ -1136,8 +1136,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_fPlayerDraftChooseTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_fPlayerDraftChooseTime (server)
+- **Since:** —
 
 ## `dota::CGameRules::PlayerDraftTimeBank`
 
@@ -1154,7 +1154,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CGameRules::DecodeMatchVote`
 
@@ -1171,7 +1171,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::Resolve`
 
@@ -1188,7 +1188,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::Get`
 
@@ -1205,7 +1205,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::Player`
 
@@ -1222,7 +1222,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::LocalPlayer`
 
@@ -1239,7 +1239,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::PlayersInto`
 
@@ -1256,7 +1256,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::PlayerCount`
 
@@ -1273,7 +1273,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::Hero`
 
@@ -1290,7 +1290,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::LocalPlayerID`
 
@@ -1307,7 +1307,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::Stats`
 
@@ -1324,7 +1324,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::Summary`
 
@@ -1341,7 +1341,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::NumPlayers`
 
@@ -1358,7 +1358,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::NumTeamPlayers`
 
@@ -1375,7 +1375,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::HaveAllPlayersJoined`
 
@@ -1392,7 +1392,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::GetPlayerCountForTeam`
 
@@ -1409,7 +1409,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::IsValidTeamPlayerID`
 
@@ -1426,7 +1426,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::GetNthPlayerIDOnTeam`
 
@@ -1443,7 +1443,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::IsHeroSelected`
 
@@ -1460,7 +1460,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::WhoSelectedHero`
 
@@ -1477,7 +1477,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::GetNumCouriersForTeam`
 
@@ -1494,7 +1494,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::GetNthCourierForTeam`
 
@@ -1511,7 +1511,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::SwapWillingness`
 
@@ -1528,7 +1528,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::NameSymbol`
 
@@ -1545,7 +1545,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerResource::PrimaryEventIndex`
 
@@ -1561,8 +1561,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nPrimaryEventIndex
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nPrimaryEventIndex (server)
+- **Since:** —
 
 ## `dota::CPlayerResource::InventoryUpdated`
 
@@ -1578,8 +1578,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nInventoryUpdated
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nInventoryUpdated (server)
+- **Since:** —
 
 ## `dota::CPlayerResource::EventPlayerInfo`
 
@@ -1595,8 +1595,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nEventPlayerInfo
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nEventPlayerInfo (server)
+- **Since:** —
 
 ## `dota::CPlayerResource::EventNpcReplaced`
 
@@ -1612,8 +1612,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nEventNPCReplaced
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nEventNPCReplaced (server)
+- **Since:** —
 
 ## `dota::CPlayerResource::WasDataUpdateCreated`
 
@@ -1629,8 +1629,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bWasDataUpdateCreated
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bWasDataUpdateCreated (server)
+- **Since:** —
 
 ## `dota::CPlayerController::Resolve`
 
@@ -1647,7 +1647,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerController::Local`
 
@@ -1664,7 +1664,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerController::PlayerID`
 
@@ -1680,8 +1680,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nPlayerID
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nPlayerID (server)
+- **Since:** —
 
 ## `dota::CPlayerController::AssignedHero`
 
@@ -1697,8 +1697,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_hAssignedHero
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_hAssignedHero (server)
+- **Since:** —
 
 ## `dota::CPlayerController::AssignedHeroEntity`
 
@@ -1715,7 +1715,7 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPlayerController::HeroAssigned`
 
@@ -1731,8 +1731,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bHeroAssigned
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bHeroAssigned (server)
+- **Since:** —
 
 ## `dota::CPlayerController::MinimapMove`
 
@@ -1748,8 +1748,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iMinimapMove
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iMinimapMove (server)
+- **Since:** —
 
 ## `dota::CPlayerController::CenterTime`
 
@@ -1765,8 +1765,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flCenterTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flCenterTime (server)
+- **Since:** —
 
 ## `dota::CPlayerController::AutoPurchaseItems`
 
@@ -1782,8 +1782,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bAutoPurchaseItems
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bAutoPurchaseItems (server)
+- **Since:** —
 
 ## `dota::CPlayerController::SelectedControlGroup`
 
@@ -1799,8 +1799,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nSelectedControlGroup
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nSelectedControlGroup (server)
+- **Since:** —
 
 ## `dota::CPlayerController::Actions`
 
@@ -1816,8 +1816,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_iActions
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_iActions (server)
+- **Since:** —
 
 ## `dota::CPlayerController::PingAllowance`
 
@@ -1833,8 +1833,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flPingAllowance
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flPingAllowance (server)
+- **Since:** —
 
 ## `dota::CPlayerController::LastPingTime`
 
@@ -1850,8 +1850,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flLastPingTime
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flLastPingTime (server)
+- **Since:** —
 
 ## `dota::CPlayerController::TeleportRequiresHalt`
 
@@ -1867,8 +1867,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bTeleportRequiresHalt
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bTeleportRequiresHalt (server)
+- **Since:** —
 
 ## `dota::CPlayerController::ChannelRequiresHalt`
 
@@ -1884,8 +1884,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bChannelRequiresHalt
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bChannelRequiresHalt (server)
+- **Since:** —
 
 ## `dota::CPlayerController::UsingCameraMan`
 
@@ -1901,8 +1901,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bUsingCameraMan
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bUsingCameraMan (server)
+- **Since:** —
 
 ## `dota::CPlayerController::WeatherType`
 
@@ -1918,8 +1918,8 @@ template <typename Pred> [[nodiscard]] fn::Option<CItem> Find(Pred pred) const n
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nWeatherType
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nWeatherType (server)
+- **Since:** —
 
 ## `dota::CPlayerController::SelectedUnitsInto`
 
@@ -1936,7 +1936,7 @@ size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Inventory`
 
@@ -1953,7 +1953,7 @@ inline CInventory CNPC::Inventory() const noexcept { return CInventory(h_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

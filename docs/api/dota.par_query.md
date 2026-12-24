@@ -15,7 +15,7 @@ Vec3 Pos() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::Hp`
 
@@ -32,7 +32,7 @@ float Hp() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::MaxHp`
 
@@ -49,7 +49,7 @@ float MaxHp() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::Mana`
 
@@ -66,7 +66,7 @@ float Mana() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::Team`
 
@@ -83,7 +83,7 @@ uint8_t Team() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::Flags`
 
@@ -100,7 +100,7 @@ uint32_t Flags() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::Id`
 
@@ -117,7 +117,7 @@ Handle Id() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::Alive`
 
@@ -134,7 +134,7 @@ bool Alive() const noexcept { return (Flags() & SoAEntityView::kFlagAlive) != 0u
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRow::IsHero`
 
@@ -151,7 +151,7 @@ bool IsHero() const noexcept { return (Flags() & SoAEntityView::kFlagHero) != 0u
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::batch`
 
@@ -168,7 +168,7 @@ ParQuery<T, Pred> batch(size_t b) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::filter`
 
@@ -185,7 +185,7 @@ template <typename F> auto filter(F f) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::count`
 
@@ -202,7 +202,7 @@ size_t count() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::count_if`
 
@@ -219,7 +219,7 @@ template <typename Pred2> size_t count_if(Pred2 extra) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::collect_into`
 
@@ -236,7 +236,7 @@ size_t collect_into(std::span<T> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::collect`
 
@@ -253,7 +253,7 @@ size_t collect_into(std::span<T> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::collect_sender`
 
@@ -270,7 +270,7 @@ auto collect_sender() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::reduce`
 
@@ -287,7 +287,7 @@ template <typename IdentityT, typename MapFn, typename ReduceFn> IdentityT reduc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::find_index`
 
@@ -304,7 +304,7 @@ template <typename Pred2> ::fn::Option<size_t> find_index(Pred2 extra) const noe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::any`
 
@@ -321,7 +321,7 @@ template <typename Pred2> bool any(Pred2 extra) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::min_by`
 
@@ -338,7 +338,7 @@ template <typename ScoreFn> ::fn::Option<T> min_by(ScoreFn score_fn) const noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::max_by`
 
@@ -355,7 +355,7 @@ template <typename ScoreFn> ::fn::Option<T> max_by(ScoreFn score_fn) const noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::map`
 
@@ -372,7 +372,7 @@ template <typename MapFn> auto map(MapFn map_fn) const noexcept;
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::UsesPool`
 
@@ -389,7 +389,7 @@ private: bool UsesPool() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::CountSeq`
 
@@ -406,7 +406,7 @@ size_t CountSeq() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::BatchCount`
 
@@ -423,7 +423,7 @@ size_t BatchCount() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParQuery::Chunk`
 
@@ -440,7 +440,7 @@ size_t Chunk(size_t batches) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::collect_into`
 
@@ -457,7 +457,7 @@ size_t collect_into(std::span<U> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::collect`
 
@@ -474,7 +474,7 @@ size_t collect_into(std::span<U> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::collect_sender`
 
@@ -491,7 +491,7 @@ auto collect_sender() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::reduce`
 
@@ -508,7 +508,7 @@ template <typename IdentityT, typename ReduceFn> IdentityT reduce(IdentityT init
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::UsesPool`
 
@@ -525,7 +525,7 @@ private: bool UsesPool() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::BatchCount`
 
@@ -542,7 +542,7 @@ size_t BatchCount() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::MappedQuery::Chunk`
 
@@ -559,7 +559,7 @@ size_t Chunk(size_t batches) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::map`
 
@@ -576,7 +576,7 @@ template <typename T, typename Pred> template <typename MapFn> inline auto ParQu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ParFromSpan`
 
@@ -593,7 +593,7 @@ template <typename T> inline ParQuery<T, IdentityPred<T>> ParFromSpan( std::span
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::FillSnapRows`
 
@@ -610,7 +610,7 @@ inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::FillSnapRowsPar`
 
@@ -627,7 +627,7 @@ inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SnapRowsInRadius`
 
@@ -644,7 +644,7 @@ inline size_t SnapRowsInRadius(const SnapshotView& snap, const SpatialGrid& grid
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::par_partition_sender`
 
@@ -661,7 +661,7 @@ template <typename T, typename PredFn> inline auto par_partition_sender(std::spa
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::par_count_if_sender`
 
@@ -678,7 +678,7 @@ template <typename T, typename PredFn> inline auto par_count_if_sender(std::span
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::par`
 
@@ -695,7 +695,7 @@ template <typename TUnit, size_t MaxCap> inline ParQuery<TUnit, IdentityPred<TUn
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::par`
 
@@ -712,7 +712,7 @@ template <typename T, size_t MaxCap> inline ParQuery<T, IdentityPred<T>> ObjectS
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

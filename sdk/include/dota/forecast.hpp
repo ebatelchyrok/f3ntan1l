@@ -22,7 +22,7 @@ namespace dota::predict {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline constexpr uint32_t kModelLinear = Hash("predict.linear");
 
@@ -35,7 +35,7 @@ inline constexpr uint32_t kModelLinear = Hash("predict.linear");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline constexpr uint32_t kModelFormula = Hash("predict.formula");
 
@@ -47,7 +47,7 @@ inline constexpr uint32_t kModelFormula = Hash("predict.formula");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline constexpr uint32_t kModelPath = Hash("predict.path");
 
@@ -59,7 +59,7 @@ inline constexpr uint32_t kModelPath = Hash("predict.path");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline constexpr uint32_t kModelTurn = Hash("predict.turn");
 
@@ -81,7 +81,7 @@ concept PredictModel =
 // Unit: —
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: до четырёх вербов; без аллокаций.
+// Price: Cheap — до четырёх вербов; без аллокаций.
 // Source: —
 inline fn::Estimate<WorldPos> Linear(const CNPC &target,
                                      Duration ahead) noexcept {
@@ -160,7 +160,7 @@ Intercept(const CNPC &caster, const CNPC &target, Speed speed, Duration delay,
 // Unit: —
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: два верба + проход по вейпоинтам; без аллокаций.
+// Price: Costly — два верба + проход по вейпоинтам; без аллокаций.
 // Source: —
 inline fn::Estimate<WorldPos> AlongPath(const CNPC &target,
                                         Duration ahead) noexcept {
@@ -218,7 +218,7 @@ inline fn::Estimate<WorldPos> AlongPath(const CNPC &target,
 // Unit: —
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: как Linear плюс два чтения полей; без аллокаций.
+// Price: Cheap — как Linear плюс два чтения полей; без аллокаций.
 // Source: —
 inline fn::Estimate<WorldPos> WithTurn(const CNPC &target,
                                        Duration ahead) noexcept {

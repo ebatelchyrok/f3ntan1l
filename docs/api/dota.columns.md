@@ -8,14 +8,14 @@ constexpr Health Hp() const noexcept { return Health{}; }
 
 - **What:** What: NTTP key for Column<&Unit::Hp> (health snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** Health (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::MaxHp`
 
@@ -25,14 +25,14 @@ constexpr Health MaxHp() const noexcept { return Health{}; }
 
 - **What:** What: NTTP key for Column<&Unit::MaxHp> (max-health snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** Health (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::Mana`
 
@@ -42,14 +42,14 @@ constexpr ::dota::Mana Mana() const noexcept { return ::dota::Mana{}; }
 
 - **What:** What: NTTP key for Column<&Unit::Mana> (mana snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** Mana (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::Pos`
 
@@ -59,14 +59,14 @@ constexpr WorldPos Pos() const noexcept { return WorldPos{}; }
 
 - **What:** What: NTTP key for Column<&Unit::Pos> (position snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::Team`
 
@@ -76,14 +76,14 @@ constexpr Enum::TeamNum Team() const noexcept {
 
 - **What:** What: NTTP key for Column<&Unit::Team> (team snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::Flags`
 
@@ -93,14 +93,14 @@ constexpr uint32_t Flags() const noexcept { return 0u; }
 
 - **What:** What: NTTP key for Column<&Unit::Flags> (flags snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::Id`
 
@@ -110,14 +110,14 @@ constexpr Handle Id() const noexcept { return Handle{}; }
 
 - **What:** What: NTTP key for Column<&Unit::Id> (handle snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Unit::Armor`
 
@@ -127,14 +127,14 @@ constexpr float Armor() const noexcept { return 0.0f; }
 
 - **What:** What: NTTP key for Column<&Unit::Armor> (verb-backed, no snapshot column).
 - **Low-level:** Low-level: inline tag, never a read path (see ColumnCell).
-- **Cost:** Cost: zero (compile time).
-- **Thread:** Thread: any (compile time). Thread level: Any
+- **Cost:** zero (compile time).
+- **Thread:** any (compile time).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** zero (compile time).
+- **Price:** Cheap — zero (compile time).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ColumnLane`
 
@@ -144,14 +144,14 @@ template <typename Col> constexpr const typename Col::Value *ColumnLane( const S
 
 - **What:** What: typed snapshot lane for a column (borrowed, may be null).
 - **Low-level:** Low-level: maps the column index to the SoAEntityView lane, no verbs.
-- **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any; the view must outlive the pointer. Thread level: Any
+- **Cost:** O(1), no allocation.
+- **Thread:** any; the view must outlive the pointer.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no allocation.
+- **Price:** Cheap — O(1), no allocation.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ColumnCell`
 
@@ -161,14 +161,14 @@ template <auto Member, typename Expected> constexpr Expected ColumnCell(const So
 
 - **What:** What: reads one typed snapshot cell; the mandatory check point for the
 - **Low-level:** Low-level: ColumnLane + bounds check, no verbs.
-- **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any; the view must outlive the call. Thread level: Any
+- **Cost:** O(1), no allocation.
+- **Thread:** any; the view must outlive the call.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no allocation.
+- **Price:** Cheap — O(1), no allocation.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::BitEq`
 
@@ -178,14 +178,14 @@ inline bool BitEq(float a, float b) noexcept {
 
 - **What:** What: bitwise float equality (NaN == NaN): snapshot cells never carry a
 - **Low-level:** Low-level: std::bit_cast, no CRT, no verbs.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** O(1).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1).
+- **Price:** Cheap — O(1).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::BitEq`
 
@@ -195,14 +195,14 @@ inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
 
 - **What:** What: bitwise Vec3 equality (see BitEq: NaN-stable).
 - **Low-level:** Low-level: three u32 compares, no verbs.
-- **Cost:** Cost: O(1).
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** O(1).
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1).
+- **Price:** Cheap — O(1).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::UpdateColumnTicks`
 
@@ -212,14 +212,14 @@ inline size_t UpdateColumnTicks(const SoAEntityView &prev, const SoAEntityView &
 
 - **What:** What: advances per-cell and per-column last-change ticks to cur view.
 - **Low-level:** Low-level: direct SoA reads, one compare + one u32 write (carry or stamp)
-- **Cost:** Cost: O(rows * subscribed columns) cell work; one linear order pre-scan
-- **Thread:** Thread: any; both views and prev_ticks must outlive the call. Thread level: Any
+- **Cost:** O(rows * subscribed columns) cell work; one linear order pre-scan on the fast path (same handle order), one handle probe per row when the order moved (O(prev.rows * cur.rows) probes total, shared by all lanes). Caller-owned buffers, zero allocs.
+- **Thread:** any; both views and prev_ticks must outlive the call.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any; both views and prev_ticks must outlive the call.
-- **Price:** O(rows * subscribed columns) cell work; one linear order pre-scan
+- **Price:** Heavy — O(rows * subscribed columns) cell work; one linear order pre-scan on the fast path (same handle order), one handle probe per row when the order moved (O(prev.rows * cur.rows) probes total, shared by all lanes). Caller-owned buffers, zero allocs.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::IsChanged`
 
@@ -229,14 +229,14 @@ inline bool IsChanged(ColumnId col, size_t row, uint32_t since_tick, std::span<c
 
 - **What:** What: true when cell (col, row) changed after since_tick.
 - **Low-level:** Low-level: one u32 compare over the caller-owned tick table.
-- **Cost:** Cost: O(1), no allocation.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** O(1), no allocation.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no allocation.
+- **Price:** Cheap — O(1), no allocation.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ChangedRows`
 
@@ -246,14 +246,14 @@ inline size_t ChangedRows(ColumnId col, uint32_t since_tick, std::span<const uin
 
 - **What:** What: rows of one column changed after since_tick, in ascending order.
 - **Low-level:** Low-level: linear scan of that column's tick lane, no verbs.
-- **Cost:** Cost: O(rows), writes <= cap indices.
-- **Thread:** Thread: any. Thread level: Any
+- **Cost:** O(rows), writes <= cap indices.
+- **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(rows), writes <= cap indices.
+- **Price:** Cheap — O(rows), writes <= cap indices.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CountAdded`
 
@@ -263,14 +263,14 @@ inline size_t CountAdded(const SoAEntityView &prev, const SoAEntityView &cur, st
 
 - **What:** What: rows present in cur whose handle is absent in prev (spawned/moved in).
 - **Low-level:** Low-level: handle-identity scan over both views, no verbs.
-- **Cost:** Cost: O(prev.rows * cur.rows) handle compares, writes <= cap.
-- **Thread:** Thread: any; views must outlive the call. Thread level: Any
+- **Cost:** O(prev.rows * cur.rows) handle compares, writes <= cap.
+- **Thread:** any; views must outlive the call.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(prev.rows * cur.rows) handle compares, writes <= cap.
+- **Price:** Cheap — O(prev.rows * cur.rows) handle compares, writes <= cap.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CountRemoved`
 
@@ -280,14 +280,14 @@ inline size_t CountRemoved(const SoAEntityView &prev, const SoAEntityView &cur, 
 
 - **What:** What: prev rows whose handle is absent in cur (despawned/moved out).
 - **Low-level:** Low-level: handle-identity scan over both views, no verbs.
-- **Cost:** Cost: O(prev.rows * cur.rows) handle compares, writes <= cap indices.
-- **Thread:** Thread: any; row indices refer to prev. Thread level: Any
+- **Cost:** O(prev.rows * cur.rows) handle compares, writes <= cap indices.
+- **Thread:** any; row indices refer to prev.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(prev.rows * cur.rows) handle compares, writes <= cap indices.
+- **Price:** Cheap — O(prev.rows * cur.rows) handle compares, writes <= cap indices.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ColumnPollGuard::ShouldPoll`
 
@@ -297,14 +297,14 @@ bool ShouldPoll(const uint32_t *col_ticks) noexcept {
 
 - **What:** What: true when a subscribed column tick differs from the last poll.
 - **Low-level:** Low-level: up to kColumnCount u32 compares, updates the baseline.
-- **Cost:** Cost: O(1) (7 compares), no allocation.
-- **Thread:** Thread: any; col_ticks must hold kColumnCount entries or be null. Thread level: Any
+- **Cost:** O(1) (7 compares), no allocation.
+- **Thread:** any; col_ticks must hold kColumnCount entries or be null.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any; col_ticks must hold kColumnCount entries or be null.
-- **Price:** O(1) (7 compares), no allocation.
+- **Price:** Cheap — O(1) (7 compares), no allocation.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::GuardUntilColumns`
 
@@ -314,14 +314,14 @@ template <typename ColTicksFn, typename Pred> GuardedPredicate<ColTicksFn, Pred>
 
 - **What:** What: builds a column-guarded Until predicate (deduction helper).
 - **Low-level:** Low-level: aggregates the tick clock, mask and predicate, no verbs.
-- **Cost:** Cost: moves three small callables, no allocation.
-- **Thread:** Thread: any (construction); the predicate polls on the game thread. Thread level: Game
+- **Cost:** moves three small callables, no allocation.
+- **Thread:** any (construction); the predicate polls on the game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** moves three small callables, no allocation.
+- **Price:** Cheap — moves three small callables, no allocation.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

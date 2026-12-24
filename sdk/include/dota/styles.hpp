@@ -68,7 +68,7 @@ enum class Lane : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, constexpr.
+// Price: Cheap — нет аллокаций, constexpr.
 // Source: —
 constexpr const char *Describe(Style s) noexcept {
   switch (s) {
@@ -116,7 +116,7 @@ inline constexpr Lane kStyleLane[kStyleCount] = {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr Lane LaneOf(Style s) noexcept {
   return kStyleLane[static_cast<size_t>(s)];
@@ -129,7 +129,7 @@ constexpr Lane LaneOf(Style s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr bool CanIssueOrders(Lane lane) noexcept {
   return lane == Lane::Game;
@@ -142,7 +142,7 @@ constexpr bool CanIssueOrders(Lane lane) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr bool StyleCanIssueOrders(Style s) noexcept {
   return CanIssueOrders(LaneOf(s));
@@ -192,7 +192,7 @@ inline constexpr bool kCanNest[kStyleCount][kStyleCount] = {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr bool CanNest(Style outer, Style inner) noexcept {
   return kCanNest[static_cast<size_t>(outer)][static_cast<size_t>(inner)];
@@ -210,7 +210,7 @@ constexpr bool CanNest(Style outer, Style inner) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr bool PureByConstruction(Style s) noexcept {
   return s == Style::Elm;
@@ -234,7 +234,7 @@ constexpr bool PureByConstruction(Style s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 constexpr const char *ReloadRule() noexcept {
   return "state is POD in the instance; signals recompute; "
@@ -270,7 +270,7 @@ static_assert(sizeof(StyleNode) == 48,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline StyleNode StyleNodeOf(uint64_t name, Style style,
                              const fn::Node &node) noexcept {

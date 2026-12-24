@@ -846,7 +846,7 @@ inline float reduce_unordered_f32(std::span<const float> items, float init = 0.0
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one executor dispatch (amortized over batches).
+// Price: Cheap — one executor dispatch (amortized over batches).
 // Source: —
 template <typename T, typename U, typename MapFn>
 requires std::invocable<MapFn&, const T&>

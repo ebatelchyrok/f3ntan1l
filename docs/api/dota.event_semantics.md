@@ -1,5 +1,56 @@
 # API: `sdk/include/dota/event_semantics.hpp`
 
+## `dota::events::EventOf::Valid`
+
+```cpp
+constexpr bool Valid() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::events::EventOf::Entity`
+
+```cpp
+constexpr Handle Entity() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::events::EventOf::Raw`
+
+```cpp
+constexpr const GameEventExAbi *Raw() const noexcept { return raw_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
 ## `dota::events::EntityHurt::Victim`
 
 ```cpp
@@ -15,7 +66,7 @@ CNPC Victim() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::EntityHurt::Attacker`
 
@@ -32,7 +83,7 @@ fn::Option<CNPC> Attacker() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::EntityHurt::Inflictor`
 
@@ -49,7 +100,7 @@ fn::Option<CEntity> Inflictor() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::EntityHurt::Amount`
 
@@ -66,7 +117,7 @@ Damage Amount() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::EntityHurt::Flags`
 
@@ -83,7 +134,7 @@ DamageFlags Flags() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::LastHit::Victim`
 
@@ -100,7 +151,7 @@ CNPC Victim() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::LastHit::Killer`
 
@@ -117,7 +168,7 @@ CPlayer Killer() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::LastHit::TowerKill`
 
@@ -134,7 +185,7 @@ fn::Option<bool> TowerKill() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::LastHit::HeroKill`
 
@@ -151,7 +202,7 @@ fn::Option<bool> HeroKill() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::LastHit::FirstBlood`
 
@@ -168,7 +219,7 @@ fn::Option<bool> FirstBlood() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::DotaItemPurchased::Item`
 
@@ -185,7 +236,7 @@ ItemId Item() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::DotaItemPurchased::Buyer`
 
@@ -202,7 +253,7 @@ CPlayer Buyer() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::DotaItemPurchased::Cost`
 
@@ -219,7 +270,7 @@ fn::Option<Gold> Cost() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

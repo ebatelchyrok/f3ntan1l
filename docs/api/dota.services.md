@@ -15,7 +15,7 @@ EventPayload& Mutate() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::InterceptContext::Block`
 
@@ -32,7 +32,7 @@ void Block() noexcept { flow_ = InterceptFlow::Block; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::InterceptContext::State`
 
@@ -49,7 +49,7 @@ InterceptFlow State() const noexcept { return flow_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::NetPacketEvent::As`
 
@@ -66,9 +66,383 @@ template <typename ProtoStruct> ProtoStruct* As() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Spatial::IsTraversable`
+## `dota::Spatial::BestCircleAoE`
+
+```cpp
+template <typename UnitT> requires std::derived_from<UnitT, CEntity> inline AoESolution BestCircleAoE( Vector origin, float cast_range, float radius, std::span<const UnitT> candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestCircleAoE`
+
+```cpp
+template <typename UnitT> requires std::derived_from<UnitT, CEntity> inline AoESolution BestCircleAoE( Vector origin, Distance cast_range, Distance radius, std::span<const UnitT> candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestCircleAoEInto`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> inline AoESolution BestCircleAoEInto( Vector origin, float cast_range, float radius, const RangeT& candidates, std::span<CNPC> out_targets) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestCircleAoEInto`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> inline AoESolution BestCircleAoEInto( Vector origin, Distance cast_range, Distance radius, const RangeT& candidates, std::span<CNPC> out_targets) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestCircleAoE`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> [[deprecated( )]] inline AoESolution BestCircleAoE( Vector origin, float cast_range, float radius, const RangeT& candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestCircleAoE`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> [[deprecated( )]] inline AoESolution BestCircleAoE( Vector origin, Distance cast_range, Distance radius, const RangeT& candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestRectAoE`
+
+```cpp
+template <typename UnitT> requires std::derived_from<UnitT, CEntity> inline AoESolution BestRectAoE( Vector origin, float cast_range, float length, float width, std::span<const UnitT> candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestRectAoE`
+
+```cpp
+template <typename UnitT> requires std::derived_from<UnitT, CEntity> inline AoESolution BestRectAoE( Vector origin, Distance cast_range, Distance length, Distance width, std::span<const UnitT> candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestRectAoEInto`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> inline AoESolution BestRectAoEInto( Vector origin, float cast_range, float length, float width, const RangeT& candidates, std::span<CNPC> out_targets) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestRectAoEInto`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> inline AoESolution BestRectAoEInto( Vector origin, Distance cast_range, Distance length, Distance width, const RangeT& candidates, std::span<CNPC> out_targets) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestRectAoE`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> [[deprecated( )]] inline AoESolution BestRectAoE( Vector origin, float cast_range, float length, float width, const RangeT& candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestRectAoE`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> [[deprecated( )]] inline AoESolution BestRectAoE( Vector origin, Distance cast_range, Distance length, Distance width, const RangeT& candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestVectorAoE`
+
+```cpp
+template <typename UnitT> requires std::derived_from<UnitT, CEntity> inline std::pair<Vector, Vector> BestVectorAoE( Vector origin, float cast_range, float length, float width, std::span<const UnitT> candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestVectorAoE`
+
+```cpp
+template <typename UnitT> requires std::derived_from<UnitT, CEntity> inline std::pair<Vector, Vector> BestVectorAoE( Vector origin, Distance cast_range, Distance length, Distance width, std::span<const UnitT> candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestVectorAoE`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> inline std::pair<Vector, Vector> BestVectorAoE( Vector origin, float cast_range, float length, float width, const RangeT& candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::BestVectorAoE`
+
+```cpp
+template <detail_spatial::EntityRange RangeT> inline std::pair<Vector, Vector> BestVectorAoE( Vector origin, Distance cast_range, Distance length, Distance width, const RangeT& candidates) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::FindSafestPointInDisc`
+
+```cpp
+inline Vector FindSafestPointInDisc(Vector center, float radius) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Spatial::FindSafestPointInDisc`
+
+```cpp
+inline Vector FindSafestPointInDisc(Vector center, Distance radius) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Jobs::ParallelFor`
+
+```cpp
+template <typename Fn> inline void ParallelFor(uint32_t count, Fn&& worker_fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::GridNav::NpcMap::Handle`
+
+```cpp
+uint64_t Handle() const noexcept { return map_handle_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::GridNav::NpcMap::IsTraversable`
+
+```cpp
+bool IsTraversable(Vector pos) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::GridNav::NpcMap::BuildPath`
+
+```cpp
+std::span<const Vector> BuildPath(Vector start, Vector end, bool ignore_trees = false) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::GridNav::IsTraversable`
 
 ```cpp
 inline bool IsTraversable(Vector pos) noexcept {
@@ -83,9 +457,9 @@ inline bool IsTraversable(Vector pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Spatial::BuildPath`
+## `dota::GridNav::BuildPath`
 
 ```cpp
 inline std::span<const Vector> BuildPath( Vector start, Vector end, bool ignore_trees = false, const NpcMap* map = nullptr) noexcept {
@@ -100,7 +474,7 @@ inline std::span<const Vector> BuildPath( Vector start, Vector end, bool ignore_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SimWorld::Capture`
 
@@ -117,7 +491,7 @@ public: static SimWorld Capture(CEntity center, Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SimWorld::Capture`
 
@@ -134,7 +508,7 @@ static SimWorld Capture(CEntity center, float radius = 2200.0f) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SimWorld::Fork`
 
@@ -151,7 +525,7 @@ SimWorld Fork() const noexcept { return *this; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SimWorld::InjectAction`
 
@@ -168,7 +542,7 @@ void InjectAction(Handle act, Handle target, Vec3 pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SimWorld::Step`
 
@@ -185,7 +559,7 @@ void Step(Duration d, uint8_t adversary_lvl = 1) noexcept { Step(d.seconds, adve
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SimWorld::Step`
 
@@ -202,7 +576,7 @@ void Step(float duration, uint8_t adversary_lvl = 1) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::LoadFont`
 
@@ -219,7 +593,7 @@ inline FontHandle LoadFont( std::string_view name, Enum::FontCreate flags = Enum
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::LoadSystemFont`
 
@@ -236,7 +610,7 @@ inline FontHandle LoadSystemFont( Enum::FontFamily family = Enum::FontFamily::Mu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::WorldToScreen`
 
@@ -253,7 +627,7 @@ inline ScreenPoint WorldToScreen(Vector world_pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::ScreenSize`
 
@@ -270,7 +644,7 @@ inline Vec2 ScreenSize() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::TextSize`
 
@@ -287,7 +661,7 @@ inline Vec2 TextSize(FontHandle font, float size, std::string_view text) noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Text`
 
@@ -304,7 +678,7 @@ inline void Text(FontHandle font, float size, std::string_view text, Vec2 pos, C
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::FilledRect`
 
@@ -321,7 +695,7 @@ inline void FilledRect(Vec2 start, Vec2 end, Color col, float rounding = 0.0f) n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Circle`
 
@@ -338,7 +712,7 @@ inline void Circle(Vec2 center, float radius, Color col, float thickness = 1.0f)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Circle3D`
 
@@ -355,7 +729,7 @@ inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Circle3D`
 
@@ -372,7 +746,7 @@ inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Line3D`
 
@@ -389,7 +763,7 @@ inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Line2D`
 
@@ -406,7 +780,7 @@ inline void Line2D(Vec2 a, Vec2 b, Color col, float thickness = 1.5f) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::RectOutline`
 
@@ -423,7 +797,7 @@ inline void RectOutline(Vec2 min_pt, Vec2 max_pt, Color col, float thickness = 1
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::GradientRect`
 
@@ -440,7 +814,7 @@ inline void GradientRect(Vec2 min_pt, Vec2 max_pt, Color c_tl, Color c_tr, Color
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Arc2D`
 
@@ -457,7 +831,7 @@ inline void Arc2D( Vec2 center, float radius, float start_deg, float sweep_deg, 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Arc2D`
 
@@ -474,7 +848,7 @@ inline void Arc2D( Vec2 center, float radius, AngleDeg start_deg, AngleDeg sweep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::ProgressRing`
 
@@ -491,7 +865,7 @@ inline void ProgressRing( Vec2 center, float radius, float fraction_0_to_1, Colo
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Polyline2D`
 
@@ -508,7 +882,7 @@ inline void Polyline2D( std::span<const Vec2> pts, Color col, float thickness = 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Polyline3D`
 
@@ -525,7 +899,7 @@ inline void Polyline3D( std::span<const WorldPos> pts, Color col, float thicknes
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::HeroIcon`
 
@@ -542,7 +916,7 @@ inline void HeroIcon(HeroId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float r
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::AbilityIcon`
 
@@ -559,7 +933,7 @@ inline void AbilityIcon(AbilityId id, Vec2 pos, Vec2 size, float alpha = 1.0f, f
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Image`
 
@@ -576,7 +950,7 @@ inline void Image(Enum::IconKind kind, Hash32 id, Vec2 pos, Vec2 size, float alp
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Dim`
 
@@ -593,7 +967,7 @@ inline void Dim(Vec2 min_pt, Vec2 max_pt, Color col) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::Triangle`
 
@@ -610,7 +984,7 @@ inline void Triangle(Vec2 a, Vec2 b, Vec2 c, Color col, float thickness = 1.5f) 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::ItemIcon`
 
@@ -627,12 +1001,12 @@ inline void ItemIcon(ItemId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float r
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::Circle3D`
+## `dota::Draw::Circle3D`
 
 ```cpp
-} namespace Draw { inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5f) noexcept {
+inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5f) noexcept {
 ```
 
 - **What:** TODO
@@ -644,9 +1018,9 @@ inline void ItemIcon(ItemId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float r
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::Circle3D`
+## `dota::Draw::Circle3D`
 
 ```cpp
 inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 1.5f) noexcept {
@@ -661,9 +1035,9 @@ inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::Line3D`
+## `dota::Draw::Line3D`
 
 ```cpp
 inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept {
@@ -678,9 +1052,9 @@ inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::WorldToScreen`
+## `dota::Draw::WorldToScreen`
 
 ```cpp
 inline std::optional<Vec2> WorldToScreen(Vec3 world_pos) noexcept {
@@ -695,9 +1069,9 @@ inline std::optional<Vec2> WorldToScreen(Vec3 world_pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::Text`
+## `dota::Draw::Text`
 
 ```cpp
 inline void Text(Vec2 pos, std::string_view text, Color col, float size = 14.0f) noexcept {
@@ -712,26 +1086,9 @@ inline void Text(Vec2 pos, std::string_view text, Color col, float size = 14.0f)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::CParticle`
-
-```cpp
-constexpr explicit CParticle(int32_t idx) noexcept : index_(idx) {} static CParticle Create( std::string_view vpcf, Enum::ParticleAttachment attach, CEntity owner = {}) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::Render::SetControlPoint`
+## `dota::CParticle::SetControlPoint`
 
 ```cpp
 void SetControlPoint(int32_t cp, Vector val) noexcept {
@@ -746,9 +1103,9 @@ void SetControlPoint(int32_t cp, Vector val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::SetShouldDraw`
+## `dota::CParticle::SetShouldDraw`
 
 ```cpp
 void SetShouldDraw(bool should_draw) noexcept {
@@ -763,9 +1120,9 @@ void SetShouldDraw(bool should_draw) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::Index`
+## `dota::CParticle::Index`
 
 ```cpp
 constexpr int32_t Index() const noexcept { return index_; }
@@ -780,9 +1137,9 @@ constexpr int32_t Index() const noexcept { return index_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Render::Destroy`
+## `dota::CParticle::Destroy`
 
 ```cpp
 void Destroy() noexcept {
@@ -797,7 +1154,7 @@ void Destroy() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::fx::RangeRingParticle::Create`
 
@@ -814,7 +1171,7 @@ public: void Create(CEntity owner, Distance radius, Color col) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::fx::RangeRingParticle::SetRadius`
 
@@ -831,7 +1188,7 @@ void SetRadius(Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::fx::RangeRingParticle::SetColor`
 
@@ -848,7 +1205,7 @@ void SetColor(Color col) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::fx::RangeRingParticle::Destroy`
 
@@ -865,12 +1222,12 @@ void Destroy() noexcept { raw_.Destroy(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Expose`
+## `dota::SDK::Expose`
 
 ```cpp
-} namespace SDK { template <typename T> inline bool Expose(const T* impl) noexcept {
+template <typename T> inline bool Expose(const T* impl) noexcept {
 ```
 
 - **What:** TODO
@@ -882,9 +1239,9 @@ void Destroy() noexcept { raw_.Destroy(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Use`
+## `dota::SDK::Use`
 
 ```cpp
 template <typename T> inline const T* Use() noexcept {
@@ -899,9 +1256,9 @@ template <typename T> inline const T* Use() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Handle::Open`
+## `dota::svc::Handle::Open`
 
 ```cpp
 public: static Handle Open() noexcept { return Handle{}; }
@@ -909,16 +1266,16 @@ public: static Handle Open() noexcept { return Handle{}; }
 
 - **What:** What: взять захват сервиса (пустой, пока Get не вернул Ok).
 - **Low-level:** Low-level: только zero-init, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Handle::Get`
+## `dota::svc::Handle::Get`
 
 ```cpp
 fn::Result<const T*, SvcFault> Get() const noexcept {
@@ -926,16 +1283,16 @@ fn::Result<const T*, SvcFault> Get() const noexcept {
 
 - **What:** What: переопросить ядро и вернуть живой интерфейс или причину отказа.
 - **Low-level:** Low-level: один верб Service_QueryVersioned через общий detail-хелпер.
-- **Cost:** Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
-- **Thread:** Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка. Thread level: Any
+- **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Thread:** уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Price:** Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Handle::Has`
+## `dota::svc::Handle::Has`
 
 ```cpp
 bool Has() const noexcept { return Get().IsOk(); }
@@ -943,16 +1300,16 @@ bool Has() const noexcept { return Get().IsOk(); }
 
 - **What:** What: проверить наличие живого провайдера без открытия.
 - **Low-level:** Low-level: сводится к Get().IsOk(), один верб Service_QueryVersioned.
-- **Cost:** Cost: как один QueryVersioned; без аллокаций.
-- **Thread:** Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка. Thread level: Any
+- **Cost:** как один QueryVersioned; без аллокаций.
+- **Thread:** уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** как один QueryVersioned; без аллокаций.
+- **Price:** Cheap — как один QueryVersioned; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Need::Get`
+## `dota::svc::Need::Get`
 
 ```cpp
 static const T* Get() noexcept {
@@ -960,16 +1317,16 @@ static const T* Get() noexcept {
 
 - **What:** What: открыть обязательный сервис; null — провайдера нет или версия старее.
 - **Low-level:** Low-level: один верб Service_QueryVersioned, без копирования.
-- **Cost:** Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
-- **Thread:** Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка. Thread level: Any
+- **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Thread:** уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Price:** Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Need::Open`
+## `dota::svc::Need::Open`
 
 ```cpp
 static Handle<T> Open() noexcept { return Handle<T>::Open(); }
@@ -977,16 +1334,16 @@ static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 
 - **What:** What: взять самопустеющий захват обязательного сервиса.
 - **Low-level:** Low-level: только zero-init, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Want::Get`
+## `dota::svc::Want::Get`
 
 ```cpp
 static const T* Get() noexcept {
@@ -994,16 +1351,16 @@ static const T* Get() noexcept {
 
 - **What:** What: открывает необязательный сервис; null — норма (провайдера нет).
 - **Low-level:** Low-level: делегирует Need<T>::Get, один верб Service_QueryVersioned.
-- **Cost:** Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
-- **Thread:** Thread: любой уровень, где доступна API-таблица. Thread level: Any
+- **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Thread:** любой уровень, где доступна API-таблица.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Price:** Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Want::Open`
+## `dota::svc::Want::Open`
 
 ```cpp
 static Handle<T> Open() noexcept { return Handle<T>::Open(); }
@@ -1011,16 +1368,16 @@ static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 
 - **What:** What: взять самопустеющий захват необязательного сервиса.
 - **Low-level:** Low-level: только zero-init, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Want::Has`
+## `dota::svc::Want::Has`
 
 ```cpp
 static bool Has() noexcept { return Open().Has(); }
@@ -1028,16 +1385,16 @@ static bool Has() noexcept { return Open().Has(); }
 
 - **What:** What: проверяет наличие провайдера сервиса без открытия.
 - **Low-level:** Low-level: сводится к Open().Has(), один верб Service_QueryVersioned.
-- **Cost:** Cost: как один QueryVersioned; без аллокаций.
-- **Thread:** Thread: любой уровень, где доступна API-таблица. Thread level: Any
+- **Cost:** как один QueryVersioned; без аллокаций.
+- **Thread:** любой уровень, где доступна API-таблица.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** как один QueryVersioned; без аллокаций.
+- **Price:** Cheap — как один QueryVersioned; без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Mailbox::TryPush`
+## `dota::svc::Mailbox::TryPush`
 
 ```cpp
 public: bool TryPush(const T& msg) noexcept(std::is_nothrow_copy_assignable_v<T>) {
@@ -1045,16 +1402,16 @@ public: bool TryPush(const T& msg) noexcept(std::is_nothrow_copy_assignable_v<T>
 
 - **What:** What: положить сообщение; false — очередь полна (сообщение отброшено).
 - **Low-level:** Low-level: копия в слот под счётчиком, без вербов хоста.
-- **Cost:** Cost: O(1), одна копия T, без аллокаций.
-- **Thread:** Thread: см. класс: порядок — ответственностью поставщика. Thread level: Any
+- **Cost:** O(1), одна копия T, без аллокаций.
+- **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), одна копия T, без аллокаций.
+- **Price:** Cheap — O(1), одна копия T, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Mailbox::TryPop`
+## `dota::svc::Mailbox::TryPop`
 
 ```cpp
 bool TryPop(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
@@ -1062,16 +1419,16 @@ bool TryPop(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
 
 - **What:** What: забрать старейшее сообщение; false — очередь пуста.
 - **Low-level:** Low-level: копия из слота под счётчиком, без вербов хоста.
-- **Cost:** Cost: O(1), одна копия T, без аллокаций.
-- **Thread:** Thread: см. класс: порядок — ответственностью поставщика. Thread level: Any
+- **Cost:** O(1), одна копия T, без аллокаций.
+- **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), одна копия T, без аллокаций.
+- **Price:** Cheap — O(1), одна копия T, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Mailbox::Size`
+## `dota::svc::Mailbox::Size`
 
 ```cpp
 size_t Size() const noexcept { return count_; }
@@ -1079,16 +1436,16 @@ size_t Size() const noexcept { return count_; }
 
 - **What:** What: число непрочитанных сообщений.
 - **Low-level:** Low-level: чтение счётчика, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: см. класс: порядок — ответственностью поставщика. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Mailbox::Clear`
+## `dota::svc::Mailbox::Clear`
 
 ```cpp
 void Clear() noexcept { head_ = 0; count_ = 0; }
@@ -1096,16 +1453,16 @@ void Clear() noexcept { head_ = 0; count_ = 0; }
 
 - **What:** What: сбросить очередь без чтения.
 - **Low-level:** Low-level: только счётчики, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: см. класс: порядок — ответственностью поставщика. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Mailbox::Receive`
+## `dota::svc::Mailbox::Receive`
 
 ```cpp
 MailboxReceive<T, N> Receive(uint32_t timeout_ticks = 150) noexcept;
@@ -1113,16 +1470,16 @@ MailboxReceive<T, N> Receive(uint32_t timeout_ticks = 150) noexcept;
 
 - **What:** What: ожидание сообщения (`co_await mailbox.Receive()` из dota::Task:
 - **Low-level:** Low-level: объявление; тело строит сендер, без вербов.
-- **Cost:** Cost: ноль до постановки; диспетч на тик пока пусто.
-- **Thread:** Thread: owning thread ящика; постановка — игровой тик внутри Task. Thread level: Game Phase: owning thread ящика; постановка — игровой тик внутри Task.
+- **Cost:** ноль до постановки; диспетч на тик пока пусто.
+- **Thread:** owning thread ящика; постановка — игровой тик внутри Task.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** owning thread ящика; постановка — игровой тик внутри Task.
-- **Price:** ноль до постановки; диспетч на тик пока пусто.
+- **Price:** Cheap — ноль до постановки; диспетч на тик пока пусто.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Shared::Publish`
+## `dota::svc::Shared::Publish`
 
 ```cpp
 public: void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
@@ -1130,16 +1487,16 @@ public: void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) 
 
 - **What:** What: опубликовать новую версию снимка.
 - **Low-level:** Low-level: копия в ячейку + инкремент поколения под спинлоком.
-- **Cost:** Cost: одна копия T, без аллокаций.
-- **Thread:** Thread: единственный писатель (игровой поток). Thread level: Game
+- **Cost:** одна копия T, без аллокаций.
+- **Thread:** единственный писатель (игровой поток).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** одна копия T, без аллокаций.
+- **Price:** Cheap — одна копия T, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Shared::Snapshot`
+## `dota::svc::Shared::Snapshot`
 
 ```cpp
 bool Snapshot(T& out, uint64_t& seen) const noexcept(std::is_nothrow_copy_assignable_v<T>) {
@@ -1147,16 +1504,16 @@ bool Snapshot(T& out, uint64_t& seen) const noexcept(std::is_nothrow_copy_assign
 
 - **What:** What: забрать снимок, если поколение новее seen; seen обновляется.
 - **Low-level:** Low-level: сравнение поколений + копия под спинлоком.
-- **Cost:** Cost: ноль копий без изменений, одна копия T на новую версию.
-- **Thread:** Thread: любой поток; конкурентный Publish даёт целое (старое или новое) Thread level: Any
+- **Cost:** ноль копий без изменений, одна копия T на новую версию.
+- **Thread:** любой поток; конкурентный Publish даёт целое (старое или новое) поколение, но никогда рваную середину записи.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль копий без изменений, одна копия T на новую версию.
+- **Price:** Cheap — ноль копий без изменений, одна копия T на новую версию.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Shared::Generation`
+## `dota::svc::Shared::Generation`
 
 ```cpp
 uint64_t Generation() const noexcept {
@@ -1164,16 +1521,16 @@ uint64_t Generation() const noexcept {
 
 - **What:** What: текущее поколение (для диагностики журнала).
 - **Low-level:** Low-level: чтение счётчика под спинлоком, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: любой поток. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Extension::Add`
+## `dota::svc::Extension::Add`
 
 ```cpp
 public: bool Add(Hash64 id, Fn* fn) noexcept {
@@ -1181,16 +1538,16 @@ public: bool Add(Hash64 id, Fn* fn) noexcept {
 
 - **What:** What: добавить реализацию под id; false — нет места или fn null.
 - **Low-level:** Low-level: запись в первый свободный слот, без вербов хоста.
-- **Cost:** Cost: O(1), без аллокаций.
-- **Thread:** Thread: уровень Init (регистрация до первого чтения). Thread level: Any
+- **Cost:** O(1), без аллокаций.
+- **Thread:** уровень Init (регистрация до первого чтения).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), без аллокаций.
+- **Price:** Cheap — O(1), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Extension::Find`
+## `dota::svc::Extension::Find`
 
 ```cpp
 Fn* Find(Hash64 id) const noexcept {
@@ -1198,16 +1555,16 @@ Fn* Find(Hash64 id) const noexcept {
 
 - **What:** What: найти реализацию под id; null — не зарегистрирована.
 - **Low-level:** Low-level: линейный поиск, без вербов хоста.
-- **Cost:** Cost: O(N), без аллокаций.
-- **Thread:** Thread: любой уровень после Init. Thread level: Any
+- **Cost:** O(N), без аллокаций.
+- **Thread:** любой уровень после Init.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(N), без аллокаций.
+- **Price:** Cheap — O(N), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Extension::Size`
+## `dota::svc::Extension::Size`
 
 ```cpp
 size_t Size() const noexcept { return count_; }
@@ -1215,16 +1572,16 @@ size_t Size() const noexcept { return count_; }
 
 - **What:** What: число зарегистрированных реализаций.
 - **Low-level:** Low-level: чтение счётчика, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: любой уровень после Init. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой уровень после Init.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Contract::Open`
+## `dota::svc::Contract::Open`
 
 ```cpp
 static const Shared<T>* Open() noexcept {
@@ -1232,16 +1589,16 @@ static const Shared<T>* Open() noexcept {
 
 - **What:** What: открыть ячейку контракта (null — нет провайдера или версия старше).
 - **Low-level:** Low-level: один верб Service_QueryVersioned, без копирования.
-- **Cost:** Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
-- **Thread:** Thread: Init (OnLoad), Game и Worker (верб под мьютексом хоста; Thread level: Any
+- **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Thread:** Init (OnLoad), Game и Worker (верб под мьютексом хоста; указатель валиден, пока провайдер загружен — выгрузка только на Game).
 - **Unit:** —
-- **Thread level:** Any
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** поиск в таблице сервисов под мьютексом, без аллокаций.
+- **Price:** Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Contract::Expose`
+## `dota::svc::Contract::Expose`
 
 ```cpp
 static bool Expose(Shared<T>* cell, SemVer version) noexcept {
@@ -1249,16 +1606,16 @@ static bool Expose(Shared<T>* cell, SemVer version) noexcept {
 
 - **What:** What: опубликовать ячейку контракта под версией (вызывает писатель в OnLoad).
 - **Low-level:** Low-level: один верб Service_RegisterVersioned, без копирования значения.
-- **Cost:** Cost: как регистрация сервиса, без аллокаций значения.
-- **Thread:** Thread: уровень Init (OnLoad). Thread level: Any
+- **Cost:** как регистрация сервиса, без аллокаций значения.
+- **Thread:** уровень Init (OnLoad).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** как регистрация сервиса, без аллокаций значения.
+- **Price:** Cheap — как регистрация сервиса, без аллокаций значения.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Publish::Write`
+## `dota::svc::Publish::Write`
 
 ```cpp
 void Write(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
@@ -1266,16 +1623,16 @@ void Write(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
 
 - **What:** What: опубликовать новую версию значения (инкремент поколения).
 - **Low-level:** Low-level: копия в ячейку, без вербов хоста.
-- **Cost:** Cost: одна копия T, без аллокаций.
-- **Thread:** Thread: игровой поток. Thread level: Game
+- **Cost:** одна копия T, без аллокаций.
+- **Thread:** игровой поток.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** одна копия T, без аллокаций.
+- **Price:** Cheap — одна копия T, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Publish::Generation`
+## `dota::svc::Publish::Generation`
 
 ```cpp
 uint64_t Generation() const noexcept { return cell.Generation(); }
@@ -1283,16 +1640,16 @@ uint64_t Generation() const noexcept { return cell.Generation(); }
 
 - **What:** What: текущее поколение (для диагностики журнала).
 - **Low-level:** Low-level: чтение счётчика, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: см. Contract. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** см. Contract.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Subscribe::Read`
+## `dota::svc::Subscribe::Read`
 
 ```cpp
 bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
@@ -1300,16 +1657,16 @@ bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
 
 - **What:** What: забрать снимок, если поколение новее seen (seen обновляется).
 - **Low-level:** Low-level: Contract<T>::Open + Shared::Snapshot, одна копия новой версии.
-- **Cost:** Cost: ноль копий без изменений, одна копия T на новую версию.
-- **Thread:** Thread: любой поток (конкурентный Publish безопасен, см. Shared). Thread level: Any
+- **Cost:** ноль копий без изменений, одна копия T на новую версию.
+- **Thread:** любой поток (конкурентный Publish безопасен, см. Shared).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль копий без изменений, одна копия T на новую версию.
+- **Price:** Cheap — ноль копий без изменений, одна копия T на новую версию.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Subscribe::Seen`
+## `dota::svc::Subscribe::Seen`
 
 ```cpp
 uint64_t Seen() const noexcept { return seen_; }
@@ -1317,16 +1674,16 @@ uint64_t Seen() const noexcept { return seen_; }
 
 - **What:** What: последнее виденное поколение (для диагностики журнала).
 - **Low-level:** Low-level: чтение счётчика, без вербов хоста.
-- **Cost:** Cost: нет аллокаций, нет блокировок.
-- **Thread:** Thread: см. Read. Thread level: Any
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** см. Read.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** см. Read.
-- **Price:** нет аллокаций, нет блокировок.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::CircuitBreaker::ReportOk`
+## `dota::svc::CircuitBreaker::ReportOk`
 
 ```cpp
 void ReportOk() noexcept {
@@ -1334,16 +1691,16 @@ void ReportOk() noexcept {
 
 - **What:** What: зафиксировать успех (закрытие; сброс счётчика подряд идущих сбоев).
 - **Low-level:** Low-level: обнуление счётчика и флагов, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: см. класс. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** см. класс.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::CircuitBreaker::ReportFail`
+## `dota::svc::CircuitBreaker::ReportFail`
 
 ```cpp
 void ReportFail(float now_game_time) noexcept {
@@ -1351,16 +1708,16 @@ void ReportFail(float now_game_time) noexcept {
 
 - **What:** What: зафиксировать сбой (размыкание по достижении порога; упавшая
 - **Low-level:** Low-level: инкремент счётчика, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: см. класс. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** см. класс.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::CircuitBreaker::IsOpen`
+## `dota::svc::CircuitBreaker::IsOpen`
 
 ```cpp
 bool IsOpen() const noexcept { return open_; }
@@ -1368,16 +1725,16 @@ bool IsOpen() const noexcept { return open_; }
 
 - **What:** What: разомкнут ли сейчас (для инспектора и метрик).
 - **Low-level:** Low-level: чтение флага, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: см. класс. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** см. класс.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::CircuitBreaker::IsProbing`
+## `dota::svc::CircuitBreaker::IsProbing`
 
 ```cpp
 bool IsProbing() const noexcept { return probing_; }
@@ -1385,16 +1742,16 @@ bool IsProbing() const noexcept { return probing_; }
 
 - **What:** What: летит ли единственная полуоткрытая проба (для инспектора).
 - **Low-level:** Low-level: чтение флага, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: см. класс. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** см. класс.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::CircuitBreaker::Reset`
+## `dota::svc::CircuitBreaker::Reset`
 
 ```cpp
 void Reset() noexcept {
@@ -1402,16 +1759,16 @@ void Reset() noexcept {
 
 - **What:** What: сбросить в закрытое (звать при старте матча / выгрузке).
 - **Low-level:** Low-level: обнуление полей, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: см. класс. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** см. класс.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::CircuitBreaker::BeginMatch`
+## `dota::svc::CircuitBreaker::BeginMatch`
 
 ```cpp
 void BeginMatch() noexcept { Reset(); }
@@ -1419,16 +1776,16 @@ void BeginMatch() noexcept { Reset(); }
 
 - **What:** What: начало матча — то же, что Reset (игровое время сброшено в 0).
 - **Low-level:** Low-level: см. Reset.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: игровой поток (старт матча). Thread level: Game
+- **Cost:** ноль.
+- **Thread:** игровой поток (старт матча).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::GuardedCall`
+## `dota::svc::GuardedCall`
 
 ```cpp
 template <typename AttemptFn, typename SleepFn> bool GuardedCall(SvcMetrics& m, CircuitBreaker& br, float now_game_time, AttemptFn&& attempt, const RetryBackoff& cfg, SleepFn&& sleep) noexcept(noexcept(static_cast<bool>(attempt())) && noexc
@@ -1436,19 +1793,19 @@ template <typename AttemptFn, typename SleepFn> bool GuardedCall(SvcMetrics& m, 
 
 - **What:** What: выполнить синхронный вызов сервиса (attempt возвращает bool):
 - **Low-level:** Low-level: Allow/Report* breaker, счётчики, вызовы attempt/sleep; вербы —
-- **Cost:** Cost: ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток
-- **Thread:** Thread: вызывающий поток (попытки синхронны; на игровом потоке sleep Thread level: Game
+- **Cost:** ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток и <= max_attempts - 1 задержек, без аллокаций.
+- **Thread:** вызывающий поток (попытки синхронны; на игровом потоке sleep обязан быть неблокирующим — отложка, иначе срыв бюджета кадра).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток
+- **Price:** Cheap — ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток и <= max_attempts - 1 задержек, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::SetHumanizerMode`
+## `dota::Runtime::SetHumanizerMode`
 
 ```cpp
-} namespace Runtime { inline void SetHumanizerMode(HumanizerMode mode) noexcept {
+inline void SetHumanizerMode(HumanizerMode mode) noexcept {
 ```
 
 - **What:** TODO
@@ -1460,9 +1817,9 @@ template <typename AttemptFn, typename SleepFn> bool GuardedCall(SvcMetrics& m, 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Subscribe`
+## `dota::Runtime::Subscribe`
 
 ```cpp
 inline uint64_t Subscribe(TopicId topic, EventCallback cb, void* ctx, int32_t priority = 500) noexcept {
@@ -1477,12 +1834,12 @@ inline uint64_t Subscribe(TopicId topic, EventCallback cb, void* ctx, int32_t pr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::Hash64Str`
+## `dota::IOrderService::Hash64Str`
 
 ```cpp
-} struct IOrderService { static constexpr Hash64 ID = Hash64Str();
+static constexpr Hash64 ID = Hash64Str();
 ```
 
 - **What:** TODO
@@ -1494,9 +1851,9 @@ inline uint64_t Subscribe(TopicId topic, EventCallback cb, void* ctx, int32_t pr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::SubmitNoTarget`
+## `dota::IOrderService::SubmitNoTarget`
 
 ```cpp
 void SubmitNoTarget(CEntity issuer, Handle action, Enum::OrderPriority priority) const noexcept {
@@ -1511,9 +1868,9 @@ void SubmitNoTarget(CEntity issuer, Handle action, Enum::OrderPriority priority)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::SubmitTarget`
+## `dota::IOrderService::SubmitTarget`
 
 ```cpp
 void SubmitTarget(CEntity issuer, Handle action, Handle target, Enum::OrderPriority priority) const noexcept {
@@ -1528,9 +1885,9 @@ void SubmitTarget(CEntity issuer, Handle action, Handle target, Enum::OrderPrior
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::SubmitPosition`
+## `dota::IOrderService::SubmitPosition`
 
 ```cpp
 void SubmitPosition(CEntity issuer, Handle action, Vec3 pos, Enum::OrderPriority priority) const noexcept {
@@ -1545,9 +1902,9 @@ void SubmitPosition(CEntity issuer, Handle action, Vec3 pos, Enum::OrderPriority
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::SubmitAttack`
+## `dota::IOrderService::SubmitAttack`
 
 ```cpp
 void SubmitAttack(CEntity issuer, Handle target, Enum::OrderPriority priority) const noexcept {
@@ -1562,9 +1919,9 @@ void SubmitAttack(CEntity issuer, Handle target, Enum::OrderPriority priority) c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::fx::SubmitMoveTo`
+## `dota::IOrderService::SubmitMoveTo`
 
 ```cpp
 void SubmitMoveTo(CEntity issuer, Vec3 pos, Enum::OrderPriority priority) const noexcept {
@@ -1579,7 +1936,7 @@ void SubmitMoveTo(CEntity issuer, Vec3 pos, Enum::OrderPriority priority) const 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::FarmSpot::Tier`
 
@@ -1596,7 +1953,7 @@ constexpr Enum::CampTier Tier() const noexcept { return static_cast<Enum::CampTi
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::FarmSpot::PartnerTier`
 
@@ -1613,7 +1970,7 @@ constexpr Enum::CampTier PartnerTier() const noexcept { return static_cast<Enum:
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::FarmSpot::HasAncient`
 
@@ -1630,7 +1987,7 @@ constexpr bool HasAncient() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ITinkerBrainService::Hash64Str`
 
@@ -1647,7 +2004,7 @@ static constexpr Hash64 ID = Hash64Str();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::RoundedProgressRect`
 
@@ -1664,7 +2021,7 @@ inline void RoundedProgressRect(Vec2 start, Vec2 end, Color col, float pct, floa
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::ShadowRect`
 
@@ -1681,7 +2038,7 @@ inline void ShadowRect(Vec2 start, Vec2 end, Color col, float thickness = 8.0f, 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::ShadowCircle`
 
@@ -1698,7 +2055,7 @@ inline void ShadowCircle(Vec2 center, float radius, Color col, float thickness =
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::PushClip`
 
@@ -1715,7 +2072,7 @@ inline void PushClip(Vec2 start, Vec2 end, bool intersect = true) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::PopClip`
 
@@ -1732,7 +2089,7 @@ inline void PopClip() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::SetGlobalAlpha`
 
@@ -1749,7 +2106,7 @@ inline void SetGlobalAlpha(float alpha) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::ResetGlobalAlpha`
 
@@ -1766,7 +2123,7 @@ inline void ResetGlobalAlpha() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::CenteredNotification`
 
@@ -1783,7 +2140,7 @@ inline void CenteredNotification(std::string_view text, float duration_sec = 2.5
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Render::CenteredNotification`
 
@@ -1800,7 +2157,7 @@ inline void CenteredNotification(std::string_view text, Duration dur) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Particle::SetControlPoint`
 
@@ -1817,7 +2174,7 @@ inline void SetControlPoint(int32_t index, int32_t cp, Vector val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Particle::SetShouldDraw`
 
@@ -1834,7 +2191,7 @@ inline void SetShouldDraw(int32_t index, bool should_draw) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Particle::Destroy`
 
@@ -1851,7 +2208,7 @@ inline void Destroy(int32_t index) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -141,7 +141,7 @@ class Mutex {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: один предикат + верб при захвате/освобождении, без локов и аллокаций.
+    // Price: Cheap — один предикат + верб при захвате/освобождении, без локов и аллокаций.
     // Source: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;

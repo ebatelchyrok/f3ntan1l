@@ -199,7 +199,7 @@ public:
         // Unit: —
         // Thread level: Game
         // Phase: —
-        // Price: один предикат + верб, без локов и аллокаций.
+        // Price: Cheap — один предикат + верб, без локов и аллокаций.
         // Source: —
         static void Undonate(uint64_t holder) noexcept {
             if (holder == 0)
@@ -456,7 +456,7 @@ private:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: один предикат + верб на успешный push, без локов и аллокаций.
+    // Price: Cheap — один предикат + верб на успешный push, без локов и аллокаций.
     // Source: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;
@@ -684,7 +684,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: no allocation; Links the waiter node under the guard on Start.
+        // Price: Cheap — no allocation; Links the waiter node under the guard on Start.
         // Source: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
@@ -698,7 +698,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: no allocation; Links the waiter node under the guard on Start.
+        // Price: Cheap — no allocation; Links the waiter node under the guard on Start.
         // Source: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
@@ -719,7 +719,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; one guard spin, dispatches run on waiters' schedulers.
+    // Price: Cheap — no allocation; one guard spin, dispatches run on waiters' schedulers.
     // Source: —
     void CountDown() noexcept {
         sync_detail::WaiterLink* stolen = nullptr;
@@ -747,7 +747,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; one guard acquire/release pair.
+    // Price: Cheap — no allocation; one guard acquire/release pair.
     // Source: —
     uint32_t Count() const noexcept {
         guard_.Enter();

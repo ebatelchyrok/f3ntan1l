@@ -51,7 +51,7 @@ template <typename Col> struct Changed {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(rows), без аллокаций.
+  // Price: Cheap — O(rows), без аллокаций.
   // Source: —
   static bool Any(uint32_t since_tick,
                   std::span<const uint32_t> cell_ticks,
@@ -70,7 +70,7 @@ template <typename Col> struct Changed {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(rows), пишет не больше out.size() индексов.
+  // Price: Cheap — O(rows), пишет не больше out.size() индексов.
   // Source: —
   static size_t Rows(uint32_t since_tick,
                      std::span<const uint32_t> cell_ticks, size_t rows,
@@ -94,7 +94,7 @@ template <typename Col> struct Added {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
+  // Price: Cheap — O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
   // Source: —
   static size_t Rows(const SoAEntityView &prev, const SoAEntityView &cur,
                      std::span<uint32_t> out) noexcept {
@@ -116,7 +116,7 @@ template <typename Col> struct Removed {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
+  // Price: Cheap — O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
   // Source: —
   static size_t Rows(const SoAEntityView &prev, const SoAEntityView &cur,
                      std::span<uint32_t> out) noexcept {
@@ -157,7 +157,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(зависимостей) когда чисто; цена тела на грязи; без аллокаций.
+  // Price: Cheap — O(зависимостей) когда чисто; цена тела на грязи; без аллокаций.
   // Source: —
   bool Poll() {
     if (primed_ && !deps_.IsAnyDirty())
@@ -183,7 +183,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Runs() const noexcept { return runs_; }
 
@@ -194,7 +194,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -205,7 +205,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -240,7 +240,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   using UpdateFn = State (*)(const State &, const Msg &, Cmd *, size_t,
                              size_t *) noexcept;
@@ -266,7 +266,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: цена Update + O(cmds) копий; без аллокаций.
+  // Price: Cheap — цена Update + O(cmds) копий; без аллокаций.
   // Source: —
   bool Dispatch(const Msg &msg) {
     FN_ASSERT(update_ != nullptr, "forms::Elm: null update");
@@ -300,7 +300,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(cmds) копий + O(cmds) вызовов exec; без аллокаций.
+  // Price: Costly — O(cmds) копий + O(cmds) вызовов exec; без аллокаций.
   // Source: —
   template <typename Exec> size_t Execute(Exec &&exec) {
     if (busy_)
@@ -326,7 +326,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   const State &Get() const noexcept { return state_; }
 
@@ -337,7 +337,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   std::span<const Cmd> Cmds() const noexcept {
     return std::span<const Cmd>(cmds_, n_cmds_);
@@ -350,7 +350,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t Seq() const noexcept { return seq_; }
 
@@ -361,7 +361,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -372,7 +372,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -425,7 +425,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kSlots) сравнений + O(1) push; без аллокаций.
+  // Price: Cheap — O(kSlots) сравнений + O(1) push; без аллокаций.
   // Source: —
   bool Send(const Key &key, const Msg &msg) {
     for (size_t i = 0; i < kSlots; ++i) {
@@ -459,7 +459,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kSlots); без аллокаций.
+  // Price: Cheap — O(kSlots); без аллокаций.
   // Source: —
   bool Release(const Key &key) noexcept {
     for (size_t i = 0; i < kSlots; ++i) {
@@ -480,7 +480,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(сообщений * kSlots); без аллокаций и блокировок.
+  // Price: Cheap — O(сообщений * kSlots); без аллокаций и блокировок.
   // Source: —
   size_t Pump(size_t max_messages) {
     if (busy_)
@@ -517,7 +517,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kSlots).
+  // Price: Cheap — O(kSlots).
   // Source: —
   size_t Pending() const noexcept {
     size_t n = 0;
@@ -535,7 +535,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Handled() const noexcept { return handled_; }
 
@@ -546,7 +546,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Dropped() const noexcept { return dropped_; }
 
@@ -557,7 +557,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   bool Busy() const noexcept { return busy_; }
 
@@ -568,7 +568,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -579,7 +579,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
@@ -662,7 +662,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(входов); без аллокаций.
+  // Price: Cheap — O(входов); без аллокаций.
   // Source: —
   size_t AddNode(EvalFn eval, const size_t *inputs, size_t n_inputs) {
     FN_ASSERT(eval != nullptr, "forms::DataGraph: null eval");
@@ -699,7 +699,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   bool SetSource(size_t idx, T v) {
     if (idx >= n_ || !nodes_[idx].is_source)
@@ -725,7 +725,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(узлов * входов) + цена eval грязных; без аллокаций.
+  // Price: Cheap — O(узлов * входов) + цена eval грязных; без аллокаций.
   // Source: —
   size_t Run() {
     size_t did = 0;
@@ -768,7 +768,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   const T &Value(size_t idx) const noexcept {
     FN_ASSERT(idx < n_, "forms::DataGraph: node index out of range");
@@ -782,7 +782,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t LevelOf(size_t idx) const noexcept {
     FN_ASSERT(idx < n_, "forms::DataGraph: node index out of range");
@@ -797,7 +797,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(узлов), без аллокаций.
+  // Price: Cheap — O(узлов), без аллокаций.
   // Source: —
   size_t NodesAtLevel(uint8_t level, std::span<size_t> out) const noexcept {
     size_t w = 0;
@@ -815,7 +815,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t MaxLevel() const noexcept { return max_level_; }
 
@@ -826,7 +826,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Size() const noexcept { return n_; }
 
@@ -837,7 +837,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   size_t Recomputed() const noexcept { return recomputed_; }
 
@@ -848,7 +848,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
@@ -859,7 +859,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 

@@ -34,7 +34,7 @@ namespace dota::host_data {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Price: Costly — no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Source: Data_FindHeroSpec db::FindHero db::HeroSpec
 inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindHeroSpec) {
@@ -54,7 +54,7 @@ inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Price: Costly — no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Source: Data_FindAbilitySpec db::AbilitySpec db::FindAbility
 inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindAbilitySpec) {
@@ -74,7 +74,7 @@ inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Price: Costly — no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Source: Data_FindItemSpec db::FindItem db::ItemSpec
 inline const db::ItemSpec *FindItem(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindItemSpec) {
@@ -94,7 +94,7 @@ inline const db::ItemSpec *FindItem(ItemId item) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Price: Costly — no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Source: Data_FindGlobalSpec
 inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindGlobalSpec) {
@@ -116,7 +116,7 @@ inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, the span is not copied; it borrows host .rdata.
+// Price: Cheap — no allocation; one verb call, the span is not copied; it borrows host .rdata.
 // Source: Data_LinkensPoppers db::LinkensPoppers
 inline std::span<const ItemId> LinkensPoppers() noexcept {
   if (detail::g_Api && detail::g_Api->Data_LinkensPoppers) {
@@ -139,7 +139,7 @@ inline std::span<const ItemId> LinkensPoppers() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_ItemCastRange db::FindItem
 inline float ItemCastRange(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_ItemCastRange) {
@@ -163,7 +163,7 @@ inline float ItemCastRange(ItemId item) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
+// Price: Costly — no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 // Source: Data_FindThreatSpec db::FindThreat db::ThreatSpec
 inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FindThreatSpec) {
@@ -183,7 +183,7 @@ inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+// Price: Cheap — no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 // Source: Data_RecipesFor db::RecipeSpec db::RecipesFor
 inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
   if (detail::g_Api && detail::g_Api->Data_RecipesFor) {
@@ -203,7 +203,7 @@ inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_RecipesFor
 inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
   std::span<const db::RecipeSpec> recipes = RecipesFor(item);
@@ -220,7 +220,7 @@ inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+// Price: Cheap — no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 // Source: Data_TalentsFor db::TalentsFor
 inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
   if (detail::g_Api && detail::g_Api->Data_TalentsFor) {
@@ -240,7 +240,7 @@ inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one TalentsFor verb call plus up to 8 compares.
+// Price: Cheap — no allocation; one TalentsFor verb call plus up to 8 compares.
 // Source: —
 inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
   for (AbilityId id : TalentsFor(hero)) {
@@ -258,7 +258,7 @@ inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call, the span is not copied; the span borrows host .rdata.
+// Price: Cheap — no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 // Source: Data_FacetsFor db::FacetsFor db::HeroFacetSpec
 inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
   if (detail::g_Api && detail::g_Api->Data_FacetsFor) {
@@ -278,7 +278,7 @@ inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call; the pointer borrows host .rdata.
+// Price: Cheap — no allocation; one verb call; the pointer borrows host .rdata.
 // Source: Data_FindFacet db::FindFacet db::HeroFacetSpec
 inline const db::HeroFacetSpec *FindFacet(HeroId hero,
                                           uint32_t name_hash) noexcept {
@@ -299,7 +299,7 @@ inline const db::HeroFacetSpec *FindFacet(HeroId hero,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_GlobalCount
 inline std::size_t GlobalCount() noexcept {
   if (detail::g_Api && detail::g_Api->Data_GlobalCount) {
@@ -322,7 +322,7 @@ inline std::size_t GlobalCount() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindThreatSpec
 inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
   const db::ThreatSpec *threat = FindThreat(buff);
@@ -336,7 +336,7 @@ inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindItemSpec
 inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
@@ -350,7 +350,7 @@ inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindItemSpec
 inline int32_t ItemCost(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
@@ -364,7 +364,7 @@ inline int32_t ItemCost(ItemId item) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindItemSpec
 inline uint8_t NeutralTier(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
@@ -378,7 +378,7 @@ inline uint8_t NeutralTier(ItemId item) noexcept {
 // Unit: Distance (тип возврата)
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindItemSpec
 inline Distance ItemPushDistance(ItemId item) noexcept {
   const db::ItemSpec *spec = FindItem(item);
@@ -392,7 +392,7 @@ inline Distance ItemPushDistance(ItemId item) noexcept {
 // Unit: Distance (тип возврата)
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindThreatSpec
 inline Distance TetherBreakRange(BuffId buff) noexcept {
   const db::ThreatSpec *threat = FindThreat(buff);
@@ -406,7 +406,7 @@ inline Distance TetherBreakRange(BuffId buff) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindAbilitySpec
 inline bool IsNuke(AbilityId id) noexcept {
   const db::AbilitySpec *spec = FindAbility(id);
@@ -420,7 +420,7 @@ inline bool IsNuke(AbilityId id) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindAbilitySpec
 inline bool IsDisable(AbilityId id) noexcept {
   const db::AbilitySpec *spec = FindAbility(id);
@@ -434,7 +434,7 @@ inline bool IsDisable(AbilityId id) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; one verb call.
+// Price: Cheap — no allocation; one verb call.
 // Source: Data_FindAbilitySpec
 inline bool IsSave(AbilityId id) noexcept {
   const db::AbilitySpec *spec = FindAbility(id);

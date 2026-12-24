@@ -48,7 +48,7 @@ using Lang = locale::Lang;
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view SafeStr(const char *s) noexcept {
   return s != nullptr ? std::string_view(s) : std::string_view("?");
@@ -62,7 +62,7 @@ constexpr std::string_view SafeStr(const char *s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(байты), без аллокаций.
+// Price: Cheap — O(байты), без аллокаций.
 // Source: —
 template <size_t N>
 void AppendJsonStr(::fn::StrBuf<N> &out, std::string_view v) noexcept {
@@ -107,7 +107,7 @@ void AppendJsonStr(::fn::StrBuf<N> &out, std::string_view v) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view CapKey(uint64_t cap) noexcept {
   switch (cap) {
@@ -143,7 +143,7 @@ constexpr std::string_view CapKey(uint64_t cap) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view CapText(uint64_t cap, Lang lang) noexcept {
   const bool ru = (lang == Lang::Ru);
@@ -202,7 +202,7 @@ enum class TrustLevel : uint8_t { Ours = 0, KnownAuthor = 1, Unknown = 2 };
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view TrustKey(TrustLevel t) noexcept {
   switch (t) {
@@ -223,7 +223,7 @@ constexpr std::string_view TrustKey(TrustLevel t) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view TrustText(TrustLevel t, Lang lang) noexcept {
   const bool ru = (lang == Lang::Ru);
@@ -261,7 +261,7 @@ struct CapRow {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr CapRow RowFor(uint64_t cap, uint64_t required, uint64_t optional,
                         uint64_t granted) noexcept {
@@ -293,7 +293,7 @@ struct CardVerdict {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr CardVerdict DecideCard(uint64_t required, uint64_t optional,
                                  uint64_t granted) noexcept {
@@ -340,7 +340,7 @@ struct Compat {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr Compat CheckCompat(uint32_t host_version,
                              uint32_t plugin_version) noexcept {
@@ -365,7 +365,7 @@ constexpr Compat CheckCompat(uint32_t host_version,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: разбор короткой строки, без аллокаций.
+// Price: Cheap — разбор короткой строки, без аллокаций.
 // Source: —
 inline Compat CheckCompat(uint32_t host_version, uint32_t plugin_version,
                           std::string_view abi_requires) noexcept {
@@ -405,7 +405,7 @@ enum class PluginState : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view StateKey(PluginState s) noexcept {
   switch (s) {
@@ -430,7 +430,7 @@ constexpr std::string_view StateKey(PluginState s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view StateName(PluginState s) noexcept {
   switch (s) {
@@ -472,7 +472,7 @@ struct PluginRow {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr bool IsObserved(const PluginRow &r) noexcept {
   return r.observe || r.state == PluginState::Observed;
@@ -487,7 +487,7 @@ constexpr bool IsObserved(const PluginRow &r) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline void NoteObserve(PluginRow &r, bool on) noexcept {
   r.observe = on;
@@ -520,7 +520,7 @@ struct PanelSnapshot {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(16), без аллокаций.
+// Price: Cheap — O(16), без аллокаций.
 // Source: —
 inline PluginRow *FindRow(PanelSnapshot &s, uint32_t id) noexcept {
   for (uint32_t i = 0; i < s.n_rows && i < kMaxPanelPlugins; ++i) {
@@ -537,7 +537,7 @@ inline PluginRow *FindRow(PanelSnapshot &s, uint32_t id) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(16), без аллокаций.
+// Price: Cheap — O(16), без аллокаций.
 // Source: —
 inline void UpdateRow(PanelSnapshot &s, const PluginRow &row) noexcept {
   if (PluginRow *f = FindRow(s, row.id)) {
@@ -561,7 +561,7 @@ inline void UpdateRow(PanelSnapshot &s, const PluginRow &row) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(16), без аллокаций.
+// Price: Cheap — O(16), без аллокаций.
 // Source: —
 inline void ApplyConflict(PanelSnapshot &s,
                            const order_pipe::Conflict &c) noexcept {
@@ -585,7 +585,7 @@ inline void ApplyConflict(PanelSnapshot &s,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view ConflictKey() noexcept { return "user.conflict.line"; }
 
@@ -597,7 +597,7 @@ constexpr std::string_view ConflictKey() noexcept { return "user.conflict.line";
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: без аллокаций (вместимость буфера вызывающего).
+// Price: Cheap — без аллокаций (вместимость буфера вызывающего).
 // Source: —
 template <size_t N>
 void ConflictLine(const order_pipe::Conflict &c, const char *winner_name,
@@ -626,7 +626,7 @@ void ConflictLine(const order_pipe::Conflict &c, const char *winner_name,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: без аллокаций (вместимость буфера вызывающего).
+// Price: Cheap — без аллокаций (вместимость буфера вызывающего).
 // Source: —
 template <size_t N>
 void RenderJson(const PanelSnapshot &s, ::fn::StrBuf<N> &out) noexcept {
@@ -693,7 +693,7 @@ enum class ControlMode : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view ModeKey(ControlMode m) noexcept {
   switch (m) {
@@ -728,7 +728,7 @@ struct KillSwitch {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline void EngageGlobal(KillSwitch &k) noexcept { k.global_halt = true; }
 
@@ -739,7 +739,7 @@ inline void EngageGlobal(KillSwitch &k) noexcept { k.global_halt = true; }
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline void ReleaseGlobal(KillSwitch &k) noexcept { k.global_halt = false; }
 
@@ -751,7 +751,7 @@ inline void ReleaseGlobal(KillSwitch &k) noexcept { k.global_halt = false; }
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline bool HaltPlugin(KillSwitch &k, uint32_t id) noexcept {
   if (id >= kMaxPanelPlugins)
@@ -767,7 +767,7 @@ inline bool HaltPlugin(KillSwitch &k, uint32_t id) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline bool UnhaltPlugin(KillSwitch &k, uint32_t id) noexcept {
   if (id >= kMaxPanelPlugins)
@@ -784,7 +784,7 @@ inline bool UnhaltPlugin(KillSwitch &k, uint32_t id) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr ControlMode ControlModeOf(const KillSwitch &k) noexcept {
   if (k.safe_mode)
@@ -801,7 +801,7 @@ constexpr ControlMode ControlModeOf(const KillSwitch &k) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline bool IsBlocked(const KillSwitch &k, uint32_t id) noexcept {
   if (k.global_halt || k.safe_mode)
@@ -832,7 +832,7 @@ struct SafeFailure {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 inline SafeFailure FromFault(const char *plugin,
                              const ::fn::Fault &f) noexcept {
@@ -850,7 +850,7 @@ inline SafeFailure FromFault(const char *plugin,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view FailureKey() noexcept { return "user.failure.line"; }
 
@@ -862,7 +862,7 @@ constexpr std::string_view FailureKey() noexcept { return "user.failure.line"; }
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: без аллокаций (вместимость буфера вызывающего).
+// Price: Cheap — без аллокаций (вместимость буфера вызывающего).
 // Source: —
 template <size_t N>
 void FailureLine(const SafeFailure &s, ::fn::StrBuf<N> &out,
@@ -889,7 +889,7 @@ void FailureLine(const SafeFailure &s, ::fn::StrBuf<N> &out,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr int CmpVersions(::fn::ManifestVersion a,
                           ::fn::ManifestVersion b) noexcept {
@@ -923,7 +923,7 @@ struct UpdateOffer {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr bool NeedsUpdate(::fn::ManifestVersion cur,
                             ::fn::ManifestVersion avail) noexcept {
@@ -937,7 +937,7 @@ constexpr bool NeedsUpdate(::fn::ManifestVersion cur,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view UpdateKey() noexcept { return "user.update.line"; }
 
@@ -949,7 +949,7 @@ constexpr std::string_view UpdateKey() noexcept { return "user.update.line"; }
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: без аллокаций (вместимость буфера вызывающего).
+// Price: Cheap — без аллокаций (вместимость буфера вызывающего).
 // Source: —
 template <size_t N>
 void UpdateLine(const UpdateOffer &u, ::fn::StrBuf<N> &out,
@@ -1021,7 +1021,7 @@ struct ProblemReport {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline void SetReportVersions(ProblemReport &r, uint32_t host_version,
                               ::fn::ManifestVersion plugin_version) noexcept {
@@ -1036,7 +1036,7 @@ inline void SetReportVersions(ProblemReport &r, uint32_t host_version,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 inline void SetReportFault(ProblemReport &r, const char *plugin,
                            const ::fn::Fault &f) noexcept {
@@ -1053,7 +1053,7 @@ inline void SetReportFault(ProblemReport &r, const char *plugin,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline void IncludeMatchRecording(ProblemReport &r) noexcept {
   r.with_match = true;
@@ -1067,7 +1067,7 @@ inline void IncludeMatchRecording(ProblemReport &r) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline void ConfirmReport(ProblemReport &r) noexcept { r.confirmed = true; }
 
@@ -1078,7 +1078,7 @@ inline void ConfirmReport(ProblemReport &r) noexcept { r.confirmed = true; }
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view ReportKey() noexcept { return "user.report.preview"; }
 
@@ -1090,7 +1090,7 @@ constexpr std::string_view ReportKey() noexcept { return "user.report.preview"; 
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций (вместимость буфера вызывающего).
+// Price: Cheap — без аллокаций (вместимость буфера вызывающего).
 // Source: —
 template <size_t N>
 void PreviewReport(const ProblemReport &r, ::fn::StrBuf<N> &out,
@@ -1133,7 +1133,7 @@ void PreviewReport(const ProblemReport &r, ::fn::StrBuf<N> &out,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 inline ::fn::Result<bool, ::fn::Fault>
 SealForSend(const ProblemReport &r) noexcept {
@@ -1176,7 +1176,7 @@ struct TelemetryEvent {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr bool TelemetryCanSend(const TelemetryGate &g) noexcept {
   return g.enabled && g.consent;
@@ -1189,7 +1189,7 @@ constexpr bool TelemetryCanSend(const TelemetryGate &g) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view TelemetryPreviewKey() noexcept {
   return "telemetry.preview.title";
@@ -1202,7 +1202,7 @@ constexpr std::string_view TelemetryPreviewKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view TelemetryConsentKey() noexcept {
   return "telemetry.consent.line";
@@ -1216,7 +1216,7 @@ constexpr std::string_view TelemetryConsentKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций (вместимость буфера вызывающего).
+// Price: Cheap — без аллокаций (вместимость буфера вызывающего).
 // Source: —
 template <size_t N>
 void PreviewTelemetry(const TelemetryEvent &e, const TelemetryGate &g,
@@ -1244,7 +1244,7 @@ void PreviewTelemetry(const TelemetryEvent &e, const TelemetryGate &g,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 inline ::fn::Result<bool, ::fn::Fault>
 SealTelemetry(const TelemetryGate &g, const TelemetryEvent &e) noexcept {

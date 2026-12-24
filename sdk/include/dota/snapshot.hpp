@@ -216,7 +216,7 @@ struct SnapshotColumnReport {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций и локов.
+// Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
 inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)
@@ -260,7 +260,7 @@ struct SnapshotChangeReport {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), без аллокаций и локов.
+    // Price: Cheap — O(1), без аллокаций и локов.
     // Source: —
     double changed_fraction() const noexcept {
         return total_cells == 0 ? 0.0
@@ -276,7 +276,7 @@ struct SnapshotChangeReport {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(rows) сравнений, без аллокаций и локов.
+// Price: Cheap — O(rows) сравнений, без аллокаций и локов.
 // Source: —
 inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev,
                                                  const SnapshotView& cur) noexcept {
@@ -339,7 +339,7 @@ struct SnapshotChunkPlan {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций и локов.
+// Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
 inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes,
                                             size_t chunk_bytes) noexcept {

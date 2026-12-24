@@ -66,7 +66,7 @@ inline Live<CHero> Me() noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb per call; no allocation, no locks.
+// Price: Cheap — one verb per call; no allocation, no locks.
 // Source: —
 template <typename HeroT> inline Live<HeroT> Me() noexcept {
     if (auto o = ::dota::World::Me<HeroT>())
@@ -285,7 +285,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, any tick phase that may read entities.
-    // Price: one verb per call; no allocation, no locks.
+    // Price: Cheap — one verb per call; no allocation, no locks.
     // Source: —
     template <typename HeroT> Live<HeroT> Me() const noexcept {
         if (!CheckLive()) return Live<HeroT>{};
@@ -300,7 +300,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, any tick phase that may read entities.
-    // Price: one verb per call; no allocation, no locks.
+    // Price: Cheap — one verb per call; no allocation, no locks.
     // Source: —
     Live<CHero> Me() const noexcept {
         if (!CheckLive()) return Live<CHero>{};
@@ -313,7 +313,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: один верб; без аллокаций.
+    // Price: Cheap — один верб; без аллокаций.
     // Source: —
     GameTime Now() const noexcept {
         if (!CheckLive()) return GameTime{};
@@ -326,7 +326,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: один верб; без аллокаций.
+    // Price: Cheap — один верб; без аллокаций.
     // Source: —
     uint32_t TickNo() const noexcept {
         if (!CheckLive()) return 0u;
@@ -340,7 +340,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: до двух вербов; без аллокаций.
+    // Price: Cheap — до двух вербов; без аллокаций.
     // Source: —
     bool DayNight() const noexcept {
         if (!CheckLive()) return false;
@@ -353,7 +353,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: нет; без аллокаций.
+    // Price: Cheap — нет; без аллокаций.
     // Source: —
     ::dota::timers::Timers Timers() const noexcept {
         return ::dota::timers::Timers{};
@@ -367,7 +367,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: любой поток, любая фаза тика (как сам net::NetRef).
-    // Price: ноль; без аллокаций.
+    // Price: Cheap — ноль; без аллокаций.
     // Source: —
     ::dota::net::NetRef Net() const noexcept {
         return ::dota::net::NetRef{};
@@ -379,7 +379,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, tick-local (do not store the lazy query).
-    // Price: O(1) at build; no locks.
+    // Price: Cheap — O(1) at build; no locks.
     // Source: —
     ::dota::q::Query<Live<CHero>, 32> Heroes(const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -392,7 +392,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, tick-local (do not store the lazy query).
-    // Price: O(1) at build; no locks.
+    // Price: Cheap — O(1) at build; no locks.
     // Source: —
     ::dota::q::Query<Live<CNPC>, 64> Units(const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -405,7 +405,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: game thread, tick-local (do not store the lazy query).
-    // Price: O(1) at build; no locks.
+    // Price: Cheap — O(1) at build; no locks.
     // Source: —
     ::dota::q::Query<Live<CNPC>, 64> Creeps(const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -418,7 +418,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb; no locks.
+    // Price: Cheap — one verb; no locks.
     // Source: —
     ::dota::q::Query<CPhysicalItem, 64> Items() const noexcept {
         if (!CheckLive()) return {};
@@ -431,7 +431,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb; no locks.
+    // Price: Cheap — one verb; no locks.
     // Source: —
     ::dota::q::Query<Live<CRune>, 32> Runes() const noexcept {
         if (!CheckLive()) return {};
@@ -444,7 +444,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one pass; no locks.
+    // Price: Cheap — one pass; no locks.
     // Source: —
     ::dota::q::Query<Snap<CHero>, 32> SnapHeroes(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -457,7 +457,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one pass; no locks.
+    // Price: Cheap — one pass; no locks.
     // Source: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapUnits(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -471,7 +471,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one pass; no locks.
+    // Price: Cheap — one pass; no locks.
     // Source: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -484,7 +484,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb; no locks.
+    // Price: Cheap — one verb; no locks.
     // Source: —
     ::dota::q::Query<CPhysicalItem, 64> SnapItems(const SnapshotView& snap) const noexcept {
         if (!CheckLive()) return {};
@@ -497,7 +497,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb; no locks.
+    // Price: Cheap — one verb; no locks.
     // Source: —
     ::dota::q::Query<Snap<CRune>, 32> SnapRunes(const SnapshotView& snap) const noexcept {
         if (!CheckLive()) return {};
@@ -511,7 +511,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: no allocation, no locks; one verb batch per call at most.
+    // Price: Cheap — no allocation, no locks; one verb batch per call at most.
     // Source: —
     GameOrders Orders() const noexcept;
     // What: wait for the next event of type Ev (`co_await g.Next<ev::Death>()`
@@ -523,7 +523,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: постановка — игровой тик внутри Task.
-    // Price: ноль до постановки; опрос каждый тик пока нет события.
+    // Price: Cheap — ноль до постановки; опрос каждый тик пока нет события.
     // Source: —
     template <typename Ev>
         requires HasMemberKEvent<Ev>
@@ -538,7 +538,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     RecRef Rec() const noexcept { return RecRef{}; }
 };
@@ -564,7 +564,7 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: none.
+    // Price: Cheap — none.
     // Source: —
     void Cancel() noexcept {
         if (CheckLive()) decision_ = Flow::Consume;
@@ -576,7 +576,7 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: none.
+    // Price: Cheap — none.
     // Source: —
     void Allow() noexcept {
         if (CheckLive()) decision_ = Flow::Continue;
@@ -588,7 +588,7 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: none.
+    // Price: Cheap — none.
     // Source: —
     Flow Decision() const noexcept {
         if (!CheckLive()) return Flow::Continue;
@@ -602,7 +602,7 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -637,7 +637,7 @@ struct DrawCtx : detail::CtxCore<DrawCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -668,7 +668,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -685,7 +685,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one pass; no locks.
+    // Price: Cheap — one pass; no locks.
     // Source: —
     ::dota::q::Query<Snap<CHero>, 32> SnapHeroes(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -698,7 +698,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one pass; no locks.
+    // Price: Cheap — one pass; no locks.
     // Source: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapUnits(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -714,7 +714,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one pass; no locks.
+    // Price: Cheap — one pass; no locks.
     // Source: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
@@ -728,7 +728,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void SnapItems(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -745,7 +745,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void SnapRunes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -762,7 +762,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Heroes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -778,7 +778,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Units(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -794,7 +794,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Creeps(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -810,7 +810,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Items(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -826,7 +826,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Runes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -842,7 +842,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void SimHeroes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -858,7 +858,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void SimUnits(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -874,7 +874,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void SimCreeps(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -890,7 +890,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void SimRunes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -921,7 +921,7 @@ struct IdleCtx : detail::CtxCore<IdleCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -952,7 +952,7 @@ struct InitCtx : detail::CtxCore<InitCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: compile time only.
+    // Price: Cheap — compile time only.
     // Source: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
@@ -1121,7 +1121,7 @@ inline fn::Vec<Live<CNPC>, 64> AllyCreepsInRadius(Distance radius) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read projectiles.
-// Price: one verb batch + one Vec; no allocation, no locks.
+// Price: Cheap — one verb batch + one Vec; no allocation, no locks.
 // Source: —
 inline fn::Vec<Live<CProjectile>, 64> IncomingProjectiles(CEntity target) noexcept {
     fn::Vec<Live<CProjectile>, 64> out;
@@ -1150,7 +1150,7 @@ namespace Orders {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: one verb; no allocation, no locks.
+// Price: Cheap — one verb; no allocation, no locks.
 // Source: —
 template <typename Ctx>
 inline bool Submit(
@@ -1290,7 +1290,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: none.
+    // Price: Cheap — none.
     // Source: —
     bool Live() const noexcept { return gen_ != nullptr && *gen_ != detail::kMovedGen; }
 
@@ -1301,7 +1301,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb; no allocation, no locks.
+    // Price: Cheap — one verb; no allocation, no locks.
     // Source: —
     bool Submit(
         const OrderEvent& ev, Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
@@ -1322,7 +1322,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool MoveTo(
         Vector pos,
@@ -1342,7 +1342,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool AttackMove(Vector pos, bool queue = false) const noexcept {
         if (!Live()) {
@@ -1359,7 +1359,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool Attack(
         const CNPC& target,
@@ -1379,7 +1379,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) const noexcept {
         if (!Live()) {
@@ -1396,7 +1396,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool CastNoTarget(
         const CAbility& ab,
@@ -1416,7 +1416,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool CastPosition(
         const CAbility& ab,
@@ -1437,7 +1437,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool CastTarget(
         const CAbility& ab,
@@ -1458,7 +1458,7 @@ struct GameOrders {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: one verb batch; no allocation, no locks.
+    // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
     bool CastSmart(
         const CAbility& ab,
@@ -1495,7 +1495,7 @@ private:
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: no allocation, no locks; one verb batch per call at most.
+// Price: Cheap — no allocation, no locks; one verb batch per call at most.
 // Source: —
 inline GameOrders GameCtx::Orders() const noexcept {
     if (!CheckLive()) return GameOrders{};

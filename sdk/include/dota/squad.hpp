@@ -99,7 +99,7 @@ inline constexpr int32_t kNoTarget = -1;
 // Unit: —
 // Thread level: Any
 // Phase: owning thread тика (обычно фаза решения).
-// Price: O(U^2 + U*T) времени, O(U) стека; без аллокаций.
+// Price: Cheap — O(U^2 + U*T) времени, O(U) стека; без аллокаций.
 // Source: —
 template <size_t U, size_t T>
 Assignment AssignTargets(const Member (&units)[U], const Candidate (&)[T],
@@ -161,7 +161,7 @@ enum class RunState : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль; без аллокаций и локов.
+// Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
 inline const char *Describe(RunState s) noexcept {
   switch (s) {
@@ -213,7 +213,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   bool Start(bool enter) noexcept {
     if (state_ == RunState::Running)
@@ -233,7 +233,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   void Tick(bool step_done, bool abort) noexcept {
     if (state_ != RunState::Running)
@@ -256,7 +256,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Reset() noexcept {
     at_ = 0;
@@ -270,7 +270,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   RunState State() const noexcept { return state_; }
 
@@ -281,7 +281,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   size_t At() const noexcept { return at_; }
 
@@ -292,7 +292,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   size_t StepCount() const noexcept { return n_; }
 
@@ -303,7 +303,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   Hash64 Step() const noexcept {
     if (at_ >= n_)
@@ -318,7 +318,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   Hash64 Name() const noexcept { return name_; }
 
@@ -348,7 +348,7 @@ enum class Replan : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль; без аллокаций и локов.
+// Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
 inline const char *Describe(Replan p) noexcept {
   switch (p) {
@@ -395,7 +395,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   void Expect(Handle target, uint32_t deadline_tick) noexcept {
     target_ = target;
@@ -413,7 +413,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread (до/между тиками).
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   void SetPolicy(Replan policy, uint32_t period_ticks = 0) noexcept {
     policy_ = policy;
@@ -433,7 +433,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   WatchStatus Observe(uint32_t now_tick, bool target_ok) noexcept {
     if (!armed_)
@@ -473,7 +473,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   void ReplanNow(Handle target, uint32_t deadline_tick) noexcept {
     target_ = target;
@@ -489,7 +489,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Disarm() noexcept { armed_ = false; }
 
@@ -500,7 +500,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   WatchStatus Status() const noexcept { return status_; }
 
@@ -511,7 +511,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool Diverged() const noexcept { return status_ == WatchStatus::Diverged; }
 
@@ -522,7 +522,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   uint32_t Replans() const noexcept { return replans_; }
 
@@ -533,7 +533,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   Handle Target() const noexcept { return target_; }
 

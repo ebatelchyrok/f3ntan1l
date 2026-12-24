@@ -33,7 +33,7 @@ class Deque {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Phys(uint32_t i) const noexcept { return (head_ + i) & (cap_ - 1); }
 
@@ -44,7 +44,7 @@ class Deque {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     void Bump() noexcept { ++mut_; }
 
@@ -55,7 +55,7 @@ class Deque {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) moves, no locks.
+    // Price: Cheap — O(count) moves, no locks.
     // Source: —
     void Realloc(uint32_t new_cap) {
         FN_ASSERT(new_cap > cap_, "fn::Deque::Realloc requires growth");
@@ -81,7 +81,7 @@ class Deque {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) moves on growth, no locks.
+    // Price: Cheap — O(count) moves on growth, no locks.
     // Source: —
     template <typename... Args>
     T& GrowBack(Args&&... args) {
@@ -111,7 +111,7 @@ class Deque {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) moves on growth, no locks.
+    // Price: Cheap — O(count) moves on growth, no locks.
     // Source: —
     template <typename... Args>
     T& GrowFront(Args&&... args) {
@@ -192,7 +192,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) copies plus one allocation, no locks.
+    // Price: Heavy — O(count) copies plus one allocation, no locks.
     // Source: —
     Deque Clone() const noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
@@ -212,7 +212,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) destructor calls, no locks.
+    // Price: Cheap — O(count) destructor calls, no locks.
     // Source: —
     void Clear() noexcept {
         for (uint32_t i = 0; i < count_; ++i) (*this)[i].~T();
@@ -228,7 +228,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) moves on growth, no locks.
+    // Price: Cheap — O(count) moves on growth, no locks.
     // Source: —
     void Reserve(uint32_t want) {
         if (want <= cap_) return;
@@ -247,7 +247,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void PushBack(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
@@ -267,7 +267,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void PushBack(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ < cap_) {
@@ -286,7 +286,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void push_back(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
@@ -300,7 +300,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void push_back(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         PushBack(std::move(v));
@@ -313,7 +313,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void PushFront(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
@@ -334,7 +334,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void PushFront(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ < cap_) {
@@ -354,7 +354,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void push_front(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
@@ -368,7 +368,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void push_front(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         PushFront(std::move(v));
@@ -381,7 +381,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1) plus the T constructor, no locks.
+    // Price: Cheap — amortized O(1) plus the T constructor, no locks.
     // Source: —
     template <typename... Args>
     T& EmplaceBack(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
@@ -401,7 +401,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1) plus the T constructor, no locks.
+    // Price: Cheap — amortized O(1) plus the T constructor, no locks.
     // Source: —
     template <typename... Args>
     T& EmplaceFront(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
@@ -422,7 +422,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     void PopBack() noexcept {
         FN_ASSERT(count_ > 0, "Deque::PopBack on empty deque");
@@ -438,7 +438,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     void PopFront() noexcept {
         FN_ASSERT(count_ > 0, "Deque::PopFront on empty deque");
@@ -473,7 +473,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Option<T*> At(size_t i) noexcept {
         if (i >= count_) return {};
@@ -487,7 +487,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= count_) return {};
@@ -501,7 +501,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     T& Front() noexcept {
         FN_ASSERT(count_ > 0, "Deque::Front on empty deque");
@@ -515,7 +515,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     T& Back() noexcept {
         FN_ASSERT(count_ > 0, "Deque::Back on empty deque");
@@ -529,7 +529,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Len() const noexcept { return count_; }
 
@@ -540,7 +540,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     size_t size() const noexcept { return count_; }
 
@@ -551,7 +551,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Size() const noexcept { return count_; }
 
@@ -562,7 +562,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Capacity() const noexcept { return cap_; }
 
@@ -573,7 +573,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     bool IsEmpty() const noexcept { return count_ == 0; }
 
@@ -584,7 +584,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     bool empty() const noexcept { return count_ == 0; }
 
@@ -595,7 +595,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
@@ -613,7 +613,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: one branch, no locks.
+        // Price: Cheap — one branch, no locks.
         // Source: —
         void Check() const noexcept {
             FN_ASSERT(d_ != nullptr, "Deque iterator is null");
@@ -679,7 +679,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) per step plus one generation compare, no locks.
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
     Iterator begin() noexcept { return Iterator(this, 0); }
 
@@ -690,7 +690,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Iterator end() noexcept { return Iterator(this, count_); }
 
@@ -701,7 +701,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) per step plus one generation compare, no locks.
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
     ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
 
@@ -712,7 +712,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     ConstIterator end() const noexcept { return ConstIterator(this, count_); }
 
@@ -723,7 +723,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     ConstIterator cbegin() const noexcept { return ConstIterator(this, 0); }
 
@@ -734,7 +734,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     ConstIterator cend() const noexcept { return ConstIterator(this, count_); }
 };

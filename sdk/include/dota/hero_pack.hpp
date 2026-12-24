@@ -40,7 +40,7 @@ struct HeroPack {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocation.
+  // Price: Cheap — O(1), no allocation.
   // Source: —
   constexpr bool valid() const noexcept { return spec != nullptr; }
 
@@ -118,7 +118,7 @@ struct HeroPack {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; binary searches, free at runtime after const-eval.
+// Price: Costly — no allocation; binary searches, free at runtime after const-eval.
 // Source: db::FindHero
 inline HeroPack For(HeroId hero) noexcept {
   HeroPack out{};
@@ -140,7 +140,7 @@ inline HeroPack For(HeroId hero) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: no allocation; same as For(HeroId).
+// Price: Cheap — no allocation; same as For(HeroId).
 // Source: —
 template <typename HeroT> inline HeroPack For() noexcept {
   return For(HeroT::kHeroId);
@@ -154,7 +154,7 @@ template <typename HeroT> inline HeroPack For() noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, tick phase that may read entities.
-// Price: no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
+// Price: Costly — no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
 // Source: —
 inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out,
                         size_t cap) noexcept {

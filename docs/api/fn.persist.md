@@ -15,7 +15,7 @@ constexpr uint32_t PersistKey(std::string_view name) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::TypeTag`
 
@@ -32,7 +32,7 @@ template <typename T> constexpr uint32_t TypeTag() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Find`
 
@@ -49,7 +49,7 @@ constexpr const Entry *Find(uint32_t key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Find`
 
@@ -66,7 +66,7 @@ constexpr Entry *Find(uint32_t key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Size`
 
@@ -83,7 +83,7 @@ constexpr size_t Size() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::MaxSize`
 
@@ -100,7 +100,7 @@ static constexpr size_t MaxSize() noexcept { return Capacity; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Clear`
 
@@ -117,7 +117,7 @@ constexpr void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Put`
 
@@ -134,7 +134,7 @@ constexpr bool Put(uint32_t key, uint32_t version, const void *data, size_t size
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Get`
 
@@ -151,7 +151,7 @@ constexpr bool Get(uint32_t key, uint32_t version, void *out, size_t size) const
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Put`
 
@@ -168,7 +168,7 @@ template <typename T> constexpr bool Put(uint32_t key, uint32_t version, const T
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Get`
 
@@ -185,7 +185,7 @@ template <typename T> constexpr bool Get(uint32_t key, uint32_t version, T &out)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::LoadOr`
 
@@ -202,7 +202,7 @@ template <typename T> constexpr T LoadOr(uint32_t key, uint32_t version, const T
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Store::Remove`
 
@@ -219,7 +219,7 @@ constexpr bool Remove(uint32_t key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `FnPersistRoundtrip`
 
@@ -236,7 +236,7 @@ constexpr bool FnPersistRoundtrip() {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

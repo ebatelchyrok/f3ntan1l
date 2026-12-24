@@ -50,7 +50,7 @@ enum class Err : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций, constexpr.
+// Price: Cheap — без аллокаций, constexpr.
 // Source: —
 constexpr const char *Describe(Err e) noexcept {
     switch (e) {
@@ -104,7 +104,7 @@ struct Node {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1).
+// Price: Cheap — O(1).
 // Source: —
 constexpr uint32_t HexVal(char c) noexcept {
     if (c >= '0' && c <= '9') return static_cast<uint32_t>(c - '0');
@@ -120,7 +120,7 @@ constexpr uint32_t HexVal(char c) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n); пишет не более out.size(), возвращает нужную длину.
+// Price: Cheap — O(n); пишет не более out.size(), возвращает нужную длину.
 // Source: —
 inline uint32_t UnescapeTo(std::string_view raw,
                            std::span<char> out) noexcept {
@@ -517,6 +517,11 @@ inline uint32_t FormatDec(uint64_t M, int E, int nd, bool neg,
 // битовых трюков со знаком/NaN выше), без аллокаций.
 // Cost: O(цифры + порядок); стек ~0.6 КБ.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(цифры + порядок); стек ~0.6 КБ.
+// Source: —
 inline uint32_t FormatDouble(double v, std::span<char> out,
                              int digits = 17) noexcept {
     uint32_t need = 0;
@@ -553,6 +558,11 @@ inline uint32_t FormatDouble(double v, std::span<char> out,
 // Low-level: FormatDouble в стек + raw, ни во что не lowers.
 // Cost: O(цифры); без аллокаций (стек 40 байт).
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(цифры); без аллокаций (стек 40 байт).
+// Source: —
 template <typename Buf>
 void WriteDoubleRaw(::fn::JsonWriter<Buf> &w, double v,
                     int digits = 17) noexcept {
@@ -1007,6 +1017,11 @@ struct DomBuilder {
 // Low-level: один проход по срезу, вызовы H::On*, ни во что не lowers.
 // Cost: O(n); без аллокаций.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(n); без аллокаций.
+// Source: —
 template <typename Handler>
 Error SaxParse(std::string_view text, Handler &h) noexcept {
     detail_json::SaxParser<Handler> p;
@@ -1042,6 +1057,11 @@ struct Doc {
     // Low-level: SaxParse + DomBuilder, ни во что не lowers.
     // Cost: O(n + узлы); без аллокаций (переполнение -> Overflow).
     // Thread: owning thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(n + узлы); без аллокаций (переполнение -> Overflow).
+    // Source: —
     Error Parse(std::string_view text) noexcept {
         nodes.Clear();
         strs.Clear();
@@ -1063,18 +1083,33 @@ struct Doc {
     // Low-level: чтение размера, ни во что не lowers.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1).
+    // Source: —
     uint32_t Count() const noexcept { return nodes.Size(); }
 
     // What: корень документа (kNone когда пуст).
     // Low-level: чтение поля, ни во что не lowers.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1).
+    // Source: —
     uint32_t Root() const noexcept { return root; }
 
     // What: узел по индексу (nullptr вне диапазона).
     // Low-level: проверка границ, ни во что не lowers.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1).
+    // Source: —
     const Node *At(uint32_t idx) const noexcept {
         auto o = nodes.At(idx);
         return o.HasValue() ? o.Value() : nullptr;
@@ -1084,6 +1119,11 @@ struct Doc {
     // Low-level: проход по next_sibling, ни во что не lowers.
     // Cost: O(дети).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(дети).
+    // Source: —
     uint32_t Children(uint32_t idx) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return 0;
@@ -1101,6 +1141,11 @@ struct Doc {
     // Low-level: проход по next_sibling, ни во что не lowers.
     // Cost: O(дети).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(дети).
+    // Source: —
     uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
         const Node *p = At(idx);
         if (p == nullptr) return Node::kNone;
@@ -1118,6 +1163,11 @@ struct Doc {
     // Low-level: линейный проход по детям, ни во что не lowers.
     // Cost: O(дети x len).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(дети x len).
+    // Source: —
     ::fn::Option<uint32_t> Find(uint32_t idx,
                                 std::string_view key) const noexcept {
         const Node *p = At(idx);
@@ -1137,6 +1187,11 @@ struct Doc {
     // Cost: O(1) при последовательных вставках в тот же узел (хинт хвоста),
     // O(дети) при смене родителя; Overflow когда арена полна.
     // Thread: owning thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
+    // Source: —
     ::fn::Option<uint32_t> AppendChild(uint32_t parent, Node n) noexcept {
         auto r = nodes.Push(n);
         if (r.IsErr()) return ::fn::Option<uint32_t>{};
@@ -1168,6 +1223,11 @@ struct Doc {
     // Low-level: чтение поля или ScanMagnitude, ни во что не lowers.
     // Cost: O(len) для строк, O(1) иначе.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(len) для строк, O(1) иначе.
+    // Source: —
     int64_t AsInt(uint32_t idx, int64_t fallback = 0) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
@@ -1194,6 +1254,11 @@ struct Doc {
     // Low-level: чтение поля или ScanFloat, ни во что не lowers.
     // Cost: O(len) для строк, O(1) иначе.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(len) для строк, O(1) иначе.
+    // Source: —
     double AsDouble(uint32_t idx, double fallback = 0.0) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
@@ -1210,6 +1275,11 @@ struct Doc {
     // Low-level: чтение поля или сравнение, ни во что не lowers.
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1).
+    // Source: —
     bool AsBool(uint32_t idx, bool fallback = false) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
@@ -1660,6 +1730,11 @@ void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
 // Low-level: ForEachField + Find по ключам, ни во что не lowers.
 // Cost: O(поля x дети); без аллокаций.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(поля x дети); без аллокаций.
+// Source: —
 template <typename T, std::size_t Cap, std::size_t StrCap>
 ::fn::Result<uint32_t, Error> Parse(const Doc<Cap, StrCap> &doc, T &out) noexcept {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
@@ -1677,6 +1752,11 @@ template <typename T, std::size_t Cap, std::size_t StrCap>
 // null и взводится JsonWriter::Overflowed (парсер глубже тоже не принимает,
 // см. kMaxDepth; эмит всегда остаётся валидным JSON).
 // Thread: owning thread (строитель принадлежит вызывающему).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(поля); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
+// Source: —
 template <typename Buf, typename T>
 void Write(::fn::JsonWriter<Buf> &w, const T &v) {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
@@ -1691,6 +1771,11 @@ void Write(::fn::JsonWriter<Buf> &w, const T &v) {
 // null и взводится JsonWriter::Overflowed (парсер такое дерево не строит,
 // но WriteDoc обязан не эмитить битый JSON и на чужом входе).
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(узлы); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
+// Source: —
 template <typename Buf, std::size_t Cap, std::size_t StrCap>
 void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap, StrCap> &doc,
               uint32_t node) {

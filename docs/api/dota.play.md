@@ -15,7 +15,7 @@ constexpr bool DidIssue() const noexcept { return next != NextCast::Cannot; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::LaneOf`
 
@@ -32,7 +32,7 @@ inline LaneId LaneOf(Vector pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::InCone`
 
@@ -49,7 +49,7 @@ inline bool InCone(const CNPC &from, Vector point, AngleDeg half, Distance range
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::InConeOf`
 
@@ -66,7 +66,7 @@ inline bool InConeOf(const CNPC &from, const CEntity &target, AngleDeg half, Dis
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::Lead`
 
@@ -83,7 +83,7 @@ inline Vector Lead(const CNPC &target, Duration travel) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::RankOf`
 
@@ -99,8 +99,8 @@ inline DispelRank RankOf(const CAbility &spell) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** kv SpecialKey::BasicDispel; kv SpecialKey::Dispel; kv SpecialKey::HardDispel; kv SpecialKey::StrongDispel
-- **Since:** build 11300839
+- **Source:** kv SpecialKey::BasicDispel (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::Dispel (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HardDispel (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::StrongDispel (scripts/npc/npc_abilities.txt + npc_items.txt)
+- **Since:** —
 
 ## `dota::play::When`
 
@@ -117,7 +117,7 @@ inline Arrival When(const CAbility &spell, const CNPC &caster, const CNPC &targe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::Fight`
 
@@ -134,7 +134,7 @@ inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::MatchesRole`
 
@@ -151,7 +151,7 @@ inline bool MatchesRole(const CAbility &spell, SpellRole role) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::BestSpell`
 
@@ -168,7 +168,7 @@ inline fn::Option<CAbility> BestSpell(const CNPC &caster, const CNPC &target, Sp
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::Commit`
 
@@ -185,7 +185,7 @@ inline CastStep Commit(const CAbility &spell, const CNPC &caster, const CNPC &ta
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::RankOf`
 
@@ -201,8 +201,8 @@ template <typename Spell> inline DispelRank RankOf(const Spell &spell) noexcept 
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** kv SpecialKey::BasicDispel; kv SpecialKey::Dispel; kv SpecialKey::HardDispel; kv SpecialKey::StrongDispel
-- **Since:** build 11300839
+- **Source:** kv SpecialKey::BasicDispel (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::Dispel (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HardDispel (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::StrongDispel (scripts/npc/npc_abilities.txt + npc_items.txt)
+- **Since:** —
 
 ## `dota::play::When`
 
@@ -219,7 +219,7 @@ template <typename Spell> inline Arrival When(const Spell &spell, const CNPC &ca
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::play::Commit`
 
@@ -236,7 +236,7 @@ template <typename Spell> inline CastStep Commit(const Spell &spell, const CNPC 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

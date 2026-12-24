@@ -15,7 +15,7 @@ constexpr float Sqr() const noexcept { return units * units; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Distance::IsPositive`
 
@@ -32,7 +32,7 @@ constexpr bool IsPositive() const noexcept { return units > 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Distance::Clamp`
 
@@ -49,7 +49,7 @@ constexpr Distance Clamp(Distance lo, Distance hi) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Duration::IsPositive`
 
@@ -66,7 +66,7 @@ constexpr bool IsPositive() const noexcept { return seconds > 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Duration::ToTicks`
 
@@ -83,7 +83,7 @@ constexpr int32_t ToTicks(float tick_dt = 1.0f / 30.0f) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Speed::IsPositive`
 
@@ -100,7 +100,7 @@ constexpr bool IsPositive() const noexcept { return ups > 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AngleDeg::Normalized`
 
@@ -117,7 +117,7 @@ constexpr AngleDeg Normalized() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AngleDeg::DeltaTo`
 
@@ -134,7 +134,7 @@ constexpr AngleDeg DeltaTo(AngleDeg target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Mana::IsPositive`
 
@@ -151,7 +151,7 @@ constexpr bool IsPositive() const noexcept { return value > 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Mana::RatioTo`
 
@@ -168,7 +168,7 @@ constexpr float RatioTo(Mana max_val) const noexcept { return max_val.value > 0.
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Mana::PctOf`
 
@@ -185,7 +185,7 @@ constexpr float PctOf(Mana max_val) const noexcept { return RatioTo(max_val) * 1
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Health::IsPositive`
 
@@ -202,7 +202,7 @@ constexpr bool IsPositive() const noexcept { return value > 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Health::RatioTo`
 
@@ -219,7 +219,7 @@ constexpr float RatioTo(Health max_val) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Health::PctOf`
 
@@ -236,7 +236,7 @@ constexpr float PctOf(Health max_val) const noexcept { return RatioTo(max_val) *
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Damage::IsPositive`
 
@@ -253,7 +253,7 @@ constexpr bool IsPositive() const noexcept { return value > 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Damage::RatioTo`
 
@@ -270,7 +270,7 @@ constexpr float RatioTo(Damage max_val) const noexcept { return max_val.value > 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Damage::PctOf`
 
@@ -287,7 +287,7 @@ constexpr float PctOf(Damage max_val) const noexcept { return RatioTo(max_val) *
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Percent::FromRatio`
 
@@ -304,7 +304,7 @@ static constexpr Percent FromRatio(float r) noexcept { return Percent{r * 100.0f
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Percent::IsPositive`
 
@@ -321,7 +321,7 @@ constexpr bool IsPositive() const noexcept { return value > 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Gold::IsPositive`
 
@@ -338,7 +338,7 @@ constexpr bool IsPositive() const noexcept { return amount > 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Stacks::IsPositive`
 
@@ -355,12 +355,12 @@ constexpr bool IsPositive() const noexcept { return count > 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::FnFormat`
+## `dota::FnFormat`
 
 ```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Distance &d) { sb.AppendFloatFmt(d.units, prec < 0 ? 1 : prec);
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Distance &d) {
 ```
 
 - **What:** TODO
@@ -372,12 +372,12 @@ constexpr bool IsPositive() const noexcept { return count > 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::Append`
+## `dota::FnFormat`
 
 ```cpp
-sb.Append();
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Duration &d) {
 ```
 
 - **What:** TODO
@@ -389,12 +389,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::FnFormat`
+## `dota::FnFormat`
 
 ```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Duration &d) { sb.AppendFloatFmt(d.seconds, prec < 0 ? 2 : prec);
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Speed &d) {
 ```
 
 - **What:** TODO
@@ -406,12 +406,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::Append`
+## `dota::FnFormat`
 
 ```cpp
-sb.Append();
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const AngleDeg &d) {
 ```
 
 - **What:** TODO
@@ -423,12 +423,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::FnFormat`
+## `dota::FnFormat`
 
 ```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Speed &d) { sb.AppendFloatFmt(d.ups, prec < 0 ? 0 : prec);
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Mana &d) {
 ```
 
 - **What:** TODO
@@ -440,12 +440,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::Append`
+## `dota::FnFormat`
 
 ```cpp
-sb.Append();
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Health &d) {
 ```
 
 - **What:** TODO
@@ -457,12 +457,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::FnFormat`
+## `dota::FnFormat`
 
 ```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const AngleDeg &d) { sb.AppendFloatFmt(d.degrees, prec < 0 ? 1 : prec);
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Damage &d) {
 ```
 
 - **What:** TODO
@@ -474,12 +474,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::Append`
+## `dota::FnFormat`
 
 ```cpp
-sb.Append();
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Percent &d) {
 ```
 
 - **What:** TODO
@@ -491,12 +491,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::FnFormat`
+## `dota::FnFormat`
 
 ```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Mana &d) { sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Gold &d) {
 ```
 
 - **What:** TODO
@@ -508,12 +508,12 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::literals::Append`
+## `dota::FnFormat`
 
 ```cpp
-sb.Append();
+template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Stacks &d) {
 ```
 
 - **What:** TODO
@@ -525,177 +525,7 @@ sb.Append();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::FnFormat`
-
-```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Health &d) { sb.AppendInt(d.value);
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::Append`
-
-```cpp
-sb.Append();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::FnFormat`
-
-```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Damage &d) { sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::Append`
-
-```cpp
-sb.Append();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::FnFormat`
-
-```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int prec, const Percent &d) { sb.AppendFloatFmt(d.value, prec < 0 ? 1 : prec);
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::Append`
-
-```cpp
-sb.Append();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::FnFormat`
-
-```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Gold &d) { sb.AppendInt(d.amount);
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::Append`
-
-```cpp
-sb.Append();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::FnFormat`
-
-```cpp
-} template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const Stacks &d) { sb.AppendInt(d.count);
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
-
-## `dota::literals::Append`
-
-```cpp
-sb.Append();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

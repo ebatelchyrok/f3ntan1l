@@ -147,7 +147,7 @@ inline constexpr char kManifestOrderLinksSymbol[] = "DotaPluginOrderLinks";
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *
 ValidateManifestOrderLinks(std::string_view text) noexcept {
@@ -170,7 +170,7 @@ ValidateManifestOrderLinks(std::string_view text) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   if (modes == ::fn::kModeAny)
@@ -199,7 +199,7 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
   return mode == ::fn::kModeMatch || mode == ::fn::kModeTest;
@@ -217,7 +217,7 @@ inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
   if (v > 2)
@@ -241,7 +241,7 @@ constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only.
+// Price: Cheap — compile time only.
 // Source: —
 constexpr bool ManifestRestartMatches(uint32_t restart_export,
                                       const ::fn::Manifest &m) noexcept {
@@ -268,7 +268,7 @@ constexpr bool ManifestRestartMatches(uint32_t restart_export,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
   uint64_t groups = 0;
@@ -294,7 +294,7 @@ constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *ValidateManifestCaps(uint64_t required,
                                            uint64_t optional) noexcept {

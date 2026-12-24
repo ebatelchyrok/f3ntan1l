@@ -15,7 +15,7 @@ inline bool Playing() noexcept { return Engine::IsInGame(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::Me`
 
@@ -32,7 +32,7 @@ inline CHero Me() noexcept { return World::LocalHero(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::Time`
 
@@ -49,7 +49,7 @@ inline float Time() noexcept { return GameRules::GetDOTATime(false, true); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::Ping`
 
@@ -66,7 +66,7 @@ inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::Tick`
 
@@ -83,7 +83,7 @@ inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::EnemyHeroesNear`
 
@@ -100,7 +100,7 @@ inline size_t EnemyHeroesNear(const CEntity &me, Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::CastIfReady`
 
@@ -117,7 +117,7 @@ template <class Spell, class Target> bool CastIfReady( const Spell &spell, const
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::CastAtIfReady`
 
@@ -134,7 +134,7 @@ template <class Spell> bool CastAtIfReady( const Spell &spell, WorldPos pos, Enu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::script::TriggerIfReady`
 
@@ -151,7 +151,7 @@ template <class Spell> bool TriggerIfReady(const Spell &spell) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

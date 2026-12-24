@@ -65,7 +65,7 @@ struct Killed : events::payload::DotaPlayerKill::View {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   static constexpr Killed From(const GameEventExAbi *raw) noexcept {
     return Killed{raw};
@@ -82,7 +82,7 @@ struct KilledHero : events::payload::DotaPlayerKilled::View {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   static constexpr KilledHero From(const GameEventExAbi *raw) noexcept {
     return KilledHero{raw};
@@ -102,7 +102,7 @@ struct BeginCast : events::payload::DotaPlayerBeginCast::View {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   static constexpr BeginCast From(const GameEventExAbi *raw) noexcept {
     return BeginCast{raw};
@@ -132,7 +132,7 @@ struct NonPlayerBeginCast : events::payload::DotaNonPlayerBeginCast::View {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   static constexpr NonPlayerBeginCast From(
       const GameEventExAbi *raw) noexcept {
@@ -150,7 +150,7 @@ struct Spawned : events::payload::NpcSpawned::View {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   static constexpr Spawned From(const GameEventExAbi *raw) noexcept {
     return Spawned{raw};
@@ -394,6 +394,11 @@ public:
   // Low-level: fills one Sub (event id, side, priority, trampolines); no verbs.
   // Cost: O(1) struct fill; no allocation, no locks.
   // Thread: build thread (usually OnLoad); Poll runs on the game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) struct fill; no allocation, no locks.
+  // Source: —
   Sub Erase() const noexcept {
     static_assert(!kBatchHandler ||
                       std::is_same_v<Policy, policy::Batch>,
@@ -436,6 +441,11 @@ public:
   // Low-level: records the instance pointer; no verbs.
   // Cost: O(1); no allocation, no locks.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
   constexpr On Bind(Self *self) const noexcept {
     On out = *this;
     out.self_ = self;
@@ -446,6 +456,11 @@ public:
   // Low-level: stores f in the descriptor; evaluated per event in Poll.
   // Cost: O(1) to add; one call per candidate event in Poll.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Costly — O(1) to add; one call per candidate event in Poll.
+  // Source: —
   template <typename F> constexpr auto Where(F f) const {
     if constexpr (std::is_invocable_r_v<bool, F, events::GameEventView>) {
       using P = detail::onhook::ViewPred<F>;
@@ -467,6 +482,11 @@ public:
   // Low-level: records the side; Poll compares CNPC teams.
   // Cost: O(1) to add; two Team verbs per candidate event in Poll.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Costly — O(1) to add; two Team verbs per candidate event in Poll.
+  // Source: —
   constexpr On Enemy() const noexcept {
     On out = *this;
     out.side_ = Side::Enemy;
@@ -478,6 +498,11 @@ public:
   // Low-level: records the side; Poll compares CNPC teams.
   // Cost: O(1) to add; two Team verbs per candidate event in Poll.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Costly — O(1) to add; two Team verbs per candidate event in Poll.
+  // Source: —
   constexpr On Ally() const noexcept {
     On out = *this;
     out.side_ = Side::Ally;
@@ -488,6 +513,11 @@ public:
   // Low-level: records Side::Any; no verbs.
   // Cost: O(1); no allocation, no locks.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
   constexpr On AnySide() const noexcept {
     On out = *this;
     out.side_ = Side::Any;
@@ -499,6 +529,11 @@ public:
   // Low-level: records the priority; Build sorts on it once.
   // Cost: O(1); no allocation, no locks.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
   constexpr On Priority(int p) const noexcept {
     On out = *this;
     out.priority_ = p;
@@ -509,6 +544,11 @@ public:
   // Low-level: swaps the policy tag; keeps predicate, side, priority.
   // Cost: O(1); no allocation, no locks.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
   constexpr On<Ev, Handler, policy::Latest, Pred> Latest() const noexcept {
     return {pred_, priority_, side_, self_, {}};
   }
@@ -518,6 +558,11 @@ public:
   // Low-level: swaps the policy tag; keeps predicate, side, priority.
   // Cost: O(1); no allocation, no locks.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
   template <size_t N>
   constexpr On<Ev, Handler, policy::Up<N>, Pred> Up() const noexcept {
     return {pred_, priority_, side_, self_, {}};
@@ -528,6 +573,11 @@ public:
   // Low-level: swaps the policy tag; keeps predicate, side, priority.
   // Cost: O(1); no allocation, no locks.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
   constexpr On<Ev, Handler, policy::Batch, Pred> Batch() const noexcept {
     return {pred_, priority_, side_, self_, {}};
   }
@@ -537,6 +587,11 @@ public:
   // Low-level: stores the fold in the descriptor; Poll folds left to right.
   // Cost: O(1) to add; one fold call per matched event past the first.
   // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) to add; one fold call per matched event past the first.
+  // Source: —
   template <typename F> constexpr auto Merge(F f) const {
     static_assert(std::is_invocable_r_v<Ev, F, Ev, const Ev &>,
                   "dota::On::Merge: fold must be Ev(Ev, const Ev&)");
@@ -587,7 +642,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n^2) build, n <= 32; no allocation, no locks.
+  // Price: Cheap — O(n^2) build, n <= 32; no allocation, no locks.
   // Source: —
   template <typename... Ons> bool Build(const Ons &...ons) {
     static_assert((std::is_same_v<Ons, Sub> && ...),
@@ -608,7 +663,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n^2), n <= 32; no allocation, no locks.
+  // Price: Cheap — O(n^2), n <= 32; no allocation, no locks.
   // Source: —
   bool Add(const Sub &s) noexcept {
     if (n_ >= kMaxSubs)
@@ -629,7 +684,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread, any tick phase that may read entities.
-  // Price: O(subs x batch); no heap (stack batch buffers); no locks.
+  // Price: Cheap — O(subs x batch); no heap (stack batch buffers); no locks.
   // Source: —
   size_t Poll(uint64_t &cursor) {
     GameEventExAbi buf[kGameEventExRingCap]{};
@@ -713,7 +768,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   size_t Size() const noexcept { return n_; }
 
@@ -725,7 +780,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   uint64_t Drops(size_t i) const noexcept {
     return i < n_ ? drops_[i] : 0;

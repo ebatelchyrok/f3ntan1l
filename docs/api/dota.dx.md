@@ -15,7 +15,7 @@ inline CHero MyHero() noexcept { return World::LocalHero(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::LocalAs`
 
@@ -32,7 +32,7 @@ template <typename HeroT> inline fn::Option<HeroT> LocalAs() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::InGame`
 
@@ -49,7 +49,7 @@ inline bool InGame() noexcept { return Engine::IsInGame(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Ready`
 
@@ -66,7 +66,7 @@ inline bool Ready(const CNPC &me) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Hp`
 
@@ -83,7 +83,7 @@ inline int Hp(const CEntity &u) noexcept { return u.Health().ValueOr(0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::MaxHp`
 
@@ -100,7 +100,7 @@ inline int MaxHp(const CEntity &u) noexcept { return u.MaxHealth().ValueOr(0); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::HpPct`
 
@@ -117,7 +117,7 @@ inline float HpPct(const CEntity &u) noexcept { return u.HealthPct(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Mp`
 
@@ -134,7 +134,7 @@ inline float Mp(const CNPC &u) noexcept { return u.Mana().ValueOr(0.0f); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::MaxMp`
 
@@ -151,7 +151,7 @@ inline float MaxMp(const CNPC &u) noexcept { return u.MaxMana().ValueOr(0.0f); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::MpPct`
 
@@ -168,7 +168,7 @@ inline float MpPct(const CNPC &u) noexcept { return u.ManaPct(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Dist2D`
 
@@ -185,7 +185,7 @@ inline float Dist2D(const CEntity &a, const CEntity &b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Dist2D`
 
@@ -202,7 +202,7 @@ inline float Dist2D(const CEntity &a, Vector b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::InRange`
 
@@ -219,7 +219,7 @@ inline bool InRange(const CEntity &a, const CEntity &b, float radius_units) noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::InRange`
 
@@ -236,7 +236,7 @@ inline bool InRange(const CEntity &a, const CEntity &b, Distance r) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::InRange`
 
@@ -253,7 +253,7 @@ inline bool InRange(const CEntity &a, Vector pos, float radius_units) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Enemies`
 
@@ -270,7 +270,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me, float radius_units = 120
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Enemies`
 
@@ -287,7 +287,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me, Distance r) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Allies`
 
@@ -304,7 +304,7 @@ inline UnitStream<CHero, 32> Allies(const CEntity &me, float radius_units = 1200
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::EnemiesNear`
 
@@ -321,7 +321,7 @@ inline size_t EnemiesNear(const CEntity &me, float radius_units = 1200.0f) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::EnemiesIf`
 
@@ -338,7 +338,7 @@ template <typename Pred> inline UnitStream<CHero, 32> EnemiesIf(const CEntity &m
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::EnemiesIf`
 
@@ -355,7 +355,7 @@ template <typename Pred> inline UnitStream<CHero, 32> EnemiesIf(const CEntity &m
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::AlliesIf`
 
@@ -372,7 +372,7 @@ template <typename Pred> inline UnitStream<CHero, 32> AlliesIf(const CEntity &me
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::AlliesIf`
 
@@ -389,7 +389,7 @@ template <typename Pred> inline UnitStream<CHero, 32> AlliesIf(const CEntity &me
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::BestLastHit`
 
@@ -406,7 +406,7 @@ inline fn::Option<CNPC> BestLastHit(const CNPC &me) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryAttack`
 
@@ -423,7 +423,7 @@ inline bool TryAttack(const CNPC &me, const CNPC &target, bool queue = false) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryMoveTo`
 
@@ -440,7 +440,7 @@ inline bool TryMoveTo(const CNPC &me, Vector pos, bool queue = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryHold`
 
@@ -457,7 +457,7 @@ inline bool TryHold(const CNPC &me, bool queue = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryStop`
 
@@ -474,7 +474,7 @@ inline bool TryStop(const CNPC &me, bool queue = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryLastHit`
 
@@ -491,7 +491,7 @@ inline bool TryLastHit(const CNPC &me, bool queue = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCastOn`
 
@@ -508,7 +508,7 @@ template <class Spell, class Target> inline bool TryCastOn(const Spell &spell, c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCastAt`
 
@@ -525,7 +525,7 @@ template <class Spell> inline bool TryCastAt(const Spell &spell, WorldPos pos, b
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCastNoTarget`
 
@@ -542,7 +542,7 @@ template <class Spell> inline bool TryCastNoTarget(const Spell &spell, bool queu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCastOn`
 
@@ -559,7 +559,7 @@ inline bool TryCastOn(const CNPC &me, AbilityId id, const CNPC &target, bool que
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCastAt`
 
@@ -576,7 +576,7 @@ inline bool TryCastAt(const CNPC &me, AbilityId id, Vector pos, bool queue = fal
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryNuke`
 
@@ -593,7 +593,7 @@ inline bool TryNuke(const CNPC &me, const CNPC &target, bool queue = false) noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCastNoTarget`
 
@@ -610,7 +610,7 @@ inline bool TryCastNoTarget(const CNPC &me, AbilityId id, bool queue = false) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryItemNoTarget`
 
@@ -627,7 +627,7 @@ inline bool TryItemNoTarget(const CNPC &me, ItemId id, bool queue = false) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryItemOn`
 
@@ -644,7 +644,7 @@ template <class Item, class Target> inline bool TryItemOn(const Item &item, cons
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryItemOn`
 
@@ -661,7 +661,7 @@ inline bool TryItemOn(const CNPC &me, ItemId id, const CNPC &target, bool queue 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryBuy`
 
@@ -678,7 +678,7 @@ inline bool TryBuy(ItemId id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Say`
 
@@ -695,7 +695,7 @@ inline void Say(std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Say`
 
@@ -712,7 +712,7 @@ inline void Say(Enum::ChatChannel channel, std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Ping`
 
@@ -729,7 +729,7 @@ inline void Ping(Vector pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Item`
 
@@ -746,7 +746,7 @@ inline CItem Item(const CNPC &me, ItemId id, bool include_backpack = false) noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::HasItem`
 
@@ -763,7 +763,7 @@ inline bool HasItem(const CNPC &me, ItemId id, bool include_backpack = false) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Level`
 
@@ -780,7 +780,7 @@ inline int Level(const CHero &me) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Disabled`
 
@@ -797,7 +797,7 @@ inline bool Disabled(const CNPC &me) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::CanFight`
 
@@ -814,7 +814,7 @@ inline bool CanFight(const CNPC &me) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::NearestEnemy`
 
@@ -831,7 +831,7 @@ inline fn::Option<CHero> NearestEnemy(const CEntity &me, float radius_units = 12
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::NearestRune`
 
@@ -848,7 +848,7 @@ inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TrySellItem`
 
@@ -865,7 +865,7 @@ inline bool TrySellItem(const CNPC &me, ItemId id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryDropItem`
 
@@ -882,7 +882,7 @@ inline bool TryDropItem(const CNPC &me, ItemId id, Vector at) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::LeadTarget`
 
@@ -899,7 +899,7 @@ inline Vec3 LeadTarget(const CNPC &target, float delay_sec, float extra_sec = 0.
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::AimWithCastPoint`
 
@@ -916,7 +916,7 @@ inline Vec3 AimWithCastPoint(const CAbility &spell, const CNPC &target, float ex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::ClosestPointOnSegment`
 
@@ -933,7 +933,7 @@ inline Vec3 ClosestPointOnSegment(Vector a, Vector b, Vector p) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::ClampToRange`
 
@@ -950,7 +950,7 @@ inline Vec3 ClampToRange(Vector from, Vector to, float max_range) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::OrderGate::Gate`
 
@@ -967,7 +967,7 @@ bool Gate(Vector pos, float min_dist = 10.0f, float min_dt = 0.1f) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryMoveToGated`
 
@@ -984,7 +984,7 @@ inline bool TryMoveToGated(const CNPC &me, OrderGate &gate, Vector pos, bool que
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryQuickBuy`
 
@@ -1001,7 +1001,7 @@ inline bool TryQuickBuy() noexcept { return Shop::PurchaseQuickBuy(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryCourierDeliver`
 
@@ -1018,7 +1018,7 @@ inline bool TryCourierDeliver(bool queue = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryItemAt`
 
@@ -1035,7 +1035,7 @@ template <typename Item> inline bool TryItemAt(const Item &item, WorldPos pos, b
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryItemAt`
 
@@ -1052,7 +1052,7 @@ inline bool TryItemAt(const CNPC &me, ItemId id, Vector pos, bool queue = false)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::WardSpotToPlace`
 
@@ -1069,7 +1069,7 @@ inline Vec3 WardSpotToPlace(Vector around) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::HasWard`
 
@@ -1086,7 +1086,7 @@ inline bool HasWard(const CNPC &me, bool sentry = false) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryWard`
 
@@ -1103,7 +1103,7 @@ inline bool TryWard(const CNPC &me, Vector at, bool sentry = false, bool queue =
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::SecondsToRune`
 
@@ -1120,7 +1120,7 @@ inline float SecondsToRune() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::IsRussian`
 
@@ -1137,7 +1137,7 @@ inline bool IsRussian() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::Tr`
 
@@ -1154,7 +1154,7 @@ inline std::string_view Tr(std::string_view ru, std::string_view en) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::CanBuyback`
 
@@ -1171,7 +1171,7 @@ inline bool CanBuyback() noexcept { return Players::Local().CanBuyback(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryBuyback`
 
@@ -1188,7 +1188,7 @@ inline bool TryBuyback() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

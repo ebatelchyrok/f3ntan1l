@@ -15,7 +15,7 @@ constexpr bool IsValid() const noexcept { return seq != 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::NextOrderSeq`
 
@@ -32,7 +32,7 @@ inline uint32_t NextOrderSeq() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::NextTag`
 
@@ -49,7 +49,7 @@ inline OrderTag NextTag(uint32_t module = 0) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::TagHash`
 
@@ -66,7 +66,7 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::OrderBuilder::ToAbi`
 
@@ -83,7 +83,7 @@ TaggedOrderAbi ToAbi(OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::Describe`
 
@@ -93,14 +93,48 @@ constexpr const char *Describe(OrderError e) noexcept {
 
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
-- **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
+- **Cost:** no allocations, no locks, constexpr.
+- **Thread:** any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
-- **Price:** no allocations, no locks, constexpr.
+- **Price:** Cheap — no allocations, no locks, constexpr.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `fn::ErrorTraits::EmptyOption`
+
+```cpp
+static constexpr ::dota::orders::OrderError EmptyOption() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::ErrorTraits::OutOfMemory`
+
+```cpp
+static constexpr ::dota::orders::OrderError OutOfMemory() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ## `dota::orders::RequiredArgs`
 
@@ -117,7 +151,7 @@ inline uint8_t RequiredArgs(Enum::UnitOrder order) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::FindDescriptor`
 
@@ -134,7 +168,41 @@ inline const Enum::OrderDescriptor * FindDescriptor(Enum::UnitOrder order) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `dota::orders::SubmitWithTag`
+
+```cpp
+inline fn::Result<OrderReceipt, OrderError> SubmitWithTag(const OrderBuilder &b, OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::Submit`
+
+```cpp
+inline fn::Result<OrderReceipt, OrderError> Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ## `dota::orders::ReviewOrder`
 
@@ -151,7 +219,7 @@ inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal, bool under_manu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::ResolveStage`
 
@@ -168,7 +236,7 @@ inline fn::Result<OrderReceipt, OrderError> ResolveStage(OrderStageEvent &ev) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::SubmitTagged`
 
@@ -185,7 +253,7 @@ inline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::ReleaseUnit`
 
@@ -202,7 +270,7 @@ inline void ReleaseUnit(CEntity unit, uint64_t owner_token) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::IsUnitClaimedByOther`
 
@@ -219,7 +287,7 @@ inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::PlannerSubmitIntent`
 
@@ -236,7 +304,7 @@ inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask, int32_t prio
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::PlannerIsScopePreempted`
 
@@ -253,7 +321,7 @@ inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::PlannerReleaseScope`
 
@@ -270,7 +338,7 @@ inline void PlannerReleaseScope(uint64_t scope_id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::UnitLeaseGuard::unit_`
 
@@ -287,7 +355,7 @@ UnitLeaseGuard(CEntity unit, uint64_t owner_token, int32_t priority, Duration du
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::UnitLeaseGuard::Acquired`
 
@@ -304,7 +372,7 @@ bool Acquired() const noexcept { return acquired_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::UnitLeaseGuard::Release`
 
@@ -321,7 +389,7 @@ void Release() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::SubmitGated`
 
@@ -338,7 +406,7 @@ inline fn::Result<OrderReceipt, OrderError> SubmitGated(const OrderBuilder &prop
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::SubmitSender::Connect`
 
@@ -355,7 +423,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::SubmitSender::Connect`
 
@@ -372,9 +440,9 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::deprecated`
+## `dota::orders::SubmitAsync`
 
 ```cpp
 [[deprecated( )]] inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
@@ -382,14 +450,14 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 
 - **What:** What: fire-and-forget sender over Submit (receipt следующим тиком).
 - **Low-level:** Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
-- **Cost:** Cost: один верб; no allocation, no locks.
-- **Thread:** Thread: game thread only. Thread level: Game
+- **Cost:** один верб; no allocation, no locks.
+- **Thread:** game thread only. B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
 - **Unit:** —
 - **Thread level:** Game
-- **Phase:** —
-- **Price:** один верб; no allocation, no locks.
+- **Phase:** game thread only. B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
+- **Price:** Cheap — один верб; no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::orders::draft_detail::ArgsOf`
 
@@ -406,9 +474,247 @@ template <Enum::UnitOrder K> consteval uint8_t ArgsOf() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::Move`
+## `dota::orders::draft::Draft::Queue`
+
+```cpp
+Draft &Queue(bool q = true) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Priority`
+
+```cpp
+template <Enum::OrderPriority P> Draft &Priority() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Priority`
+
+```cpp
+Draft &Priority(Enum::OrderPriority p) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Tag`
+
+```cpp
+Draft &Tag() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Tag`
+
+```cpp
+Draft &Tag(uint32_t m) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Tag`
+
+```cpp
+Draft &Tag(OrderTag t) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Ttl`
+
+```cpp
+Draft &Ttl(Duration d) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Target`
+
+```cpp
+Draft &Target(CEntity t) noexcept requires(draft_detail::HasTarget<Kind>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Ability`
+
+```cpp
+Draft &Ability(CAbility a) noexcept requires(draft_detail::HasAbility<Kind>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Pos`
+
+```cpp
+Draft &Pos(WorldPos p) noexcept requires(draft_detail::HasPos<Kind>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Dir`
+
+```cpp
+Draft &Dir(WorldPos d) noexcept requires(draft_detail::HasDir<Kind>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Builder`
+
+```cpp
+const OrderBuilder &Builder() const noexcept { return builder; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::Submit`
+
+```cpp
+fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Draft::SubmitAsync`
+
+```cpp
+[[deprecated( )]] SubmitSender SubmitAsync() const noexcept {
+```
+
+- **What:** What: B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no
+- **Low-level:** Low-level: orders::SubmitAsync, тот же билдер и транспорт.
+- **Cost:** один верб; no allocation, no locks.
+- **Thread:** game thread only.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — один верб; no allocation, no locks.
+- **Source:** —
+- **Since:** —
+
+## `dota::orders::draft::Move`
 
 ```cpp
 inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer, WorldPos pos) noexcept {
@@ -423,9 +729,9 @@ inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer, WorldPos pos)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::Attack`
+## `dota::orders::draft::Attack`
 
 ```cpp
 inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer, CEntity target) noexcept {
@@ -440,9 +746,9 @@ inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer, CEntity targe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::CastTarget`
+## `dota::orders::draft::CastTarget`
 
 ```cpp
 inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer, CAbility ability, CEntity target) noexcept {
@@ -457,9 +763,9 @@ inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer, CAbility ab
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::CastPosition`
+## `dota::orders::draft::CastPosition`
 
 ```cpp
 inline Draft<Enum::UnitOrder::CastPosition> CastPosition(CEntity issuer, CAbility ability, WorldPos pos) noexcept {
@@ -474,9 +780,9 @@ inline Draft<Enum::UnitOrder::CastPosition> CastPosition(CEntity issuer, CAbilit
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::CastNoTarget`
+## `dota::orders::draft::CastNoTarget`
 
 ```cpp
 inline Draft<Enum::UnitOrder::CastNoTarget> CastNoTarget(CEntity issuer, CAbility ability) noexcept {
@@ -491,9 +797,9 @@ inline Draft<Enum::UnitOrder::CastNoTarget> CastNoTarget(CEntity issuer, CAbilit
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::Hold`
+## `dota::orders::draft::Hold`
 
 ```cpp
 inline Draft<Enum::UnitOrder::HoldPosition> Hold(CEntity issuer) noexcept {
@@ -508,9 +814,9 @@ inline Draft<Enum::UnitOrder::HoldPosition> Hold(CEntity issuer) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::orders::draft_detail::Stop`
+## `dota::orders::draft::Stop`
 
 ```cpp
 inline Draft<Enum::UnitOrder::Stop> Stop(CEntity issuer) noexcept {
@@ -525,7 +831,7 @@ inline Draft<Enum::UnitOrder::Stop> Stop(CEntity issuer) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

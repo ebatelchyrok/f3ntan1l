@@ -15,7 +15,7 @@ V* ValPtr() noexcept { return reinterpret_cast<V*>(val_buf); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Slot::ValPtr`
 
@@ -32,7 +32,7 @@ const V* ValPtr() const noexcept { return reinterpret_cast<const V*>(val_buf); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::NextPow2`
 
@@ -49,7 +49,7 @@ static constexpr uint32_t NextPow2(size_t n) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::InitialCap`
 
@@ -66,7 +66,7 @@ static constexpr uint32_t InitialCap() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::HashIndex`
 
@@ -83,7 +83,7 @@ static constexpr uint32_t HashIndex(uint32_t idx) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::AssignVal`
 
@@ -100,7 +100,7 @@ static void AssignVal(V& dst, V&& src) noexcept( std::is_move_assignable_v<V> ? 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Rehash`
 
@@ -117,7 +117,7 @@ void Rehash(uint32_t new_cap) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::FindSlot`
 
@@ -134,7 +134,7 @@ Slot* FindSlot(Handle h) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::ProbeSlot`
 
@@ -151,7 +151,7 @@ uint32_t ProbeSlot(Handle h, bool& out_same_index, bool& out_same_handle) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::EmplaceNewSlot`
 
@@ -168,7 +168,7 @@ template <typename... VArgs> V& EmplaceNewSlot(uint32_t pos, Handle h, VArgs&&..
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Reserve`
 
@@ -185,7 +185,7 @@ void Reserve(size_t min_entries) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Insert`
 
@@ -202,7 +202,7 @@ bool Insert(CEntity ent, V val) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::InsertOrAssign`
 
@@ -219,7 +219,7 @@ V& InsertOrAssign(CEntity ent, V val) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Find`
 
@@ -236,7 +236,7 @@ V* Find(CEntity ent) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Find`
 
@@ -253,7 +253,7 @@ const V* Find(CEntity ent) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Get`
 
@@ -270,7 +270,7 @@ fn::Option<V> Get(CEntity ent) const noexcept(std::is_nothrow_copy_constructible
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Contains`
 
@@ -287,7 +287,7 @@ bool Contains(CEntity ent) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Remove`
 
@@ -304,7 +304,7 @@ bool Remove(CEntity ent) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Clear`
 
@@ -321,7 +321,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Size`
 
@@ -338,7 +338,7 @@ uint32_t Size() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Capacity`
 
@@ -355,7 +355,7 @@ uint32_t Capacity() const noexcept { return cap_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::Empty`
 
@@ -372,7 +372,7 @@ bool Empty() const noexcept { return count_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::ForEach`
 
@@ -389,7 +389,7 @@ template <typename FnT> EntityMap& ForEach(FnT&& fn) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::EntityMap::ForEach`
 
@@ -406,7 +406,7 @@ template <typename FnT> const EntityMap& ForEach(FnT&& fn) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

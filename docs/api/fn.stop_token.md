@@ -15,7 +15,7 @@ bool stop_requested() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StopSource::request_stop`
 
@@ -32,7 +32,7 @@ void request_stop() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StopSource::reset`
 
@@ -49,7 +49,7 @@ void reset() noexcept { flag_.store(false, std::memory_order_release); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StopSource::stop_requested`
 
@@ -66,7 +66,7 @@ bool stop_requested() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StopSource::token`
 
@@ -83,7 +83,7 @@ StopToken token() const noexcept { return StopToken{&flag_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

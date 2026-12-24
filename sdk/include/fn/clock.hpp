@@ -62,6 +62,11 @@ struct Tick {
   // Low-level: чистое constexpr-умножение, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: Duration (тип возврата)
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — 0 байт в .obj; один регистр.
+  // Source: —
   constexpr Duration ToDuration() const noexcept {
     return Duration{static_cast<float>(count_) / kDefaultTickHz};
   }
@@ -70,6 +75,11 @@ struct Tick {
   // Low-level: чистое constexpr-умножение, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — 0 байт в .obj; один регистр.
+  // Source: —
   static constexpr Tick FromDuration(Duration d) noexcept {
     return Tick{detail_clock::RoundToTicks(d.Raw())};
   }
@@ -126,7 +136,7 @@ struct GameTime {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   static constexpr GameTime FromSeconds(float seconds) noexcept {
     return GameTime{seconds};
@@ -139,7 +149,7 @@ struct GameTime {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   constexpr Tick ToTick() const noexcept {
     return Tick{detail_clock::RoundToTicks(seconds_)};
@@ -152,7 +162,7 @@ struct GameTime {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   static constexpr GameTime FromTick(Tick t) noexcept {
     return GameTime{static_cast<float>(t.Count()) / kDefaultTickHz};
@@ -214,7 +224,7 @@ struct EngineTime {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   static constexpr EngineTime FromSeconds(float seconds) noexcept {
     return EngineTime{seconds};
@@ -276,7 +286,7 @@ struct WallTime {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   static constexpr WallTime FromSeconds(double seconds) noexcept {
     return WallTime{seconds};

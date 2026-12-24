@@ -46,7 +46,7 @@ enum class FaultCode : uint32_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (compile-time).
+// Price: Cheap — zero (compile-time).
 // Source: —
 constexpr std::string_view FaultName(FaultCode c) noexcept {
     switch (c) {
@@ -71,7 +71,7 @@ constexpr std::string_view FaultName(FaultCode c) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (compile-time).
+// Price: Cheap — zero (compile-time).
 // Source: —
 constexpr std::string_view FaultECode(FaultCode c) noexcept {
     switch (c) {
@@ -153,7 +153,7 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one small struct).
+    // Price: Cheap — zero (one small struct).
     // Source: —
     static constexpr Fault Make(FaultCode c, const char* m,
         std::source_location loc = std::source_location::current()) noexcept {
@@ -172,7 +172,7 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     constexpr void TracePush(const char* f, uint32_t l) noexcept {
         if (depth < kMaxTrace) {
@@ -190,7 +190,7 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     constexpr Fault At(std::source_location loc = std::source_location::current()) const noexcept {
         Fault out = *this;
@@ -209,7 +209,7 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(kMaxTrace).
+    // Price: Cheap — O(kMaxTrace).
     // Source: —
     constexpr Fault Because(const Fault& inner) const noexcept {
         Fault out = *this;
@@ -241,7 +241,7 @@ struct Fault {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(message), no allocation.
+// Price: Cheap — O(message), no allocation.
 // Source: —
 template <typename Sink>
 void AppendFaultUserLine(Sink& out, const Fault& f) {
@@ -265,7 +265,7 @@ void AppendFaultUserLine(Sink& out, const Fault& f) {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(message + depth), no allocation.
+// Price: Cheap — O(message + depth), no allocation.
 // Source: —
 template <typename Sink>
 void AppendFaultAuthorReport(Sink& out, const Fault& f) {
@@ -314,7 +314,7 @@ struct ErrorTraits<Fault> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     static constexpr Fault EmptyOption() noexcept {
         Fault f{};
@@ -329,7 +329,7 @@ struct ErrorTraits<Fault> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     static constexpr Fault OutOfMemory() noexcept {
         Fault f{};

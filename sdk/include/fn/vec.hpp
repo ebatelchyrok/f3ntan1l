@@ -36,7 +36,7 @@ class Vec {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     void Bump() noexcept { ++mut_; }
 
@@ -236,7 +236,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Len() const noexcept { return size_; }
 
@@ -247,7 +247,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Option<T*> At(size_t i) noexcept {
         if (i >= size_) return {};
@@ -261,7 +261,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= size_) return {};
@@ -275,7 +275,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void push_back(const T& v) { Push(v); }
 
@@ -286,7 +286,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: amortized O(1), no locks.
+    // Price: Cheap — amortized O(1), no locks.
     // Source: —
     void push_back(T&& v) { Push(std::move(v)); }
 
@@ -297,7 +297,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     T* data() noexcept { return data_; }
 
@@ -308,7 +308,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     const T* data() const noexcept { return data_; }
 
@@ -319,7 +319,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
@@ -330,7 +330,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(size - i) moves, no locks.
+    // Price: Cheap — O(size - i) moves, no locks.
     // Source: —
     Result<void, CapacityError> Insert(size_t i, const T& v)
         requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
@@ -363,7 +363,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Result<void, CapacityError> RemoveSwap(size_t i) noexcept(
         std::is_nothrow_move_assignable_v<T> || std::is_nothrow_move_constructible_v<T>) {
@@ -381,7 +381,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(n) pushes, no locks.
+    // Price: Cheap — O(n) pushes, no locks.
     // Source: —
     template <typename U>
     void ExtendFrom(U&& src)
@@ -396,7 +396,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(size) predicate calls plus moves, no locks.
+    // Price: Cheap — O(size) predicate calls plus moves, no locks.
     // Source: —
     template <typename Pred>
     uint32_t RetainIf(Pred&& pred) noexcept(
@@ -665,7 +665,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: one branch, no locks.
+        // Price: Cheap — one branch, no locks.
         // Source: —
         void Check() const noexcept {
             FN_ASSERT(vec_ != nullptr, "Vec checked iterator is null");
@@ -731,7 +731,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) per step plus one generation compare, no locks.
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
     CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
 
@@ -742,7 +742,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
 
@@ -753,7 +753,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) per step plus one generation compare, no locks.
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
     CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0); }
 
@@ -764,7 +764,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, size_); }
 };

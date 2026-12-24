@@ -59,7 +59,7 @@ namespace ctx { struct GameCtx; struct HookCtx; struct DrawCtx; struct WorkerCtx
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один вызов верба, без аллокаций и локов.
+// Price: Cheap — один вызов верба, без аллокаций и локов.
 // Source: —
 inline uint32_t CurrentEpoch() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetTick)
@@ -74,7 +74,7 @@ inline uint32_t CurrentEpoch() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль; без аллокаций и локов.
+// Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
 inline bool HasTickClock() noexcept {
   return detail::g_Api && detail::g_Api->GameRules_GetTick;
@@ -103,7 +103,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr bool HasRow() const noexcept { return has_row; }
   // What: идентификатор замороженной строки (сериал включён).
@@ -113,7 +113,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr Handle Id() const noexcept { return id; }
   // What: замороженная позиция тика N (нули, если строки нет).
@@ -123,7 +123,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr Vec3 Pos() const noexcept { return pos; }
   // What: замороженное здоровье тика N (0, если строки нет).
@@ -133,7 +133,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr float Hp() const noexcept { return hp; }
   // What: замороженный максимум здоровья тика N (0, если строки нет).
@@ -143,7 +143,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr float MaxHp() const noexcept { return max_hp; }
   // What: замороженная мана тика N (0, если строки нет).
@@ -153,7 +153,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr float Mana() const noexcept { return mana; }
   // What: замороженная команда тика N (сырой байт колонки, 0 — нет строки).
@@ -163,7 +163,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr uint8_t Team() const noexcept { return team; }
   // What: замороженные флаги тика N (0, если строки нет).
@@ -173,7 +173,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr uint32_t Flags() const noexcept { return flags; }
   // What: был ли жив на момент захвата (бит kFlagAlive замороженных флагов).
@@ -183,7 +183,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr bool Alive() const noexcept {
     return (flags & SoAEntityView::kFlagAlive) != 0u;
@@ -195,7 +195,7 @@ struct FrozenRow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr bool IsHero() const noexcept {
     return (flags & SoAEntityView::kFlagHero) != 0u;
@@ -210,8 +210,8 @@ struct FrozenRow {
 // снимок (заимствованная память колонок валидна, пока хост её не переписал).
 // Unit: —
 // Thread level: Game
-// Phase: игровой поток в фазе чтения тика; с воркера — только пока жив
-// Price: один скан окна в холодном пути, без аллокаций и локов.
+// Phase: игровой поток в фазе чтения тика; с воркера — только пока жив снимок (заимствованная память колонок валидна, пока хост её не переписал).
+// Price: Cheap — один скан окна в холодном пути, без аллокаций и локов.
 // Source: —
 inline FrozenRow FreezeRow(Handle id) noexcept {
   FrozenRow r;
@@ -251,7 +251,7 @@ inline FrozenRow FreezeRow(Handle id) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(1); no allocation.
+// Price: Cheap — O(1); no allocation.
 // Source: —
 inline FrozenRow FreezeRowAt(const SoAEntityView &v, size_t row,
                              Handle id) noexcept {
@@ -282,7 +282,7 @@ inline FrozenRow FreezeRowAt(const SoAEntityView &v, size_t row,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: только компиляция; рантайм-кода нет.
+// Price: Cheap — только компиляция; рантайм-кода нет.
 // Source: —
 template <typename Ctx> constexpr void RequireSnapIn() noexcept {
   static_assert(std::is_same_v<Ctx, ctx::GameCtx> ||
@@ -400,6 +400,11 @@ struct Branch {
   // мёртвой ручке/ветви.
   // Cost: копия T + скан окна стора/колонок, без аллокаций и локов.
   // Thread: worker pool, внутри ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — копия T + скан окна стора/колонок, без аллокаций и локов.
+  // Source: —
   template <typename T> fn::Option<Sim<T>> Of(const Live<T> &live) const noexcept;
 
   // What: вводит ручку в ветвь с уже замороженной строкой (fused путь знает
@@ -407,6 +412,11 @@ struct Branch {
   // Low-level: копия значения + готовая строка колонок, без вербов.
   // Cost: копия T, без аллокаций и локов.
   // Thread: worker pool, внутри ветви.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — копия T, без аллокаций и локов.
+  // Source: —
   template <typename T>
   fn::Option<Sim<T>> OfFrozen(const Live<T> &live, FrozenRow row) const noexcept;
 
@@ -417,6 +427,11 @@ private:
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: ноль; без аллокаций и локов.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — ноль; без аллокаций и локов.
+  // Source: —
   constexpr const void *Token() const noexcept { return tok_; }
 };
 
@@ -455,7 +470,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr uint32_t Epoch() const noexcept { return epoch_; }
 
@@ -466,7 +481,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   constexpr bool IsPinned() const noexcept { return pinned_; }
 
@@ -477,7 +492,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   const FrozenRow &Frozen() const noexcept { return frozen_; }
 
@@ -489,7 +504,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   const T &Value(const ctx::GameCtx &) const noexcept { return val_; }
 
@@ -501,7 +516,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: только компиляция; рантайм-кода нет.
+  // Price: Cheap — только компиляция; рантайм-кода нет.
   // Source: —
   template <typename Ctx> const T &Value(const Ctx &) const noexcept {
     static_assert(std::is_same_v<Ctx, ctx::GameCtx>,
@@ -520,7 +535,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
 
@@ -548,7 +563,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one copy; no allocation.
+  // Price: Cheap — one copy; no allocation.
   // Source: —
   template <typename U>
   friend Snap<U> PinSnapRow(const U &, FrozenRow, uint32_t, bool) noexcept;
@@ -566,7 +581,7 @@ private:
 // Unit: —
 // Thread level: Game
 // Phase: game thread в фазе чтения тика.
-// Price: копия T + скан окна колонок, без аллокаций и локов.
+// Price: Cheap — копия T + скан окна колонок, без аллокаций и локов.
 // Source: —
 template <typename T> Snap<T> CaptureSnap(const T &v) noexcept {
   return Snap<T>(v, CurrentEpoch(), HasTickClock());
@@ -580,7 +595,7 @@ template <typename T> Snap<T> CaptureSnap(const T &v) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one copy; no allocation.
+// Price: Cheap — one copy; no allocation.
 // Source: —
 template <typename T>
 Snap<T> PinSnapRow(const T &v, FrozenRow row, uint32_t epoch,
@@ -622,7 +637,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: две копии + скан окна колонок, без аллокаций и локов.
+  // Price: Cheap — две копии + скан окна колонок, без аллокаций и локов.
   // Source: —
   static Ghost FromSeen(const Live<T> &h, const T &v, float confidence,
                         uint32_t tick) noexcept {
@@ -644,7 +659,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   const T &Last() const noexcept { return last_; }
 
@@ -655,7 +670,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   const FrozenRow &Frozen() const noexcept { return frozen_; }
 
@@ -666,7 +681,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   float Confidence() const noexcept { return confidence_; }
 
@@ -677,7 +692,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t SeenTick() const noexcept { return seen_tick_; }
 
@@ -688,7 +703,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   uint32_t Since(uint32_t now_tick) const noexcept {
     return now_tick >= seen_tick_ ? now_tick - seen_tick_ : 0u;
@@ -701,7 +716,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: одна копия T, без аллокаций и локов.
+  // Price: Cheap — одна копия T, без аллокаций и локов.
   // Source: —
   fn::Estimate<T> Estimate() const noexcept {
     return fn::Estimate<T>(last_, confidence_, 0u);
@@ -715,7 +730,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: как Live::Now; без аллокаций и локов.
+  // Price: Cheap — как Live::Now; без аллокаций и локов.
   // Source: —
   fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &g) const noexcept {
     return live_.Now(g);
@@ -754,7 +769,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   const FrozenRow &Frozen(const Branch &b) const noexcept {
     if (!(b.IsLive() && b.Token() == branch_))
@@ -770,7 +785,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: только компиляция; рантайм-кода нет.
+  // Price: Cheap — только компиляция; рантайм-кода нет.
   // Source: —
   template <typename Ctx> const FrozenRow &Frozen(const Ctx &) const noexcept {
     static_assert(!sizeof(Ctx),
@@ -788,7 +803,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   const T &Value(const Branch &b) const noexcept {
     if (!(b.IsLive() && b.Token() == branch_))
@@ -803,7 +818,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль; без аллокаций и локов.
+  // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
   T &Value(const Branch &b) noexcept {
     if (!(b.IsLive() && b.Token() == branch_))
@@ -819,7 +834,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: только компиляция; рантайм-кода нет.
+  // Price: Cheap — только компиляция; рантайм-кода нет.
   // Source: —
   template <typename Ctx> const T &Value(const Ctx &) const noexcept {
     static_assert(!sizeof(Ctx),
@@ -839,7 +854,7 @@ public:
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия T + скан окна колонок, без аллокаций и локов.
+// Price: Cheap — копия T + скан окна колонок, без аллокаций и локов.
 // Source: —
 template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const noexcept {
   if (!IsLive() || !live)
@@ -864,7 +879,7 @@ template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const n
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия T, без аллокаций и локов.
+// Price: Cheap — копия T, без аллокаций и локов.
 // Source: —
 template <typename T>
 fn::Option<Sim<T>> Branch::OfFrozen(const Live<T> &live,
@@ -897,7 +912,7 @@ struct IsSimTick<fn::Option<U>>
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: только компиляция; рантайм-кода нет.
+// Price: Cheap — только компиляция; рантайм-кода нет.
 // Source: —
 template <typename T> constexpr void RequireSimLocal() noexcept {
   static_assert(!detail_simkind::ContainsSim<T>(),

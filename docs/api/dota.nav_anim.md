@@ -15,7 +15,7 @@ inline ObstacleHandle AddCircleBlocker(Vector center, float radius, float durati
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::AddCircleBlocker`
 
@@ -32,7 +32,7 @@ inline ObstacleHandle AddCircleBlocker(Vector center, Distance radius, Duration 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::AddSegmentBlocker`
 
@@ -49,7 +49,7 @@ inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, float thickness, f
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::AddSegmentBlocker`
 
@@ -66,7 +66,7 @@ inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, Distance thickness
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::AddDangerZone`
 
@@ -83,7 +83,7 @@ inline ObstacleHandle AddDangerZone( const gfx::WorldPolygon& poly, float traver
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::AddDangerZone`
 
@@ -100,7 +100,7 @@ inline ObstacleHandle AddDangerZone( const gfx::WorldPolygon& poly, float traver
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::RemoveObstacle`
 
@@ -117,7 +117,7 @@ inline void RemoveObstacle(ObstacleHandle h) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::ScopedObstacle::Release`
 
@@ -134,7 +134,7 @@ constexpr ObstacleHandle Release() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::ScopedObstacle::Handle`
 
@@ -151,7 +151,7 @@ constexpr ObstacleHandle Handle() const noexcept { return handle_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::nav::FindSafePath`
 
@@ -168,9 +168,9 @@ inline std::span<const Vector> FindSafePath(CNPC mover, Vector goal, bool ignore
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::nav::AttachmentName`
+## `dota::anim::AttachmentName`
 
 ```cpp
 constexpr std::string_view AttachmentName(Attachment attach) noexcept {
@@ -185,9 +185,9 @@ constexpr std::string_view AttachmentName(Attachment attach) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::nav::EmulateAttachment`
+## `dota::anim::EmulateAttachment`
 
 ```cpp
 inline Vector EmulateAttachment( CNPC unit, std::string_view attach_name, Enum::GameActivity activity, float cycle_0_to_1, int32_t variant = 0) noexcept {
@@ -202,9 +202,9 @@ inline Vector EmulateAttachment( CNPC unit, std::string_view attach_name, Enum::
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::nav::EmulateAttachment`
+## `dota::anim::EmulateAttachment`
 
 ```cpp
 inline Vector EmulateAttachment( CNPC unit, Attachment attach, Enum::GameActivity activity, float cycle_0_to_1, int32_t variant = 0) noexcept {
@@ -219,7 +219,7 @@ inline Vector EmulateAttachment( CNPC unit, Attachment attach, Enum::GameActivit
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

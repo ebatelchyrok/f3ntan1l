@@ -72,7 +72,7 @@ struct Timer {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   constexpr void Invalidate() noexcept { id_ = 0; }
 
@@ -83,7 +83,7 @@ struct Timer {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1) в ядерной таблице.
+  // Price: Costly — O(1) в ядерной таблице.
   // Source: —
   bool Cancel() noexcept {
     if (id_ == 0)
@@ -104,7 +104,7 @@ struct Timer {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+// Price: Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 // Source: —
 inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -131,7 +131,7 @@ inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе; срабатывает на тике BeginTick.
+// Price: Cheap — O(1) в колесе; срабатывает на тике BeginTick.
 // Source: —
 inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -158,7 +158,7 @@ inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+// Price: Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 // Source: —
 inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -185,7 +185,7 @@ inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+// Price: Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 // Source: —
 inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -212,7 +212,7 @@ inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе.
+// Price: Cheap — O(1) в колесе.
 // Source: —
 inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -233,7 +233,7 @@ inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
 inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -256,7 +256,7 @@ inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе.
+// Price: Cheap — O(1) в колесе.
 // Source: —
 inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -278,7 +278,7 @@ inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе.
+// Price: Cheap — O(1) в колесе.
 // Source: —
 inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx,
                          uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -299,7 +299,7 @@ inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) в колесе.
+// Price: Cheap — O(1) в колесе.
 // Source: —
 inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -320,7 +320,7 @@ inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
 inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -343,7 +343,7 @@ inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
 inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx,
                          uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -366,7 +366,7 @@ inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
 inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
@@ -389,7 +389,7 @@ inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n) отменённых.
+// Price: Cheap — O(n) отменённых.
 // Source: —
 inline uint32_t CancelByOwner(uint64_t owner) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_CancelByOwner)
@@ -404,7 +404,7 @@ inline uint32_t CancelByOwner(uint64_t owner) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) счётчик реестра.
+// Price: Cheap — O(1) счётчик реестра.
 // Source: —
 inline uint32_t AliveCount(uint64_t owner) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_AliveCount)

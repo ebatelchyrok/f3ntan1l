@@ -100,6 +100,11 @@ struct Timers {
   // Low-level: GameRules::Next*In / TimeOfDay / monitors::GetRoshanStatus.
   // Cost: до двух вербов; без аллокаций и блокировок.
   // Thread: game thread, любая фаза чтения сущностей.
+  // Unit: Duration (тип возврата)
+  // Thread level: Game
+  // Phase: game thread, любая фаза чтения сущностей.
+  // Price: Cheap — до двух вербов; без аллокаций и блокировок.
+  // Source: —
   template <typename Tag> Duration Next() const noexcept {
     if constexpr (std::is_same_v<Tag, PowerRune>)
       return GameRules::NextPowerRuneIn();

@@ -15,7 +15,7 @@ K *KeyAt(uint32_t s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::KeyAt`
 
@@ -32,7 +32,7 @@ const K *KeyAt(uint32_t s) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::ValAt`
 
@@ -49,7 +49,7 @@ V *ValAt(uint32_t s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::ValAt`
 
@@ -66,7 +66,7 @@ const V *ValAt(uint32_t s) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::KeyEq`
 
@@ -83,7 +83,7 @@ static bool KeyEq(const K &a, const K &b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::FindCell`
 
@@ -100,7 +100,7 @@ size_t FindCell(const K &key, uint64_t h) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::CellForInsert`
 
@@ -117,7 +117,7 @@ size_t CellForInsert(uint64_t h, const K &key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Unlink`
 
@@ -134,7 +134,7 @@ void Unlink(uint32_t s) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::PushFront`
 
@@ -151,7 +151,7 @@ void PushFront(uint32_t s) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::MoveToFront`
 
@@ -168,7 +168,7 @@ void MoveToFront(uint32_t s) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::DropCell`
 
@@ -185,7 +185,7 @@ void DropCell(size_t cell) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Capacity`
 
@@ -202,7 +202,7 @@ constexpr size_t Capacity() const noexcept { return N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Size`
 
@@ -219,7 +219,7 @@ constexpr size_t Size() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Empty`
 
@@ -236,7 +236,7 @@ constexpr bool Empty() const noexcept { return count_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Full`
 
@@ -253,7 +253,7 @@ constexpr bool Full() const noexcept { return count_ == N; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Get`
 
@@ -270,7 +270,7 @@ Option<V *> Get(const K &key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Get`
 
@@ -287,7 +287,7 @@ Option<const V *> Get(const K &key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Contains`
 
@@ -304,7 +304,7 @@ bool Contains(const K &key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Put`
 
@@ -321,7 +321,7 @@ bool Put(const K &key, const V &val) noexcept( std::is_nothrow_copy_constructibl
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Remove`
 
@@ -338,7 +338,7 @@ bool Remove(const K &key) noexcept(std::is_nothrow_destructible_v<K> && std::is_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Clear`
 
@@ -355,7 +355,7 @@ void Clear() noexcept(std::is_nothrow_destructible_v<K> && std::is_nothrow_destr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Iter::Key`
 
@@ -372,7 +372,7 @@ const K &Key() const noexcept { return *m_->KeyAt(s_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::begin`
 
@@ -389,7 +389,7 @@ Iterator begin() noexcept { return Iterator(this, head_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::end`
 
@@ -406,7 +406,7 @@ Iterator end() noexcept { return Iterator(this, kEnd); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::begin`
 
@@ -423,7 +423,7 @@ ConstIterator begin() const noexcept { return ConstIterator(this, head_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::end`
 
@@ -440,7 +440,7 @@ ConstIterator end() const noexcept { return ConstIterator(this, kEnd); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Newest`
 
@@ -457,7 +457,7 @@ Option<const K *> Newest() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::LruCache::Oldest`
 
@@ -474,7 +474,7 @@ Option<const K *> Oldest() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

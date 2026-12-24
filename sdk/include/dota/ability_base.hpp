@@ -262,7 +262,7 @@ concept Disables =
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A>
 constexpr void RequireStuns() noexcept {
@@ -276,7 +276,7 @@ constexpr void RequireStuns() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A>
 constexpr void RequireHeals() noexcept {
@@ -290,7 +290,7 @@ constexpr void RequireHeals() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A>
 constexpr void RequireAoE() noexcept {
@@ -304,7 +304,7 @@ constexpr void RequireAoE() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A>
 constexpr void RequireDisables() noexcept {
@@ -318,7 +318,7 @@ constexpr void RequireDisables() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only, no runtime code.
+// Price: Cheap — compile time only, no runtime code.
 // Source: —
 template <typename A>
 constexpr void RequireNuke() noexcept {

@@ -30,7 +30,7 @@ class PriorityQueue {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     void SiftUp(size_t i) {
         while (i > 0) {
@@ -47,7 +47,7 @@ class PriorityQueue {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     void SiftDown(size_t i) {
         const size_t n = h_.size();
@@ -74,7 +74,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     size_t Size() const noexcept { return h_.size(); }
     // What: remove all elements.
@@ -84,7 +84,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     void Clear() { while (h_.size()) h_.Pop(); }
 
@@ -95,7 +95,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     void Push(T v) {
         h_.Push(std::move(v));
@@ -109,7 +109,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     const T& Top() const noexcept {
         FN_ASSERT(h_.size() > 0, "fn::PriorityQueue::Top on empty queue");
@@ -122,7 +122,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     Option<T> Pop() {
         if (h_.size() == 0) return {};

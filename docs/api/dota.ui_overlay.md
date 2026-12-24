@@ -15,7 +15,7 @@ inline bool BeginWindow(std::string_view label, bool *p_open = nullptr, UiWindow
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndWindow`
 
@@ -32,7 +32,7 @@ inline void EndWindow() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndChild`
 
@@ -49,7 +49,7 @@ inline void EndChild() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TreeNode`
 
@@ -66,7 +66,7 @@ inline bool TreeNode(std::string_view label) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TreePop`
 
@@ -83,7 +83,7 @@ inline void TreePop() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::CollapsingHeader`
 
@@ -100,7 +100,7 @@ inline bool CollapsingHeader(std::string_view label) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Text`
 
@@ -117,7 +117,7 @@ inline void Text(std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TextColored`
 
@@ -134,7 +134,7 @@ inline void TextColored(::dota::Color color, std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Separator`
 
@@ -151,7 +151,7 @@ inline void Separator() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SameLine`
 
@@ -168,7 +168,7 @@ inline void SameLine(float offset_x = 0.0f) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::NewLine`
 
@@ -185,7 +185,7 @@ inline void NewLine() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Spacing`
 
@@ -202,7 +202,7 @@ inline void Spacing() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Checkbox`
 
@@ -219,7 +219,7 @@ inline UiResponse Checkbox(std::string_view label, bool *value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Checkbox`
 
@@ -236,7 +236,7 @@ inline UiResponse Checkbox(std::string_view label, bool &value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SliderInt`
 
@@ -253,7 +253,7 @@ inline UiResponse SliderInt(std::string_view label, int32_t *value, int32_t min_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SliderInt`
 
@@ -270,7 +270,7 @@ inline UiResponse SliderInt(std::string_view label, int32_t &value, int32_t min_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SliderFloat`
 
@@ -287,7 +287,7 @@ inline UiResponse SliderFloat(std::string_view label, float *value, float min_v,
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SliderFloat`
 
@@ -304,7 +304,7 @@ inline UiResponse SliderFloat(std::string_view label, float &value, float min_v,
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SliderDistance`
 
@@ -321,7 +321,7 @@ inline UiResponse SliderDistance(std::string_view label, Distance *value, Distan
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SliderDistance`
 
@@ -338,7 +338,7 @@ inline UiResponse SliderDistance(std::string_view label, Distance &value, Distan
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Combo`
 
@@ -355,7 +355,7 @@ inline UiResponse Combo(std::string_view label, int32_t *current, std::span<cons
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Combo`
 
@@ -372,7 +372,7 @@ inline UiResponse Combo(std::string_view label, int32_t &current, std::span<cons
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Combo`
 
@@ -389,7 +389,7 @@ inline UiResponse Combo(std::string_view label, int32_t &current, std::initializ
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputText`
 
@@ -406,7 +406,7 @@ inline UiResponse InputText(std::string_view label, char *out, size_t cap, size_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputText`
 
@@ -423,7 +423,7 @@ template <size_t N> inline UiResponse InputText(std::string_view label, char (&o
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::ColorEdit`
 
@@ -440,7 +440,7 @@ inline UiResponse ColorEdit(std::string_view label, ::dota::Color *color) noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::ColorEdit`
 
@@ -457,7 +457,7 @@ inline UiResponse ColorEdit(std::string_view label, ::dota::Color &color) noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PlotLines`
 
@@ -474,7 +474,7 @@ inline void PlotLines(std::string_view label, std::span<const float> values) noe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PushStyleVar`
 
@@ -491,7 +491,7 @@ inline bool PushStyleVar(UiStyleVar kind, float value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PopStyleVar`
 
@@ -508,7 +508,7 @@ inline void PopStyleVar() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PushStyleColor`
 
@@ -525,7 +525,7 @@ inline bool PushStyleColor(UiStyleColor kind, ::dota::Color color) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PopStyleColor`
 
@@ -542,7 +542,7 @@ inline void PopStyleColor() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SetNextWindowPos`
 
@@ -559,7 +559,7 @@ inline void SetNextWindowPos(Vec2 pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SetNextWindowSize`
 
@@ -576,7 +576,7 @@ inline void SetNextWindowSize(Vec2 size) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::IsItemHovered`
 
@@ -593,7 +593,7 @@ inline bool IsItemHovered() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::IsItemClicked`
 
@@ -610,7 +610,7 @@ inline bool IsItemClicked() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::GetItemRect`
 
@@ -627,7 +627,7 @@ inline Rect GetItemRect() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::GetCursorScreenPos`
 
@@ -644,7 +644,7 @@ inline Vec2 GetCursorScreenPos() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::WantCaptureMouse`
 
@@ -661,7 +661,7 @@ inline bool WantCaptureMouse() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::WantCaptureKeyboard`
 
@@ -678,7 +678,7 @@ inline bool WantCaptureKeyboard() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PushId`
 
@@ -695,7 +695,7 @@ inline void PushId(std::string_view id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::PopId`
 
@@ -712,7 +712,7 @@ inline void PopId() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BeginTable`
 
@@ -729,7 +729,7 @@ inline bool BeginTable(std::string_view label, int32_t columns, UiTableFlags fla
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndTable`
 
@@ -746,7 +746,7 @@ inline void EndTable() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TableNextRow`
 
@@ -763,7 +763,7 @@ inline void TableNextRow() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TableNextColumn`
 
@@ -780,7 +780,7 @@ inline void TableNextColumn() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TableSetupColumn`
 
@@ -797,7 +797,7 @@ inline void TableSetupColumn(std::string_view label, uint32_t flags = 0, float w
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BeginMenuBar`
 
@@ -814,7 +814,7 @@ inline bool BeginMenuBar() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndMenuBar`
 
@@ -831,7 +831,7 @@ inline void EndMenuBar() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BeginMenu`
 
@@ -848,7 +848,7 @@ inline bool BeginMenu(std::string_view label, bool enabled = true) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndMenu`
 
@@ -865,7 +865,7 @@ inline void EndMenu() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Selectable`
 
@@ -882,7 +882,7 @@ inline UiResponse Selectable(std::string_view label, bool *selected) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Selectable`
 
@@ -899,7 +899,7 @@ inline UiResponse Selectable(std::string_view label, bool &selected) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::RadioButton`
 
@@ -916,7 +916,7 @@ inline UiResponse RadioButton(std::string_view label, bool active) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::DragInt`
 
@@ -933,7 +933,7 @@ inline UiResponse DragInt(std::string_view label, int32_t *value, float speed, i
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::DragInt`
 
@@ -950,7 +950,7 @@ inline UiResponse DragInt(std::string_view label, int32_t &value, float speed, i
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::DragFloat`
 
@@ -967,7 +967,7 @@ inline UiResponse DragFloat(std::string_view label, float *value, float speed, f
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::DragFloat`
 
@@ -984,7 +984,7 @@ inline UiResponse DragFloat(std::string_view label, float &value, float speed, f
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputInt`
 
@@ -1001,7 +1001,7 @@ inline UiResponse InputInt(std::string_view label, int32_t *value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputInt`
 
@@ -1018,7 +1018,7 @@ inline UiResponse InputInt(std::string_view label, int32_t &value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputFloat`
 
@@ -1035,7 +1035,7 @@ inline UiResponse InputFloat(std::string_view label, float *value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputFloat`
 
@@ -1052,7 +1052,7 @@ inline UiResponse InputFloat(std::string_view label, float &value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndListBox`
 
@@ -1069,7 +1069,7 @@ inline void EndListBox() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BeginTabBar`
 
@@ -1086,7 +1086,7 @@ inline bool BeginTabBar(std::string_view id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndTabBar`
 
@@ -1103,7 +1103,7 @@ inline void EndTabBar() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BeginTabItem`
 
@@ -1120,7 +1120,7 @@ inline bool BeginTabItem(std::string_view label, bool *p_open = nullptr) noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndTabItem`
 
@@ -1137,7 +1137,7 @@ inline void EndTabItem() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::TextWrapped`
 
@@ -1154,7 +1154,7 @@ inline void TextWrapped(std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BulletText`
 
@@ -1171,7 +1171,7 @@ inline void BulletText(std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LabelText`
 
@@ -1188,7 +1188,7 @@ inline void LabelText(std::string_view label, std::string_view value) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::BeginTooltip`
 
@@ -1205,7 +1205,7 @@ inline bool BeginTooltip() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::EndTooltip`
 
@@ -1222,7 +1222,7 @@ inline void EndTooltip() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SetTooltip`
 
@@ -1239,7 +1239,7 @@ inline void SetTooltip(std::string_view text) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputTextMultiline`
 
@@ -1256,7 +1256,7 @@ inline UiResponse InputTextMultiline(std::string_view label, char *out, size_t c
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::InputTextMultiline`
 
@@ -1273,7 +1273,7 @@ template <size_t N> inline UiResponse InputTextMultiline(std::string_view label,
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::SeparatorText`
 
@@ -1290,7 +1290,7 @@ inline void SeparatorText(std::string_view label) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Window::IsOpen`
 
@@ -1307,7 +1307,7 @@ bool IsOpen() const noexcept { return opened_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::Child::begun_`
 
@@ -1324,7 +1324,7 @@ public: Child(std::string_view id, Vec2 size = {}) noexcept : begun_(BeginChild(
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::ListBox::opened_`
 
@@ -1341,7 +1341,7 @@ public: explicit ListBox(std::string_view label, Vec2 size = {}) noexcept : open
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -15,7 +15,7 @@ bool HasValue() const noexcept { return id_ != 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedHook::Id`
 
@@ -32,7 +32,7 @@ uint64_t Id() const noexcept { return id_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedHook::Leak`
 
@@ -49,7 +49,7 @@ uint64_t Leak() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedHook::Release`
 
@@ -66,7 +66,7 @@ void Release() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedMenuCallback::HasValue`
 
@@ -83,7 +83,7 @@ bool HasValue() const noexcept { return widget_id_ != 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedMenuCallback::WidgetId`
 
@@ -100,7 +100,7 @@ uint64_t WidgetId() const noexcept { return widget_id_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedMenuCallback::Leak`
 
@@ -117,7 +117,7 @@ uint64_t Leak() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedMenuCallback::Release`
 
@@ -134,7 +134,7 @@ void Release() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedNetTap::HasValue`
 
@@ -151,7 +151,7 @@ bool HasValue() const noexcept { return id_ != 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedNetTap::Id`
 
@@ -168,7 +168,7 @@ uint64_t Id() const noexcept { return id_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedNetTap::Release`
 
@@ -185,7 +185,7 @@ void Release() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedNetView::HasValue`
 
@@ -202,7 +202,7 @@ bool HasValue() const noexcept { return id_ != 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedNetView::Id`
 
@@ -219,7 +219,7 @@ uint64_t Id() const noexcept { return id_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScopedNetView::Release`
 
@@ -236,7 +236,7 @@ void Release() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

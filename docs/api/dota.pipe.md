@@ -15,7 +15,7 @@ template <typename Pred> constexpr auto where(Pred &&p) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pipes::nearest`
 
@@ -32,7 +32,7 @@ inline Nearest nearest(Vector pt) noexcept { return Nearest{pt, true}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pipes::nearest`
 
@@ -49,7 +49,7 @@ inline Nearest nearest(CEntity ref) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::pipes::first`
 
@@ -66,7 +66,7 @@ inline constexpr First first() noexcept { return First{}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

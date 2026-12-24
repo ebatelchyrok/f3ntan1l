@@ -15,7 +15,7 @@ static constexpr U BitOf(E flag) noexcept { return static_cast<U>(flag); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EnumFlags::HasAny`
 
@@ -32,7 +32,7 @@ constexpr bool HasAny(EnumFlags o) const noexcept { return (mask_ & o.mask_) != 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EnumFlags::Set`
 
@@ -49,7 +49,7 @@ constexpr void Set(E flag) noexcept { mask_ |= BitOf(flag); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EnumFlags::Remove`
 
@@ -66,7 +66,7 @@ constexpr void Remove(E flag) noexcept { mask_ &= ~BitOf(flag); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EnumFlags::Toggle`
 
@@ -83,7 +83,7 @@ constexpr void Toggle(E flag) noexcept { mask_ ^= BitOf(flag); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EnumFlags::Clear`
 
@@ -100,7 +100,7 @@ constexpr void Clear() noexcept { mask_ = 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EnumFlags::Raw`
 
@@ -117,7 +117,7 @@ constexpr U Raw() const noexcept { return mask_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

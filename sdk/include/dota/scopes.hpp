@@ -60,7 +60,7 @@ enum class CancelReason : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль (compile time).
+// Price: Cheap — ноль (compile time).
 // Source: —
 constexpr const char *CancelReasonName(CancelReason r) noexcept {
   switch (r) {
@@ -90,7 +90,7 @@ struct Cancelled {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: одна маленькая структура.
+// Price: Cheap — одна маленькая структура.
 // Source: —
 constexpr fn::Fault ToFault(
     Cancelled c,
@@ -106,7 +106,7 @@ constexpr fn::Fault ToFault(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr bool IsCancelFault(const fn::Fault &f) noexcept {
   return f.code == fn::FaultCode::Cancelled;
@@ -148,7 +148,7 @@ struct CancelToken {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), без аллокаций и локов.
+  // Price: Cheap — O(1), без аллокаций и локов.
   // Source: —
   CancelReason Reason() const noexcept {
     if (reason_ == nullptr)
@@ -164,7 +164,7 @@ struct CancelToken {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   constexpr fn::StopToken AsStopToken() const noexcept { return stop_; }
 
@@ -175,7 +175,7 @@ struct CancelToken {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   constexpr bool Valid() const noexcept { return reason_ != nullptr; }
 };
@@ -217,7 +217,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), без аллокаций и локов.
+  // Price: Cheap — O(1), без аллокаций и локов.
   // Source: —
   void RequestStop(CancelReason r) noexcept {
     if (!stop_.stop_requested()) {
@@ -233,7 +233,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), без аллокаций и локов.
+  // Price: Cheap — O(1), без аллокаций и локов.
   // Source: —
   void Reset() noexcept {
     stop_.reset();
@@ -248,7 +248,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), без аллокаций и локов.
+  // Price: Cheap — O(1), без аллокаций и локов.
   // Source: —
   bool StopRequested() const noexcept { return stop_.stop_requested(); }
 
@@ -259,7 +259,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), без аллокаций и локов.
+  // Price: Cheap — O(1), без аллокаций и локов.
   // Source: —
   CancelReason Reason() const noexcept {
     return static_cast<CancelReason>(
@@ -274,7 +274,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   const std::atomic<uint8_t> *ReasonPtr() const noexcept { return &reason_; }
 
@@ -285,7 +285,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   CancelToken Token() const noexcept {
     return CancelToken(stop_.token(), &reason_);
@@ -298,7 +298,7 @@ struct CancelSource {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   fn::StopToken AsStopToken() const noexcept { return stop_.token(); }
 };
@@ -311,7 +311,7 @@ struct CancelSource {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций и локов.
+// Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
 inline fn::Option<Cancelled> CancelPoint(
     const CancelSource &src) noexcept {
@@ -327,7 +327,7 @@ inline fn::Option<Cancelled> CancelPoint(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций и локов.
+// Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
 inline fn::Option<Cancelled> CancelPoint(
     const CancelToken &tok) noexcept {
@@ -346,7 +346,7 @@ inline fn::Option<Cancelled> CancelPoint(
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций и локов.
+// Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
 inline CancelReason TaskCancelReason(const Task<void> &t) noexcept {
   return static_cast<CancelReason>(
@@ -373,7 +373,7 @@ enum class ScopeKind : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль (compile time).
+// Price: Cheap — ноль (compile time).
 // Source: —
 constexpr const char *ScopeKindName(ScopeKind k) noexcept {
   switch (k) {
@@ -407,7 +407,7 @@ class Scope {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(8), без аллокаций и локов.
+  // Price: Cheap — O(8), без аллокаций и локов.
   // Source: —
   void Unadopt(Scope *kid) noexcept {
     for (uint8_t i = 0; i < nkids_; ++i) {
@@ -460,7 +460,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   ScopeKind Kind() const noexcept { return kind_; }
 
@@ -471,7 +471,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool IsClosed() const noexcept { return closed_; }
 
@@ -482,7 +482,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   CancelReason Reason() const noexcept { return cancel_.Reason(); }
 
@@ -493,7 +493,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   CancelToken Token() const noexcept { return cancel_.Token(); }
 
@@ -504,7 +504,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   fn::StopToken AsStopToken() const noexcept {
     return cancel_.AsStopToken();
@@ -520,7 +520,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1), аллокация кадра — из квоты exec.
+  // Price: Cheap — O(1), аллокация кадра — из квоты exec.
   // Source: —
   template <typename Sender>
     requires fn::exec::detail::IsSender<std::remove_cvref_t<Sender>>
@@ -537,7 +537,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(дети + задачи), без аллокаций.
+  // Price: Cheap — O(дети + задачи), без аллокаций.
   // Source: —
   void Cancel(CancelReason r) noexcept {
     cancel_.RequestStop(r);
@@ -555,7 +555,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(дети + задачи), без аллокаций.
+  // Price: Cheap — O(дети + задачи), без аллокаций.
   // Source: —
   void Close(CancelReason r) noexcept {
     if (closed_)
@@ -571,7 +571,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(задачи ≤16).
+  // Price: Cheap — O(задачи ≤16).
   // Source: —
   size_t PendingCount() const noexcept { return senders_.PendingCount(); }
 
@@ -582,7 +582,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(задачи ≤16).
+  // Price: Cheap — O(задачи ≤16).
   // Source: —
   bool PollReady() const noexcept { return senders_.PollReady(); }
 };
@@ -634,6 +634,11 @@ class Nursery {
   // Low-level: копия Fault + At + Scope::Cancel, без вербов.
   // Cost: O(задачи), без аллокаций.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(задачи), без аллокаций.
+  // Source: —
   void NoteFault(const fn::Fault &f, std::source_location loc) noexcept {
     if (has_fault_)
       return;
@@ -716,6 +721,11 @@ public:
   // Low-level: копия Fault + сброс флага, без вербов.
   // Cost: O(1).
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1).
+  // Source: —
   fn::Option<fn::Fault> TakeFault() noexcept {
     if (!has_fault_)
       return fn::Option<fn::Fault>{};
@@ -727,24 +737,44 @@ public:
   // Low-level: Scope::Cancel, без вербов.
   // Cost: O(задачи), без аллокаций.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(задачи), без аллокаций.
+  // Source: —
   void Cancel(CancelReason r) noexcept { scope_.Cancel(r); }
 
   // What: закрыть группу (повторный вызов — no-op).
   // Low-level: Scope::Close, без вербов.
   // Cost: O(задачи), без аллокаций.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(задачи), без аллокаций.
+  // Source: —
   void Close(CancelReason r) noexcept { scope_.Close(r); }
 
   // What: все задачи группы завершены или погашены.
   // Low-level: Scope::PollReady, без вербов.
   // Cost: O(задачи ≤16).
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(задачи ≤16).
+  // Source: —
   bool PollReady() const noexcept { return scope_.PollReady(); }
 
   // What: число незавершённых задач группы.
   // Low-level: Scope::PendingCount, без вербов.
   // Cost: O(задачи ≤16).
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(задачи ≤16).
+  // Source: —
   size_t PendingCount() const noexcept { return scope_.PendingCount(); }
 };
 
@@ -757,7 +787,7 @@ public:
 // Unit: —
 // Thread level: Game
 // Phase: только внутри dota::Task (co_await), завершение — игровой тик.
-// Price: ноль в простое; одно пробуждение GameTick-насоса.
+// Price: Cheap — ноль в простое; одно пробуждение GameTick-насоса.
 // Source: —
 inline WaitDuration Delay(Duration d) noexcept { return WaitDuration{d}; }
 
@@ -768,7 +798,7 @@ inline WaitDuration Delay(Duration d) noexcept { return WaitDuration{d}; }
 // Unit: —
 // Thread level: Game
 // Phase: только внутри dota::Task (co_await), завершение — игровой тик.
-// Price: ноль в простое; одно пробуждение GameTick-насоса.
+// Price: Cheap — ноль в простое; одно пробуждение GameTick-насоса.
 // Source: —
 inline WaitTicks Ticks(uint32_t n) noexcept { return WaitTicks{n}; }
 
@@ -925,7 +955,7 @@ template <typename Pred> struct WaitExpr : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{std::move(pred), tick, timeout, std::move(rcvr)};
@@ -937,7 +967,7 @@ template <typename Pred> struct WaitExpr : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr>
     requires std::is_copy_constructible_v<Pred>
@@ -953,7 +983,7 @@ template <typename Pred> struct WaitExpr : fn::exec::detail::SenderTag {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль (compile time).
+// Price: Cheap — ноль (compile time).
 // Source: —
 template <typename Pred>
 WaitExpr(Pred, const uint32_t *, float) -> WaitExpr<std::decay_t<Pred>>;
@@ -965,7 +995,7 @@ WaitExpr(Pred, const uint32_t *, float) -> WaitExpr<std::decay_t<Pred>>;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль (compile time).
+// Price: Cheap — ноль (compile time).
 // Source: —
 template <typename Pred>
 WaitExpr(Pred, const uint32_t *, Duration) -> WaitExpr<std::decay_t<Pred>>;
@@ -989,7 +1019,7 @@ inline constexpr bool
 // Unit: —
 // Thread level: Game
 // Phase: постановка — игровой тик внутри Task.
-// Price: пробуждение за тик + предикат только при смене колонок.
+// Price: Cheap — пробуждение за тик + предикат только при смене колонок.
 // Source: —
 template <typename ColTicksFn, typename Pred>
 WaitExpr<GuardedPredicate<ColTicksFn, Pred>>
@@ -1009,7 +1039,7 @@ Until(ColTicksFn col_ticks, ColumnMask mask, Pred pred,
 // Unit: —
 // Thread level: Game
 // Phase: постановка — игровой тик внутри Task.
-// Price: пробуждение за тик + предикат только при смене колонок.
+// Price: Cheap — пробуждение за тик + предикат только при смене колонок.
 // Source: —
 template <typename ColTicksFn, typename Pred>
 WaitExpr<GuardedPredicate<ColTicksFn, Pred>>
@@ -1205,7 +1235,7 @@ struct NextEvent : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{id, entity, timeout, std::move(rcvr)};
@@ -1217,7 +1247,7 @@ struct NextEvent : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
     return Op<Rcvr>{id, entity, timeout, std::move(rcvr)};
@@ -1295,7 +1325,7 @@ struct WaitAck : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{receipt, std::move(rcvr)};
@@ -1307,7 +1337,7 @@ struct WaitAck : fn::exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль (постановка — в Start).
+  // Price: Cheap — ноль (постановка — в Start).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
     return Op<Rcvr>{receipt, std::move(rcvr)};
@@ -1328,7 +1358,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1) + шаг корутины.
+  // Price: Cheap — O(1) + шаг корутины.
   // Source: —
   void EnsureRunning(Task<void> &&t) noexcept {
     if (task_.IsRunning())
@@ -1343,7 +1373,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1) + шаг корутины.
+  // Price: Cheap — O(1) + шаг корутины.
   // Source: —
   void Restart(Task<void> &&t) noexcept {
     cancel_.RequestStop(CancelReason::Superseded);
@@ -1358,7 +1388,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void Stop(CancelReason r = CancelReason::User) noexcept {
     cancel_.RequestStop(r);
@@ -1372,7 +1402,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Pause() noexcept { paused_ = true; }
 
@@ -1383,7 +1413,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Resume() noexcept { paused_ = false; }
 
@@ -1394,7 +1424,7 @@ struct Script {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool IsPaused() const noexcept { return paused_; }
 
@@ -1405,7 +1435,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   bool IsRunning() const noexcept { return task_.IsRunning(); }
 
@@ -1416,7 +1446,7 @@ struct Script {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   CancelReason Reason() const noexcept { return cancel_.Reason(); }
 
@@ -1427,7 +1457,7 @@ struct Script {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   CancelToken Token() const noexcept { return cancel_.Token(); }
 
@@ -1438,7 +1468,7 @@ struct Script {
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик.
-  // Price: O(1) + шаг корутины.
+  // Price: Cheap — O(1) + шаг корутины.
   // Source: —
   void Tick() noexcept {
     if (paused_ || !task_.IsRunning())
@@ -1461,7 +1491,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1) + шаг корутины.
+  // Price: Cheap — O(1) + шаг корутины.
   // Source: —
   void Adopt(Task<void> &&t) noexcept {
     cancel_.Reset();
@@ -1489,7 +1519,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(N), без аллокаций.
+  // Price: Cheap — O(N), без аллокаций.
   // Source: —
   Script *Find(Handle key) noexcept {
     for (size_t i = 0; i < N; ++i) {
@@ -1506,7 +1536,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(N) + шаг корутины.
+  // Price: Cheap — O(N) + шаг корутины.
   // Source: —
   bool EnsureRunning(Handle key, Task<void> &&t) noexcept {
     if (!key.IsValid())
@@ -1533,7 +1563,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(N).
+  // Price: Cheap — O(N).
   // Source: —
   void StopUnit(Handle key,
                 CancelReason r = CancelReason::User) noexcept {
@@ -1548,7 +1578,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(N).
+  // Price: Cheap — O(N).
   // Source: —
   void StopAll(CancelReason r) noexcept {
     for (size_t i = 0; i < N; ++i) {
@@ -1564,7 +1594,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(N).
+  // Price: Cheap — O(N).
   // Source: —
   void Stop(CancelReason r) noexcept { StopAll(r); }
 
@@ -1575,7 +1605,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: один верб за занятый слот.
+  // Price: Cheap — один верб за занятый слот.
   // Source: —
   void Sweep() noexcept {
     for (size_t i = 0; i < N; ++i) {
@@ -1599,7 +1629,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик.
-  // Price: O(N) + шаги корутин.
+  // Price: Cheap — O(N) + шаги корутин.
   // Source: —
   void Tick() noexcept {
     for (size_t i = 0; i < N; ++i) {
@@ -1618,7 +1648,7 @@ template <size_t N = 8> struct UnitScripts {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(N).
+  // Price: Cheap — O(N).
   // Source: —
   size_t ActiveCount() const noexcept {
     size_t n = 0;
@@ -1648,7 +1678,7 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик.
-  // Price: O(1) в простое.
+  // Price: Cheap — O(1) в простое.
   // Source: —
   template <typename P> void Tick(P *self) {
     if (paused_ || self == nullptr)
@@ -1666,7 +1696,7 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Stop(CancelReason r) noexcept {
     stop_reason_ = r;
@@ -1680,7 +1710,7 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Resume() noexcept { paused_ = false; }
 
@@ -1691,7 +1721,7 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool IsPaused() const noexcept { return paused_; }
 
@@ -1702,7 +1732,7 @@ template <auto Method, uint32_t PeriodTicks> struct Every {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   CancelReason Reason() const noexcept { return stop_reason_; }
 };
@@ -1722,7 +1752,7 @@ template <auto Cond, auto Act> struct Watch {
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик.
-  // Price: O(1) + условие; действие — только на фронте.
+  // Price: Cheap — O(1) + условие; действие — только на фронте.
   // Source: —
   template <typename P> void Tick(P *self) {
     if (paused_ || self == nullptr)
@@ -1741,7 +1771,7 @@ template <auto Cond, auto Act> struct Watch {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Stop(CancelReason r) noexcept {
     stop_reason_ = r;
@@ -1755,7 +1785,7 @@ template <auto Cond, auto Act> struct Watch {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Pause() noexcept { paused_ = true; }
 
@@ -1766,7 +1796,7 @@ template <auto Cond, auto Act> struct Watch {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Resume() noexcept { paused_ = false; }
 
@@ -1777,7 +1807,7 @@ template <auto Cond, auto Act> struct Watch {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool IsPaused() const noexcept { return paused_; }
 
@@ -1788,7 +1818,7 @@ template <auto Cond, auto Act> struct Watch {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   CancelReason Reason() const noexcept { return stop_reason_; }
 };
@@ -1808,7 +1838,7 @@ struct HookSub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: один верб.
+  // Price: Cheap — один верб.
   // Source: —
   void Track(uint64_t sub) noexcept {
     if (id != 0 && id != sub) {
@@ -1825,7 +1855,7 @@ struct HookSub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: один верб.
+  // Price: Cheap — один верб.
   // Source: —
   void Reset() noexcept {
     if (id != 0) {
@@ -1843,7 +1873,7 @@ struct HookSub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: один верб.
+  // Price: Cheap — один верб.
   // Source: —
   void Stop(CancelReason) noexcept { Reset(); }
 
@@ -1860,7 +1890,7 @@ struct HookSub {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   uint64_t Id() const noexcept { return id; }
 };
@@ -1904,6 +1934,11 @@ template <typename F> void StopOne(F &field, CancelReason r) {
 //
 // Плагин обязан быть агрегатом без баз (условие fn::reflect), иначе
 // [SAM192-E02] с подсказкой.
+// Unit: —
+// Thread level: Game
+// Phase: игровой тик. Плагин обязан быть агрегатом без баз (условие fn::reflect), иначе [SAM192-E02] с подсказкой.
+// Price: Cheap — O(число полей) + шаги.
+// Source: —
 template <typename P> void TickFields(P &plugin) {
   static_assert(fn::Reflectable<P>,
                 "[SAM192-E02] dota::TickFields: плагин обязан быть "
@@ -1925,6 +1960,11 @@ template <typename P> void TickFields(P &plugin) {
 // без вербов.
 // Cost: O(число полей).
 // Thread: игровой (выгрузка).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — O(число полей).
+// Source: —
 template <typename P>
 void StopFields(P &plugin, CancelReason r = CancelReason::Unload) {
   static_assert(fn::Reflectable<P>,
@@ -2016,18 +2056,33 @@ template <typename T> struct PerTick {
   // Low-level: присваивание T{}, без вербов.
   // Cost: O(sizeof T).
   // Thread: игровой (начало тика).
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой (начало тика).
+  // Price: Cheap — O(sizeof T).
+  // Source: —
   void BeginTick() noexcept { value = T{}; }
 
   // What: доступ к значению тика.
   // Low-level: ссылка на поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — ноль.
+  // Source: —
   T &Get() noexcept { return value; }
 
   // What: доступ к значению тика (константный).
   // Low-level: ссылка на поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — ноль.
+  // Source: —
   const T &Get() const noexcept { return value; }
 };
 
@@ -2048,7 +2103,7 @@ template <typename T> struct PerMatch {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(sizeof T).
+  // Price: Cheap — O(sizeof T).
   // Source: —
   void BeginMatch() noexcept { value = T{}; }
 
@@ -2059,7 +2114,7 @@ template <typename T> struct PerMatch {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   T &Get() noexcept { return value; }
 
@@ -2070,7 +2125,7 @@ template <typename T> struct PerMatch {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   const T &Get() const noexcept { return value; }
 };
@@ -2096,7 +2151,7 @@ template <typename T, size_t Cap = 32> struct PerUnit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Cap), без аллокаций.
+  // Price: Cheap — O(Cap), без аллокаций.
   // Source: —
   T *Find(Handle key) noexcept {
     for (size_t i = 0; i < Cap; ++i) {
@@ -2113,7 +2168,7 @@ template <typename T, size_t Cap = 32> struct PerUnit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Cap), без аллокаций.
+  // Price: Cheap — O(Cap), без аллокаций.
   // Source: —
   T *Ensure(Handle key) {
     if (!key.IsValid())
@@ -2138,7 +2193,7 @@ template <typename T, size_t Cap = 32> struct PerUnit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Cap).
+  // Price: Cheap — O(Cap).
   // Source: —
   void Remove(Handle key) noexcept {
     for (size_t i = 0; i < Cap; ++i) {
@@ -2156,7 +2211,7 @@ template <typename T, size_t Cap = 32> struct PerUnit {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: один верб за занятый слот.
+  // Price: Cheap — один верб за занятый слот.
   // Source: —
   void Sweep() noexcept {
     for (size_t i = 0; i < Cap; ++i) {
@@ -2180,7 +2235,7 @@ template <typename T, size_t Cap = 32> struct PerUnit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Cap).
+  // Price: Cheap — O(Cap).
   // Source: —
   void Clear() noexcept {
     for (size_t i = 0; i < Cap; ++i) {
@@ -2196,7 +2251,7 @@ template <typename T, size_t Cap = 32> struct PerUnit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Cap).
+  // Price: Cheap — O(Cap).
   // Source: —
   size_t Size() const noexcept {
     size_t n = 0;

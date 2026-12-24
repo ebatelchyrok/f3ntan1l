@@ -1,5 +1,39 @@
 # API: `sdk/include/fn/stats.hpp`
 
+## `fn::stats::Uniform::Pdf`
+
+```cpp
+constexpr float Pdf(float x) const noexcept {
+```
+
+- **What:** What: плотность (0 вне [lo, hi), вырожденный интервал даёт 0).
+- **Low-level:** Low-level: одна ветвь + деление, ни во что не lowers.
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::Uniform::Cdf`
+
+```cpp
+constexpr float Cdf(float x) const noexcept {
+```
+
+- **What:** What: P(X <= x): 0/линейный рост/1 (вырожденный интервал — ступенька).
+- **Low-level:** Low-level: ветви + деление, ни во что не lowers.
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
 ## `fn::stats::Normal::Pdf`
 
 ```cpp
@@ -8,14 +42,14 @@ constexpr float Pdf(float x) const noexcept {
 
 - **What:** What: плотность нормального закона (вырожденный — 0).
 - **Low-level:** Low-level: fn::Exp от квадрата отклонения, без <cmath>.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Normal::Cdf`
 
@@ -25,14 +59,14 @@ constexpr float Cdf(float x) const noexcept {
 
 - **What:** What: P(X <= x) через erf (вырожденный — ступенька в mean).
 - **Low-level:** Low-level: detail_stats::Erf от нормированного отклонения.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Bernoulli::Pmf`
 
@@ -42,14 +76,14 @@ constexpr float Pmf(bool k) const noexcept {
 
 - **What:** What: P(X == k) для k в {0, 1}.
 - **Low-level:** Low-level: выбор ветви по k, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Categorical::Build`
 
@@ -59,14 +93,14 @@ static bool Build(std::span<const float> weights, std::span<float> prob, std::sp
 
 - **What:** What: сборка alias-таблиц Воуза (false: n == 0, n > 32, разные размеры,
 - **Low-level:** Low-level: малые/большие стопки на стеке [32], один проход, без кучи.
-- **Cost:** Cost: без аллокаций; O(n) времени, ~160 байт стека.
-- **Thread:** Thread: any (таблицы принадлежат вызывающему). Thread level: Any
+- **Cost:** без аллокаций; O(n) времени, ~160 байт стека.
+- **Thread:** any (таблицы принадлежат вызывающему).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; O(n) времени, ~160 байт стека.
+- **Price:** Cheap — без аллокаций; O(n) времени, ~160 байт стека.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Categorical::Sample`
 
@@ -76,14 +110,14 @@ static uint32_t Sample(Rng &rng, std::span<const float> prob, std::span<const ui
 
 - **What:** What: класс за O(1): столбец от RangeN, бросок внутри столбца.
 - **Low-level:** Low-level: Rng::RangeN + Rng::NextFloat01 + выбор, без кучи.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (генератор и таблицы принадлежат вызывающему). Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (генератор и таблицы принадлежат вызывающему).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Beta::Var`
 
@@ -93,14 +127,14 @@ constexpr float Var() const noexcept {
 
 - **What:** What: дисперсия ab/((a+b)^2*(a+b+1)) (неположительные дают 0).
 - **Low-level:** Low-level: сложение/умножение/деление с защитой, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Beta::Sample`
 
@@ -110,14 +144,14 @@ float Sample(Rng &rng) const noexcept;
 
 - **What:** What: сэмпл x/(x+y) из двух гамма-величин.
 - **Low-level:** Low-level: GammaSample дважды (см. ниже), без кучи.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (генератор принадлежит вызывающему). Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (генератор принадлежит вызывающему).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Beta::Update`
 
@@ -127,14 +161,14 @@ constexpr void Update(bool success) noexcept {
 
 - **What:** What: байесовское обновление: успех растит alpha, провал — beta.
 - **Low-level:** Low-level: инкремент счётчика, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Gamma::Var`
 
@@ -144,14 +178,14 @@ constexpr float Var() const noexcept {
 
 - **What:** What: дисперсия shape/rate^2 (неположительные параметры дают 0).
 - **Low-level:** Low-level: деление с защитой знаменателя, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Gamma::Sample`
 
@@ -161,14 +195,14 @@ float Sample(Rng &rng) const noexcept;
 
 - **What:** What: сэмпл (добор через Gamma(shape+1)*U^(1/shape) при shape < 1).
 - **Low-level:** Low-level: нормальные пробы + fn::Log/fn::Exp, без кучи.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (генератор принадлежит вызывающему). Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (генератор принадлежит вызывающему).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Poisson::Pmf`
 
@@ -178,14 +212,14 @@ constexpr float Pmf(uint32_t k) const noexcept {
 
 - **What:** What: P(X == k) = lambda^k e^-lambda / k! (k > 170 даёт 0: переполнение).
 - **Low-level:** Low-level: цикл умножения/деления, без факториала и <cmath>.
-- **Cost:** Cost: без аллокаций; O(k).
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; O(k).
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; O(k).
+- **Price:** Cheap — без аллокаций; O(k).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Poisson::Cdf`
 
@@ -195,14 +229,14 @@ constexpr float Cdf(uint32_t k) const noexcept {
 
 - **What:** What: P(X <= k) суммой Pmf (k > 170 обрезается на 170).
 - **Low-level:** Low-level: накопление Pmf(0..k), без кучи.
-- **Cost:** Cost: без аллокаций; O(k).
-- **Thread:** Thread: any (вызывающий ограничивает k разумным). Thread level: Any
+- **Cost:** без аллокаций; O(k).
+- **Thread:** any (вызывающий ограничивает k разумным).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; O(k).
+- **Price:** Cheap — без аллокаций; O(k).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Exponential::Pdf`
 
@@ -212,14 +246,14 @@ constexpr float Pdf(float x) const noexcept {
 
 - **What:** What: плотность rate*e^{-rate*x} (x < 0 даёт 0, rate <= 0 даёт 0).
 - **Low-level:** Low-level: fn::Exp, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Exponential::Cdf`
 
@@ -229,14 +263,14 @@ constexpr float Cdf(float x) const noexcept {
 
 - **What:** What: P(X <= x) = 1 - e^{-rate*x} (x < 0 даёт 0).
 - **Low-level:** Low-level: fn::Exp, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Sample`
 
@@ -246,14 +280,14 @@ inline float Beta::Sample(Rng &rng) const noexcept {
 
 - **What:** What: сэмпл x/(x+y) из двух гамма-величин (см. Beta выше).
 - **Low-level:** Low-level: два Gamma::Sample + деление, без кучи.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (генератор принадлежит вызывающему). Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (генератор принадлежит вызывающему).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Sample`
 
@@ -263,14 +297,14 @@ inline float Gamma::Sample(Rng &rng) const noexcept {
 
 - **What:** What: сэмпл гамма-величины (см. Gamma выше).
 - **Low-level:** Low-level: Марсалья–Цан при shape >= 1, добор при shape < 1, без кучи.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (генератор принадлежит вызывающему). Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (генератор принадлежит вызывающему).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::OnlineStats::Push`
 
@@ -280,14 +314,14 @@ constexpr void Push(float x) noexcept {
 
 - **What:** What: учёт одного наблюдения (среднее/дисперсия по Уэлфорду).
 - **Low-level:** Low-level: константное число операций над double, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (владелец синхронизирует сам); constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (владелец синхронизирует сам); constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::OnlineStats::Count`
 
@@ -297,14 +331,14 @@ constexpr uint64_t Count() const noexcept { return n_; }
 
 - **What:** What: число учтённых наблюдений.
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::OnlineStats::Mean`
 
@@ -314,14 +348,14 @@ constexpr Option<float> Mean() const noexcept {
 
 - **What:** What: среднее (пусто -> None).
 - **Low-level:** Low-level: чтение аккумулятора, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::OnlineStats::Var`
 
@@ -331,14 +365,14 @@ constexpr Option<float> Var() const noexcept {
 
 - **What:** What: выборочная дисперсия (n-1; n < 2 -> None).
 - **Low-level:** Low-level: деление аккумулятора, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::OnlineStats::Min`
 
@@ -348,14 +382,14 @@ constexpr Option<float> Min() const noexcept {
 
 - **What:** What: минимум ряда (пусто -> None).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::OnlineStats::Max`
 
@@ -365,14 +399,14 @@ constexpr Option<float> Max() const noexcept {
 
 - **What:** What: максимум ряда (пусто -> None).
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::P2Quantile::Estimate`
 
@@ -382,14 +416,14 @@ constexpr Option<float> Estimate() const noexcept {
 
 - **What:** What: текущая оценка квантили q (пусто -> None).
 - **Low-level:** Low-level: центральный маркер (или середина добра), ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::P2Quantile::Count`
 
@@ -399,14 +433,14 @@ constexpr uint32_t Count() const noexcept { return count_; }
 
 - **What:** What: число учтённых наблюдений.
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Histogram::Push`
 
@@ -416,14 +450,14 @@ constexpr void Push(float x) noexcept {
 
 - **What:** What: учёт наблюдения (вне [lo, hi) — в крайнюю корзину).
 - **Low-level:** Low-level: нормировка + зажим индекса, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any (владелец синхронизирует сам); constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any (владелец синхронизирует сам); constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Histogram::Count`
 
@@ -433,14 +467,14 @@ constexpr uint32_t Count(size_t i) const noexcept {
 
 - **What:** What: счётчик корзины i (i >= NBins даёт 0).
 - **Low-level:** Low-level: чтение массива, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Histogram::Total`
 
@@ -450,14 +484,14 @@ constexpr uint32_t Total() const noexcept { return total_; }
 
 - **What:** What: всего учтённых наблюдений.
 - **Low-level:** Low-level: чтение поля, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Histogram::Frac`
 
@@ -467,14 +501,14 @@ constexpr float Frac(size_t i) const noexcept {
 
 - **What:** What: доля корзины i (пусто даёт 0).
 - **Low-level:** Low-level: деление на итог с защитой, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::WilsonInterval`
 
@@ -484,14 +518,14 @@ constexpr Interval WilsonInterval(uint32_t k, uint32_t n, float z = 1.96f) noexc
 
 - **What:** What: интервал Уилсона для доли k/n (z = 1.96 ~ 95%; n == 0 даёт [0, 1]).
 - **Low-level:** Low-level: корень из p(1-p)/n, fn::Sqrt, границы зажаты в [0, 1].
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::Laplace`
 
@@ -501,14 +535,14 @@ constexpr float Laplace(uint32_t k, uint32_t n, uint32_t classes = 2) noexcept {
 
 - **What:** What: сглаженная Лапласом доля (k+1)/(n+classes), classes >= 1.
 - **Low-level:** Low-level: сложение и деление с защитой знаменателя.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::BetaBinomial::Mean`
 
@@ -518,14 +552,14 @@ constexpr float Mean() const noexcept { return prior.Mean(); }
 
 - **What:** What: апостериорное среднее alpha/(alpha+beta).
 - **Low-level:** Low-level: делегирует Beta::Mean, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::stats::BetaBinomial::Wilson`
 
@@ -535,14 +569,14 @@ constexpr Interval Wilson() const noexcept {
 
 - **What:** What: интервал Уилсона по наблюдаемым успехам/испытаниям (~95%;
 - **Low-level:** Low-level: WilsonInterval по точным счётчикам, ни во что не lowers.
-- **Cost:** Cost: без аллокаций; регистры.
-- **Thread:** Thread: any; constant-evaluated. Thread level: Any
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** без аллокаций; регистры.
+- **Price:** Cheap — без аллокаций; регистры.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

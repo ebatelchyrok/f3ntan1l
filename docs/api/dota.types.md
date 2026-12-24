@@ -15,7 +15,7 @@ constexpr Hash32 Hash(std::string_view s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Hash64Str`
 
@@ -32,7 +32,7 @@ constexpr Hash64 Hash64Str(std::string_view s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::schema_class::Hash`
 
@@ -49,7 +49,7 @@ inline constexpr Hash32 kBaseEntity = Hash();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::schema_class::Hash`
 
@@ -66,7 +66,7 @@ inline constexpr Hash32 kBaseNPC = Hash();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::schema_class::Hash`
 
@@ -83,7 +83,7 @@ inline constexpr Hash32 kBaseAbility = Hash();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::schema_class::Hash`
 
@@ -100,9 +100,9 @@ inline constexpr Hash32 kPlayerController = Hash();
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::schema_class::IsValid`
+## `dota::Handle::IsValid`
 
 ```cpp
 constexpr bool IsValid() const noexcept { return raw != 0; }
@@ -117,9 +117,9 @@ constexpr bool IsValid() const noexcept { return raw != 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::schema_class::Index`
+## `dota::Handle::Index`
 
 ```cpp
 constexpr uint32_t Index() const noexcept {
@@ -134,9 +134,9 @@ constexpr uint32_t Index() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::schema_class::Serial`
+## `dota::Handle::Serial`
 
 ```cpp
 constexpr uint32_t Serial() const noexcept {
@@ -151,7 +151,7 @@ constexpr uint32_t Serial() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec2::Length`
 
@@ -168,7 +168,7 @@ float Length() const noexcept { return std::hypot(x, y); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec2::Dist`
 
@@ -185,7 +185,7 @@ float Dist(Vec2 o) const noexcept { return std::hypot(x - o.x, y - o.y); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec2::DistSqr`
 
@@ -202,7 +202,7 @@ constexpr float DistSqr(Vec2 o) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec2::Lerp`
 
@@ -219,7 +219,7 @@ constexpr Vec2 Lerp(Vec2 to, float t) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::TopRight`
 
@@ -236,7 +236,7 @@ constexpr Vec2 TopRight() const noexcept { return {max.x, min.y}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::BottomLeft`
 
@@ -253,7 +253,7 @@ constexpr Vec2 BottomLeft() const noexcept { return {min.x, max.y}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::BottomRight`
 
@@ -270,7 +270,7 @@ constexpr Vec2 BottomRight() const noexcept { return max; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Center`
 
@@ -287,7 +287,7 @@ constexpr Vec2 Center() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Width`
 
@@ -304,7 +304,7 @@ constexpr float Width() const noexcept { return max.x - min.x; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Height`
 
@@ -321,7 +321,7 @@ constexpr float Height() const noexcept { return max.y - min.y; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Size`
 
@@ -338,7 +338,7 @@ constexpr Vec2 Size() const noexcept { return {Width(), Height()}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Contains`
 
@@ -355,7 +355,7 @@ constexpr bool Contains(Vec2 pt) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::IsValid`
 
@@ -372,7 +372,7 @@ constexpr bool IsValid() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Expand`
 
@@ -389,7 +389,7 @@ constexpr Rect Expand(float pad) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Shrink`
 
@@ -406,7 +406,7 @@ constexpr Rect Shrink(float pad) const noexcept { return Expand(-pad); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::Offset`
 
@@ -423,7 +423,7 @@ constexpr Rect Offset(Vec2 delta) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Rect::LerpPoint`
 
@@ -440,7 +440,7 @@ constexpr Vec2 LerpPoint(float u, float v) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::length_sqr`
 
@@ -457,7 +457,7 @@ constexpr float length_sqr() const noexcept { return x * x + y * y + z * z; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::length_2d_sqr`
 
@@ -474,7 +474,7 @@ constexpr float length_2d_sqr() const noexcept { return x * x + y * y; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Dot`
 
@@ -491,7 +491,7 @@ constexpr float Dot(const Vec3 &o) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Dot2D`
 
@@ -508,7 +508,7 @@ constexpr float Dot2D(const Vec3 &o) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Cross`
 
@@ -525,7 +525,7 @@ constexpr Vec3 Cross(const Vec3 &o) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Length`
 
@@ -542,7 +542,7 @@ float Length() const noexcept { return std::sqrt(length_sqr()); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Length2D`
 
@@ -559,7 +559,7 @@ float Length2D() const noexcept { return std::hypot(x, y); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Dist3D`
 
@@ -576,7 +576,7 @@ float Dist3D(const Vec3 &o) const noexcept { return (*this - o).Length(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Dist2D`
 
@@ -593,7 +593,7 @@ float Dist2D(const Vec3 &o) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Distance2D`
 
@@ -610,7 +610,7 @@ float Distance2D(const Vec3 &o) const noexcept { return Dist2D(o); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::DistanceSqr2D`
 
@@ -627,7 +627,7 @@ constexpr float DistanceSqr2D(const Vec3 &o) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::IsInRange2D`
 
@@ -644,7 +644,7 @@ constexpr bool IsInRange2D(const Vec3 &o, float range) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Lerp`
 
@@ -661,7 +661,7 @@ constexpr Vec3 Lerp(const Vec3 &to, float t) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::WithZ`
 
@@ -678,7 +678,7 @@ constexpr Vec3 WithZ(float new_z) const noexcept { return {x, y, new_z}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::To2D`
 
@@ -695,7 +695,7 @@ constexpr Vec2 To2D() const noexcept { return {x, y}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Normalized`
 
@@ -712,7 +712,7 @@ Vec3 Normalized() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::DirTo2D`
 
@@ -729,7 +729,7 @@ Vec3 DirTo2D(const Vec3 &target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::Extend2D`
 
@@ -746,7 +746,7 @@ Vec3 Extend2D(const Vec3 &target, float dist) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::MoveTowards2D`
 
@@ -763,7 +763,7 @@ Vec3 MoveTowards2D(const Vec3 &target, float max_step) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::AngleTo2D`
 
@@ -780,7 +780,7 @@ float AngleTo2D(const Vec3 &target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::RotatedAround`
 
@@ -797,7 +797,7 @@ Vec3 RotatedAround(const Vec3 &center, float deg) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Vec3::ToScreen`
 
@@ -814,7 +814,7 @@ inline ScreenPoint ToScreen() const noexcept;
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Quaternion::Conjugated`
 
@@ -831,7 +831,7 @@ constexpr Quaternion Conjugated() const noexcept { return {-x, -y, -z, w}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Quaternion::Dot`
 
@@ -848,7 +848,7 @@ constexpr float Dot(const Quaternion &other) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Quaternion::Normalized`
 
@@ -865,7 +865,7 @@ Quaternion Normalized() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::AlphaModulate`
 
@@ -882,7 +882,7 @@ constexpr Color AlphaModulate(float alpha_0_1) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::WithAlpha`
 
@@ -899,7 +899,7 @@ constexpr Color WithAlpha(uint8_t new_a) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Lerp`
 
@@ -916,7 +916,7 @@ constexpr Color Lerp(Color to, float t) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Hex`
 
@@ -933,7 +933,7 @@ static constexpr Color Hex(uint32_t rgba) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::White`
 
@@ -950,7 +950,7 @@ static constexpr Color White() noexcept { return {255, 255, 255, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Black`
 
@@ -967,7 +967,7 @@ static constexpr Color Black() noexcept { return {0, 0, 0, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Red`
 
@@ -984,7 +984,7 @@ static constexpr Color Red() noexcept { return {255, 0, 0, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Green`
 
@@ -1001,7 +1001,7 @@ static constexpr Color Green() noexcept { return {0, 255, 0, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Blue`
 
@@ -1018,7 +1018,7 @@ static constexpr Color Blue() noexcept { return {0, 0, 255, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Yellow`
 
@@ -1035,7 +1035,7 @@ static constexpr Color Yellow() noexcept { return {255, 255, 0, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Cyan`
 
@@ -1052,7 +1052,7 @@ static constexpr Color Cyan() noexcept { return {0, 255, 255, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Orange`
 
@@ -1069,7 +1069,7 @@ static constexpr Color Orange() noexcept { return {255, 165, 0, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Purple`
 
@@ -1086,7 +1086,7 @@ static constexpr Color Purple() noexcept { return {128, 0, 128, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Gold`
 
@@ -1103,7 +1103,7 @@ static constexpr Color Gold() noexcept { return {255, 215, 0, 255}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::Transparent`
 
@@ -1120,7 +1120,7 @@ static constexpr Color Transparent() noexcept { return {0, 0, 0, 0}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::ReadyGreen`
 
@@ -1137,7 +1137,7 @@ static constexpr Color ReadyGreen() noexcept { return {40, 180, 90, 190}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::CooldownRed`
 
@@ -1154,7 +1154,7 @@ static constexpr Color CooldownRed() noexcept { return {180, 50, 60, 190}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::DangerOutline`
 
@@ -1171,7 +1171,7 @@ static constexpr Color DangerOutline() noexcept { return {255, 50, 70, 220}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::DangerFill`
 
@@ -1188,7 +1188,7 @@ static constexpr Color DangerFill() noexcept { return {255, 50, 70, 45}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::TinkerGreen`
 
@@ -1205,7 +1205,7 @@ static constexpr Color TinkerGreen() noexcept { return Hex(0x3CE678FFu); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::TinkerCyan`
 
@@ -1222,7 +1222,7 @@ static constexpr Color TinkerCyan() noexcept { return Hex(0x78C8FFAAu); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::TinkerText`
 
@@ -1239,7 +1239,7 @@ static constexpr Color TinkerText() noexcept { return Hex(0x78FF96FFu); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Color::AccentPink`
 
@@ -1256,7 +1256,7 @@ static constexpr Color AccentPink() noexcept { return {255, 85, 110, 230}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CHandle::is_valid`
 
@@ -1273,7 +1273,7 @@ constexpr bool is_valid() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CHandle::IsValid`
 
@@ -1290,7 +1290,7 @@ constexpr bool IsValid() const noexcept { return is_valid(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CHandle::index`
 
@@ -1307,7 +1307,7 @@ constexpr uint32_t index() const noexcept { return value & 0x7FFFu; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CHandle::serial`
 
@@ -1324,7 +1324,7 @@ constexpr uint32_t serial() const noexcept { return value >> 15; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CHandle::to_handle`
 
@@ -1341,7 +1341,7 @@ constexpr Handle to_handle() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CHandle::FromHandle`
 
@@ -1358,7 +1358,7 @@ static constexpr CHandle FromHandle(Handle h) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Enum::ChatChannelName`
 
@@ -1375,7 +1375,7 @@ constexpr std::string_view ChatChannelName(ChatChannel c) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Enum::HasFlag`
 
@@ -1392,7 +1392,7 @@ template <BitmaskEnum E> constexpr bool HasFlag(E value, E flag) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::HeroInfo::HealthPct`
 
@@ -1409,7 +1409,7 @@ constexpr float HealthPct() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::HeroInfo::ManaPct`
 
@@ -1426,7 +1426,7 @@ constexpr float ManaPct() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::HeroInfo::HasState`
 
@@ -1443,7 +1443,7 @@ constexpr bool HasState(Enum::UnitState st) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::DeriveVitals`
 
@@ -1460,7 +1460,7 @@ constexpr VitalDerived DeriveVitals(const HeroInfo *snap) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ActionInfo::HasBehavior`
 
@@ -1477,7 +1477,7 @@ constexpr bool HasBehavior(Enum::AbilityBehavior b) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ActionInfo::IsItem`
 
@@ -1494,7 +1494,7 @@ constexpr bool IsItem() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CUserCmd::HasButton`
 
@@ -1511,7 +1511,7 @@ constexpr bool HasButton(Enum::InButton btn) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CUserCmd::PressButton`
 
@@ -1528,7 +1528,7 @@ constexpr void PressButton(Enum::InButton btn) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CUserCmd::ReleaseButton`
 
@@ -1545,7 +1545,7 @@ constexpr void ReleaseButton(Enum::InButton btn) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SemVer::Satisfies`
 
@@ -1562,7 +1562,7 @@ constexpr bool Satisfies(SemVer req) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::HasEconomyValid`
 
@@ -1579,7 +1579,7 @@ inline constexpr bool HasEconomyValid(uint32_t mask, EconomyValid bit) noexcept 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Mask`
 
@@ -1596,7 +1596,7 @@ constexpr uint32_t Mask(EconomyValid bits) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Mask`
 
@@ -1613,7 +1613,7 @@ constexpr uint8_t Mask(TeamStatField bits) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -1151,7 +1151,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
         if (coro_) coro_.promise().stop_reason_ = r;
@@ -1166,7 +1166,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     uint8_t StopReasonCode(uint8_t dflt) const noexcept {
         const auto* r = coro_ ? coro_.promise().stop_reason_ : nullptr;
@@ -1252,7 +1252,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: O(1).
+        // Price: Cheap — O(1).
         // Source: —
         const char* SiteFile() const noexcept { return site_file_; }
         // What: строка пользовательского co_await.
@@ -1262,7 +1262,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: O(1).
+        // Price: Cheap — O(1).
         // Source: —
         uint32_t SiteLine() const noexcept { return site_line_; }
         ~ChildAwaiter() {
@@ -1451,7 +1451,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
         if (coro_) coro_.promise().stop_reason_ = r;
@@ -1466,7 +1466,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     uint8_t StopReasonCode(uint8_t dflt) const noexcept {
         const auto* r = coro_ ? coro_.promise().stop_reason_ : nullptr;
@@ -1543,7 +1543,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: O(1).
+        // Price: Cheap — O(1).
         // Source: —
         const char* SiteFile() const noexcept { return site_file_; }
         // What: строка пользовательского co_await.
@@ -1553,7 +1553,7 @@ public:
         // Unit: —
         // Thread level: Any
         // Phase: —
-        // Price: O(1).
+        // Price: Cheap — O(1).
         // Source: —
         uint32_t SiteLine() const noexcept { return site_line_; }
         ~ChildAwaiter() {
@@ -1690,7 +1690,7 @@ public:
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1).
+// Price: Cheap — O(1).
 // Source: —
 template <typename T>
 typename Task<T>::ChildAwaiter Await(
@@ -1771,6 +1771,11 @@ inline Task<bool> CastNoBackswing(CHero hero, CAbility abil) noexcept {
 // Low-level: Step() обеих + WaitTicks{1} между опросами, ни во что не lowers.
 // Cost: один тик на опрос; без аллокаций.
 // Thread: game thread (Step и WaitTicks только там).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один тик на опрос; без аллокаций.
+// Source: —
 template <typename T, typename U>
 Task<bool> WhenAll(Task<T> a, Task<U> b, T& out_a, U& out_b) noexcept {
     while (a.IsRunning() || b.IsRunning()) {
@@ -1789,6 +1794,11 @@ Task<bool> WhenAll(Task<T> a, Task<U> b, T& out_a, U& out_b) noexcept {
 // Low-level: Step() обеих + WaitTicks{1}, проигравшая отменяется.
 // Cost: один тик на опрос; без аллокаций.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один тик на опрос; без аллокаций.
+// Source: —
 template <typename T>
 Task<int> WhenAny(Task<T> a, Task<T> b, T& out) noexcept {
     int winner = -1;
@@ -1819,6 +1829,11 @@ Task<int> WhenAny(Task<T> a, Task<T> b, T& out) noexcept {
 // Low-level: WhenAny + move значения, ни во что не lowers.
 // Cost: один тик на опрос; без аллокаций.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один тик на опрос; без аллокаций.
+// Source: —
 template <typename T>
 Task<T> Race(Task<T> a, Task<T> b) noexcept {
     T out{};
@@ -1831,6 +1846,11 @@ Task<T> Race(Task<T> a, Task<T> b) noexcept {
 // Low-level: Step() + счётчик тиков из Duration::ToTicks (30 Гц), WaitTicks{1}.
 // Cost: один тик на опрос; без аллокаций.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один тик на опрос; без аллокаций.
+// Source: —
 template <typename T>
 Task<fn::Option<T>> Timeout(Task<T> t, Duration limit) noexcept {
     int32_t budget = limit.ToTicks();
@@ -1851,6 +1871,11 @@ Task<fn::Option<T>> Timeout(Task<T> t, Duration limit) noexcept {
 // Low-level: Step() + счётчик тиков, WaitTicks{1}.
 // Cost: один тик на опрос; без аллокаций.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один тик на опрос; без аллокаций.
+// Source: —
 inline Task<bool> TimeoutVoid(Task<void> t, Duration limit) noexcept {
     int32_t budget = limit.ToTicks();
     if (budget < 0) budget = 0;
@@ -1869,6 +1894,11 @@ inline Task<bool> TimeoutVoid(Task<void> t, Duration limit) noexcept {
 // Low-level: последовательные Task + WaitTicks между попытками (backoff).
 // Cost: попытки x тело; без аллокаций сверх кадров.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — попытки x тело; без аллокаций сверх кадров.
+// Source: —
 template <typename T>
 Task<T> Retry(Task<T> (*make)(), int32_t attempts, Duration backoff) noexcept {
     T last{};
@@ -1893,6 +1923,11 @@ Task<T> Retry(Task<T> (*make)(), int32_t attempts, Duration backoff) noexcept {
 // Low-level: последовательные Task + WaitTicks между попытками.
 // Cost: попытки x тело; без аллокаций сверх кадров.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — попытки x тело; без аллокаций сверх кадров.
+// Source: —
 inline Task<void> RetryVoid(Task<void> (*make)(), int32_t attempts,
                             Duration backoff) noexcept {
     for (int32_t i = 0; i < attempts; ++i) {

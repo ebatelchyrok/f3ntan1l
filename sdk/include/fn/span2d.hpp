@@ -30,7 +30,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr size_t Width() const noexcept { return w_; }
     // What: number of rows.
@@ -40,7 +40,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr size_t Height() const noexcept { return h_; }
     // What: membership test.
@@ -50,7 +50,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr bool Contains(size_t x, size_t y) const noexcept { return x < w_ && y < h_; }
 
@@ -65,7 +65,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr T* At(size_t x, size_t y) const noexcept {
         return Contains(x, y) ? &p_[y * stride_ + x] : nullptr;
@@ -77,7 +77,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr T* Row(size_t y) const noexcept {
         FN_ASSERT(y < h_, "fn::Span2D row out of range");
@@ -91,7 +91,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr Span2D Sub(size_t x, size_t y, size_t w, size_t h) const noexcept {
         if (x >= w_ || y >= h_) return {};

@@ -38,7 +38,7 @@ struct Refined {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj сверх Result; предикат инлайнится.
+  // Price: Cheap — 0 байт в .obj сверх Result; предикат инлайнится.
   // Source: —
   static Result<Refined, RefineFault> Make(T v) noexcept {
     return Pred{}(v) ? Result<Refined, RefineFault>::Ok(Refined{v})
@@ -52,7 +52,7 @@ struct Refined {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: только время компиляции; в .obj попадает готовое значение.
+  // Price: Cheap — только время компиляции; в .obj попадает готовое значение.
   // Source: —
   template <auto V>
   static constexpr Refined MakeChecked() noexcept {
@@ -70,7 +70,7 @@ struct Refined {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   constexpr T Value() const noexcept { return value_; }
 

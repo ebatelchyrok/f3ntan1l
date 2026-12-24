@@ -8,14 +8,14 @@ constexpr const char* Describe(ScratchError e) noexcept {
 
 - **What:** What: human-readable text for the error value (static string, never null).
 - **Low-level:** Low-level: pure switch, no host verbs.
-- **Cost:** Cost: no allocations, no locks, constexpr.
-- **Thread:** Thread: any thread, any tick phase. Thread level: Any Phase: any thread, any tick phase.
+- **Cost:** no allocations, no locks, constexpr.
+- **Thread:** any thread, any tick phase.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any thread, any tick phase.
-- **Price:** no allocations, no locks, constexpr.
+- **Price:** Cheap — no allocations, no locks, constexpr.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ErrorTraits::EmptyOption`
 
@@ -32,7 +32,7 @@ static constexpr ScratchError EmptyOption() noexcept { return ScratchError::Unav
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ErrorTraits::OutOfMemory`
 
@@ -49,7 +49,7 @@ static constexpr ScratchError OutOfMemory() noexcept { return ScratchError::OutO
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchAllocSpan`
 
@@ -66,7 +66,7 @@ template <typename T> Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::DestroyAll`
 
@@ -83,7 +83,7 @@ void DestroyAll() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Reset`
 
@@ -100,7 +100,7 @@ void Reset() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Clear`
 
@@ -117,7 +117,7 @@ void Clear() noexcept { DestroyAll(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Reserve`
 
@@ -134,7 +134,7 @@ bool Reserve(size_t want) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Push`
 
@@ -151,7 +151,7 @@ bool Push(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Push`
 
@@ -168,7 +168,7 @@ bool Push(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Emplace`
 
@@ -185,7 +185,7 @@ template <typename... Args> T *Emplace(Args &&...args) noexcept( std::is_nothrow
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Pop`
 
@@ -202,7 +202,7 @@ bool Pop() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Data`
 
@@ -219,7 +219,7 @@ T *Data() noexcept { return data_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Data`
 
@@ -236,7 +236,7 @@ const T *Data() const noexcept { return data_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::AsSpan`
 
@@ -253,7 +253,7 @@ std::span<T> AsSpan() noexcept { return {data_, size_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::AsSpan`
 
@@ -270,7 +270,7 @@ std::span<const T> AsSpan() const noexcept { return {data_, size_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Size`
 
@@ -287,7 +287,7 @@ size_t Size() const noexcept { return size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Capacity`
 
@@ -304,7 +304,7 @@ size_t Capacity() const noexcept { return cap_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::Empty`
 
@@ -321,7 +321,7 @@ bool Empty() const noexcept { return size_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ScratchVec::IsActive`
 
@@ -338,7 +338,7 @@ bool IsActive() const noexcept { return active_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

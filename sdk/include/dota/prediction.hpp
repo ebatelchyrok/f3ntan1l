@@ -457,7 +457,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   constexpr uint32_t HandleId() const noexcept {
     return static_cast<uint32_t>(h_.raw);
@@ -478,7 +478,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
+  // Price: Cheap — до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
   // Source: —
   bool IsLive() const noexcept {
     if (!h_.IsValid())
@@ -516,7 +516,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение полей.
+  // Price: Cheap — нет; чистое чтение полей.
   // Source: —
   constexpr bool IsValid() const noexcept {
     return raw_.source.IsValid() || raw_.target.IsValid();
@@ -531,7 +531,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   CNPC Source() const noexcept { return CNPC(raw_.source); }
   // What: цель атаки как ручка CNPC.
@@ -541,7 +541,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   CNPC Target() const noexcept { return CNPC(raw_.target); }
   // What: игровое время начала замаха.
@@ -551,7 +551,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   constexpr float StartTime() const noexcept { return raw_.start_time; }
   // What: длительность точки атаки до урона/вылета снаряда.
@@ -561,7 +561,7 @@ struct AttackRecord {
   // Unit: Duration (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   constexpr Duration AttackPoint() const noexcept {
     return Duration{raw_.attack_point};
@@ -573,7 +573,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
   // What: крит ли этот удар (для оценки урона).
@@ -583,7 +583,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет; чистое чтение поля.
+  // Price: Cheap — нет; чистое чтение поля.
   // Source: —
   constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 
@@ -594,7 +594,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: до одного чтения CNPC-полей; без вербов.
+  // Price: Cheap — до одного чтения CNPC-полей; без вербов.
   // Source: —
   float ProjectileSpeed() const noexcept {
     if (!raw_.is_ranged)
@@ -618,7 +618,7 @@ struct AttackRecord {
   // Unit: Damage (тип возврата)
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: чтение CNPC-полей/трейтов; без вербов.
+  // Price: Cheap — чтение CNPC-полей/трейтов; без вербов.
   // Source: —
   Damage EstimatedDamage() const noexcept {
     if (raw_.damage > 0.0f)
@@ -637,7 +637,7 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: чтение CNPC-полей при фолбэке дистанции; без вербов.
+  // Price: Cheap — чтение CNPC-полей при фолбэке дистанции; без вербов.
   // Source: —
   float LandingTime() const noexcept {
     if (raw_.impact_time > 0.0f)
@@ -663,7 +663,7 @@ struct AttackRecord {
   // Unit: Duration (тип возврата)
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: один верб GameRules_GetGameTime; без аллокаций.
+  // Price: Cheap — один верб GameRules_GetGameTime; без аллокаций.
   // Source: —
   Duration RemainingTime() const noexcept {
     float rem = LandingTime() - detail_pred::NowGameTime();

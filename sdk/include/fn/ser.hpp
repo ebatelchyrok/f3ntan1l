@@ -57,7 +57,7 @@ enum class Err : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций, constexpr.
+// Price: Cheap — без аллокаций, constexpr.
 // Source: —
 constexpr const char *Describe(Err e) noexcept {
     switch (e) {
@@ -99,7 +99,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(поля).
+    // Price: Cheap — O(поля).
     // Source: —
     static Writer Counting() noexcept { return Writer{nullptr, 0xFFFFFFFFu}; }
 
@@ -122,7 +122,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     Error Status() const noexcept { return err; }
 
@@ -133,7 +133,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     std::size_t Size() const noexcept { return pos; }
 
@@ -144,7 +144,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool Fail(Err c, uint32_t field) noexcept {
         if (err.code == Err::None) {
@@ -160,7 +160,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool PutByte(uint8_t v, uint32_t field) noexcept {
         if (pos >= cap) return Fail(Err::Overflow, field);
@@ -175,7 +175,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(n).
+    // Price: Cheap — O(n).
     // Source: —
     bool PutBytes(const void *v, std::size_t n, uint32_t field) noexcept {
         if (pos + n < pos || pos + n > cap) return Fail(Err::Overflow, field);
@@ -193,7 +193,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(байты).
+    // Price: Cheap — O(байты).
     // Source: —
     bool WriteVarint(uint64_t v, uint32_t field = 0) noexcept {
         while (v >= 0x80u) {
@@ -210,7 +210,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool WriteTag(uint32_t field, Wire wire, uint32_t ctx = 0) noexcept {
         if (field == 0 || field >= (1u << 29))
@@ -227,7 +227,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(байты).
+    // Price: Cheap — O(байты).
     // Source: —
     bool WriteZig32(int32_t v, uint32_t field = 0) noexcept {
         // Каст до сдвига: v << 1 в int32_t при |v| >= 2^30 — знаковое
@@ -245,7 +245,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(байты).
+    // Price: Cheap — O(байты).
     // Source: —
     bool WriteZig64(int64_t v, uint32_t field = 0) noexcept {
         return WriteVarint((static_cast<uint64_t>(v >> 63)) ^
@@ -260,7 +260,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool WriteFixed32(uint32_t v, uint32_t field = 0) noexcept {
         const uint8_t b[4] = {static_cast<uint8_t>(v),
@@ -277,7 +277,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool WriteFixed64(uint64_t v, uint32_t field = 0) noexcept {
         const uint8_t b[8] = {
@@ -295,7 +295,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(n).
+    // Price: Cheap — O(n).
     // Source: —
     bool WriteBytes(std::string_view v, uint32_t field = 0) noexcept {
         if (v.size() > 0xFFFFFFFFu) return Fail(Err::Overflow, field);
@@ -315,7 +315,7 @@ struct Writer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool WriteHeader(uint16_t version) noexcept {
         const uint8_t b[6] = {
@@ -355,7 +355,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     Error Status() const noexcept { return err; }
 
@@ -366,7 +366,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     std::size_t Remaining() const noexcept {
         return pos <= size ? size - pos : 0;
@@ -379,7 +379,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool Fail(Err c, uint32_t field) noexcept {
         if (err.code == Err::None) {
@@ -396,7 +396,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(байты).
+    // Price: Cheap — O(байты).
     // Source: —
     bool ReadVarint(uint64_t &v, uint32_t field = 0) noexcept {
         v = 0;
@@ -421,7 +421,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool ReadTag(uint32_t &field, Wire &wire) noexcept {
         uint64_t t = 0;
@@ -440,7 +440,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool ReadFixed32(uint32_t &v, uint32_t field = 0) noexcept {
         if (Remaining() < 4) return Fail(Err::Truncated, field);
@@ -459,7 +459,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool ReadFixed64(uint64_t &v, uint32_t field = 0) noexcept {
         if (Remaining() < 8) return Fail(Err::Truncated, field);
@@ -477,7 +477,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) + потребление.
+    // Price: Cheap — O(1) + потребление.
     // Source: —
     bool ReadBytes(std::string_view &v, uint32_t field = 0) noexcept {
         if (Remaining() < 4) return Fail(Err::Truncated, field);
@@ -499,7 +499,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(пропуск).
+    // Price: Cheap — O(пропуск).
     // Source: —
     bool Skip(Wire wire, uint32_t field = 0) noexcept {
         switch (wire) {
@@ -530,7 +530,7 @@ struct Reader {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1).
+    // Price: Cheap — O(1).
     // Source: —
     bool ReadHeader(uint16_t &version) noexcept {
         if (Remaining() < 6) return Fail(Err::Truncated, 0);
@@ -991,6 +991,11 @@ bool ReadValueInto(Reader &r, Wire wire, T &out, uint32_t field,
 // Low-level: WriteHeader + теги по порядку (аннотации номеров не тратят).
 // Cost: два прохода (замер + запись); без аллокаций.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — два прохода (замер + запись); без аллокаций.
+// Source: —
 template <typename T>
 ::fn::Result<Stats, Error> WriteMessage(Writer &w, const T &v,
                                         uint16_t version =
@@ -1010,6 +1015,11 @@ template <typename T>
 // Low-level: курсор + пропуск по wire-типу; правило append-only.
 // Cost: O(байты); без аллокаций.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(байты); без аллокаций.
+// Source: —
 template <typename T>
 ::fn::Result<Stats, Error> ParseMessage(Reader &r, T &out) {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,

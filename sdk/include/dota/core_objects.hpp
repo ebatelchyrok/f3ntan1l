@@ -150,7 +150,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread, tick phase that may read entities.
-  // Price: no allocation (inline SmallVec of 6); up to six slot reads.
+  // Price: Cheap — no allocation (inline SmallVec of 6); up to six slot reads.
   // Source: —
   [[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
     fn::SmallVec<CItem, 6> out;

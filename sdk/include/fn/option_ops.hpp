@@ -60,7 +60,7 @@ struct Option<T>::promise_type {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one resume + destroy, no allocation).
+// Price: Cheap — zero (one resume + destroy, no allocation).
 // Source: —
 template <typename T>
 FN_NOINLINE Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {
@@ -231,7 +231,7 @@ Option<T>&& Option<T>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero.
+// Price: Cheap — zero.
 // Source: —
 template <typename T>
 template <typename FnT>
@@ -245,7 +245,7 @@ const Option<T>& Option<T>::Inspect(FnT&& fn) const& noexcept(std::is_nothrow_in
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero.
+// Price: Cheap — zero.
 // Source: —
 template <typename T>
 template <typename FnT>
@@ -260,7 +260,7 @@ Option<T>&& Option<T>::Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename T>
 detail::OptTryConst<T> Option<T>::Try(std::source_location loc) const& noexcept {
@@ -273,7 +273,7 @@ detail::OptTryConst<T> Option<T>::Try(std::source_location loc) const& noexcept 
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename T>
 detail::OptTryMut<T> Option<T>::Try(std::source_location loc) & noexcept {
@@ -286,7 +286,7 @@ detail::OptTryMut<T> Option<T>::Try(std::source_location loc) & noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one pointer + source_location).
+// Price: Cheap — zero (one pointer + source_location).
 // Source: —
 template <typename T>
 detail::OptTryMove<T> Option<T>::Try(std::source_location loc) && noexcept {
@@ -364,12 +364,22 @@ public:
     // Low-level: none (pointer test).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero.
+    // Source: —
     constexpr bool HasValue() const noexcept { return p_ != nullptr; }
 
     // What: bound reference (checked; FN_ASSERT reports the site in release).
     // Low-level: none (pointer dereference).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero.
+    // Source: —
     T& Value() noexcept {
         FN_ASSERT(p_ != nullptr, "Unwrapping empty Option<T&>");
         return *p_;
@@ -378,6 +388,11 @@ public:
     // Low-level: none (pointer dereference).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero.
+    // Source: —
     const T& Value() const noexcept {
         FN_ASSERT(p_ != nullptr, "Unwrapping empty Option<T&>");
         return *p_;
@@ -391,6 +406,11 @@ public:
     // Low-level: none (pointer test).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero.
+    // Source: —
     T& ValueOr(T& fallback) const noexcept { return p_ != nullptr ? *p_ : fallback; }
 
     // What: compare bound values (empty equals empty).
@@ -431,6 +451,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero.
+    // Source: —
     template <typename FnT>
     const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
         return Tap(std::forward<FnT>(fn));
@@ -439,6 +464,11 @@ public:
     // Low-level: none (direct call).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero.
+    // Source: —
     template <typename FnT>
     Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
         return std::move(*this).Tap(std::forward<FnT>(fn));
@@ -447,6 +477,11 @@ public:
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero (one pointer + source_location).
+    // Source: —
     detail::OptTryConst<T&> Try(std::source_location loc = std::source_location::current()) const& noexcept {
         return {this, loc};
     }
@@ -454,6 +489,11 @@ public:
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero (one pointer + source_location).
+    // Source: —
     detail::OptTryMut<T&> Try(std::source_location loc = std::source_location::current()) & noexcept {
         return {this, loc};
     }
@@ -461,6 +501,11 @@ public:
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
     // Cost: zero (one pointer + source_location).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — zero (one pointer + source_location).
+    // Source: —
     detail::OptTryMove<T&> Try(std::source_location loc = std::source_location::current()) && noexcept {
         return {this, loc};
     }
@@ -518,7 +563,7 @@ struct Option<T&>::promise_type {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: zero (one resume + destroy, no allocation).
+// Price: Cheap — zero (one resume + destroy, no allocation).
 // Source: —
 template <typename T>
 FN_NOINLINE Option<T&> Option<T&>::FromCoro(std::coroutine_handle<promise_type> h) noexcept {

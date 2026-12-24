@@ -118,7 +118,7 @@ inline constexpr uint32_t kMaxObs = 8u;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n_act * n_hyp); без аллокаций.
+// Price: Cheap — O(n_act * n_hyp); без аллокаций.
 // Source: —
 inline uint32_t BestFixedAction(const float *pay, uint32_t n_act,
                                 uint32_t n_hyp, const float *prior,
@@ -169,7 +169,7 @@ struct PerfectReport {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n_act * n_hyp); без аллокаций.
+// Price: Cheap — O(n_act * n_hyp); без аллокаций.
 // Source: —
 inline PerfectReport PerfectInfoValue(const float *pay, uint32_t n_act,
                                       uint32_t n_hyp,
@@ -208,7 +208,7 @@ inline PerfectReport PerfectInfoValue(const float *pay, uint32_t n_act,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n_obs * n_act * n_hyp); без аллокаций.
+// Price: Cheap — O(n_obs * n_act * n_hyp); без аллокаций.
 // Source: —
 inline float ProbeInfoValue(const float *pay, uint32_t n_act, uint32_t n_hyp,
                             const float *prior, const float *like,
@@ -263,7 +263,7 @@ struct ProbePick {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline ProbePick DecideProbe(float info_value, float cost,
                              float margin = 0.0f) noexcept {
@@ -335,7 +335,7 @@ struct Belief {
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(n); без аллокаций.
+  // Price: Cheap — O(n); без аллокаций.
   // Source: —
   void Normalize() noexcept {
     const uint32_t m = n < kMaxState ? n : kMaxState;
@@ -359,7 +359,7 @@ struct Belief {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n); без аллокаций.
+  // Price: Cheap — O(n); без аллокаций.
   // Source: —
   uint32_t Sample(fn::Rng &rng) const noexcept {
     const uint32_t m = n < kMaxState ? n : kMaxState;
@@ -405,7 +405,7 @@ using StepFn = void (*)(uint32_t s, uint32_t a, fn::Rng &rng, void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: вызов, без аллокаций и локов.
+// Price: Costly — вызов, без аллокаций и локов.
 // Source: —
 using RolloutFn = uint32_t (*)(uint32_t s, void *ctx) noexcept;
 
@@ -442,7 +442,7 @@ struct PomdpAnswer {
 // Unit: —
 // Thread level: Any
 // Phase: owning thread тика.
-// Price: O(n_s^2); без аллокаций.
+// Price: Cheap — O(n_s^2); без аллокаций.
 // Source: —
 inline void BayesUpdate(Belief &b, uint32_t a, uint32_t o, const float *trans,
                         const float *obs, uint32_t n_a,
@@ -483,7 +483,7 @@ inline void BayesUpdate(Belief &b, uint32_t a, uint32_t o, const float *trans,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(sims * n_act * horizon) вызовов StepFn; без аллокаций.
+// Price: Costly — O(sims * n_act * horizon) вызовов StepFn; без аллокаций.
 // Source: —
 inline PomdpAnswer SolvePOMDP(const Belief &b, const uint32_t *actions,
                               uint32_t n_act, StepFn step, RolloutFn roll,
@@ -595,7 +595,7 @@ struct Mix2 {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline Mix2 PureMix(uint32_t i) noexcept {
   return Mix2{i == 0u ? 1.0f : 0.0f};
@@ -622,7 +622,7 @@ struct Nash2 {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline Nash2 SolveZeroSum2x2(const Matrix2 &m) noexcept {
   const float r0 = m.u[0][0] < m.u[0][1] ? m.u[0][0] : m.u[0][1];
@@ -672,7 +672,7 @@ inline Nash2 SolveZeroSum2x2(const Matrix2 &m) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline float RowValue(const Matrix2 &m, Mix2 row, Mix2 col) noexcept {
   const float p = detail_game::Clamp01(row.p0);
@@ -688,7 +688,7 @@ inline float RowValue(const Matrix2 &m, Mix2 row, Mix2 col) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline uint32_t BestResponseRow(const Matrix2 &m, float q) noexcept {
   const float qc = detail_game::Clamp01(q);
@@ -705,7 +705,7 @@ inline uint32_t BestResponseRow(const Matrix2 &m, float q) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline uint32_t BestResponseCol(const Matrix2 &m, float p) noexcept {
   const float pc = detail_game::Clamp01(p);
@@ -723,7 +723,7 @@ inline uint32_t BestResponseCol(const Matrix2 &m, float p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 inline float BlendMix(float nash_p0, float exploit_p0,
                       float confidence) noexcept {
@@ -742,7 +742,7 @@ inline float BlendMix(float nash_p0, float exploit_p0,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(k); без аллокаций.
+// Price: Cheap — O(k); без аллокаций.
 // Source: —
 inline Mix2 LevelKRow(const Matrix2 &m, uint32_t k, float q0) noexcept {
   float cur = detail_game::Clamp01(q0);
@@ -804,7 +804,7 @@ struct Box2 {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: вызов, без аллокаций и локов.
+// Price: Costly — вызов, без аллокаций и локов.
 // Source: —
 using ScoreFn2 = float (*)(float x, float y, void *ctx) noexcept;
 
@@ -842,7 +842,7 @@ struct OptResult {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(restarts * iters) вызовов функции; без аллокаций.
+// Price: Costly — O(restarts * iters) вызовов функции; без аллокаций.
 // Source: —
 inline OptResult HillClimb2D(ScoreFn2 fn, void *ctx, float sx, float sy,
                              Box2 box, const OptCfg &cfg) noexcept {
@@ -934,6 +934,11 @@ constexpr float Clamp01(float v) noexcept {
 // Low-level: константа dota::Hash("motion.imm"), ни во что не lowers.
 // Cost: нет.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — нет.
+// Source: —
 inline constexpr uint32_t kModelMotion = Hash("motion.imm");
 // What: длина кольца истории трека (МНК-наклон по всем точкам).
 // Low-level: константа, ни во что не lowers.
@@ -1013,7 +1018,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: O(hist); без аллокаций.
+  // Price: Cheap — O(hist); без аллокаций.
   // Source: —
   void Push(float x, float y, float t) noexcept {
     if (n_ < kMotionHist) {
@@ -1033,7 +1038,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t Size() const noexcept { return n_; }
 
@@ -1044,7 +1049,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   TrackSample Last() const noexcept {
     if (n_ == 0u)
@@ -1060,7 +1065,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(hist); без аллокаций.
+  // Price: Cheap — O(hist); без аллокаций.
   // Source: —
   WorldVec Velocity() const noexcept {
     if (n_ < 2u)
@@ -1098,7 +1103,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: один корень; без аллокаций.
+  // Price: Cheap — один корень; без аллокаций.
   // Source: —
   float Speed() const noexcept {
     const WorldVec v = Velocity();
@@ -1113,7 +1118,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций.
+  // Price: Cheap — без аллокаций.
   // Source: —
   float TurnRate() const noexcept {
     if (n_ < 3u)
@@ -1233,7 +1238,7 @@ struct MotionTrack {
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   void Clear() noexcept { n_ = 0u; }
 

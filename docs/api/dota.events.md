@@ -15,7 +15,7 @@ constexpr Handle Entity() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::Count`
 
@@ -32,7 +32,7 @@ constexpr uint8_t Count() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::Empty`
 
@@ -49,7 +49,7 @@ constexpr bool Empty() const noexcept { return Count() == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::Raw`
 
@@ -66,7 +66,7 @@ constexpr const GameEventExAbi *Raw() const noexcept { return ev_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::As`
 
@@ -83,7 +83,7 @@ template <typename PayloadView> PayloadView As() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::Has`
 
@@ -100,7 +100,7 @@ constexpr bool Has(GameEventKey key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::Int`
 
@@ -117,7 +117,7 @@ fn::Option<int64_t> Int(GameEventKey key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::Float`
 
@@ -134,7 +134,7 @@ fn::Option<float> Float(GameEventKey key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::StringHash`
 
@@ -151,7 +151,7 @@ fn::Option<Hash32> StringHash(GameEventKey key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::TypeOf`
 
@@ -168,7 +168,7 @@ fn::Option<GameEventKeyType> TypeOf(GameEventKey key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GameEventView::FindSlot`
 
@@ -185,7 +185,7 @@ private: constexpr const GameEventValueAbi *FindSlot(GameEventKey key) const noe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::BoundGameEventKey::FindGameEventKey`
 
@@ -202,7 +202,7 @@ static constexpr const GameEventKeySpec *kSpec = FindGameEventKey(E, K);
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GetInt`
 
@@ -219,7 +219,7 @@ template <GameEventId E, GameEventKey K> fn::Option<int64_t> GetInt(GameEventVie
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GetFloat`
 
@@ -236,7 +236,7 @@ template <GameEventId E, GameEventKey K> fn::Option<float> GetFloat(GameEventVie
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::GetStringHash`
 
@@ -253,7 +253,7 @@ template <GameEventId E, GameEventKey K> fn::Option<Hash32> GetStringHash(GameEv
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::From`
 
@@ -270,7 +270,7 @@ template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::CopyRecent`
 
@@ -287,7 +287,7 @@ inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::FindRecent`
 
@@ -304,7 +304,7 @@ inline bool FindRecent(GameEventId event, GameEventExAbi *out) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::ForEachRecent`
 
@@ -321,7 +321,7 @@ inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakeValue`
 
@@ -338,7 +338,7 @@ inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v, GameEventKeyType
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakeInt`
 
@@ -355,7 +355,7 @@ inline GameEventValueAbi MakeInt(GameEventKey key, int32_t v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakeBool`
 
@@ -372,7 +372,7 @@ inline GameEventValueAbi MakeBool(GameEventKey key, bool v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakeFloat`
 
@@ -389,7 +389,7 @@ inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakeStringHash`
 
@@ -406,7 +406,7 @@ inline GameEventValueAbi MakeStringHash(GameEventKey key, Hash32 v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakePlayer`
 
@@ -423,7 +423,7 @@ inline GameEventValueAbi MakePlayer(GameEventKey key, int32_t player_id) noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::MakeUInt64`
 
@@ -440,7 +440,7 @@ inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::Fire`
 
@@ -457,7 +457,7 @@ inline bool Fire(GameEventId id, CEntity entity, std::span<const GameEventValueA
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::Fire`
 
@@ -474,7 +474,7 @@ inline bool Fire(GameEventId id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::ListenSince`
 
@@ -491,7 +491,7 @@ inline size_t ListenSince(std::span<GameEventExAbi> out, uint64_t &cursor) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::Listen`
 
@@ -508,7 +508,7 @@ inline void Listen(uint64_t &cursor, const fn::Fn<void(GameEventView)> &visitor)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::Listen`
 
@@ -525,7 +525,7 @@ inline void Listen(GameEventId event, uint64_t &cursor, const fn::Fn<void(GameEv
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::events::ListenAs`
 
@@ -542,7 +542,7 @@ template <typename PayloadView> inline void ListenAs(uint64_t &cursor, const fn:
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

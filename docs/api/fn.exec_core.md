@@ -15,7 +15,7 @@ inline constexpr detail::JustSender<void> Just() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::Just`
 
@@ -32,7 +32,7 @@ template <typename T> constexpr auto Just(T&& val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::Schedule`
 
@@ -49,7 +49,7 @@ template <::fn::Executor Sched> constexpr auto Schedule(Sched sched) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::ContinuesOn`
 
@@ -66,7 +66,7 @@ template <::fn::Executor Sched> constexpr auto ContinuesOn(Sched sched) noexcept
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::ContinuesOn`
 
@@ -83,7 +83,7 @@ template <typename Sender, ::fn::Executor Sched> requires detail::IsSender<std::
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::Then`
 
@@ -100,7 +100,7 @@ template <typename Fn> constexpr auto Then(Fn&& fn) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::Then`
 
@@ -117,7 +117,7 @@ template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cv
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::SyncWait`
 
@@ -134,7 +134,7 @@ template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::ReleaseState`
 
@@ -151,7 +151,7 @@ void ReleaseState() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::Start`
 
@@ -168,7 +168,7 @@ template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::Start`
 
@@ -185,7 +185,7 @@ template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::IsPending`
 
@@ -202,7 +202,7 @@ bool IsPending() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::IsReady`
 
@@ -219,7 +219,7 @@ bool IsReady() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::TakeResult`
 
@@ -236,7 +236,7 @@ Option<Result<T, E>> TakeResult() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::exec::AsyncSlot::Cancel`
 
@@ -253,7 +253,432 @@ void Cancel() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `fn::exec::JustError`
+
+```cpp
+template <typename E> requires detail::IsWireError<E> inline constexpr auto JustError(E e) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::JustStopped`
+
+```cpp
+inline constexpr auto JustStopped() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::ReadEnv`
+
+```cpp
+template <typename Query> constexpr auto ReadEnv(Query&& q) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::UponError`
+
+```cpp
+template <typename Fn> constexpr auto UponError(Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::UponError`
+
+```cpp
+template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto UponError(Sender&& s, Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::UponStopped`
+
+```cpp
+template <typename Fn> constexpr auto UponStopped(Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::UponStopped`
+
+```cpp
+template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto UponStopped(Sender&& s, Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::LetValue`
+
+```cpp
+template <typename Fn> constexpr auto LetValue(Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::LetValue`
+
+```cpp
+template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto LetValue(Sender&& s, Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::LetError`
+
+```cpp
+template <typename Fn> constexpr auto LetError(Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::LetError`
+
+```cpp
+template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto LetError(Sender&& s, Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::LetStopped`
+
+```cpp
+template <typename Fn> constexpr auto LetStopped(Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::LetStopped`
+
+```cpp
+template <typename Sender, typename Fn> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto LetStopped(Sender&& s, Fn&& fn) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StartsOn`
+
+```cpp
+template <typename Sched> constexpr auto StartsOn(Sched sched) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StartsOn`
+
+```cpp
+template <typename Sender, typename Sched> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StartsOn`
+
+```cpp
+template <typename Sched, typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::On`
+
+```cpp
+template <typename Sched, typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto On(Sched sched, Sender&& s) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::WithDeadline`
+
+```cpp
+inline constexpr auto WithDeadline(dota::Duration d) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::WithDeadline`
+
+```cpp
+template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto WithDeadline(Sender&& s, dota::Duration d) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::WithTickQuantum`
+
+```cpp
+inline auto WithTickQuantum(detail::TickQuantum& q) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::WithTickQuantum`
+
+```cpp
+template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto WithTickQuantum(Sender&& s, detail::TickQuantum& q) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StoppedAsError`
+
+```cpp
+inline constexpr auto StoppedAsError() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StoppedAsError`
+
+```cpp
+template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto StoppedAsError(Sender&& s) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StoppedAsOptional`
+
+```cpp
+inline constexpr auto StoppedAsOptional() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::exec::StoppedAsOptional`
+
+```cpp
+template <typename Sender> requires detail::IsSender<std::remove_cvref_t<Sender>> constexpr auto StoppedAsOptional(Sender&& s) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

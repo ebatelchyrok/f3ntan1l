@@ -15,7 +15,7 @@ SmallString &Append(std::string_view sv) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::AppendUInt`
 
@@ -32,7 +32,7 @@ SmallString &AppendUInt(uint64_t val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::AppendInt`
 
@@ -49,7 +49,7 @@ SmallString &AppendInt(int64_t val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::AppendFloatFmt`
 
@@ -66,7 +66,7 @@ SmallString &AppendFloatFmt(float val, int precision = 2) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::Format`
 
@@ -83,7 +83,7 @@ template <typename... A> SmallString &Format(FmtString<std::type_identity_t<A>..
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::Clear`
 
@@ -100,7 +100,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::Truncated`
 
@@ -117,7 +117,7 @@ constexpr bool Truncated() const noexcept { return trunc_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::Empty`
 
@@ -134,7 +134,7 @@ constexpr bool Empty() const noexcept { return len_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::Size`
 
@@ -151,7 +151,7 @@ constexpr size_t Size() const noexcept { return len_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::MaxSize`
 
@@ -168,7 +168,7 @@ constexpr size_t MaxSize() const noexcept { return N - 1; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::View`
 
@@ -185,7 +185,7 @@ constexpr std::string_view View() const noexcept { return {buf_, len_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::SmallString::CStr`
 
@@ -202,7 +202,7 @@ constexpr const char *CStr() const noexcept { return buf_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

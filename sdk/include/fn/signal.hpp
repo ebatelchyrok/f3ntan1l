@@ -126,7 +126,7 @@ struct SignalUntil : exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: none (Start parks).
+  // Price: Cheap — none (Start parks).
   // Source: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{sig, std::move(pred), timeout_ticks, std::move(rcvr)};
@@ -138,7 +138,7 @@ struct SignalUntil : exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: none (Start parks).
+  // Price: Cheap — none (Start parks).
   // Source: —
   template <typename Rcvr>
     requires std::is_copy_constructible_v<Pred>
@@ -173,7 +173,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   const T &Get() const noexcept { return value_; }
 
@@ -185,7 +185,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   const T &Peek() const noexcept { return value_; }
 
@@ -196,7 +196,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   uint64_t Version() const noexcept { return version_; }
 
@@ -207,7 +207,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   const uint64_t *VersionSlot() const noexcept { return &version_; }
 
@@ -219,7 +219,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(observers); no allocation, no locks.
+  // Price: Cheap — O(observers); no allocation, no locks.
   // Source: —
   bool Set(T next) {
     if constexpr (requires(const T &a, const T &b) { static_cast<bool>(a == b); }) {
@@ -242,7 +242,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   template <typename F> bool Subscribe(F &&f) {
     FN_ASSERT(count_ < kMaxObservers, "fn::Signal: observer table full");
@@ -270,7 +270,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: постановка — игровой тик внутри Task; тик-бюджет 150 ≈ 5 с.
-  // Price: one dispatch per tick while parked; no allocation, no locks.
+  // Price: Cheap — one dispatch per tick while parked; no allocation, no locks.
   // Source: —
   template <typename Pred> SignalUntil<T, Pred> Until(Pred pred,
                                                       uint32_t timeout_ticks = 150) noexcept(
@@ -285,7 +285,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(observers); no allocation, no locks.
+  // Price: Cheap — O(observers); no allocation, no locks.
   // Source: —
   void UnsubscribeAll() noexcept {
     using Slot = Fn<void(const T &)>;
@@ -332,7 +332,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1); no allocation, no locks.
+  // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
   template <typename U> Computed &DependsOn(const Signal<U> &sig) noexcept {
     FN_ASSERT(ndeps_ < kMaxDeps, "fn::rx::Computed: dependency table full");
@@ -352,7 +352,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(deps) when clean; evaluator cost on drift; no locks.
+  // Price: Cheap — O(deps) when clean; evaluator cost on drift; no locks.
   // Source: —
   const T &Get() const {
     if (!has_) {
@@ -380,7 +380,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   void Invalidate() noexcept { has_ = false; }
 

@@ -123,7 +123,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one resume + destroy, no allocation).
+    // Price: Cheap — zero (one resume + destroy, no allocation).
     // Source: —
     FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
@@ -271,7 +271,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
@@ -282,7 +282,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
@@ -294,7 +294,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::OptTryConst<T> Try(std::source_location loc = std::source_location::current()) const& noexcept;
     // What: named early-exit point; co_await it to leave on empty (SAM-184).
@@ -304,7 +304,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::OptTryMut<T> Try(std::source_location loc = std::source_location::current()) & noexcept;
     // What: named early-exit point; co_await it to leave on empty (SAM-184).
@@ -314,7 +314,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::OptTryMove<T> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };

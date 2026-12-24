@@ -15,7 +15,7 @@ inline float DpiScale() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::Width`
 
@@ -32,7 +32,7 @@ constexpr float Width() const noexcept { return max.x - min.x; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::Height`
 
@@ -49,7 +49,7 @@ constexpr float Height() const noexcept { return max.y - min.y; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::IsValid`
 
@@ -66,7 +66,7 @@ constexpr bool IsValid() const noexcept { return Width() > 0.0f && Height() > 0.
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::Pad`
 
@@ -83,7 +83,7 @@ LayoutBox Pad(float px_scaled) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::SplitHorizontal`
 
@@ -100,7 +100,7 @@ std::pair<LayoutBox, LayoutBox> SplitHorizontal(float ratio_0_to_1) const noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::SplitVertical`
 
@@ -117,7 +117,7 @@ std::pair<LayoutBox, LayoutBox> SplitVertical(float ratio_0_to_1) const noexcept
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::LayoutBox::ToRect`
 
@@ -134,7 +134,7 @@ constexpr Rect ToRect() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ui::ResolveAnchor`
 
@@ -151,7 +151,7 @@ inline LayoutBox ResolveAnchor(HudAnchor anchor, int32_t index_or_handle = 0) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

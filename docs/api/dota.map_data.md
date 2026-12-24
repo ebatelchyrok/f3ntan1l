@@ -15,7 +15,7 @@ inline constexpr std::span<const map_data::MapWardSpot> WardSpots() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::RuneSpawns`
 
@@ -32,7 +32,7 @@ inline constexpr std::span<const map_data::MapRuneSpawn> RuneSpawns() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::CampBoxes`
 
@@ -49,7 +49,7 @@ inline constexpr std::span<const map_data::MapCampBox> CampBoxes() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::LaneWaypoints`
 
@@ -66,7 +66,7 @@ inline constexpr std::span<const map_data::MapLaneWaypoint> LaneWaypoints() noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::ObjectiveSpots`
 
@@ -83,7 +83,7 @@ inline constexpr std::span<const map_data::MapObjectiveSpot> ObjectiveSpots() no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::NearestWardSpot`
 
@@ -100,7 +100,7 @@ inline constexpr const map_data::MapWardSpot *NearestWardSpot(Vec3 p) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::NearestRuneSpawn`
 
@@ -117,7 +117,7 @@ inline constexpr const map_data::MapRuneSpawn * NearestRuneSpawn(Vec3 p) noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::NearestCampBox`
 
@@ -134,7 +134,7 @@ inline constexpr const map_data::MapCampBox *NearestCampBox(Vec3 p) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::NearestLaneWaypoint`
 
@@ -151,7 +151,7 @@ inline constexpr const map_data::MapLaneWaypoint * NearestLaneWaypoint(Vec3 p) n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::NearestObjectiveSpot`
 
@@ -168,7 +168,7 @@ inline constexpr const map_data::MapObjectiveSpot * NearestObjectiveSpot(Vec3 p)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::FindWardSpot`
 
@@ -185,7 +185,7 @@ inline constexpr const map_data::MapWardSpot * FindWardSpot(uint32_t id) noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::FindRuneSpawn`
 
@@ -202,7 +202,7 @@ inline constexpr const map_data::MapRuneSpawn * FindRuneSpawn(uint32_t id) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::FindCampBox`
 
@@ -219,7 +219,7 @@ inline constexpr const map_data::MapCampBox *FindCampBox(uint32_t id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::FindLaneWaypoint`
 
@@ -236,7 +236,7 @@ inline constexpr const map_data::MapLaneWaypoint * FindLaneWaypoint(uint32_t id)
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::World::FindObjectiveSpot`
 
@@ -253,7 +253,7 @@ inline constexpr const map_data::MapObjectiveSpot * FindObjectiveSpot(uint32_t i
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

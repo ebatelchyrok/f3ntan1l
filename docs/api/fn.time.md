@@ -15,7 +15,7 @@ inline bool HasClock() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::NowSeconds`
 
@@ -32,7 +32,7 @@ inline double NowSeconds() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Deadline::After`
 
@@ -49,7 +49,7 @@ static Deadline After(double seconds) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Deadline::At`
 
@@ -66,7 +66,7 @@ static constexpr Deadline At(double at_seconds) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Deadline::ExpiredAt`
 
@@ -83,7 +83,7 @@ constexpr bool ExpiredAt(double now) const noexcept { return now >= at_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Deadline::RemainingAt`
 
@@ -100,7 +100,7 @@ constexpr double RemainingAt(double now) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Deadline::Expired`
 
@@ -117,7 +117,7 @@ bool Expired() const noexcept { return ExpiredAt(NowSeconds()); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Deadline::Remaining`
 
@@ -134,7 +134,7 @@ double Remaining() const noexcept { return RemainingAt(NowSeconds()); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

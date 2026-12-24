@@ -68,7 +68,7 @@ template <typename E> struct EventCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Drop(const char *why) noexcept {
     dropped = true;
@@ -82,7 +82,7 @@ template <typename E> struct EventCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool Alive() const noexcept { return !dropped; }
 
@@ -95,7 +95,7 @@ template <typename E> struct EventCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Fail(const char *why, orders::OrderError e) noexcept {
     (void)e;
@@ -155,7 +155,7 @@ template <size_t Cap = 32> struct DebounceWindow {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(Cap), без аллокаций.
+  // Price: Cheap — O(Cap), без аллокаций.
   // Source: —
   bool SeenOrAdd(uint64_t key, uint64_t tick,
                  uint64_t window_ticks) noexcept {
@@ -178,7 +178,7 @@ template <size_t Cap = 32> struct DebounceWindow {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void Clear() noexcept {
     n_ = 0;
@@ -192,7 +192,7 @@ template <size_t Cap = 32> struct DebounceWindow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   uint32_t Size() const noexcept { return n_; }
 };
@@ -207,7 +207,7 @@ template <size_t Cap = 32> struct DebounceWindow {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(окно) + KeyOf, без аллокаций.
+// Price: Cheap — O(окно) + KeyOf, без аллокаций.
 // Source: —
 template <typename E, uint64_t (*KeyOf)(const E &), auto *Win,
           uint64_t WindowTicks>
@@ -234,7 +234,7 @@ order_pipe::LinkFlow DebounceLink(EventCtx<E> &c,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(n) + merge на каждое склеенное, без аллокаций.
+// Price: Cheap — O(n) + merge на каждое склеенное, без аллокаций.
 // Source: —
 template <typename E, typename Merge>
 uint32_t CoalesceEvents(EventCtx<E> *evts, uint32_t n, Merge &&merge) noexcept(
@@ -288,7 +288,7 @@ enum class InterceptVerdict : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль, без блокировок.
+// Price: Cheap — ноль, без блокировок.
 // Source: —
 constexpr const char *Describe(InterceptVerdict v) noexcept {
   switch (v) {
@@ -318,7 +318,7 @@ enum class InterceptError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль, без блокировок.
+// Price: Cheap — ноль, без блокировок.
 // Source: —
 constexpr const char *Describe(InterceptError e) noexcept {
   switch (e) {
@@ -344,7 +344,7 @@ struct InterceptAuth {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline InterceptError
 CheckInterceptAuth(const InterceptAuth &a) noexcept {
@@ -375,7 +375,7 @@ template <typename Args, typename Ret> struct VerbCall {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль сверх оригинала.
+// Price: Cheap — ноль сверх оригинала.
 // Source: —
 template <typename Args, typename Ret, typename Orig>
 Ret DispatchVerb(VerbCall<Args, Ret> &c, InterceptError auth, Orig &&orig,
@@ -408,7 +408,7 @@ Ret DispatchVerb(VerbCall<Args, Ret> &c, InterceptError auth, Orig &&orig,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль сверх pre/orig/post + одна копия Args на denied-пути.
+// Price: Cheap — ноль сверх pre/orig/post + одна копия Args на denied-пути.
 // Source: —
 template <typename Args, typename Ret, typename Pre, typename Orig,
           typename Post>
@@ -461,7 +461,7 @@ struct SvcCtx {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Fail(const char *why, orders::OrderError e) noexcept {
     (void)e;
@@ -484,7 +484,7 @@ struct SvcCtx {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль попыток при разомкнутом breaker, иначе <= max_attempts.
+// Price: Cheap — ноль попыток при разомкнутом breaker, иначе <= max_attempts.
 // Source: —
 inline order_pipe::LinkFlow SvcGuardLink(SvcCtx &c,
                                         order_pipe::Next<SvcCtx> n) noexcept {
@@ -533,7 +533,7 @@ struct CfgCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Fail(const char *why, orders::OrderError e) noexcept {
     (void)e;
@@ -559,7 +559,7 @@ struct CfgAudit {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline order_pipe::LinkFlow CfgLink(CfgCtx &c,
                                    order_pipe::Next<CfgCtx> n) noexcept {
@@ -603,7 +603,7 @@ struct InputCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Consume(uint32_t by, const char *why) noexcept {
     consumed = true;
@@ -620,7 +620,7 @@ struct InputCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Fail(const char *why, orders::OrderError e) noexcept {
     (void)e;
@@ -637,7 +637,7 @@ struct InputCtx {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 template <uint32_t Vk, uint32_t Owner>
 order_pipe::LinkFlow InputConsumeLink(InputCtx &c,
@@ -669,7 +669,7 @@ struct DrawCtx {
   // Unit: —
   // Thread level: Draw
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Fail(const char *why, orders::OrderError e) noexcept {
     (void)e;
@@ -686,7 +686,7 @@ struct DrawCtx {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 template <uint8_t HiddenLayer>
 order_pipe::LinkFlow DrawPolicyLink(DrawCtx &c,
@@ -728,7 +728,7 @@ template <size_t Cap = 64> struct ObserveJournal {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1), без аллокаций.
+  // Price: Cheap — O(1), без аллокаций.
   // Source: —
   void PushObserved(const order_pipe::OrderCtx &c) noexcept {
     entries_.Push(ObserveEntry{c.tick, c.spec.kind, c.spec.issuer.Id().raw,
@@ -742,7 +742,7 @@ template <size_t Cap = 64> struct ObserveJournal {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   size_t Size() const noexcept { return entries_.Size(); }
 
@@ -753,7 +753,7 @@ template <size_t Cap = 64> struct ObserveJournal {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   const ObserveEntry &At(size_t i) const { return entries_[i]; }
 };
@@ -775,7 +775,7 @@ template <size_t Cap = 64> struct ObserveJournal {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(конвейер) + O(1), без аллокаций.
+// Price: Cheap — O(конвейер) + O(1), без аллокаций.
 // Source: —
 template <size_t JournalCap, size_t DedupCap>
 order_pipe::LinkFlow
@@ -850,7 +850,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n), без аллокаций.
+  // Price: Cheap — O(n), без аллокаций.
   // Source: —
   bool Register(const order_pipe::LinkDecl<order_pipe::OrderCtx> *const *chain,
                 uint32_t n) noexcept {
@@ -893,7 +893,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void NoteTime(uint32_t idx, uint64_t ns) noexcept {
     if (idx >= n_)
@@ -911,7 +911,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1), без аллокаций.
+  // Price: Cheap — O(1), без аллокаций.
   // Source: —
   void NoteFlow(uint32_t idx, order_pipe::LinkFlow flow, const char *why,
                 uint64_t tick) noexcept {
@@ -938,7 +938,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   uint32_t Size() const noexcept { return n_; }
 
@@ -949,7 +949,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   const ChainLinkStat &At(uint32_t i) const noexcept {
     FN_ASSERT(i < n_, "ChainRegistry index out of bounds");
@@ -963,7 +963,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(TickWin).
+  // Price: Cheap — O(TickWin).
   // Source: —
   uint32_t StopsInWindow(uint64_t now_tick,
                          uint64_t window_ticks) const noexcept {
@@ -983,7 +983,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(TickWin).
+  // Price: Cheap — O(TickWin).
   // Source: —
   uint32_t ReplacesInWindow(uint64_t now_tick,
                             uint64_t window_ticks) const noexcept {
@@ -1003,7 +1003,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   size_t ReasonCount() const noexcept { return reasons_.Size(); }
 
@@ -1014,7 +1014,7 @@ struct ChainRegistry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   const ChainReason &ReasonAt(size_t i) const { return reasons_[i]; }
 };

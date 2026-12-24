@@ -15,7 +15,7 @@ constexpr void put(char c) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FormatFloat`
 
@@ -32,7 +32,7 @@ constexpr size_t FormatFloat(float v, int precision, std::span<char> out) noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::Append`
 
@@ -49,7 +49,7 @@ StrBuf& Append(std::string_view sv) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::AppendUInt`
 
@@ -66,7 +66,7 @@ StrBuf& AppendUInt(uint64_t val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::AppendInt`
 
@@ -83,7 +83,7 @@ StrBuf& AppendInt(int64_t val) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::AppendFloatFmt`
 
@@ -100,7 +100,7 @@ StrBuf& AppendFloatFmt(float val, int precision = 2) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::AppendFloat`
 
@@ -117,7 +117,7 @@ StrBuf& AppendFloat(float val, int decimals = 2) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::Format`
 
@@ -134,7 +134,7 @@ template <typename... Args> StrBuf& Format(const char* fmt, Args... args) noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::Clear`
 
@@ -151,7 +151,7 @@ void Clear() noexcept { len_ = 0; trunc_ = false; buf_[0] = ; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::Truncated`
 
@@ -168,7 +168,7 @@ constexpr bool Truncated() const noexcept { return trunc_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::Empty`
 
@@ -185,7 +185,7 @@ constexpr bool Empty() const noexcept { return len_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::Size`
 
@@ -202,7 +202,7 @@ constexpr size_t Size() const noexcept { return len_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::View`
 
@@ -219,7 +219,7 @@ constexpr std::string_view View() const noexcept { return {buf_, len_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::StrBuf::CStr`
 
@@ -236,7 +236,7 @@ constexpr const char* CStr() const noexcept { return buf_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FormatValue`
 
@@ -253,7 +253,7 @@ template <typename Sink> void FormatValue(Sink &sb, int, bool v) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FormatValue`
 
@@ -270,7 +270,7 @@ template <typename Sink> void FormatValue(Sink &sb, int, char v) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FormatValue`
 
@@ -287,7 +287,7 @@ template <typename Sink> void FormatValue(Sink &sb, int, std::string_view v) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FormatValue`
 
@@ -304,7 +304,7 @@ template <typename Sink> void FormatValue(Sink &sb, int, const char *v) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EmitFmtAt`
 
@@ -321,7 +321,7 @@ template <typename Sink> void EmitFmtAt(Sink &, int, size_t) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::EmitFmtAt`
 
@@ -338,7 +338,7 @@ template <typename Sink, typename First, typename... Rest> void EmitFmtAt(Sink &
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::AppendFmt`
 
@@ -355,7 +355,7 @@ template <typename Sink, typename... A> void AppendFmt(Sink &sb, FmtString<std::
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Fmt`
 
@@ -372,7 +372,7 @@ template <size_t N, typename... A> StrBuf<N> Fmt(FmtString<std::type_identity_t<
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Str::Append`
 
@@ -389,7 +389,7 @@ void Append(std::string_view sv) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Str::View`
 
@@ -406,7 +406,7 @@ std::string_view View() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Str::CStr`
 
@@ -423,7 +423,7 @@ const char* CStr() const noexcept { return chars_.Size() > 0 ? chars_.begin() : 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Str::Size`
 
@@ -440,7 +440,7 @@ size_t Size() const noexcept { return chars_.Size() > 0 ? chars_.Size() - 1 : 0;
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -43,7 +43,7 @@ inline void assert_main_thread(const char* op) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб + старт пула при первом вызове; O(воркеры).
+// Price: Cheap — один верб + старт пула при первом вызове; O(воркеры).
 // Source: —
 inline bool pool_info(JobsPoolInfo* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolInfo || !out)
@@ -60,7 +60,7 @@ inline bool pool_info(JobsPoolInfo* out) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Price: Cheap — один верб; relaxed-счётчики + max глубины дек под мьютексом.
 // Source: —
 inline bool pool_stats(JobsPoolStats* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolStats || !out)
@@ -180,7 +180,7 @@ inline constexpr Lane kInherit = Lane::Inherit;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: constexpr, ноль на рантайме.
+// Price: Cheap — constexpr, ноль на рантайме.
 // Source: —
 inline constexpr Lane LaneOf(TaskPriority p) noexcept {
     switch (p) {
@@ -206,7 +206,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль (заполнение struct).
+    // Price: Cheap — ноль (заполнение struct).
     // Source: —
     static TaskDesc Single(void (*fn)(void*), void* ctx,
                            uint64_t owner) noexcept {
@@ -224,7 +224,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль (копия до 64 байт на стеке вызывающего).
+    // Price: Cheap — ноль (копия до 64 байт на стеке вызывающего).
     // Source: —
     static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size,
                            uint64_t owner) noexcept {
@@ -252,7 +252,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     TaskDesc& OnLane(Lane lane) noexcept {
         this->lane = static_cast<uint8_t>(lane);
@@ -265,7 +265,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     TaskDesc& WithDeadline(uint32_t tick) noexcept {
         this->deadline_tick = tick;
@@ -278,7 +278,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     TaskDesc& WithPriority(TaskPriority p) noexcept {
         this->lane = static_cast<uint8_t>(LaneOf(p));
@@ -293,7 +293,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
         WithPriority(p);
@@ -312,7 +312,7 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
         this->stop_flag = flag;
@@ -358,7 +358,7 @@ struct Scope {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб + старт пула при первом вызове; O(воркеры).
+// Price: Cheap — один верб + старт пула при первом вызове; O(воркеры).
 // Source: —
 inline bool pool_info(JobsPoolInfo& out) noexcept {
     return ll::pool_info(&out);
@@ -371,7 +371,7 @@ inline bool pool_info(JobsPoolInfo& out) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Price: Cheap — один верб; relaxed-счётчики + max глубины дек под мьютексом.
 // Source: —
 inline bool pool_stats(JobsPoolStats& out) noexcept {
     return ll::pool_stats(&out);
@@ -385,7 +385,7 @@ inline bool pool_stats(JobsPoolStats& out) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
+// Price: Cheap — lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
 // Source: —
 inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
     return ll::spawn(desc);

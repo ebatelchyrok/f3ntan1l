@@ -244,7 +244,7 @@ inline constexpr float kNominalTickHz = 30.0f;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) на доступ.
+// Price: Cheap — O(1) на доступ.
 // Source: —
 inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
     static dota::order_pipe::LatencyTable<8, 16> table{};
@@ -259,7 +259,7 @@ inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(Kinds), без аллокаций.
+// Price: Cheap — O(Kinds), без аллокаций.
 // Source: —
 inline void NoteOrderAckSample(Enum::UnitOrder kind,
                               dota::Duration rtt) noexcept {
@@ -278,7 +278,7 @@ inline void NoteOrderAckSample(Enum::UnitOrder kind,
 // Unit: Duration (тип возврата)
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1) на вызов.
+// Price: Cheap — O(1) на вызов.
 // Source: —
 inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
@@ -309,7 +309,7 @@ inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz)
 // Unit: Duration (тип возврата)
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(Kinds + Cap^2), без аллокаций.
+// Price: Cheap — O(Kinds + Cap^2), без аллокаций.
 // Source: —
 inline fn::Estimate<dota::Duration> OrderLatencyFor(
     Enum::UnitOrder kind, float tick_hz = kNominalTickHz) noexcept {
@@ -331,7 +331,7 @@ inline fn::Estimate<dota::Duration> OrderLatencyFor(
 // Unit: Duration (тип возврата)
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1) на вызов.
+// Price: Cheap — O(1) на вызов.
 // Source: —
 inline fn::Estimate<dota::Duration> Ping() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
@@ -352,7 +352,7 @@ inline fn::Estimate<dota::Duration> Ping() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1) на вызов.
+// Price: Cheap — O(1) на вызов.
 // Source: —
 inline fn::Estimate<float> Loss() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
@@ -372,7 +372,7 @@ inline fn::Estimate<float> Loss() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline fn::Estimate<float> TickRate() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-nominal-tick");
@@ -389,7 +389,7 @@ inline fn::Estimate<float> TickRate() noexcept {
 // Unit: Duration (тип возврата)
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-nominal-tick");
@@ -412,7 +412,7 @@ struct NetRef {
     // Unit: Duration (тип возврата)
     // Thread level: Any
     // Phase: любой поток, любая фаза тика.
-    // Price: O(1) на вызов.
+    // Price: Cheap — O(1) на вызов.
     // Source: —
     fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) const noexcept {
         return net::OrderLatency(tick_hz);
@@ -425,7 +425,7 @@ struct NetRef {
     // Unit: Duration (тип возврата)
     // Thread level: Any
     // Phase: любой поток, любая фаза тика.
-    // Price: O(Kinds + Cap^2), без аллокаций.
+    // Price: Cheap — O(Kinds + Cap^2), без аллокаций.
     // Source: —
     fn::Estimate<dota::Duration> OrderLatencyFor(
         Enum::UnitOrder kind, float tick_hz = kNominalTickHz) const noexcept {
@@ -438,7 +438,7 @@ struct NetRef {
     // Unit: Duration (тип возврата)
     // Thread level: Any
     // Phase: любой поток, любая фаза тика.
-    // Price: O(1) на вызов.
+    // Price: Cheap — O(1) на вызов.
     // Source: —
     fn::Estimate<dota::Duration> Ping() const noexcept { return net::Ping(); }
     // What: доля потерь канала как Estimate [0, 1] (делегат net::Loss).
@@ -448,7 +448,7 @@ struct NetRef {
     // Unit: —
     // Thread level: Any
     // Phase: любой поток, любая фаза тика.
-    // Price: O(1) на вызов.
+    // Price: Cheap — O(1) на вызов.
     // Source: —
     fn::Estimate<float> Loss() const noexcept { return net::Loss(); }
     // What: тикрейт сервера как Estimate, Гц (делегат net::TickRate).
@@ -458,7 +458,7 @@ struct NetRef {
     // Unit: —
     // Thread level: Any
     // Phase: любой поток, любая фаза тика.
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     fn::Estimate<float> TickRate() const noexcept { return net::TickRate(); }
     // What: окно интерполяции клиента как Estimate (делегат
@@ -469,7 +469,7 @@ struct NetRef {
     // Unit: Duration (тип возврата)
     // Thread level: Any
     // Phase: любой поток, любая фаза тика.
-    // Price: ноль.
+    // Price: Cheap — ноль.
     // Source: —
     fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) const noexcept {
         return net::InterpWindow(tick_hz);

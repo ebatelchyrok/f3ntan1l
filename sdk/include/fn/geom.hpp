@@ -52,7 +52,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dot(Vec2 o) const noexcept { return x * o.x + y * o.y; }
   // What: z-компонента векторного произведения (знак — сторона поворота).
@@ -62,7 +62,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Cross(Vec2 o) const noexcept { return x * o.y - y * o.x; }
   // What: квадрат длины (без корня — для сравнений расстояний).
@@ -72,7 +72,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float LengthSqr() const noexcept { return x * x + y * y; }
   // What: длина через детерминированный fn::Sqrt (ноль даёт ноль).
@@ -82,7 +82,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Length() const noexcept { return Sqrt(x * x + y * y); }
   // What: расстояние до другого вектора.
@@ -92,7 +92,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dist(Vec2 o) const noexcept { return (*this - o).Length(); }
   // What: единичный вектор того же направления (ноль даёт ноль).
@@ -102,7 +102,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec2 Normalized() const noexcept {
     const float l = Length();
@@ -115,7 +115,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec2 Lerp(Vec2 to, float t) const noexcept {
     return {fn::Lerp(x, to.x, t), fn::Lerp(y, to.y, t)};
@@ -127,7 +127,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec2 Project(Vec2 onto) const noexcept {
     const float l2 = onto.LengthSqr();
@@ -140,7 +140,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec2 Reflect(Vec2 normal) const noexcept {
     return *this - normal * (2.0f * Dot(normal));
@@ -152,7 +152,7 @@ struct Vec2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec2 Rotate(float rad) const noexcept {
     const float c = Cos(rad);
@@ -205,7 +205,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dot(Vec3 o) const noexcept {
     return x * o.x + y * o.y + z * o.z;
@@ -217,7 +217,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec3 Cross(Vec3 o) const noexcept {
     return {y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x};
@@ -229,7 +229,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float LengthSqr() const noexcept { return x * x + y * y + z * z; }
   // What: длина через детерминированный fn::Sqrt (ноль даёт ноль).
@@ -239,7 +239,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Length() const noexcept { return Sqrt(LengthSqr()); }
   // What: расстояние до другого вектора.
@@ -249,7 +249,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dist(Vec3 o) const noexcept { return (*this - o).Length(); }
   // What: единичный вектор того же направления (ноль даёт ноль).
@@ -259,7 +259,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec3 Normalized() const noexcept {
     const float l = Length();
@@ -272,7 +272,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec3 Lerp(Vec3 to, float t) const noexcept {
     return {fn::Lerp(x, to.x, t), fn::Lerp(y, to.y, t), fn::Lerp(z, to.z, t)};
@@ -284,7 +284,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec3 Project(Vec3 onto) const noexcept {
     const float l2 = onto.LengthSqr();
@@ -297,7 +297,7 @@ struct Vec3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec3 Reflect(Vec3 normal) const noexcept {
     return *this - normal * (2.0f * Dot(normal));
@@ -334,7 +334,7 @@ struct Vec4 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dot(Vec4 o) const noexcept {
     return x * o.x + y * o.y + z * o.z + w * o.w;
@@ -346,7 +346,7 @@ struct Vec4 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Length() const noexcept { return Sqrt(Dot(*this)); }
   // What: единичный вектор того же направления (ноль даёт ноль).
@@ -356,7 +356,7 @@ struct Vec4 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec4 Normalized() const noexcept {
     const float l = Length();
@@ -369,7 +369,7 @@ struct Vec4 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec4 Lerp(Vec4 to, float t) const noexcept {
     return {fn::Lerp(x, to.x, t), fn::Lerp(y, to.y, t), fn::Lerp(z, to.z, t),
@@ -415,7 +415,7 @@ struct Point2 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dist(Point2 o) const noexcept {
     return (*this - o).Length();
@@ -462,7 +462,7 @@ struct Point3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dist(Point3 o) const noexcept {
     return (*this - o).Length();
@@ -474,7 +474,7 @@ struct Point3 {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr float Dist2D(Point3 o) const noexcept {
     return Hypot(x - o.x, y - o.y);
@@ -507,7 +507,7 @@ struct Quat {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   static constexpr Quat Identity() noexcept { return Quat{0.0f, 0.0f, 0.0f, 1.0f}; }
   // What: поворот на угол (радианы) вокруг ненулевой оси.
@@ -517,7 +517,7 @@ struct Quat {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   static constexpr Quat FromAxisAngle(Vec3 axis, float rad) noexcept {
     const float l2 = axis.LengthSqr();
@@ -535,7 +535,7 @@ struct Quat {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Quat Conjugate() const noexcept { return {-x, -y, -z, w}; }
   // What: нормировка к единичной длине (ноль даёт Identity).
@@ -545,7 +545,7 @@ struct Quat {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Quat Normalized() const noexcept {
     const float l2 = x * x + y * y + z * z + w * w;
@@ -561,7 +561,7 @@ struct Quat {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   constexpr Vec3 Rotate(Vec3 v) const noexcept {
     const Quat qv{v.x, v.y, v.z, 0.0f};
@@ -576,7 +576,7 @@ struct Quat {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: без аллокаций; регистры.
+  // Price: Cheap — без аллокаций; регистры.
   // Source: —
   static constexpr Quat Slerp(Quat a, Quat b, float t) noexcept {
     float d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
@@ -612,7 +612,7 @@ struct Quat {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr float NormDeg180(float d) noexcept {
   if (!(d == d))
@@ -679,7 +679,7 @@ struct Aabb {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr Point3 ClosestPointOnSegment(Segment s, Point3 p) noexcept {
   const Vec3 ab = s.b - s.a;
@@ -699,7 +699,7 @@ constexpr Point3 ClosestPointOnSegment(Segment s, Point3 p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr float DistanceToSegment(Segment s, Point3 p) noexcept {
   return (p - ClosestPointOnSegment(s, p)).Length();
@@ -712,7 +712,7 @@ constexpr float DistanceToSegment(Segment s, Point3 p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr bool Contains(const Circle &c, Point3 p) noexcept {
   if (!(c.radius > 0.0f))
@@ -729,7 +729,7 @@ constexpr bool Contains(const Circle &c, Point3 p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr bool Contains(const Cone &c, Point3 p) noexcept {
   if (!(c.range > 0.0f) ||
@@ -765,7 +765,7 @@ constexpr bool Contains(const Cone &c, Point3 p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr bool Contains(const Aabb &b, Point3 p) noexcept {
   return p.x >= b.mn.x && p.x <= b.mx.x && p.y >= b.mn.y &&
@@ -779,7 +779,7 @@ constexpr bool Contains(const Aabb &b, Point3 p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
   if (!(a.radius > 0.0f) || !(b.radius > 0.0f))
@@ -797,7 +797,7 @@ constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr bool Intersects(const Aabb &a, const Aabb &b) noexcept {
   return a.mn.x <= b.mx.x && a.mx.x >= b.mn.x && a.mn.y <= b.mx.y &&
@@ -811,7 +811,7 @@ constexpr bool Intersects(const Aabb &a, const Aabb &b) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: без аллокаций; регистры.
+// Price: Cheap — без аллокаций; регистры.
 // Source: —
 constexpr bool Intersects(Segment s, const Sphere &sp) noexcept {
   if (!(sp.radius > 0.0f))

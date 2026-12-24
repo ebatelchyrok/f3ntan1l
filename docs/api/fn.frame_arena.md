@@ -15,7 +15,7 @@ constexpr size_t size() const noexcept { return n_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameSpan::tick`
 
@@ -32,7 +32,7 @@ constexpr uint32_t tick() const noexcept { return tick_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameSpan::empty`
 
@@ -49,7 +49,7 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameSpan::front`
 
@@ -66,7 +66,7 @@ constexpr T &front() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameSpan::back`
 
@@ -83,7 +83,7 @@ constexpr T &back() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameSpan::begin`
 
@@ -100,7 +100,7 @@ constexpr T *begin() const noexcept { return ptr_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameSpan::end`
 
@@ -117,7 +117,7 @@ constexpr T *end() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameArena::Alloc`
 
@@ -134,7 +134,7 @@ public: template <typename T> static Option<FrameSpan<T>> Alloc(size_t count) no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameArena::Tick`
 
@@ -151,7 +151,7 @@ static uint32_t Tick() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FrameArena::UsedBytes`
 
@@ -168,24 +168,7 @@ static size_t UsedBytes() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
-
-## `fn::FrameSpanSmoke`
-
-```cpp
-} namespace fn::detail_smoke { constexpr bool FrameSpanSmoke() {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -15,7 +15,7 @@ inline bool is_main_thread() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::assert_main_thread`
 
@@ -32,7 +32,7 @@ inline void assert_main_thread(const char* op) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::pool_info`
 
@@ -42,14 +42,14 @@ inline bool pool_info(JobsPoolInfo* out) noexcept {
 
 - **What:** What: снимок состояния пула (число воркеров, очереди, флаги потоков).
 - **Low-level:** Low-level: прямое чтение CoreApiTable->Jobs_PoolInfo с проверкой на nullptr.
-- **Cost:** Cost: один верб + старт пула при первом вызове; O(воркеры).
-- **Thread:** Thread: любой поток; вне пула worker_index = kNoWorker. Thread level: Any
+- **Cost:** один верб + старт пула при первом вызове; O(воркеры).
+- **Thread:** любой поток; вне пула worker_index = kNoWorker.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** один верб + старт пула при первом вызове; O(воркеры).
+- **Price:** Cheap — один верб + старт пула при первом вызове; O(воркеры).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::pool_stats`
 
@@ -59,14 +59,14 @@ inline bool pool_stats(JobsPoolStats* out) noexcept {
 
 - **What:** What: счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек.
 - **Low-level:** Low-level: прямое чтение CoreApiTable->Jobs_PoolStats с проверкой на nullptr.
-- **Cost:** Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
-- **Thread:** Thread: любой поток; под гонкой приблизительно, в покое точно. Thread level: Any
+- **Cost:** один верб; relaxed-счётчики + max глубины дек под мьютексом.
+- **Thread:** любой поток; под гонкой приблизительно, в покое точно.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** один верб; relaxed-счётчики + max глубины дек под мьютексом.
+- **Price:** Cheap — один верб; relaxed-счётчики + max глубины дек под мьютексом.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::spawn`
 
@@ -83,7 +83,7 @@ inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::join2`
 
@@ -100,7 +100,7 @@ inline void join2(JobHandle a, JobHandle b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::scope_enter`
 
@@ -117,7 +117,7 @@ inline ScopeId scope_enter(uint64_t owner_token) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::scope_exit`
 
@@ -134,7 +134,7 @@ inline bool scope_exit(ScopeId scope) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::parallel_for_ex`
 
@@ -151,7 +151,7 @@ inline void parallel_for_ex(uint32_t count, void (*fn)(void* ctx, uint32_t idx),
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::yield_now`
 
@@ -168,7 +168,7 @@ inline bool yield_now() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::now_ns`
 
@@ -185,7 +185,7 @@ inline uint64_t now_ns() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::tick_remaining_ns`
 
@@ -202,7 +202,7 @@ inline uint64_t tick_remaining_ns() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::snapshot_acquire`
 
@@ -219,7 +219,7 @@ inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::snapshot_release`
 
@@ -236,7 +236,7 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::lane_submit`
 
@@ -253,7 +253,7 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::jobs::ll::last_reject_reason`
 
@@ -270,9 +270,9 @@ inline RejectReason last_reject_reason() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::LaneOf`
+## `dota::jobs::LaneOf`
 
 ```cpp
 inline constexpr Lane LaneOf(TaskPriority p) noexcept {
@@ -280,16 +280,16 @@ inline constexpr Lane LaneOf(TaskPriority p) noexcept {
 
 - **What:** What: транспортная полоса для логического приоритета (SAM-163, R-02).
 - **Low-level:** Low-level: чистый switch над TaskPriority, хоста не касается.
-- **Cost:** Cost: constexpr, ноль на рантайме.
-- **Thread:** Thread: любой. Thread level: Any
+- **Cost:** constexpr, ноль на рантайме.
+- **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** constexpr, ноль на рантайме.
+- **Price:** Cheap — constexpr, ноль на рантайме.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::Single`
+## `dota::jobs::TaskDesc::Single`
 
 ```cpp
 static TaskDesc Single(void (*fn)(void*), void* ctx, uint64_t owner) noexcept {
@@ -297,16 +297,16 @@ static TaskDesc Single(void (*fn)(void*), void* ctx, uint64_t owner) noexcept {
 
 - **What:** What: задача на внешнем ctx (памятью владеет модуль); полоса Inherit.
 - **Low-level:** Low-level: JobsTaskDesc с fn/ctx/owner и lane = Inherit (хост резолвит
-- **Cost:** Cost: ноль (заполнение struct).
-- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit). Thread level: Any
+- **Cost:** ноль (заполнение struct).
+- **Thread:** любой (полоса применяется хостом при Spawn/LaneSubmit).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль (заполнение struct).
+- **Price:** Cheap — ноль (заполнение struct).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::Inline`
+## `dota::jobs::TaskDesc::Inline`
 
 ```cpp
 static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size, uint64_t owner) noexcept {
@@ -314,16 +314,16 @@ static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size, uint6
 
 - **What:** What: задача с inline-состоянием (до 64 байт); полоса Inherit.
 - **Low-level:** Low-level: JobsTaskDesc с копией bytes в state/state_size, ctx не нужен.
-- **Cost:** Cost: ноль (копия до 64 байт на стеке вызывающего).
-- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit). Thread level: Any
+- **Cost:** ноль (копия до 64 байт на стеке вызывающего).
+- **Thread:** любой (полоса применяется хостом при Spawn/LaneSubmit).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль (копия до 64 байт на стеке вызывающего).
+- **Price:** Cheap — ноль (копия до 64 байт на стеке вызывающего).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::OnLane`
+## `dota::jobs::TaskDesc::OnLane`
 
 ```cpp
 TaskDesc& OnLane(Lane lane) noexcept {
@@ -331,16 +331,16 @@ TaskDesc& OnLane(Lane lane) noexcept {
 
 - **What:** What: явная транспортная полоса (перезаписывает Inherit из Single/Inline).
 - **Low-level:** Low-level: запись lane в JobsTaskDesc.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::WithDeadline`
+## `dota::jobs::TaskDesc::WithDeadline`
 
 ```cpp
 TaskDesc& WithDeadline(uint32_t tick) noexcept {
@@ -348,16 +348,16 @@ TaskDesc& WithDeadline(uint32_t tick) noexcept {
 
 - **What:** What: явный срок в тиках хоста (0 = без дедлайна).
 - **Low-level:** Low-level: запись deadline_tick в JobsTaskDesc.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::WithPriority`
+## `dota::jobs::TaskDesc::WithPriority`
 
 ```cpp
 TaskDesc& WithPriority(TaskPriority p) noexcept {
@@ -365,16 +365,16 @@ TaskDesc& WithPriority(TaskPriority p) noexcept {
 
 - **What:** What: явный логический приоритет задачи (SAM-163, R-02).
 - **Low-level:** Low-level: LaneOf(p) в поле lane (перезаписывает Inherit).
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой (полоса применяется хостом при Spawn/LaneSubmit). Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой (полоса применяется хостом при Spawn/LaneSubmit).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::WithPriority`
+## `dota::jobs::TaskDesc::WithPriority`
 
 ```cpp
 TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
@@ -382,16 +382,16 @@ TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
 
 - **What:** What: приоритет со сроком по умолчанию (SAM-163, R-03): Reflex — тик
 - **Low-level:** Low-level: WithPriority(p) + WithDeadline по правилу выше.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::TaskDesc::WithStop`
+## `dota::jobs::TaskDesc::WithStop`
 
 ```cpp
 TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
@@ -399,16 +399,16 @@ TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
 
 - **What:** What: флаг кооперативной остановки (неатомарный, проверяется хостом).
 - **Low-level:** Low-level: запись stop_flag в JobsTaskDesc.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой (флаг читается воркером пула). Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой (флаг читается воркером пула).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::wait`
+## `dota::jobs::wait`
 
 ```cpp
 inline void wait(JobHandle a, JobHandle b) noexcept {
@@ -423,9 +423,9 @@ inline void wait(JobHandle a, JobHandle b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::Scope::Enter`
+## `dota::jobs::Scope::Enter`
 
 ```cpp
 [[nodiscard]] static Scope Enter(uint64_t owner) noexcept {
@@ -440,9 +440,9 @@ inline void wait(JobHandle a, JobHandle b) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::Scope::Exit`
+## `dota::jobs::Scope::Exit`
 
 ```cpp
 bool Exit() noexcept {
@@ -457,26 +457,26 @@ bool Exit() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::pool_info`
+## `dota::jobs::pool_info`
 
 ```cpp
 inline bool pool_info(JobsPoolInfo& out) noexcept {
 ```
 
 - **What:** What: снимок состояния пула (число воркеров, очереди, флаги потоков).
-- **Low-level:** эталонный скрипт пишется целиком на core без спуска в low-level. Low-level: прямой вызов ll::pool_info, ноль скрытого состояния.
-- **Cost:** Cost: один верб + старт пула при первом вызове; O(воркеры).
-- **Thread:** Thread: любой поток; вне пула worker_index = kNoWorker. Thread level: Any
+- **Low-level:** Low-level: прямой вызов ll::pool_info, ноль скрытого состояния.
+- **Cost:** один верб + старт пула при первом вызове; O(воркеры).
+- **Thread:** любой поток; вне пула worker_index = kNoWorker.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** один верб + старт пула при первом вызове; O(воркеры).
+- **Price:** Cheap — один верб + старт пула при первом вызове; O(воркеры).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::pool_stats`
+## `dota::jobs::pool_stats`
 
 ```cpp
 inline bool pool_stats(JobsPoolStats& out) noexcept {
@@ -484,16 +484,16 @@ inline bool pool_stats(JobsPoolStats& out) noexcept {
 
 - **What:** What: счётчики исполнителя в профиль — кражи, простои воркеров, глубина дек.
 - **Low-level:** Low-level: прямой вызов ll::pool_stats, ноль скрытого состояния.
-- **Cost:** Cost: один верб; relaxed-счётчики + max глубины дек под мьютексом.
-- **Thread:** Thread: любой поток; под гонкой приблизительно, в покое точно. Thread level: Any
+- **Cost:** один верб; relaxed-счётчики + max глубины дек под мьютексом.
+- **Thread:** любой поток; под гонкой приблизительно, в покое точно.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** один верб; relaxed-счётчики + max глубины дек под мьютексом.
+- **Price:** Cheap — один верб; relaxed-счётчики + max глубины дек под мьютексом.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::spawn`
+## `dota::jobs::spawn`
 
 ```cpp
 inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
@@ -501,16 +501,16 @@ inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
 
 - **What:** What: постановка задачи в пул (фасад Spawn: разовая работа с результатом
 - **Low-level:** Low-level: прямой вызов ll::spawn над CoreApiTable->Jobs_Spawn.
-- **Cost:** Cost: lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
-- **Thread:** Thread: любой поток; полоса читается из TaskDesc::lane. Thread level: Any
+- **Cost:** lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
+- **Thread:** любой поток; полоса читается из TaskDesc::lane.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
+- **Price:** Cheap — lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::yield_now`
+## `dota::jobs::yield_now`
 
 ```cpp
 inline bool yield_now() noexcept {
@@ -525,9 +525,9 @@ inline bool yield_now() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::now_ns`
+## `dota::jobs::now_ns`
 
 ```cpp
 inline uint64_t now_ns() noexcept {
@@ -542,9 +542,9 @@ inline uint64_t now_ns() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::tick_remaining_ns`
+## `dota::jobs::tick_remaining_ns`
 
 ```cpp
 inline uint64_t tick_remaining_ns() noexcept {
@@ -559,9 +559,9 @@ inline uint64_t tick_remaining_ns() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::snapshot_acquire`
+## `dota::jobs::snapshot_acquire`
 
 ```cpp
 inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
@@ -576,9 +576,9 @@ inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::snapshot_release`
+## `dota::jobs::snapshot_release`
 
 ```cpp
 inline void snapshot_release(SnapHandle snap) noexcept {
@@ -593,9 +593,9 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::lane_submit`
+## `dota::jobs::lane_submit`
 
 ```cpp
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
@@ -610,9 +610,9 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::last_reject_reason`
+## `dota::jobs::last_reject_reason`
 
 ```cpp
 inline RejectReason last_reject_reason() noexcept {
@@ -627,9 +627,9 @@ inline RejectReason last_reject_reason() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::is_main_thread`
+## `dota::jobs::is_main_thread`
 
 ```cpp
 inline bool is_main_thread() noexcept {
@@ -644,9 +644,9 @@ inline bool is_main_thread() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::assert_main_thread`
+## `dota::jobs::assert_main_thread`
 
 ```cpp
 inline void assert_main_thread(const char* op) noexcept {
@@ -661,12 +661,12 @@ inline void assert_main_thread(const char* op) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::critical`
+## `dota::jobs::opt::critical`
 
 ```cpp
-} namespace dota::jobs::opt { inline JobHandle critical(void (*fn)(void*), void* ctx, uint64_t owner) noexcept {
+inline JobHandle critical(void (*fn)(void*), void* ctx, uint64_t owner) noexcept {
 ```
 
 - **What:** TODO
@@ -678,9 +678,9 @@ inline void assert_main_thread(const char* op) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::background`
+## `dota::jobs::opt::background`
 
 ```cpp
 inline JobHandle background(void (*fn)(void*), void* ctx, uint64_t owner) noexcept {
@@ -695,9 +695,9 @@ inline JobHandle background(void (*fn)(void*), void* ctx, uint64_t owner) noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::yield_if_needed`
+## `dota::jobs::opt::yield_if_needed`
 
 ```cpp
 inline bool yield_if_needed() noexcept {
@@ -712,9 +712,9 @@ inline bool yield_if_needed() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::jobs::ll::with_scope`
+## `dota::jobs::opt::with_scope`
 
 ```cpp
 template <typename Fn> inline bool with_scope(uint64_t owner, Fn& f) noexcept {
@@ -729,7 +729,7 @@ template <typename Fn> inline bool with_scope(uint64_t owner, Fn& f) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

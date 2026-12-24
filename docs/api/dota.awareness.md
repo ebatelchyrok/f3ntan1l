@@ -15,7 +15,7 @@ constexpr Duration TimeSinceSeen() const noexcept { return Duration{fow_duration
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::awareness::LastSeenInfo::MaxPossibleRadius`
 
@@ -32,7 +32,7 @@ constexpr Distance MaxPossibleRadius() const noexcept { return Distance{max_reac
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::awareness::LastSeenInfo::Hero`
 
@@ -49,7 +49,7 @@ constexpr CHero Hero() const noexcept { return CHero(hero); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::awareness::LastSeen`
 
@@ -66,7 +66,7 @@ inline fn::Option<LastSeenInfo> LastSeen(CEntity hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::awareness::EstimatedCooldown`
 
@@ -83,7 +83,7 @@ inline Duration EstimatedCooldown(CAbility abil) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::awareness::IsConfirmedRealHero`
 
@@ -100,7 +100,7 @@ inline bool IsConfirmedRealHero(CEntity hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::awareness::IsSuspectedIllusion`
 
@@ -117,7 +117,109 @@ inline bool IsSuspectedIllusion(CEntity hero) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `dota::HotState::EnsureBound`
+
+```cpp
+void EnsureBound() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::HotState::key_hash_`
+
+```cpp
+public: HotState(Hash64 key_hash, const T& default_val = T{}) noexcept : key_hash_(key_hash), default_val_(default_val), fallback_(default_val) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::HotState::Get`
+
+```cpp
+const T& Get() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::HotState::RestoredFromHotReload`
+
+```cpp
+bool RestoredFromHotReload() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::HotState::DestroyPersistent`
+
+```cpp
+void DestroyPersistent() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::HotState::KeyHash`
+
+```cpp
+constexpr Hash64 KeyHash() const noexcept { return key_hash_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

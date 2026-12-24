@@ -86,7 +86,7 @@ static_assert(std::is_trivially_copyable_v<Edge>);
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb; no allocation, no locks.
+// Price: Cheap — one verb; no allocation, no locks.
 // Source: —
 inline Node MakeUnitNode(CNPC unit) noexcept {
   return Node{unit.Id(), NodeKind::Unit, unit.NameHash()};
@@ -99,7 +99,7 @@ inline Node MakeUnitNode(CNPC unit) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb; no allocation, no locks.
+// Price: Cheap — one verb; no allocation, no locks.
 // Source: —
 inline Node MakeAbilityNode(const CAbility &ability) noexcept {
   return Node{ability.Id(), NodeKind::Ability, ability.NameHash()};
@@ -112,7 +112,7 @@ inline Node MakeAbilityNode(const CAbility &ability) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb; no allocation, no locks.
+// Price: Cheap — one verb; no allocation, no locks.
 // Source: —
 inline Node MakeItemNode(const CItem &item) noexcept {
   return Node{item.Id(), NodeKind::Item, item.NameHash()};
@@ -125,7 +125,7 @@ inline Node MakeItemNode(const CItem &item) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb; no allocation, no locks.
+// Price: Cheap — one verb; no allocation, no locks.
 // Source: —
 inline Node MakeModifierNode(CModifier mod) noexcept {
   return Node{mod.Id(), NodeKind::Modifier, mod.NameHash()};
@@ -138,7 +138,7 @@ inline Node MakeModifierNode(CModifier mod) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus one NameHash per ability; no allocation, no locks.
+// Price: Cheap — one verb plus one NameHash per ability; no allocation, no locks.
 // Source: —
 inline size_t AbilitiesOf(CNPC unit, std::span<Node> out) noexcept {
   CAbility buf[64]{};
@@ -156,7 +156,7 @@ inline size_t AbilitiesOf(CNPC unit, std::span<Node> out) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus one NameHash per item; no allocation, no locks.
+// Price: Cheap — one verb plus one NameHash per item; no allocation, no locks.
 // Source: —
 inline size_t ItemsOf(CNPC unit, std::span<Node> out) noexcept {
   CItem buf[64]{};
@@ -174,7 +174,7 @@ inline size_t ItemsOf(CNPC unit, std::span<Node> out) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus one NameHash per modifier; no allocation, no locks.
+// Price: Cheap — one verb plus one NameHash per modifier; no allocation, no locks.
 // Source: —
 inline size_t ModifiersOf(CNPC unit, std::span<Node> out) noexcept {
   CModifier buf[64]{};
@@ -193,7 +193,7 @@ inline size_t ModifiersOf(CNPC unit, std::span<Node> out) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus the type-hash verb; no allocation, no locks.
+// Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node CasterOf(CModifier mod) noexcept {
   const CNPC caster = mod.GetCaster();
@@ -210,7 +210,7 @@ inline Node CasterOf(CModifier mod) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus the type-hash verb; no allocation, no locks.
+// Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node AbilityOf(CModifier mod) noexcept {
   const CAbility ability = mod.GetAbility();
@@ -226,7 +226,7 @@ inline Node AbilityOf(CModifier mod) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus the type-hash verb; no allocation, no locks.
+// Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node ParentOf(CModifier mod) noexcept {
   const CNPC parent = mod.GetParent();
@@ -244,7 +244,7 @@ inline Node ParentOf(CModifier mod) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: one verb plus the type-hash verb; no allocation, no locks.
+// Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node OwnerOf(const CAbility &ability) noexcept {
   const CNPC owner = ability.GetOwnerNPC();
@@ -260,7 +260,7 @@ inline Node OwnerOf(const CAbility &ability) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, any tick phase that may read entities.
-// Price: no allocation, no locks.
+// Price: Cheap — no allocation, no locks.
 // Source: —
 inline int32_t SlotOf(const CItem &item) noexcept { return item.Slot(); }
 
@@ -275,7 +275,7 @@ inline int32_t SlotOf(const CItem &item) noexcept { return item.Slot(); }
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocation, no verbs, no locks.
+// Price: Costly — no allocation, no verbs, no locks.
 // Source: db::FindItem
 inline bool CatalogHas(NodeKind kind, Hash32 type) noexcept {
   switch (kind) {

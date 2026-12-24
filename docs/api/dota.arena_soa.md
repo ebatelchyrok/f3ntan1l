@@ -1,6 +1,6 @@
 # API: `sdk/include/dota/arena_soa.hpp`
 
-## `dota::FrameArena::deprecated`
+## `dota::FrameArena::AllocSpan`
 
 ```cpp
 public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(size_t count) noexcept {
@@ -15,9 +15,9 @@ public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(si
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::FrameArena::deprecated`
+## `dota::FrameArena::Reset`
 
 ```cpp
 [[deprecated( )]] static void Reset() noexcept {
@@ -32,9 +32,9 @@ public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(si
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::FrameArena::deprecated`
+## `dota::FrameArena::UsedBytes`
 
 ```cpp
 [[deprecated( )]] static size_t UsedBytes() noexcept {
@@ -49,7 +49,7 @@ public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(si
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScratchScope::Alloc`
 
@@ -66,7 +66,7 @@ template <typename T> T* Alloc(size_t count = 1) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScratchScope::AllocSpan`
 
@@ -83,7 +83,7 @@ template <typename T> std::span<T> AllocSpan(size_t count) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScratchScope::Mark`
 
@@ -100,7 +100,7 @@ size_t Mark() const noexcept { return mark_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::ScratchScope::IsActive`
 
@@ -117,9 +117,9 @@ bool IsActive() const noexcept { return active_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::World::deprecated`
+## `dota::World::SoA`
 
 ```cpp
 [[deprecated( )]] inline SoAEntityView SoA() noexcept {
@@ -134,9 +134,9 @@ bool IsActive() const noexcept { return active_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::World::deprecated`
+## `dota::World::EnemyHeroes`
 
 ```cpp
 [[deprecated( )]] inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
@@ -151,12 +151,12 @@ bool IsActive() const noexcept { return active_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::World::filter`
+## `dota::query::filter`
 
 ```cpp
-} namespace query { inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
+inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
 ```
 
 - **What:** TODO
@@ -168,9 +168,9 @@ bool IsActive() const noexcept { return active_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::World::filter`
+## `dota::query::filter`
 
 ```cpp
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
@@ -185,9 +185,9 @@ inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::World::filter`
+## `dota::query::filter`
 
 ```cpp
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
@@ -202,9 +202,9 @@ inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::World::Within`
+## `dota::query::Within`
 
 ```cpp
 inline auto Within(WorldPos center, float radius) {
@@ -219,7 +219,7 @@ inline auto Within(WorldPos center, float radius) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

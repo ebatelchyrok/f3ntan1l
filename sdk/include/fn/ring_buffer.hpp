@@ -34,7 +34,7 @@ class RingBuffer {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     void Bump() noexcept { ++mut_; }
 
@@ -176,7 +176,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     size_t Len() const noexcept { return count_; }
 
@@ -187,7 +187,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Option<T*> At(size_t idx) noexcept {
         if (idx >= count_) return {};
@@ -201,7 +201,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     Option<const T*> At(size_t idx) const noexcept {
         if (idx >= count_) return {};
@@ -215,7 +215,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no locks.
+    // Price: Cheap — O(1), no locks.
     // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
@@ -229,7 +229,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(count) destructor calls, no locks.
+    // Price: Cheap — O(count) destructor calls, no locks.
     // Source: —
     void   Clear() noexcept {
         if (count_ > 0) Bump();

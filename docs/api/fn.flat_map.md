@@ -8,14 +8,14 @@ void Bump() noexcept { ++mut_; }
 
 - **What:** What: bump the mutation generation after a mutating op.
 - **Low-level:** Low-level: counter increment, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::HashKey`
 
@@ -32,7 +32,7 @@ static uint64_t HashKey(const K& k) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Rehash`
 
@@ -49,7 +49,7 @@ void Rehash(uint32_t new_cap) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::ProbeForInsert`
 
@@ -66,7 +66,7 @@ uint32_t ProbeForInsert(const K& key, bool& out_found) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::InitSlot`
 
@@ -83,7 +83,7 @@ template <typename... VArgs> V& InitSlot(uint32_t target, const K& key, VArgs&&.
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::BasicIterator::SkipEmpty`
 
@@ -100,7 +100,7 @@ void SkipEmpty() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::BasicIterator::Check`
 
@@ -110,14 +110,14 @@ void Check() const noexcept {
 
 - **What:** What: trap on use after the map was mutated.
 - **Low-level:** Low-level: generation compare, no host verbs.
-- **Cost:** Cost: one branch, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** one branch, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** one branch, no locks.
+- **Price:** Cheap — one branch, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Clear`
 
@@ -134,7 +134,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::InsertOrAssign`
 
@@ -151,7 +151,7 @@ V& InsertOrAssign(const K& key, V val) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::GetOrInsert`
 
@@ -168,7 +168,7 @@ V& GetOrInsert(const K& key, V default_val) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::begin`
 
@@ -185,7 +185,7 @@ Iterator begin() noexcept { return Iterator(buckets_, cap_, 0, this); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::end`
 
@@ -202,7 +202,7 @@ Iterator end() noexcept { return Iterator(buckets_, cap_, cap_, this); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::begin`
 
@@ -219,7 +219,7 @@ ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0, t
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::end`
 
@@ -236,7 +236,7 @@ ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_, 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::cbegin`
 
@@ -253,7 +253,7 @@ ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0, 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::cend`
 
@@ -270,7 +270,7 @@ ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_,
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::ForEach`
 
@@ -287,7 +287,7 @@ template <typename FnT> const FlatMap& ForEach(FnT&& fn) const noexcept( std::is
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Find`
 
@@ -304,7 +304,7 @@ V* Find(const K& key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Find`
 
@@ -321,7 +321,7 @@ const V* Find(const K& key) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Contains`
 
@@ -338,7 +338,7 @@ bool Contains(const K& key) const noexcept { return Find(key) != nullptr; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Remove`
 
@@ -355,7 +355,7 @@ bool Remove(const K& key) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::GetOr`
 
@@ -372,7 +372,7 @@ V GetOr(const K& key, V fallback) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Reserve`
 
@@ -389,7 +389,7 @@ void Reserve(uint32_t min_cap) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::EraseIf`
 
@@ -406,7 +406,7 @@ template <typename Pred> uint32_t EraseIf(Pred&& pred) noexcept( std::is_nothrow
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Size`
 
@@ -423,7 +423,7 @@ uint32_t Size() const noexcept { return count_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Len`
 
@@ -433,14 +433,14 @@ uint32_t Len() const noexcept { return count_; }
 
 - **What:** What: live entry count, fn spelling.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::At`
 
@@ -450,14 +450,14 @@ Option<V*> At(const K& key) noexcept {
 
 - **What:** What: checked value access, empty Option when the key is missing.
 - **Low-level:** Low-level: open-addressing probe, no host verbs.
-- **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** amortized O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** amortized O(1), no locks.
+- **Price:** Cheap — amortized O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::At`
 
@@ -467,14 +467,14 @@ Option<const V*> At(const K& key) const noexcept {
 
 - **What:** What: checked const value access, empty Option when the key is missing.
 - **Low-level:** Low-level: open-addressing probe, no host verbs.
-- **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: any thread while the map is not mutated. Thread level: Any
+- **Cost:** amortized O(1), no locks.
+- **Thread:** any thread while the map is not mutated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** amortized O(1), no locks.
+- **Price:** Cheap — amortized O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Mutation`
 
@@ -484,14 +484,14 @@ uint32_t Mutation() const noexcept { return mut_; }
 
 - **What:** What: mutation generation, bumps on every mutating op.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Empty`
 
@@ -508,7 +508,7 @@ bool Empty() const noexcept { return count_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FlatMap::Capacity`
 
@@ -525,7 +525,7 @@ uint32_t Capacity() const noexcept { return cap_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -15,7 +15,7 @@ bool CanCastAtPos(WorldPos pos, Distance buffer) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::CanCastOnUnit`
 
@@ -32,7 +32,7 @@ bool CanCastOnUnit(const CNPC &target, Distance buffer) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::CastAtPredictedImpl`
 
@@ -49,7 +49,7 @@ bool CastAtPredictedImpl(const CNPC &target, Enum::OrderPriority prio, bool queu
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::h_`
 
@@ -66,7 +66,7 @@ constexpr explicit CAbilityBase(Handle h = {}) noexcept : h_(h) {} constexpr Han
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::RawAbility`
 
@@ -83,7 +83,7 @@ CAbility RawAbility() const noexcept { return CAbility(h_); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Behavior`
 
@@ -100,7 +100,7 @@ Enum::AbilityBehavior Behavior() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::HasBehavior`
 
@@ -117,7 +117,7 @@ bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Is`
 
@@ -127,14 +127,14 @@ bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
 
 - **What:** What: identity check for generated ability wrappers
 - **Low-level:** Low-level: same NameHash verb as CAbility::Is; no extra cost.
-- **Cost:** Low-level: same NameHash verb as CAbility::Is; no extra cost. Cost: no allocation, no locks.
-- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
+- **Cost:** no allocation, no locks.
+- **Thread:** any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.
-- **Price:** no allocation, no locks.
+- **Price:** Cheap — no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsItem`
 
@@ -144,14 +144,14 @@ bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 
 - **What:** What: identity check for generated item wrappers (items::Blink etc.
 - **Low-level:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
-- **Cost:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost. Cost: no allocation, no locks.
-- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
+- **Cost:** no allocation, no locks.
+- **Thread:** any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.
-- **Price:** no allocation, no locks.
+- **Price:** Cheap — no allocation, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::EffectiveDamage`
 
@@ -168,7 +168,7 @@ Damage EffectiveDamage(const CNPC &target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::EffectiveDisable`
 
@@ -185,7 +185,7 @@ Duration EffectiveDisable(const CNPC &target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Level`
 
@@ -202,7 +202,7 @@ int32_t Level() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsLearned`
 
@@ -219,7 +219,7 @@ bool IsLearned() const noexcept { return Level() > 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsReady`
 
@@ -236,7 +236,7 @@ bool IsReady() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsCastable`
 
@@ -253,7 +253,7 @@ bool IsCastable(float owner_mana = -1.0f) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsChannelling`
 
@@ -270,7 +270,7 @@ bool IsChannelling() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsInAbilityPhase`
 
@@ -287,7 +287,7 @@ bool IsInAbilityPhase() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsHidden`
 
@@ -304,7 +304,7 @@ bool IsHidden() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::IsToggled`
 
@@ -320,8 +320,8 @@ bool IsToggled() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline fields::ToggleState
-- **Since:** build 11300839
+- **Source:** offline fields::ToggleState (server)
+- **Since:** —
 
 ## `dota::CAbilityBase::IsAutoCastEnabled`
 
@@ -337,8 +337,8 @@ bool IsAutoCastEnabled() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline fields::AutoCastState
-- **Since:** build 11300839
+- **Source:** offline fields::AutoCastState (server)
+- **Since:** —
 
 ## `dota::CAbilityBase::CanUpgrade`
 
@@ -355,7 +355,7 @@ bool CanUpgrade() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Upgrade`
 
@@ -372,7 +372,7 @@ void Upgrade(bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cooldown`
 
@@ -389,7 +389,7 @@ Duration Cooldown() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::WithScepter`
 
@@ -399,14 +399,14 @@ UpgradedAbility WithScepter() const noexcept {
 
 - **What:** What: upgrade view with the scepter gain applied to this ability handle.
 - **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
-- **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** no allocation; constant data.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** no allocation; constant data.
+- **Price:** Cheap — no allocation; constant data.
 - **Source:** SpecialKey::Damage
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::WithShard`
 
@@ -416,14 +416,14 @@ UpgradedAbility WithShard() const noexcept {
 
 - **What:** What: upgrade view with the shard gain applied to this ability handle.
 - **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
-- **Cost:** Cost: no allocation; constant data.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** no allocation; constant data.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** no allocation; constant data.
+- **Price:** Cheap — no allocation; constant data.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Upgraded`
 
@@ -433,14 +433,14 @@ bool Upgraded() const noexcept {
 
 - **What:** What: whether the owner currently carries this ability's scepter/shard upgrade.
 - **Low-level:** Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
-- **Cost:** Cost: up to three verbs, no allocation.
-- **Thread:** Thread: any tick phase that may read entities. Thread level: Any
+- **Cost:** up to three verbs, no allocation.
+- **Thread:** any tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** any tick phase that may read entities.
-- **Price:** up to three verbs, no allocation.
+- **Price:** Costly — up to three verbs, no allocation.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::CooldownTotal`
 
@@ -457,7 +457,7 @@ Duration CooldownTotal() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Charges`
 
@@ -474,7 +474,7 @@ int32_t Charges() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::MaxCharges`
 
@@ -491,7 +491,7 @@ int32_t MaxCharges() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::HasCharge`
 
@@ -508,7 +508,7 @@ bool HasCharge() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::ManaCost`
 
@@ -525,7 +525,7 @@ Mana ManaCost() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::CastRange`
 
@@ -542,7 +542,7 @@ Distance CastRange() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::CastPoint`
 
@@ -559,7 +559,7 @@ Duration CastPoint() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::ChannelTime`
 
@@ -575,8 +575,8 @@ Duration ChannelTime() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** kv SpecialKey::AbilityChannelTime; kv SpecialKey::Duration
-- **Since:** build 11300839
+- **Source:** kv SpecialKey::AbilityChannelTime (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::Duration (scripts/npc/npc_abilities.txt + npc_items.txt)
+- **Since:** —
 
 ## `dota::CAbilityBase::Owner`
 
@@ -593,7 +593,7 @@ CNPC Owner() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cast`
 
@@ -610,7 +610,7 @@ void Cast(bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cast`
 
@@ -627,7 +627,7 @@ void Cast(Enum::OrderPriority prio, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cast`
 
@@ -644,7 +644,7 @@ void Cast(WorldPos pos, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cast`
 
@@ -661,7 +661,7 @@ void Cast(WorldPos pos, Enum::OrderPriority prio, bool queue = false) const noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cast`
 
@@ -678,7 +678,7 @@ void Cast(const CNPC &target, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Cast`
 
@@ -695,7 +695,7 @@ void Cast(const CNPC &target, Enum::OrderPriority prio, bool queue = false) cons
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::CastSmart`
 
@@ -712,7 +712,7 @@ bool CastSmart(const CNPC &target, Enum::OrderPriority prio = Enum::OrderPriorit
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Judge`
 
@@ -729,7 +729,7 @@ CastReport Judge(const CNPC &caster) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::JudgeOn`
 
@@ -746,7 +746,7 @@ CastReport JudgeOn(const CNPC &caster, const CNPC &target, Distance buffer = kDe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::DealtTo`
 
@@ -763,7 +763,7 @@ DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::WillKill`
 
@@ -780,7 +780,7 @@ bool WillKill(const CNPC &caster, const CNPC &target) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::AoeRadius`
 
@@ -796,8 +796,8 @@ float AoeRadius() const noexcept { return RawAbility().AoeRadius(); }
 - **Thread level:** Game
 - **Phase:** —
 - **Price:** —
-- **Source:** kv SpecialKey::Radius
-- **Since:** build 11300839
+- **Source:** kv SpecialKey::AoeRadius (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::Radius; kv SpecialKey::Radius (scripts/npc/npc_abilities.txt + npc_items.txt)
+- **Since:** —
 
 ## `dota::CAbilityBase::DamageTypeOf`
 
@@ -814,7 +814,7 @@ Enum::DamageType DamageTypeOf() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** offline fields::DamageType
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::TargetTeamOf`
 
@@ -831,7 +831,7 @@ Enum::TargetTeam TargetTeamOf() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::RawSpellDamage`
 
@@ -848,7 +848,7 @@ Damage RawSpellDamage() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** kv SpecialKey::Damage
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::Special`
 
@@ -865,7 +865,7 @@ template <SpecialKey Key> SpecialType<Key> Special(int32_t lvl = -1) const noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAbilityBase::ReadSpecial`
 
@@ -882,7 +882,7 @@ template <typename T> T ReadSpecial(SpecialKey key, int32_t lvl = -1) const noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::special::get`
 
@@ -899,9 +899,9 @@ template <SpecialKey Key, typename ObjT> inline SpecialType<Key> get(const ObjT 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::special::CanTrigger`
+## `dota::CNoTargetAbility::CanTrigger`
 
 ```cpp
 bool CanTrigger() const noexcept { return IsCastable(); }
@@ -916,9 +916,9 @@ bool CanTrigger() const noexcept { return IsCastable(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::special::Trigger`
+## `dota::CNoTargetAbility::Trigger`
 
 ```cpp
 void Trigger(bool queue = false) const noexcept {
@@ -933,9 +933,9 @@ void Trigger(bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::special::Trigger`
+## `dota::CNoTargetAbility::Trigger`
 
 ```cpp
 void Trigger(Enum::OrderPriority prio, bool queue = false) const noexcept {
@@ -950,7 +950,7 @@ void Trigger(Enum::OrderPriority prio, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedUnitAbility::CanCastOn`
 
@@ -967,7 +967,7 @@ bool CanCastOn(const CNPC &target, Distance buffer = kDefaultCastBuffer) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedUnitAbility::CastOn`
 
@@ -984,7 +984,7 @@ void CastOn(const CNPC &target, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedUnitAbility::CastOn`
 
@@ -1001,7 +1001,7 @@ void CastOn(const CNPC &target, Enum::OrderPriority prio, bool queue = false) co
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointAbility::CanCast`
 
@@ -1018,7 +1018,7 @@ bool CanCast() const noexcept { return IsCastable(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointAbility::CanCastAt`
 
@@ -1035,7 +1035,7 @@ bool CanCastAt(WorldPos pos, Distance buffer = kDefaultCastBuffer) const noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointAbility::CastAt`
 
@@ -1052,7 +1052,7 @@ void CastAt(WorldPos pos, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointAbility::CastAt`
 
@@ -1069,7 +1069,7 @@ void CastAt(WorldPos pos, Enum::OrderPriority prio, bool queue = false) const no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointAbility::CastAtPredicted`
 
@@ -1086,7 +1086,7 @@ bool CastAtPredicted(const CNPC &target, Enum::OrderPriority prio = Enum::OrderP
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CanCast`
 
@@ -1103,7 +1103,7 @@ bool CanCast() const noexcept { return IsCastable(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CanCastAt`
 
@@ -1120,7 +1120,7 @@ bool CanCastAt(WorldPos pos, Distance buffer = kDefaultCastBuffer) const noexcep
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CanCastOn`
 
@@ -1137,7 +1137,7 @@ bool CanCastOn(const CNPC &target, Distance buffer = kDefaultCastBuffer) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CastAt`
 
@@ -1154,7 +1154,7 @@ void CastAt(WorldPos pos, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CastAt`
 
@@ -1171,7 +1171,7 @@ void CastAt(WorldPos pos, Enum::OrderPriority prio, bool queue = false) const no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CastAtPredicted`
 
@@ -1188,7 +1188,7 @@ bool CastAtPredicted(const CNPC &target, Enum::OrderPriority prio = Enum::OrderP
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CastOn`
 
@@ -1205,7 +1205,7 @@ void CastOn(const CNPC &target, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTargetedPointOrUnitAbility::CastOn`
 
@@ -1222,7 +1222,7 @@ void CastOn(const CNPC &target, Enum::OrderPriority prio, bool queue = false) co
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CToggleAbility::CanToggle`
 
@@ -1239,7 +1239,7 @@ bool CanToggle() const noexcept { return IsCastable(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CToggleAbility::Toggle`
 
@@ -1256,7 +1256,7 @@ void Toggle(bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CToggleAbility::Toggle`
 
@@ -1273,7 +1273,7 @@ void Toggle(Enum::OrderPriority prio, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CVectorTargetAbility::CanCastVector`
 
@@ -1290,7 +1290,7 @@ bool CanCastVector(WorldPos start, Distance buffer = kDefaultCastBuffer) const n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CVectorTargetAbility::CastVector`
 
@@ -1307,7 +1307,7 @@ void CastVector(WorldPos start, Vec3 direction, bool queue = false) const noexce
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CVectorTargetAbility::CastVector`
 
@@ -1324,7 +1324,7 @@ void CastVector(WorldPos start, Vec3 direction, Enum::OrderPriority prio, bool q
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAutoCastAbility::ToggleAutoCast`
 
@@ -1341,7 +1341,7 @@ void ToggleAutoCast(bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CAutoCastAbility::ToggleAutoCast`
 
@@ -1358,7 +1358,7 @@ void ToggleAutoCast(Enum::OrderPriority prio, bool queue = false) const noexcept
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Charges`
 
@@ -1375,7 +1375,7 @@ int32_t Charges() const noexcept { \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::SecondaryCharges`
 
@@ -1392,7 +1392,7 @@ int32_t SecondaryCharges() const noexcept { \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Slot`
 
@@ -1409,7 +1409,7 @@ int32_t Slot() const noexcept { \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::InActiveSlot`
 
@@ -1426,7 +1426,7 @@ bool InActiveSlot() const noexcept { return CItem(h_).InActiveSlot(); } \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::InBackpack`
 
@@ -1443,7 +1443,7 @@ bool InBackpack() const noexcept { return CItem(h_).InBackpack(); } \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::InStash`
 
@@ -1460,7 +1460,7 @@ bool InStash() const noexcept { return CItem(h_).InStash(); } \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::IsTPScrollSlot`
 
@@ -1477,7 +1477,7 @@ bool IsTPScrollSlot() const noexcept { return CItem(h_).IsTPScrollSlot(); } \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::IsNeutralSlot`
 
@@ -1494,7 +1494,7 @@ bool IsNeutralSlot() const noexcept { return CItem(h_).IsNeutralSlot(); } \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::IsItemEnabled`
 
@@ -1511,7 +1511,7 @@ bool IsItemEnabled() const noexcept { \
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CBottle::RuneType`
 
@@ -1528,7 +1528,7 @@ Enum::RuneType RuneType() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CBottle::HasRune`
 
@@ -1545,7 +1545,7 @@ bool HasRune() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CBottle::IsEmpty`
 
@@ -1562,7 +1562,7 @@ bool IsEmpty() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPowerTreads::Stat`
 
@@ -1579,7 +1579,7 @@ Enum::Attribute Stat() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CVambrace::Stat`
 
@@ -1596,7 +1596,7 @@ Enum::Attribute Stat() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTierToken::ChoicesInto`
 
@@ -1613,7 +1613,7 @@ size_t ChoicesInto(std::span<ItemId> out) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTierToken::ChoicesValue`
 
@@ -1630,9 +1630,9 @@ fn::Vec<ItemId, 8> ChoicesValue() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::CTierToken::deprecated`
+## `dota::CTierToken::Choices`
 
 ```cpp
 [[deprecated( )]] std::span<const ItemId> Choices() const noexcept {
@@ -1647,7 +1647,7 @@ fn::Vec<ItemId, 8> ChoicesValue() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CDrunkenBrawler::State`
 
@@ -1664,7 +1664,7 @@ Enum::DrunkenBrawlerState State() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTower::AttackTarget`
 
@@ -1681,7 +1681,7 @@ CNPC AttackTarget() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTower::HasBackdoorProtection`
 
@@ -1698,7 +1698,7 @@ bool HasBackdoorProtection() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AsDrunkenBrawler`
 
@@ -1715,7 +1715,7 @@ inline CDrunkenBrawler CAbility::AsDrunkenBrawler() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AsBottle`
 
@@ -1732,7 +1732,7 @@ inline CBottle CItem::AsBottle() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AsPowerTreads`
 
@@ -1749,7 +1749,7 @@ inline CPowerTreads CItem::AsPowerTreads() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AsVambrace`
 
@@ -1766,7 +1766,7 @@ inline CVambrace CItem::AsVambrace() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AsTierToken`
 
@@ -1783,7 +1783,7 @@ inline CTierToken CItem::AsTierToken() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::AsTower`
 
@@ -1800,7 +1800,7 @@ inline CTower CNPC::AsTower() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

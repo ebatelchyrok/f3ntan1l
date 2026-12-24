@@ -91,7 +91,7 @@ template <typename... Ts> struct Read {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   template <typename T> const T *Get() const noexcept {
     static_assert((std::is_same_v<T, Ts> || ...),
@@ -118,7 +118,7 @@ template <typename... Ts> struct Write {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   template <typename T> T *Get() const noexcept {
     static_assert((std::is_same_v<T, Ts> || ...),
@@ -159,7 +159,7 @@ struct Orders {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   bool Push(const OrderEvent &ev) noexcept {
     if (buf == nullptr || count >= cap)
@@ -191,7 +191,7 @@ struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kMaxBindings), no allocations.
+  // Price: Cheap — O(kMaxBindings), no allocations.
   // Source: —
   template <typename T> void BindRead(const char *name, const T *ptr) noexcept {
     const void *key = detail_sys::ResId<T>();
@@ -216,7 +216,7 @@ struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kMaxBindings), no allocations.
+  // Price: Cheap — O(kMaxBindings), no allocations.
   // Source: —
   template <typename T> void BindWrite(const char *name, T *ptr) noexcept {
     const void *key = detail_sys::ResId<T>();
@@ -275,7 +275,7 @@ struct PollTracker {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kMaxPolls), no allocations.
+  // Price: Cheap — O(kMaxPolls), no allocations.
   // Source: —
   void Note(const char *name, bool changed) noexcept {
     std::atomic_ref<int> lk(spin);
@@ -380,7 +380,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kMaxHeld), no allocations.
+  // Price: Cheap — O(kMaxHeld), no allocations.
   // Source: —
   int Enter(const void *res, const char *sys, const char *res_name,
             bool write) noexcept {
@@ -426,7 +426,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(kMaxHeld), no allocations.
+  // Price: Cheap — O(kMaxHeld), no allocations.
   // Source: —
   void Exit(const void *res, const char *sys, bool write) noexcept {
     if (res == nullptr)
@@ -450,7 +450,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   void Reset() noexcept {
     n = 0;
@@ -469,7 +469,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one atomic op uncontended, no allocations.
+  // Price: Cheap — one atomic op uncontended, no allocations.
   // Source: —
   void Lock() noexcept { detail_guard_lock(lock); }
 
@@ -480,7 +480,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one atomic op, no allocations.
+  // Price: Cheap — one atomic op, no allocations.
   // Source: —
   void Unlock() noexcept { detail_guard_unlock(lock); }
 
@@ -492,7 +492,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(message), no allocations.
+  // Price: Cheap — O(message), no allocations.
   // Source: —
   size_t FormatConflict(char *out, size_t cap) const noexcept {
     return detail_guard_format(out, cap, conflict_a, conflict_b, conflict_res,
@@ -506,7 +506,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one atomic op uncontended, no allocations.
+  // Price: Cheap — one atomic op uncontended, no allocations.
   // Source: —
   static void detail_guard_lock(std::atomic_flag &f) noexcept {
     while (f.test_and_set(std::memory_order_acquire)) {
@@ -520,7 +520,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one atomic op, no allocations.
+  // Price: Cheap — one atomic op, no allocations.
   // Source: —
   static void detail_guard_unlock(std::atomic_flag &f) noexcept {
     f.clear(std::memory_order_release);
@@ -533,7 +533,7 @@ struct AccessGuard {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(message), no allocations.
+  // Price: Cheap — O(message), no allocations.
   // Source: —
   static size_t detail_guard_format(char *out, size_t cap, const char *a,
                                     const char *b, const char *res,
@@ -574,7 +574,7 @@ struct AccessGuard {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), no allocations.
+// Price: Cheap — O(1), no allocations.
 // Source: —
 inline uint64_t SeedForTick(uint32_t tick, uint64_t plugin_id) noexcept {
   uint64_t z = static_cast<uint64_t>(tick) + 0x9E3779B97F4A7C15ULL;
@@ -600,7 +600,7 @@ namespace ev {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(in), no allocations.
+// Price: Cheap — O(in), no allocations.
 // Source: —
 template <typename E>
 size_t CopyAll(std::span<const E> in, std::span<E> out,
@@ -620,7 +620,7 @@ size_t CopyAll(std::span<const E> in, std::span<E> out,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(in), no allocations.
+// Price: Cheap — O(in), no allocations.
 // Source: —
 template <typename E>
 bool Latest(std::span<const E> in, std::span<const uint32_t> ticks,
@@ -648,7 +648,7 @@ bool Latest(std::span<const E> in, std::span<const uint32_t> ticks,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n), no allocations.
+// Price: Cheap — O(n), no allocations.
 // Source: —
 template <typename E>
 size_t UpTo(std::span<const E> in, size_t n, std::span<E> out,
@@ -670,7 +670,7 @@ size_t UpTo(std::span<const E> in, size_t n, std::span<E> out,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(in), no allocations.
+// Price: Cheap — O(in), no allocations.
 // Source: —
 template <typename E, typename R, typename F>
 R Merge(std::span<const E> in, R init, F &&fold) noexcept {
@@ -687,7 +687,7 @@ R Merge(std::span<const E> in, R init, F &&fold) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1) dispatch plus the visitor, no allocations.
+// Price: Cheap — O(1) dispatch plus the visitor, no allocations.
 // Source: —
 template <typename E, typename V>
 void DispatchBatch(std::span<const E> batch, V &&visit) noexcept {
@@ -887,7 +887,7 @@ template <auto *F> struct System {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   constexpr System Named(const char *n) const noexcept {
     System s = *this;
@@ -902,7 +902,7 @@ template <auto *F> struct System {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   constexpr System In(dota::TickPhase p) const noexcept {
     System s = *this;
@@ -917,7 +917,7 @@ template <auto *F> struct System {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   template <auto *G> constexpr System After() const noexcept {
     System s = *this;
@@ -934,7 +934,7 @@ template <auto *F> struct System {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no allocations.
+  // Price: Cheap — O(1), no allocations.
   // Source: —
   template <auto *G> constexpr System Before() const noexcept {
     System s = *this;
@@ -1561,7 +1561,7 @@ template <typename... Ss> struct Systems {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(systems^2), no allocations.
+  // Price: Cheap — O(systems^2), no allocations.
   // Source: —
   bool Validate(char *err, size_t err_cap) const noexcept {
     dota::sys::detail_sys::Graph g{};
@@ -1581,7 +1581,7 @@ template <typename... Ss> struct Systems {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(systems + orders), no allocations.
+  // Price: Cheap — O(systems + orders), no allocations.
   // Source: —
   RunStats Run(dota::sys::RunCtx &rt) const noexcept {
     namespace dd = dota::sys::detail_sys;
@@ -1676,7 +1676,7 @@ template <typename... Ss> struct Systems {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(systems^2 + polls), no allocations.
+  // Price: Cheap — O(systems^2 + polls), no allocations.
   // Source: —
   size_t Describe(char *out, size_t cap, const dota::sys::Registry *reg,
                   const dota::sys::PollTracker *polls) const noexcept {
@@ -1785,7 +1785,7 @@ template <typename... Ss> struct Systems {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: none (compile time).
+// Price: Cheap — none (compile time).
 // Source: —
 template <typename... Ss> Systems(Ss...) -> Systems<Ss...>;
 

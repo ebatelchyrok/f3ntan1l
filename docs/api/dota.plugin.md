@@ -15,7 +15,7 @@ CHero LocalHero() const noexcept { return ::dota::Heroes::GetLocal(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::WorldView::Heroes`
 
@@ -32,7 +32,7 @@ auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::WorldView::Creeps`
 
@@ -49,7 +49,7 @@ auto Creeps() const noexcept { return ::dota::Entities::Creeps(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::WorldView::Time`
 
@@ -66,7 +66,92 @@ float Time() const noexcept { return GameRules::GetDOTATime(false, true); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `dota::Tick::OrderEmitter::Submit`
+
+```cpp
+bool Submit(const OrderEvent &ev, int32_t priority = 0, uint32_t ttl_ms = 500) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Tick::Orders`
+
+```cpp
+OrderEmitter Orders() const noexcept requires(P == TickPhase::Orders) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Tick::Spawn`
+
+```cpp
+template <typename Fn> void Spawn(Fn &&fn) const noexcept requires(P != TickPhase::Draw && !detail_plugin::IsTask<std::decay_t<Fn>>::value) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Tick::Spawn`
+
+```cpp
+void Spawn(Task<void> &&task) const noexcept requires(P != TickPhase::Draw) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Plugin::Register`
+
+```cpp
+bool Register(const detail::CoreApiTable *api, PluginCallbacks *out_cb) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ## `dota::RegisterPlugin`
 
@@ -83,7 +168,7 @@ template <typename T> bool RegisterPlugin(const detail::CoreApiTable *api, Plugi
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::PluginEntry`
 
@@ -100,7 +185,7 @@ template <typename T> bool PluginEntry(const detail::CoreApiTable *api, PluginCa
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

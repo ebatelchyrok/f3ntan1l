@@ -53,7 +53,7 @@ template <typename TUnit = CNPC, size_t MaxCap = 64> class UnitStream {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1) bookkeeping, no allocation.
+  // Price: Cheap — O(1) bookkeeping, no allocation.
   // Source: —
   template <typename Pred, typename Apply>
 UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
@@ -76,7 +76,7 @@ UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1) field read.
+  // Price: Cheap — O(1) field read.
   // Source: —
 public:
 bool Fused() const noexcept { return fuse_ok_; }
@@ -87,7 +87,7 @@ bool Fused() const noexcept { return fuse_ok_; }
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) field read.
+    // Price: Cheap — O(1) field read.
     // Source: —
 const FilterSpec &Spec() const noexcept { return spec_; }
 
@@ -98,7 +98,7 @@ const FilterSpec &Spec() const noexcept { return spec_; }
     // Unit: —
     // Thread level: Any
     // Phase: any; reads a tick snapshot, emits nothing.
-    // Price: no allocation; one pass over columns.
+    // Price: Cheap — no allocation; one pass over columns.
     // Source: —
 size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
                             size_t cap,
@@ -116,7 +116,7 @@ size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows,
   // Unit: —
   // Thread level: Any
   // Phase: tick-bound result; emits nothing.
-  // Price: no allocation beyond the caller buffer.
+  // Price: Cheap — no allocation beyond the caller buffer.
   // Source: —
   fn::FrameSpan<uint32_t>
 FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
@@ -1439,6 +1439,11 @@ inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
 // Low-level: Heroes::GetLocal, same verb as LocalHero().
 // Cost: one verb per call; no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, any tick phase that may read entities.
+// Price: Cheap — one verb per call; no allocation, no locks.
+// Source: —
 [[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
              "V3-24, see docs/api_migration.md")]]
 inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
@@ -1450,6 +1455,11 @@ inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 // Thread: game thread, any tick phase that may read entities.
 // NOTE (SAM-198 fix 4): [[deprecated]] sits after the template-head —
 // MSVC 19.44 rejects the attribute before `template <...>` (C2059).
+// Unit: —
+// Thread level: Game
+// Phase: game thread, any tick phase that may read entities. NOTE (SAM-198 fix 4): [[deprecated]] sits after the template-head — MSVC 19.44 rejects the attribute before `template <...>` (C2059).
+// Price: Cheap — one verb per call; no allocation, no locks.
+// Source: —
 template <typename HeroT>
 [[deprecated("Legacy static entry (SAM-198): use g.Me() + As<HeroT>/dota::q; "
              "removal in V3-24, see docs/api_migration.md")]]

@@ -80,7 +80,7 @@ struct LoadReport {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(JsonError e) noexcept {
   switch (e) {
@@ -494,7 +494,7 @@ inline constexpr std::string_view kSettingsFileName = "settings.json";
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 template <typename S> constexpr uint32_t SchemaVersion() noexcept {
   if constexpr (requires { S::kSettingsVersion; }) {
@@ -539,7 +539,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   const Schema &Current() const noexcept { return live; }
   // What: живая схема для записи плагином (редактирование значений).
@@ -549,7 +549,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   Schema &Current() noexcept { return live; }
 
@@ -560,7 +560,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   std::string_view ActiveProfileName() const noexcept {
     if (active_ < 0 ||
@@ -579,7 +579,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   uint32_t ProfileCount() const noexcept {
     uint32_t n = 0;
@@ -595,7 +595,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   LoadReport Load(std::string_view text) noexcept {
     LoadReport rep{};
@@ -770,7 +770,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: одна копия файла (до 4 КБ); нет аллокаций.
+  // Price: Cheap — одна копия файла (до 4 КБ); нет аллокаций.
   // Source: —
   LoadReport LoadFile() noexcept {
     size_t used = 0;
@@ -810,7 +810,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций; больше cap — усечение, размер всё равно полный.
+  // Price: Cheap — нет аллокаций; больше cap — усечение, размер всё равно полный.
   // Source: —
   size_t Save(char *out, size_t cap) noexcept {
     detail_settings::OutCursor w{out, cap ? out + cap : out};
@@ -915,7 +915,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: одна запись файла; нет аллокаций.
+  // Price: Cheap — одна запись файла; нет аллокаций.
   // Source: —
   bool SaveFile() noexcept {
     SyncFromWidgets();
@@ -944,7 +944,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   bool SetActiveProfile(std::string_view name) noexcept {
     if (!SelectProfile(name))
@@ -961,7 +961,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(профили); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(профили); нет аллокаций, нет блокировок.
   // Source: —
   template <typename E>
     requires std::is_enum_v<E>
@@ -981,7 +981,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   bool StoreProfile(std::string_view name) noexcept {
     if (name.empty() || name.size() > kMaxProfileName)
@@ -1021,7 +1021,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля) на стеке вызывающего; нет аллокаций.
+  // Price: Cheap — O(поля) на стеке вызывающего; нет аллокаций.
   // Source: —
   Schema For(std::string_view name) const noexcept {
     Schema out = base_;
@@ -1043,7 +1043,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля) на стеке вызывающего; нет аллокаций.
+  // Price: Cheap — O(поля) на стеке вызывающего; нет аллокаций.
   // Source: —
   template <typename HeroT> Schema For() const noexcept {
     return For(HeroT::kHeroId);
@@ -1056,7 +1056,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля) на стеке вызывающего; нет аллокаций.
+  // Price: Cheap — O(поля) на стеке вызывающего; нет аллокаций.
   // Source: —
   template <typename E>
     requires std::is_enum_v<E>
@@ -1074,7 +1074,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Game
   // Phase: любой поток; виджеты — игровой тик.
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   void SyncFromWidgets() noexcept {
     ::fn::reflect::ForEachField(live, [](std::string_view, auto &field) {
@@ -1092,7 +1092,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: по вербу на поле; нет аллокаций.
+  // Price: Cheap — по вербу на поле; нет аллокаций.
   // Source: —
   void BuildMenu(uint64_t group_id, bool show_advanced = false) noexcept {
     if (!dota::detail::g_Api || !dota::detail::g_Api->Menu_CreateWidget)
@@ -1145,7 +1145,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   bool SubscribeChanges(ChangeCallback cb, void *ctx) noexcept {
     if (cb == nullptr)
@@ -1174,7 +1174,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   void UnsubscribeChanges(ChangeCallback cb, void *ctx) noexcept {
     for (size_t i = 0; i < kMaxChangeSubs; ++i) {
@@ -1218,7 +1218,7 @@ template <typename Schema> struct Registry {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: нет аллокаций, нет блокировок.
+    // Price: Cheap — нет аллокаций, нет блокировок.
     // Source: —
     void reset() noexcept {
       if (reg_ != nullptr) {
@@ -1241,7 +1241,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   void BindProfileHotkey(Hotkey hk) noexcept { profile_hotkey_ = hk; }
 
@@ -1253,7 +1253,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик (фронт нажатия — WasKeyPressed).
-  // Price: O(профили); нет аллокаций.
+  // Price: Cheap — O(профили); нет аллокаций.
   // Source: —
   bool PollProfileHotkey() noexcept {
     if (profile_hotkey_.vk == 0)
@@ -1286,7 +1286,7 @@ template <typename Schema> struct Registry {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций.
+  // Price: Cheap — O(поля); нет аллокаций.
   // Source: —
   bool HandleCommand(std::string_view line) noexcept {
     SyncFromWidgets();
@@ -1365,7 +1365,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(подписчики); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(подписчики); нет аллокаций, нет блокировок.
   // Source: —
   void NotifyChanged(std::string_view name) noexcept {
     for (size_t i = 0; i < kMaxChangeSubs; ++i) {
@@ -1381,7 +1381,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик (колбэк меню).
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static void WidgetChangedThunk(void *ctx) noexcept {
     const auto *r = static_cast<const WidgetRoute *>(ctx);
@@ -1397,7 +1397,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: игровой тик (колбэк меню).
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   void OnWidgetChanged(uint8_t index, std::string_view name) noexcept {
     size_t i = 0;
@@ -1420,7 +1420,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   bool SetFieldByName(std::string_view name, std::string_view raw) noexcept {
     bool done = false;
@@ -1448,7 +1448,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static LoadReport &NoteError(LoadReport &rep, JsonError e,
                                uint32_t line) noexcept {
@@ -1469,7 +1469,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   LoadReport Fail(LoadReport &rep, JsonError e, uint32_t line) noexcept {
     NoteError(rep, e, line);
@@ -1490,7 +1490,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   void ResetToDefaults() noexcept {
     base_ = Schema{};
@@ -1507,7 +1507,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static size_t SettingsFieldCount() noexcept {
     size_t n = 0;
@@ -1527,7 +1527,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static uint64_t AllSettingsMask() noexcept {
     uint64_t mask = 0;
@@ -1549,7 +1549,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static void ClearWidgets(Schema &s) noexcept {
     ::fn::reflect::ForEachField(s, [](std::string_view, auto &field) {
@@ -1570,7 +1570,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   static void CopyMasked(Schema &dst, const Schema &src,
                          uint64_t mask) noexcept {
@@ -1608,7 +1608,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   void RebuildLive() noexcept {
     uint64_t widgets[kMaxSchemaFields]{};
@@ -1632,7 +1632,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   bool SelectProfile(std::string_view name) noexcept {
     if (name.empty() || name == std::string_view("base")) {
@@ -1659,7 +1659,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static void CollectWidgets(const Schema &s, uint64_t *out) noexcept {
     size_t n = 0;
@@ -1679,7 +1679,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static void RestoreWidgets(Schema &s, const uint64_t *in) noexcept {
     size_t n = 0;
@@ -1699,7 +1699,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: любой поток; виджеты — игровой тик.
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   static void PushToWidgets(Schema &s) noexcept {
     ::fn::reflect::ForEachField(s, [](std::string_view, auto &field) {
@@ -1716,7 +1716,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   template <typename T>
   static bool DecodeInto(Setting<T> &s, std::string_view raw, uint32_t line,
@@ -1820,7 +1820,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля x пары); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля x пары); нет аллокаций, нет блокировок.
   // Source: —
   void ApplyEntries(Schema &dst, detail_settings::Entry *entries, size_t count,
                     LoadReport &rep, bool keep_unknown) noexcept {
@@ -1887,7 +1887,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   template <FixedString Old, FixedString New>
   void ApplyRename(Schema &dst, RenamedFrom<Old, New>,
@@ -1945,7 +1945,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля x пары); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля x пары); нет аллокаций, нет блокировок.
   // Source: —
   void StoreProfileEntries(std::string_view name,
                            detail_settings::Entry *entries, size_t count,
@@ -1980,7 +1980,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(поля); нет аллокаций, нет блокировок.
+  // Price: Cheap — O(поля); нет аллокаций, нет блокировок.
   // Source: —
   static uint64_t ProfilePresentMask(const Schema &snap,
                                      const Schema &base) noexcept {
@@ -2015,7 +2015,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   template <typename T>
   static bool FieldSame(const Setting<T> &a,
@@ -2030,7 +2030,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций; 16 байт на стеке вызывающего.
+  // Price: Cheap — нет аллокаций; 16 байт на стеке вызывающего.
   // Source: —
   static size_t HeroProfileNameInto(uint32_t id, char *out,
                                     size_t cap) noexcept {
@@ -2062,7 +2062,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   template <typename Put>
   static size_t EmitUint(detail_settings::OutCursor &w, uint64_t v,
@@ -2091,7 +2091,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   template <typename Put>
   static size_t EmitEscaped(detail_settings::OutCursor &w, std::string_view s,
@@ -2144,7 +2144,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   template <typename Put>
   static size_t EmitFloat(detail_settings::OutCursor &w, float v,
@@ -2213,7 +2213,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   template <typename T, typename Put>
   static size_t EmitSetting(detail_settings::OutCursor &w, const Setting<T> &s,
@@ -2263,7 +2263,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: по вербу на поле; нет аллокаций.
+  // Price: Cheap — по вербу на поле; нет аллокаций.
   // Source: —
   template <typename T>
   static void BuildOne(uint64_t group_id, std::string_view name,

@@ -107,7 +107,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: any tick phase that may read entities.
-  // Price: no allocation, no locks.
+  // Price: Cheap — no allocation, no locks.
   // Source: —
   bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
   // What: identity check for generated item wrappers (items::Blink etc.
@@ -118,7 +118,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: any tick phase that may read entities.
-  // Price: no allocation, no locks.
+  // Price: Cheap — no allocation, no locks.
   // Source: —
   bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 
@@ -227,7 +227,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: no allocation; constant data.
+  // Price: Cheap — no allocation; constant data.
   // Source: SpecialKey::Damage
   UpgradedAbility WithScepter() const noexcept {
     return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
@@ -240,7 +240,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: no allocation; constant data.
+  // Price: Cheap — no allocation; constant data.
   // Source: —
   UpgradedAbility WithShard() const noexcept {
     return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),
@@ -255,7 +255,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: any tick phase that may read entities.
-  // Price: up to three verbs, no allocation.
+  // Price: Costly — up to three verbs, no allocation.
   // Source: —
   bool Upgraded() const noexcept {
     return UpgradedAbility(h_, static_cast<AbilityId>(RawAbility().NameHash()),

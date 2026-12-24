@@ -36,7 +36,7 @@ namespace dota::gank {
 // Unit: Duration (тип возврата)
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: чтения позиции и скорости; без аллокаций.
+// Price: Cheap — чтения позиции и скорости; без аллокаций.
 // Source: —
 inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest,
                                     float danger = 0.0f) noexcept {
@@ -62,7 +62,7 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest,
 // Unit: Duration (тип возврата)
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: чтения двух позиций и скорости; без аллокаций.
+// Price: Cheap — чтения двух позиций и скорости; без аллокаций.
 // Source: —
 inline fn::Estimate<Duration> EtaTo(CNPC me, CHero target,
                                     float danger = 0.0f) noexcept {
@@ -91,7 +91,7 @@ namespace dota::death {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет; без аллокаций.
+// Price: Cheap — нет; без аллокаций.
 // Source: —
 inline bool KeepsBuyback(CPlayer me, Gold cost) noexcept {
   if (!me.IsValid()) {
@@ -111,7 +111,7 @@ namespace dota::economy {
 // Unit: Gold (тип возврата)
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: один верб economies + скан до 24 записей; без аллокаций.
+// Price: Cheap — один верб economies + скан до 24 записей; без аллокаций.
 // Source: —
 inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
   if (team == Enum::TeamNum::None) {
@@ -136,7 +136,7 @@ inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
 // Unit: Gold (тип возврата)
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: два скана economies; без аллокаций.
+// Price: Cheap — два скана economies; без аллокаций.
 // Source: —
 inline Gold Lead() noexcept {
   const Gold radiant = TeamNetWorth(Enum::TeamNum::Radiant);
@@ -158,7 +158,7 @@ namespace dota::draft {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один поиск по таблице; без аллокаций.
+// Price: Costly — один поиск по таблице; без аллокаций.
 // Source: db::HeroSpec
 inline const db::HeroSpec *SpecOf(HeroId hero) noexcept {
   return host_data::FindHero(hero);
@@ -177,7 +177,7 @@ namespace dota::push {
 // Unit: —
 // Thread level: Game
 // Phase: game thread, любая фаза чтения сущностей.
-// Price: скан героев + фильтры; без аллокаций.
+// Price: Cheap — скан героев + фильтры; без аллокаций.
 // Source: —
 inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
   const CHero me = World::LocalHero();

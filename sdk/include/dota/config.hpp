@@ -387,7 +387,7 @@ struct Writer {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 12 bytes, no allocations, no locks.
+  // Price: Cheap — 12 bytes, no allocations, no locks.
   // Source: —
   void PutHeader(uint32_t count) noexcept;
   void PutRecord(std::string_view name, uint32_t tag, const void *data,
@@ -408,7 +408,7 @@ struct Writer {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: 12 bytes, no allocations, no locks.
+// Price: Cheap — 12 bytes, no allocations, no locks.
 // Source: —
 inline void Writer::PutHeader(uint32_t count) noexcept {
   Put32(kBlobMagic);
@@ -506,6 +506,11 @@ std::string_view AliasFor(const T &obj, std::string_view leaf) noexcept {
 // Low-level: два линейных поиска по записям, без вербов хоста.
 // Cost: O(записи + поля родителя); нет аллокаций, нет блокировок.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(записи + поля родителя); нет аллокаций, нет блокировок.
+// Source: —
 template <typename T>
 inline const Record *FindRecordAliased(const T &obj, const Record *recs,
                                        size_t n, std::string_view full,

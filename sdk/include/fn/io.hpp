@@ -43,7 +43,7 @@ enum class IoResult : int32_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(IoResult r) noexcept {
   switch (r) {
@@ -78,7 +78,7 @@ inline constexpr size_t kMaxIoPathLen = 128;
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr IoResult ValidatePluginPath(std::string_view path) noexcept {
   if (path.empty() || path.size() > kMaxIoPathLen)
@@ -130,7 +130,7 @@ struct IoPathBuf {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций; 129 байт на стеке вызывающего.
+// Price: Cheap — нет аллокаций; 129 байт на стеке вызывающего.
 // Source: —
 inline IoPathBuf MakeIoPath(std::string_view path) noexcept {
   IoPathBuf out{};
@@ -152,7 +152,7 @@ inline IoPathBuf MakeIoPath(std::string_view path) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: одна копия в буфер вызывающего; блокировок плагина нет.
+// Price: Cheap — одна копия в буфер вызывающего; блокировок плагина нет.
 // Source: —
 inline IoResult Load(std::string_view path, void *out, size_t cap,
                      size_t *out_used) noexcept {
@@ -174,7 +174,7 @@ inline IoResult Load(std::string_view path, void *out, size_t cap,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: одна копия в очередь ядра; диска может не быть до Flush.
+// Price: Cheap — одна копия в очередь ядра; диска может не быть до Flush.
 // Source: —
 inline IoResult Write(std::string_view path, const void *data,
                       size_t size) noexcept {
@@ -194,7 +194,7 @@ inline IoResult Write(std::string_view path, const void *data,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: копия в ядерный буфер дописок; диска может не быть до Flush.
+// Price: Cheap — копия в ядерный буфер дописок; диска может не быть до Flush.
 // Source: —
 inline IoResult Append(std::string_view path, const void *data,
                        size_t size) noexcept {
@@ -214,7 +214,7 @@ inline IoResult Append(std::string_view path, const void *data,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: одна групповая запись на файл с pending-дописками.
+// Price: Cheap — одна групповая запись на файл с pending-дописками.
 // Source: —
 inline IoResult Flush() noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Io_Flush)

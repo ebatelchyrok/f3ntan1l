@@ -15,7 +15,7 @@ bool Sleeping() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Sleeper::Ready`
 
@@ -32,7 +32,7 @@ bool Ready() const noexcept { return !Sleeping(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Sleeper::Sleep`
 
@@ -49,7 +49,7 @@ void Sleep(float seconds) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Sleeper::Sleep`
 
@@ -66,7 +66,7 @@ void Sleep(DurT d) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Sleeper::Reset`
 
@@ -83,7 +83,7 @@ void Reset() noexcept { wake_time_ = 0.0f; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Sleeper::TryAcquire`
 
@@ -100,7 +100,7 @@ bool TryAcquire(float cooldown_sec) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Sleeper::TryAcquire`
 
@@ -117,7 +117,7 @@ bool TryAcquire(DurT d) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Interval::Every`
 
@@ -134,7 +134,7 @@ bool Every(float sec) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Interval::Every`
 
@@ -151,7 +151,7 @@ bool Every(DurT d) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Interval::Ready`
 
@@ -168,7 +168,7 @@ bool Ready() const noexcept { return sleeper_.Ready(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Interval::Reset`
 
@@ -185,7 +185,7 @@ void Reset() noexcept { sleeper_.Reset(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

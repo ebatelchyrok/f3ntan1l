@@ -415,7 +415,7 @@ template <> struct LiveStoreLookup<CTree> {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Price: Cheap — один скан окна без аллокаций; холодный путь (проверка при Now).
   // Source: —
   static fn::Option<CTree> Find(Handle id) noexcept {
     return detail_world::StoreFindById<TreeInfoAbi, CTree, 128>(
@@ -432,7 +432,7 @@ template <> struct LiveStoreLookup<CRune> {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Price: Cheap — один скан окна без аллокаций; холодный путь (проверка при Now).
   // Source: —
   static fn::Option<CRune> Find(Handle id) noexcept {
     return detail_world::StoreFindById<RuneInfoAbi, CRune, 32>(
@@ -449,7 +449,7 @@ template <> struct LiveStoreLookup<CWard> {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: один скан окна без аллокаций; холодный путь (проверка при Now).
+  // Price: Cheap — один скан окна без аллокаций; холодный путь (проверка при Now).
   // Source: —
   static fn::Option<CWard> Find(Handle id) noexcept {
     return detail_world::StoreFindById<WardInfoAbi, CWard, 64>(

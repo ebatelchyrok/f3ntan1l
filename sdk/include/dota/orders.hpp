@@ -174,7 +174,7 @@ enum class OrderError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks, constexpr.
+// Price: Cheap — no allocations, no locks, constexpr.
 // Source: —
 constexpr const char *Describe(OrderError e) noexcept {
   switch (e) {
@@ -614,8 +614,8 @@ struct SubmitSender : fn::exec::detail::SenderTag {
 // (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
 // Unit: —
 // Thread level: Game
-// Phase: —
-// Price: один верб; no allocation, no locks.
+// Phase: game thread only. B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
+// Price: Cheap — один верб; no allocation, no locks.
 // Source: —
 [[deprecated("orders::SubmitAsync is scheduled for removal in V3-24: use "
              "Draft::Submit() or GameCtx::Orders()/Live<T> verbs; see "
@@ -738,6 +738,11 @@ template <Enum::UnitOrder Kind> struct Draft {
   // Low-level: orders::SubmitAsync, тот же билдер и транспорт.
   // Cost: один верб; no allocation, no locks.
   // Thread: game thread only.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — один верб; no allocation, no locks.
+  // Source: —
   [[deprecated("orders::draft::Draft::SubmitAsync is scheduled for removal in "
                "V3-24: use Draft::Submit() or GameCtx::Orders()/Live<T> "
                "verbs; see docs/api_migration.md")]]

@@ -55,7 +55,7 @@ struct Spacing {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one verb when the host is present, else pure arithmetic.
+// Price: Cheap — one verb when the host is present, else pure arithmetic.
 // Source: —
 inline float Dp(float dp) noexcept { return dp * DpiScale(); }
 
@@ -72,7 +72,7 @@ struct Font {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one verb on first call, cached afterwards.
+  // Price: Cheap — one verb on first call, cached afterwards.
   // Source: —
   static Render::FontHandle Body() noexcept;
   // What: monospace font for numbers, timers and debug readouts.
@@ -82,7 +82,7 @@ struct Font {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: one verb on first call, cached afterwards.
+  // Price: Cheap — one verb on first call, cached afterwards.
   // Source: —
   static Render::FontHandle Mono() noexcept;
 };
@@ -99,7 +99,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Danger() noexcept { return {255, 60, 70, 255}; }
   // What: allied / safe action.
@@ -109,7 +109,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Ally() noexcept { return {90, 220, 130, 255}; }
   // What: enemy unit or hostile intent marker.
@@ -119,7 +119,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Enemy() noexcept { return {255, 90, 90, 255}; }
   // What: mana values and mana bars.
@@ -129,7 +129,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Mana() noexcept { return {90, 160, 255, 255}; }
   // What: health values and health bars.
@@ -139,7 +139,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Hp() noexcept { return {90, 220, 110, 255}; }
   // What: range rings and reachable-zone outlines.
@@ -149,7 +149,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Range() noexcept { return {120, 200, 255, 200}; }
   // What: gold / economy readouts.
@@ -159,7 +159,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Gold() noexcept { return {255, 215, 0, 255}; }
   // What: primary text on panels.
@@ -169,7 +169,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color Text() noexcept { return {235, 235, 235, 255}; }
   // What: secondary / dimmed text.
@@ -179,7 +179,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color TextDim() noexcept {
     return {150, 150, 150, 255};
@@ -191,7 +191,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color PanelBg() noexcept {
     return {12, 14, 20, 220};
@@ -203,7 +203,7 @@ struct Color {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: none.
+  // Price: Cheap — none.
   // Source: —
   static constexpr dota::Color BarBg() noexcept { return {0, 0, 0, 160}; }
 };
@@ -215,7 +215,7 @@ struct Color {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one verb on first call, cached afterwards.
+// Price: Cheap — one verb on first call, cached afterwards.
 // Source: —
 inline Render::FontHandle Font::Body() noexcept {
   HotState<int32_t> cell("fentanyl.ui.font.body", 0);
@@ -234,7 +234,7 @@ inline Render::FontHandle Font::Body() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one verb on first call, cached afterwards.
+// Price: Cheap — one verb on first call, cached afterwards.
 // Source: —
 inline Render::FontHandle Font::Mono() noexcept {
   HotState<int32_t> cell("fentanyl.ui.font.mono", 0);
@@ -270,7 +270,7 @@ struct Canvas {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one verb.
+// Price: Cheap — one verb.
 // Source: —
 inline bool CanvasProject(Canvas c, Vec3 world, Vec2 &out) noexcept {
   switch (c.surface) {
@@ -301,7 +301,7 @@ inline bool CanvasProject(Canvas c, Vec3 world, Vec2 &out) noexcept {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one project verb + one draw verb.
+// Price: Cheap — one project verb + one draw verb.
 // Source: —
 inline void CanvasDot(Canvas c, Vec3 world, Color col, float size_dp) noexcept {
   Vec2 p{};
@@ -321,7 +321,7 @@ inline void CanvasDot(Canvas c, Vec3 world, Color col, float size_dp) noexcept {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one project verb + one draw verb.
+// Price: Cheap — one project verb + one draw verb.
 // Source: —
 inline void CanvasText(Canvas c, Vec3 world, std::string_view text, Color col,
                        float size_dp) noexcept {
@@ -342,7 +342,7 @@ inline void CanvasText(Canvas c, Vec3 world, std::string_view text, Color col,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: up to two project verbs + one draw verb.
+// Price: Cheap — up to two project verbs + one draw verb.
 // Source: —
 inline void CanvasCircle(Canvas c, Vec3 center, Distance radius, Color col,
                          float thickness_dp) noexcept {
@@ -377,7 +377,7 @@ inline void CanvasCircle(Canvas c, Vec3 center, Distance radius, Color col,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: up to two project verbs + one draw verb.
+// Price: Cheap — up to two project verbs + one draw verb.
 // Source: —
 inline void CanvasLine(Canvas c, Vec3 a, Vec3 b, Color col,
                        float thickness_dp) noexcept {
@@ -407,7 +407,7 @@ inline void CanvasLine(Canvas c, Vec3 a, Vec3 b, Color col,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one ScreenSize verb + two draw verbs.
+// Price: Cheap — one ScreenSize verb + two draw verbs.
 // Source: —
 inline void Panel(Vec2 pos_dp, Vec2 size_dp, std::string_view title,
                   Color bg) noexcept {
@@ -427,7 +427,7 @@ inline void Panel(Vec2 pos_dp, Vec2 size_dp, std::string_view title,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one ScreenSize verb + two draw verbs.
+// Price: Cheap — one ScreenSize verb + two draw verbs.
 // Source: —
 inline void Bar(Vec2 pos_dp, float width_dp, float frac_0_to_1, Color fill,
                 Color bg) noexcept {
@@ -447,7 +447,7 @@ inline void Bar(Vec2 pos_dp, float width_dp, float frac_0_to_1, Color fill,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one ScreenSize verb + one draw verb.
+// Price: Cheap — one ScreenSize verb + one draw verb.
 // Source: —
 inline void Label(Vec2 pos_dp, std::string_view text, Color col,
                   float size_dp) noexcept {
@@ -463,7 +463,7 @@ inline void Label(Vec2 pos_dp, std::string_view text, Color col,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one ScreenSize verb + one draw verb.
+// Price: Cheap — one ScreenSize verb + one draw verb.
 // Source: —
 inline void WorldRange(Vec3 center, Distance radius, Color col) noexcept {
   Render::Circle3D(center, radius, col, 1.5f * ui::DpiScale());
@@ -477,7 +477,7 @@ inline void WorldRange(Vec3 center, Distance radius, Color col) noexcept {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one ScreenSize verb + one map verb + one draw verb.
+// Price: Cheap — one ScreenSize verb + one map verb + one draw verb.
 // Source: —
 inline void MinimapDot(Vec3 world, Color col, float size_dp) noexcept {
   if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap)
@@ -496,7 +496,7 @@ namespace ui {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n) over the dependency snapshot.
+// Price: Free — O(n) over the dependency snapshot.
 // Source: —
 inline uint64_t HashBytes(const void *p, size_t n) noexcept {
   uint64_t h = 1469598103934665603ULL;
@@ -571,7 +571,7 @@ std::pair<T, StateSetter<T>> State(T initial,
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one hash + one HotState bind; fn cost only on change.
+// Price: Cheap — one hash + one HotState bind; fn cost only on change.
 // Source: —
 template <typename Deps, typename Fn>
 void Effect(std::string_view key, const Deps &deps, Fn &&fn) {
@@ -672,7 +672,7 @@ struct Board {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time only.
+// Price: Cheap — compile time only.
 // Source: —
 template <fn::FixedString Name> constexpr uint32_t NameHash() noexcept {
   uint32_t h = 2166136261u;
@@ -688,7 +688,7 @@ template <fn::FixedString Name> constexpr uint32_t NameHash() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one HotState bind per call.
+// Price: Cheap — one HotState bind per call.
 // Source: —
 inline HotState<Board> SharedBoard() {
   return HotState<Board>("fentanyl.hotkey_board.v1", Board{});
@@ -704,7 +704,7 @@ inline HotState<Board> SharedBoard() {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: none.
+// Price: Cheap — none.
 // Source: —
 inline uint64_t OwnerToken() noexcept {
   const uint64_t t = detail::g_PluginOwnerToken;
@@ -723,7 +723,7 @@ inline uint64_t OwnerToken() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind + O(24) scan.
+// Price: Cheap — one bind + O(24) scan.
 // Source: —
 inline uint32_t Register(uint64_t owner, uint32_t name, int32_t vk,
                          uint8_t mode) noexcept {
@@ -756,7 +756,7 @@ inline uint32_t Register(uint64_t owner, uint32_t name, int32_t vk,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind + O(24) scan.
+// Price: Cheap — one bind + O(24) scan.
 // Source: —
 inline void Unregister(uint64_t owner, uint32_t name) noexcept {
   HotState<Board> cell = SharedBoard();
@@ -778,7 +778,7 @@ inline void Unregister(uint64_t owner, uint32_t name) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind + O(24) scan.
+// Price: Cheap — one bind + O(24) scan.
 // Source: —
 inline uint32_t ConflictsInto(int32_t vk, Slot *out, uint32_t cap) noexcept {
   if (!out || cap == 0)
@@ -801,7 +801,7 @@ inline uint32_t ConflictsInto(int32_t vk, Slot *out, uint32_t cap) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind + O(24) scan.
+// Price: Cheap — one bind + O(24) scan.
 // Source: —
 inline uint32_t ConflictCount(int32_t vk) noexcept {
   HotState<Board> cell = SharedBoard();
@@ -858,11 +858,21 @@ public:
   // Low-level: plain field, no verbs.
   // Cost: none.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — none.
+  // Source: —
   bool Registered() const noexcept { return registered_; }
   // What: true while the key is physically down.
   // Low-level: Input_IsKeyDown verb.
   // Cost: one verb.
   // Thread: game/draw tick.
+  // Unit: —
+  // Thread level: Any
+  // Phase: game/draw tick.
+  // Price: Cheap — one verb.
+  // Source: —
   bool Held() const noexcept {
     return detail::g_Api && detail::g_Api->Input_IsKeyDown
                ? detail::g_Api->Input_IsKeyDown(static_cast<uint32_t>(vk_))
@@ -872,6 +882,11 @@ public:
   // Low-level: Input_WasKeyPressed verb.
   // Cost: one verb.
   // Thread: game/draw tick.
+  // Unit: —
+  // Thread level: Any
+  // Phase: game/draw tick.
+  // Price: Cheap — one verb.
+  // Source: —
   bool Pressed() const noexcept {
     return detail::g_Api && detail::g_Api->Input_WasKeyPressed
                ? detail::g_Api->Input_WasKeyPressed(static_cast<uint32_t>(vk_))
@@ -881,11 +896,21 @@ public:
   // Low-level: plain field, no verbs.
   // Cost: none.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — none.
+  // Source: —
   int32_t Vk() const noexcept { return vk_; }
   // What: live behavior kind (0 hold, 1 toggle).
   // Low-level: plain field, no verbs.
   // Cost: none.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — none.
+  // Source: —
   uint8_t Mode() const noexcept { return mode_; }
   // What: rebind to another key/mode and republish (user resolution path for
   // a conflict the board surfaced; also retries a construction-time publish
@@ -893,6 +918,11 @@ public:
   // Low-level: hotkey::Register (in-place update), no draw verbs.
   // Cost: one bind + O(24) scan.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — one bind + O(24) scan.
+  // Source: —
   void Rebind(int32_t vk, uint8_t mode) noexcept {
     vk_ = vk;
     mode_ = mode;
@@ -905,6 +935,11 @@ public:
   // Low-level: Setting::Get (Menu_GetHotkeyVk/Mode when built) + Register.
   // Cost: up to two menu verbs + one bind + O(24) scan.
   // Thread: any (poll on tick after BuildMenu).
+  // Unit: —
+  // Thread level: Any
+  // Phase: any (poll on tick after BuildMenu).
+  // Price: Cheap — up to two menu verbs + one bind + O(24) scan.
+  // Source: —
   void Refresh(const fn::settings::Setting<fn::settings::Hotkey> &s) noexcept {
     const fn::settings::Hotkey live = s.Get();
     if (live.vk != vk_ || live.mode != mode_)
@@ -942,7 +977,7 @@ struct StreamerState {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one HotState bind per call.
+// Price: Cheap — one HotState bind per call.
 // Source: —
 inline HotState<StreamerState> StreamerCell() {
   return HotState<StreamerState>("fentanyl.streamer.v1", StreamerState{});
@@ -955,7 +990,7 @@ inline HotState<StreamerState> StreamerCell() {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind.
+// Price: Cheap — one bind.
 // Source: —
 inline bool StreamerEnabled() noexcept { return StreamerCell().Get().enabled != 0; }
 
@@ -966,7 +1001,7 @@ inline bool StreamerEnabled() noexcept { return StreamerCell().Get().enabled != 
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind + plain store.
+// Price: Cheap — one bind + plain store.
 // Source: —
 inline void SetStreamerEnabled(bool on) noexcept {
   StreamerCell().Get().enabled = on ? 1 : 0;
@@ -980,7 +1015,7 @@ inline void SetStreamerEnabled(bool on) noexcept {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one bind.
+// Price: Cheap — one bind.
 // Source: —
 inline bool LayerHidden(Layer l) noexcept {
   const StreamerState s = StreamerCell().Get();
@@ -996,7 +1031,7 @@ inline bool LayerHidden(Layer l) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: one bind.
+// Price: Cheap — one bind.
 // Source: —
 inline void SetLayerHidden(Layer l, bool hidden) noexcept {
   StreamerState &s = StreamerCell().Get();
@@ -1015,7 +1050,7 @@ inline void SetLayerHidden(Layer l, bool hidden) noexcept {
 // Unit: —
 // Thread level: Draw
 // Phase: —
-// Price: one bind per call; fn cost only when drawn.
+// Price: Cheap — one bind per call; fn cost only when drawn.
 // Source: —
 template <typename Fn> void LayerScope(Layer l, Fn &&fn) {
   static_assert(noexcept(fn()),

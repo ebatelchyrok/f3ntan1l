@@ -15,7 +15,7 @@ constexpr uint32_t Fnv1a32Step(uint32_t hash, char c) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Fnv1a64Step`
 
@@ -32,7 +32,7 @@ constexpr uint64_t Fnv1a64Step(uint64_t hash, char c) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Fnv1a32`
 
@@ -49,7 +49,7 @@ constexpr uint32_t Fnv1a32(std::string_view s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Fnv1a64`
 
@@ -66,7 +66,7 @@ constexpr uint64_t Fnv1a64(std::string_view s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::FoldHashChar`
 
@@ -83,7 +83,7 @@ constexpr char FoldHashChar(char c) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Fnv1a32Nocase`
 
@@ -100,7 +100,7 @@ constexpr uint32_t Fnv1a32Nocase(std::string_view s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Fnv1a64Nocase`
 
@@ -117,7 +117,7 @@ constexpr uint64_t Fnv1a64Nocase(std::string_view s) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::HashBytes`
 
@@ -134,7 +134,7 @@ inline uint64_t HashBytes(const void *data, size_t size) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::HashValue`
 
@@ -151,7 +151,7 @@ template <typename T> inline uint64_t HashValue(const T &v) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Mix64`
 
@@ -168,7 +168,7 @@ constexpr uint64_t Mix64(uint64_t x) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::HashCombine`
 
@@ -185,7 +185,7 @@ constexpr uint64_t HashCombine(uint64_t seed, uint64_t lane) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::HashCombine`
 
@@ -202,7 +202,41 @@ constexpr uint64_t HashCombine(uint64_t seed, std::string_view lane) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
+
+## `fn::Crc32`
+
+```cpp
+constexpr uint32_t Crc32(std::string_view s) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::Crc32Bytes`
+
+```cpp
+inline uint32_t Crc32Bytes(const void *data, size_t size) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
 
 ## `fn::HexEncode`
 
@@ -219,7 +253,7 @@ inline size_t HexEncode(std::span<const uint8_t> src, std::span<char> out) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::HexVal`
 
@@ -236,7 +270,7 @@ constexpr int HexVal(char c) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::HexDecode`
 
@@ -253,7 +287,7 @@ inline size_t HexDecode(std::string_view hex, std::span<uint8_t> out) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

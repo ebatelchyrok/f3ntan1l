@@ -119,7 +119,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   constexpr void Apply(Range<T> r) noexcept {
     min_ = r.lo;
@@ -133,7 +133,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   constexpr void Apply(Step<T> s) noexcept {
     step_ = s.step;
@@ -146,7 +146,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   constexpr void Apply(Group g) noexcept { group = g.name; }
   // What: скрыть поле в простом режиме (часть fold в конструкторе выше).
@@ -156,7 +156,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   constexpr void Apply(Advanced) noexcept { advanced = true; }
 
@@ -167,7 +167,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Game
   // Phase: любой поток; виджет — игровой тик.
-  // Price: нет аллокаций; без виджета — чтение поля.
+  // Price: Cheap — нет аллокаций; без виджета — чтение поля.
   // Source: —
   T Get() const noexcept {
     if (widget_ == 0 || !dota::detail::g_Api)
@@ -202,7 +202,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Game
   // Phase: любой поток; виджет — игровой тик.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   void Set(T v) noexcept {
     value = ClampRaw(v);
@@ -232,7 +232,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Game
   // Phase: любой поток; виджет — игровой тик.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   void PullFromWidget() noexcept { value = ClampRaw(Get()); }
 
@@ -243,7 +243,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   constexpr T ClampRaw(T v) const noexcept {
     // Ревью-1 (m_step): шаг ползунка K-14 — не мёртвая аннотация: значение
@@ -292,7 +292,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static constexpr float ToFloat(T v) noexcept {
     if constexpr (std::is_same_v<T, float>) {
@@ -313,7 +313,7 @@ template <typename T> struct Setting {
   // Unit: —
   // Thread level: Any
   // Phase: любой поток, любая фаза тика.
-  // Price: нет аллокаций, нет блокировок.
+  // Price: Cheap — нет аллокаций, нет блокировок.
   // Source: —
   static constexpr T FromFloat(float f) noexcept {
     if constexpr (std::is_same_v<T, float>) {

@@ -26,7 +26,7 @@ enum class ParseError : uint8_t { Empty = 0, InvalidChar = 1, Overflow = 2 };
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks, constexpr.
+// Price: Cheap — no allocations, no locks, constexpr.
 // Source: —
 constexpr const char* Describe(ParseError e) noexcept {
   switch (e) {
@@ -827,6 +827,11 @@ struct JsonWriter {
   // ни во что не lowers.
   // Cost: O(1).
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1).
+  // Source: —
   bool Overflowed() const noexcept { return overflow_; }
 
   void preValue() noexcept {
@@ -862,6 +867,11 @@ struct JsonWriter {
   // Low-level: запятая родителя + "{" / "[" либо "null" + проглатывание.
   // Cost: O(1) + Append.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) + Append.
+  // Source: —
   void beginComposite(std::string_view open) noexcept {
     if (b_ == nullptr) return;
     if (clipped_ != 0) {
@@ -885,6 +895,11 @@ struct JsonWriter {
   // Low-level: счётчик clipped_ либо "}" / "]" + depth--.
   // Cost: O(1) + Append.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) + Append.
+  // Source: —
   void endComposite(std::string_view close) noexcept {
     if (b_ == nullptr) return;
     if (clipped_ != 0) {

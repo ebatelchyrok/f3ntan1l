@@ -8,14 +8,14 @@ inline const char *FindText(const Entry *table, size_t n, std::string_view key) 
 
 - **What:** What: текст по ключу в одной таблице; nullptr, если ключа нет.
 - **Low-level:** Low-level: линейный поиск по малой таблице (ключи пакета — десятки),
-- **Cost:** Cost: O(N) сравнений строк, без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** O(N) сравнений строк, без аллокаций.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** O(N) сравнений строк, без аллокаций.
+- **Price:** Cheap — O(N) сравнений строк, без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::Resolve`
 
@@ -25,14 +25,14 @@ inline Resolved Resolve(std::string_view key, const Entry *table, size_t n, cons
 
 - **What:** What: разрешить ключ: сначала активная таблица языка, затем запасная
 - **Low-level:** Low-level: два FindText, без вербов хоста.
-- **Cost:** Cost: O(N), без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** O(N), без аллокаций.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** O(N), без аллокаций.
+- **Price:** Cheap — O(N), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::GroupSep`
 
@@ -42,14 +42,14 @@ constexpr char GroupSep(Lang lang) noexcept {
 
 - **What:** What: разделитель групп разрядов: RU — пробел, EN — запятая.
 - **Low-level:** Low-level: тернарник, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::DecimalSep`
 
@@ -59,14 +59,14 @@ constexpr char DecimalSep(Lang lang) noexcept {
 
 - **What:** What: десятичный разделитель: RU — запятая, EN — точка.
 - **Low-level:** Low-level: тернарник, без вербов хоста.
-- **Cost:** Cost: ноль.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** ноль.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** ноль.
+- **Price:** Cheap — ноль.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::AppendGrouped`
 
@@ -76,14 +76,14 @@ template <size_t N> void AppendGrouped(::fn::StrBuf<N> &out, uint64_t value, Lan
 
 - **What:** What: целая часть числа группами по три с языковым разделителем.
 - **Low-level:** Low-level: стековый буфер цифр, без вербов хоста и CRT.
-- **Cost:** Cost: O(цифры), без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** O(цифры), без аллокаций.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** O(цифры), без аллокаций.
+- **Price:** Cheap — O(цифры), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::FormatNumber`
 
@@ -93,14 +93,14 @@ template <size_t N> void FormatNumber(::fn::StrBuf<N> &out, int64_t value, Lang 
 
 - **What:** What: целое со знаком с группировкой ("1 234 567" / "1,234,567").
 - **Low-level:** Low-level: знак + AppendGrouped, без вербов хоста и CRT.
-- **Cost:** Cost: O(цифры), без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** O(цифры), без аллокаций.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** O(цифры), без аллокаций.
+- **Price:** Cheap — O(цифры), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::FormatNumber`
 
@@ -110,14 +110,14 @@ template <size_t N> void FormatNumber(::fn::StrBuf<N> &out, double value, int pr
 
 - **What:** What: дробное с фиксированной точностью и языковыми разделителями
 - **Low-level:** Low-level: знак + целая часть + округление дроби полувверх,
-- **Cost:** Cost: O(цифры), без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** O(цифры), без аллокаций.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** O(цифры), без аллокаций.
+- **Price:** Cheap — O(цифры), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::locale::FormatClock`
 
@@ -127,14 +127,14 @@ template <size_t N> void FormatClock(::fn::StrBuf<N> &out, double seconds) noexc
 
 - **What:** What: длительность компактными часами "M:SS" / "H:MM:SS" (таймеры, кулдауны).
 - **Low-level:** Low-level: целочисленная арифметика + AppendUInt, без вербов хоста и CRT.
-- **Cost:** Cost: O(1), без аллокаций.
-- **Thread:** Thread: любой поток, любая фаза тика. Thread level: Any
+- **Cost:** O(1), без аллокаций.
+- **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** O(1), без аллокаций.
+- **Price:** Cheap — O(1), без аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

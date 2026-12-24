@@ -15,7 +15,7 @@ public: void Enter() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::sync_detail::Guard::Exit`
 
@@ -32,7 +32,7 @@ void Exit() const noexcept { flag_.clear(std::memory_order_release); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::sync_detail::WaitQueue::Link`
 
@@ -49,7 +49,7 @@ void Link(WaiterLink* w) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::sync_detail::WaitQueue::Unlink`
 
@@ -66,7 +66,7 @@ void Unlink(WaiterLink* w) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::sync_detail::WaitQueue::PopOne`
 
@@ -83,7 +83,7 @@ WaiterLink* PopOne() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::sync_detail::WaitQueue::StealAll`
 
@@ -100,7 +100,7 @@ WaiterLink* StealAll() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::RecvOp::Undonate`
 
@@ -110,14 +110,14 @@ static void Undonate(uint64_t holder) noexcept {
 
 - **What:** What: снять одну донацию с продюсера (один эпизод ожидания).
 - **Low-level:** Low-level: один верб Jobs_UnboostTask по handle; 0 — no-op.
-- **Cost:** Cost: один предикат + верб, без локов и аллокаций.
-- **Thread:** Thread: воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch). Thread level: Game
+- **Cost:** один предикат + верб, без локов и аллокаций.
+- **Thread:** воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** один предикат + верб, без локов и аллокаций.
+- **Price:** Cheap — один предикат + верб, без локов и аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::RecvOp::Dispatch`
 
@@ -134,7 +134,7 @@ static void Dispatch(void* ctx) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::RecvOp::EnqueueLink`
 
@@ -151,7 +151,7 @@ static void EnqueueLink(sync_detail::WaiterLink* w) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::RecvOp::Start`
 
@@ -168,7 +168,7 @@ void Start() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::RecvSenderT::Connect`
 
@@ -185,7 +185,7 @@ template <typename Rcvr> RecvOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::RecvSenderT::Connect`
 
@@ -202,7 +202,7 @@ template <typename Rcvr> RecvOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::TrySend`
 
@@ -219,7 +219,7 @@ bool TrySend(const T& v) noexcept requires std::is_nothrow_copy_constructible_v<
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::TrySend`
 
@@ -236,7 +236,7 @@ bool TrySend(T&& v) noexcept requires std::is_nothrow_move_constructible_v<T> {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::Recv`
 
@@ -253,7 +253,7 @@ auto Recv() noexcept { return RecvSender(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::Close`
 
@@ -270,7 +270,7 @@ void Close() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::IsClosed`
 
@@ -287,7 +287,7 @@ bool IsClosed() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::PlaceInto`
 
@@ -304,7 +304,7 @@ private: static void PlaceInto(exec::detail::ValueSlot<T>& dst, exec::detail::Va
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::TakeFrom`
 
@@ -321,7 +321,7 @@ static T TakeFrom(exec::detail::ValueSlot<T>& src) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::PushImpl`
 
@@ -338,7 +338,7 @@ template <typename U> bool PushImpl(U&& u) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Channel::CurrentTask`
 
@@ -348,14 +348,14 @@ static uint64_t CurrentTask() noexcept {
 
 - **What:** What: handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
 - **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
-- **Cost:** Cost: один предикат + верб на успешный push, без локов и аллокаций.
-- **Thread:** Thread: задача пула внутри TrySend; вне пула возвращает 0 (не затирает). Thread level: Any
+- **Cost:** один предикат + верб на успешный push, без локов и аллокаций.
+- **Thread:** задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** один предикат + верб на успешный push, без локов и аллокаций.
+- **Price:** Cheap — один предикат + верб на успешный push, без локов и аллокаций.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Event::WaitSenderT::Connect`
 
@@ -372,7 +372,7 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Event::WaitSenderT::Connect`
 
@@ -389,7 +389,7 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Event::Fire`
 
@@ -406,7 +406,7 @@ void Fire() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Event::IsSet`
 
@@ -423,7 +423,7 @@ bool IsSet() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::CountdownLatch::WaitSenderT::Connect`
 
@@ -433,14 +433,14 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 
 - **What:** What: binds a receiver to this latch, producing the wait operation.
 - **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
-- **Cost:** Cost: no allocation; Links the waiter node under the guard on Start.
-- **Thread:** Thread: any thread; completion fires on the receiver scheduler. Thread level: Any
+- **Cost:** no allocation; Links the waiter node under the guard on Start.
+- **Thread:** any thread; completion fires on the receiver scheduler.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** no allocation; Links the waiter node under the guard on Start.
+- **Price:** Cheap — no allocation; Links the waiter node under the guard on Start.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::CountdownLatch::WaitSenderT::Connect`
 
@@ -450,14 +450,14 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept 
 
 - **What:** What: binds a receiver to this latch, producing the wait operation.
 - **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
-- **Cost:** Cost: no allocation; Links the waiter node under the guard on Start.
-- **Thread:** Thread: any thread; completion fires on the receiver scheduler. Thread level: Any
+- **Cost:** no allocation; Links the waiter node under the guard on Start.
+- **Thread:** any thread; completion fires on the receiver scheduler.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** no allocation; Links the waiter node under the guard on Start.
+- **Price:** Cheap — no allocation; Links the waiter node under the guard on Start.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::CountdownLatch::CountDown`
 
@@ -467,14 +467,14 @@ void CountDown() noexcept {
 
 - **What:** What: decrements the barrier; the last arrival wakes all waiters.
 - **Low-level:** Low-level: guard-protected counter decrement, StealAll + enqueue.
-- **Cost:** Cost: no allocation; one guard spin, dispatches run on waiters' schedulers.
-- **Thread:** Thread: any thread; extra calls past zero are no-op. Thread level: Any
+- **Cost:** no allocation; one guard spin, dispatches run on waiters' schedulers.
+- **Thread:** any thread; extra calls past zero are no-op.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** no allocation; one guard spin, dispatches run on waiters' schedulers.
+- **Price:** Cheap — no allocation; one guard spin, dispatches run on waiters' schedulers.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::CountdownLatch::Count`
 
@@ -484,14 +484,14 @@ uint32_t Count() const noexcept {
 
 - **What:** What: returns the current barrier counter (arrivals still missing).
 - **Low-level:** Low-level: guard-protected load of count_.
-- **Cost:** Cost: no allocation; one guard acquire/release pair.
-- **Thread:** Thread: any thread; racy by design (snapshot for orchestration only). Thread level: Any
+- **Cost:** no allocation; one guard acquire/release pair.
+- **Thread:** any thread; racy by design (snapshot for orchestration only).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** no allocation; one guard acquire/release pair.
+- **Price:** Cheap — no allocation; one guard acquire/release pair.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

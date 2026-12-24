@@ -78,7 +78,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), no locks.
+  // Price: Cheap — O(1), no locks.
   // Source: —
   constexpr size_t Len() const noexcept { return count_; }
   constexpr bool Empty() const noexcept { return count_ == 0; }
@@ -102,7 +102,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1); null Option when full or T is not nothrow-constructible.
+  // Price: Cheap — O(1); null Option when full or T is not nothrow-constructible.
   // Source: —
   template <typename... Args>
   Option<Handle<Tag>> Emplace(Args &&...args) noexcept(
@@ -169,7 +169,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), branch-predictable on live handles.
+  // Price: Cheap — O(1), branch-predictable on live handles.
   // Source: —
   Option<T *> Get(WeakRef w) noexcept { return Get(w.h); }
   // What: resolve a weak handle without mutable access, empty when stale.
@@ -179,7 +179,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1), branch-predictable on live handles.
+  // Price: Cheap — O(1), branch-predictable on live handles.
   // Source: —
   Option<const T *> Get(WeakRef w) const noexcept { return Get(w.h); }
   // What: true when the weak handle still names its live object.
@@ -189,7 +189,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   bool Contains(WeakRef w) const noexcept { return Contains(w.h); }
 

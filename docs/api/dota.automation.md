@@ -15,7 +15,7 @@ constexpr void Clear() noexcept { count = 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::SpellList::Empty`
 
@@ -32,7 +32,7 @@ constexpr bool Empty() const noexcept { return count == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::SpellList::Contains`
 
@@ -49,7 +49,7 @@ constexpr bool Contains(Hash32 id) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::SpellList::Add`
 
@@ -66,7 +66,7 @@ constexpr bool Add(Hash32 id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::SpellList::Add`
 
@@ -83,7 +83,7 @@ template <typename Id> constexpr bool Add(Id id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::TargetQuery::Allows`
 
@@ -100,7 +100,7 @@ constexpr bool Allows(UnitKind kind) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::Accept`
 
@@ -117,7 +117,7 @@ inline bool Accept(const CNPC &actor, const CNPC &unit, const TargetQuery &query
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::Score`
 
@@ -134,7 +134,7 @@ inline float Score(const CNPC &actor, const CNPC &unit, TargetStyle style) noexc
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::Pick`
 
@@ -151,7 +151,7 @@ inline CNPC Pick(const CNPC &actor, TargetQuery &query) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::Listed`
 
@@ -168,7 +168,7 @@ inline bool Listed(const SpellList &list, const CAbility &spell) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::Owned`
 
@@ -185,7 +185,7 @@ inline CAbility Owned(const CNPC &actor, Hash32 id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::FirstReady`
 
@@ -202,7 +202,7 @@ inline CAbility FirstReady(const CNPC &actor, const CNPC &target, const SpellLis
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::StandPoint`
 
@@ -219,7 +219,7 @@ inline Vector StandPoint(const CNPC &actor, const CNPC &enemy, MoveStyle style, 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::SpawnPoint`
 
@@ -236,7 +236,7 @@ inline Vector SpawnPoint(const CNPC &caster, const CNPC &enemy, SpawnAt where) n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::BothInside`
 
@@ -253,7 +253,7 @@ inline bool BothInside(const CNPC &a, const CNPC &b, Vector point, Distance radi
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::AllyBelow`
 
@@ -270,7 +270,7 @@ inline fn::Option<CHero> AllyBelow(const CNPC &actor, float hp_pct) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::EnemiesAround`
 
@@ -287,7 +287,7 @@ inline int32_t EnemiesAround(const CNPC &actor, Distance radius) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::ShotAt`
 
@@ -304,7 +304,7 @@ inline bool ShotAt(const CNPC &actor) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::kit::Saves`
 
@@ -321,7 +321,7 @@ inline bool Saves(const CItem &item) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

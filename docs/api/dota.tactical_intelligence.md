@@ -15,7 +15,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::TrackSlot::Push`
 
@@ -32,7 +32,7 @@ void Push(float t, Vec3 pos) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::TrackSlot::Oldest`
 
@@ -49,7 +49,7 @@ const Sample& Oldest() const noexcept { return samples[head]; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::TrackSlot::Newest`
 
@@ -66,7 +66,7 @@ const Sample& Newest() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::FindSlot`
 
@@ -83,7 +83,7 @@ TrackSlot* FindSlot(uint64_t unit_raw) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::FindSlot`
 
@@ -100,7 +100,7 @@ const TrackSlot* FindSlot(uint64_t unit_raw) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::FindOrAllocSlot`
 
@@ -117,7 +117,7 @@ TrackSlot* FindOrAllocSlot(uint64_t unit_raw) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::Reset`
 
@@ -134,7 +134,7 @@ void Reset() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::SampleUnit`
 
@@ -151,7 +151,7 @@ void SampleUnit(const CNPC& unit, float now_time) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::prediction::SmoothedVelocity::PredictPos`
 
@@ -168,9 +168,9 @@ Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::GlobalVelocityTracker`
+## `dota::aim::GlobalVelocityTracker`
 
 ```cpp
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
@@ -185,9 +185,9 @@ inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::PredictPos`
+## `dota::aim::PredictPos`
 
 ```cpp
 inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
@@ -202,9 +202,9 @@ inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::DiscReachPoint`
+## `dota::aim::DiscReachPoint`
 
 ```cpp
 inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Vector target) noexcept {
@@ -219,12 +219,12 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::ItemSaveKinds`
+## `dota::defense::ItemSaveKinds`
 
 ```cpp
-} namespace defense { inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
+inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 ```
 
 - **What:** TODO
@@ -236,9 +236,9 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::ItemPushDistance`
+## `dota::defense::ItemPushDistance`
 
 ```cpp
 inline Distance ItemPushDistance(ItemId id) noexcept {
@@ -253,9 +253,9 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::TetherBreakRange`
+## `dota::defense::TetherBreakRange`
 
 ```cpp
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
@@ -270,9 +270,9 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::WillTetherBreak`
+## `dota::defense::WillTetherBreak`
 
 ```cpp
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
@@ -287,9 +287,9 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::ThreatCounterMask`
+## `dota::defense::ThreatCounterMask`
 
 ```cpp
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
@@ -304,9 +304,9 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::SaveCounters`
+## `dota::defense::SaveCounters`
 
 ```cpp
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
@@ -321,9 +321,9 @@ inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::EvaluateCycloneLaunch`
+## `dota::defense::EvaluateCycloneLaunch`
 
 ```cpp
 constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_rem, bool has_threat_marker) noexcept {
@@ -338,9 +338,9 @@ constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_re
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::SaveFireWindow::Contains`
+## `dota::defense::SaveFireWindow::Contains`
 
 ```cpp
 constexpr bool Contains(float rem_sec) const noexcept {
@@ -355,9 +355,9 @@ constexpr bool Contains(float rem_sec) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::ComputeSaveFireWindow`
+## `dota::defense::ComputeSaveFireWindow`
 
 ```cpp
 constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch_radius = 0.0f, float projectile_speed = 0.0f, bool always_open = false) noexcept {
@@ -372,9 +372,9 @@ constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::PerThreatLockTable::ClampTtl`
+## `dota::defense::PerThreatLockTable::ClampTtl`
 
 ```cpp
 static constexpr float ClampTtl(float ttl_sec) noexcept {
@@ -389,9 +389,9 @@ static constexpr float ClampTtl(float ttl_sec) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::PerThreatLockTable::Clear`
+## `dota::defense::PerThreatLockTable::Clear`
 
 ```cpp
 void Clear() noexcept {
@@ -406,12 +406,12 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::PickSafeEscapeDest`
+## `dota::saves::PickSafeEscapeDest`
 
 ```cpp
-} namespace saves { inline fn::Option<Vector> PickSafeEscapeDest( const CNPC& me, Vector threat_origin, Distance push_dist) noexcept {
+inline fn::Option<Vector> PickSafeEscapeDest( const CNPC& me, Vector threat_origin, Distance push_dist) noexcept {
 ```
 
 - **What:** TODO
@@ -423,9 +423,9 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::TurnThenSelfPush`
+## `dota::saves::TurnThenSelfPush`
 
 ```cpp
 inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_origin) noexcept {
@@ -440,9 +440,9 @@ inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_orig
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::InvulnPrediction::WillEvade`
+## `dota::timing::InvulnPrediction::WillEvade`
 
 ```cpp
 constexpr bool WillEvade() const noexcept { return status != InvulnStatus::Safe; }
@@ -457,9 +457,43 @@ constexpr bool WillEvade() const noexcept { return status != InvulnStatus::Safe;
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::prediction::EvaluateArrivalWatchdog`
+## `dota::timing::EscapeReadiness`
+
+```cpp
+inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::timing::WillBeInvulnIn`
+
+```cpp
+inline InvulnPrediction WillBeInvulnIn(const CNPC& target, Duration window) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::timing::EvaluateArrivalWatchdog`
 
 ```cpp
 constexpr WatchdogResult EvaluateArrivalWatchdog( float now_time, float initial_promise_time, bool is_estimated, bool is_reachable, float live_eta_sec, float grace_sec = 0.5f, float hold_threshold_sec = 1.5f, float max_hold_sec = 4.0f) noex
@@ -474,7 +508,7 @@ constexpr WatchdogResult EvaluateArrivalWatchdog( float now_time, float initial_
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

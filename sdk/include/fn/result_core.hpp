@@ -196,7 +196,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one resume + destroy, no allocation).
+    // Price: Cheap — zero (one resume + destroy, no allocation).
     // Source: —
     FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
@@ -318,7 +318,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
@@ -331,7 +331,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
@@ -344,7 +344,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
@@ -357,7 +357,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
@@ -371,7 +371,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one move/copy of T.
+    // Price: Cheap — one move/copy of T.
     // Source: —
     Option<T> Ok() const& { return OkOption(); }
     // What: value as Option (Some on Ok, empty on Err).
@@ -381,7 +381,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one move/copy of T.
+    // Price: Cheap — one move/copy of T.
     // Source: —
     Option<T> Ok() && { return std::move(*this).OkOption(); }
     // What: error as Option (Some on Err, empty on Ok).
@@ -391,7 +391,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one move/copy of E.
+    // Price: Cheap — one move/copy of E.
     // Source: —
     Option<E> Err() const& { return ErrOption(); }
     // What: error as Option (Some on Err, empty on Ok).
@@ -401,7 +401,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one move/copy of E.
+    // Price: Cheap — one move/copy of E.
     // Source: —
     Option<E> Err() && { return std::move(*this).ErrOption(); }
 
@@ -412,7 +412,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one predicate + one error build on rejection.
+    // Price: Cheap — one predicate + one error build on rejection.
     // Source: —
     template <typename PredT, typename MakeErrT>
     Result Filter(PredT&& pred, MakeErrT&& make_err) const&;
@@ -423,7 +423,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: one predicate + one error build on rejection.
+    // Price: Cheap — one predicate + one error build on rejection.
     // Source: —
     template <typename PredT, typename MakeErrT>
     Result Filter(PredT&& pred, MakeErrT&& make_err) &&;
@@ -435,7 +435,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::current()) const& noexcept;
     // What: named early-exit point; co_await it to return the error (SAM-184).
@@ -445,7 +445,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::current()) & noexcept;
     // What: named early-exit point; co_await it to return the error (SAM-184).
@@ -455,7 +455,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };
@@ -598,7 +598,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one resume + destroy, no allocation).
+    // Price: Cheap — zero (one resume + destroy, no allocation).
     // Source: —
     FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
@@ -673,7 +673,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
@@ -686,7 +686,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
@@ -699,7 +699,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
@@ -712,7 +712,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero.
+    // Price: Cheap — zero.
     // Source: —
     template <typename FnT>
     Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
@@ -726,7 +726,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: zero (one pointer + source_location).
+    // Price: Cheap — zero (one pointer + source_location).
     // Source: —
     detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::current()) const noexcept;
 };

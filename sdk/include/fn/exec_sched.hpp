@@ -42,7 +42,7 @@ enum class OrderError : uint32_t {
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks, constexpr.
+// Price: Cheap — no allocations, no locks, constexpr.
 // Source: —
 constexpr const char* Describe(ExecError e) noexcept {
     switch (e) {
@@ -64,7 +64,7 @@ constexpr const char* Describe(ExecError e) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks, constexpr.
+// Price: Cheap — no allocations, no locks, constexpr.
 // Source: —
 constexpr const char* Describe(CastError e) noexcept {
     switch (e) {
@@ -82,7 +82,7 @@ constexpr const char* Describe(CastError e) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks, constexpr.
+// Price: Cheap — no allocations, no locks, constexpr.
 // Source: —
 constexpr const char* Describe(OrderError e) noexcept {
     switch (e) {
@@ -340,7 +340,7 @@ struct InlineExec {
     // Unit: —
     // Thread level: Any
     // Phase: caller thread, any tick phase.
-    // Price: one call, no allocations, no locks.
+    // Price: Cheap — one call, no allocations, no locks.
     // Source: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn) fn(ctx);
@@ -352,7 +352,7 @@ struct InlineExec {
     // Unit: —
     // Thread level: Any
     // Phase: caller thread, any tick phase.
-    // Price: one call, no allocations, no locks.
+    // Price: Cheap — one call, no allocations, no locks.
     // Source: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t) noexcept {
@@ -393,7 +393,7 @@ struct ReplayExec {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1), no allocations, no locks.
+    // Price: Cheap — O(1), no allocations, no locks.
     // Source: —
     void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn == nullptr) return;
@@ -425,7 +425,7 @@ struct ReplayExec {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(n) in queued tasks, no allocations, no locks.
+    // Price: Cheap — O(n) in queued tasks, no allocations, no locks.
     // Source: —
     uint32_t Drain() noexcept {
         if (buf == nullptr || size == nullptr) return 0;

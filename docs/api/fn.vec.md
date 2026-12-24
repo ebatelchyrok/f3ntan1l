@@ -15,7 +15,7 @@ bool IsInline() const noexcept { return data_ == reinterpret_cast<const T*>(inli
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Bump`
 
@@ -25,14 +25,14 @@ void Bump() noexcept { ++mut_; }
 
 - **What:** What: bump the mutation generation after a mutating op.
 - **Low-level:** Low-level: counter increment, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::OwnIndexOf`
 
@@ -49,7 +49,7 @@ uint32_t OwnIndexOf(const T& v) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::GrowAndEmplace`
 
@@ -66,7 +66,7 @@ template <typename... Args> T& GrowAndEmplace(Args&&... args) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::MoveSlot`
 
@@ -83,7 +83,7 @@ static void MoveSlot(T& dst, T& src) noexcept( std::is_move_assignable_v<T> ? st
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Realloc`
 
@@ -100,7 +100,7 @@ void Realloc(uint32_t new_cap) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Clear`
 
@@ -117,7 +117,7 @@ void Clear() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Reserve`
 
@@ -134,7 +134,7 @@ void Reserve(uint32_t want) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Emplace`
 
@@ -151,7 +151,7 @@ template <typename... Args> T& Emplace(Args&&... args) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Push`
 
@@ -168,7 +168,7 @@ void Push(const T& v) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Push`
 
@@ -185,7 +185,7 @@ void Push(T&& v) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Pop`
 
@@ -202,7 +202,7 @@ void Pop() {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Size`
 
@@ -219,7 +219,7 @@ uint32_t Size() const noexcept { return size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::size`
 
@@ -236,7 +236,7 @@ size_t size() const noexcept { return size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Empty`
 
@@ -253,7 +253,7 @@ bool Empty() const noexcept { return size_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::empty`
 
@@ -270,7 +270,7 @@ bool empty() const noexcept { return size_ == 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Front`
 
@@ -287,7 +287,7 @@ T& Front() noexcept { FN_ASSERT(size_ > 0, ); return data_[0]; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Front`
 
@@ -304,7 +304,7 @@ const T& Front() const noexcept { FN_ASSERT(size_ > 0, ); return data_[0]; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Back`
 
@@ -321,7 +321,7 @@ T& Back() noexcept { FN_ASSERT(size_ > 0, ); return data_[size_ - 1]; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Back`
 
@@ -338,7 +338,7 @@ const T& Back() const noexcept { FN_ASSERT(size_ > 0, ); return data_[size_ - 1]
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Len`
 
@@ -348,14 +348,14 @@ uint32_t Len() const noexcept { return size_; }
 
 - **What:** What: live element count, fn spelling.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::At`
 
@@ -365,14 +365,14 @@ Option<T*> At(size_t i) noexcept {
 
 - **What:** What: checked element access, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::At`
 
@@ -382,14 +382,14 @@ Option<const T*> At(size_t i) const noexcept {
 
 - **What:** What: checked const element access, empty Option when out of range.
 - **Low-level:** Low-level: bounds compare, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread while the vector is not mutated. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread while the vector is not mutated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::push_back`
 
@@ -399,14 +399,14 @@ void push_back(const T& v) { Push(v); }
 
 - **What:** What: std spelling of Push by copy.
 - **Low-level:** Low-level: forwards to Push, no host verbs.
-- **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** amortized O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** amortized O(1), no locks.
+- **Price:** Cheap — amortized O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::push_back`
 
@@ -416,14 +416,14 @@ void push_back(T&& v) { Push(std::move(v)); }
 
 - **What:** What: std spelling of Push by move.
 - **Low-level:** Low-level: forwards to Push, no host verbs.
-- **Cost:** Cost: amortized O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** amortized O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** amortized O(1), no locks.
+- **Price:** Cheap — amortized O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::data`
 
@@ -433,14 +433,14 @@ T* data() noexcept { return data_; }
 
 - **What:** What: raw pointer to the live range for C interop.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::data`
 
@@ -450,14 +450,14 @@ const T* data() const noexcept { return data_; }
 
 - **What:** What: const raw pointer to the live range for C interop.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread while the vector is not mutated. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread while the vector is not mutated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Mutation`
 
@@ -467,14 +467,14 @@ uint32_t Mutation() const noexcept { return mut_; }
 
 - **What:** What: mutation generation, bumps on every mutating op.
 - **Low-level:** Low-level: header load, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Insert`
 
@@ -484,14 +484,14 @@ Result<void, CapacityError> Insert(size_t i, const T& v) requires std::is_copy_c
 
 - **What:** What: insert a copy at index shifting the tail right, OutOfRange on bad index.
 - **Low-level:** Low-level: Reserve plus move-shift inline, no host verbs.
-- **Cost:** Cost: O(size - i) moves, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(size - i) moves, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(size - i) moves, no locks.
+- **Price:** Cheap — O(size - i) moves, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::RemoveSwap`
 
@@ -501,14 +501,14 @@ Result<void, CapacityError> RemoveSwap(size_t i) noexcept( std::is_nothrow_move_
 
 - **What:** What: remove index i by moving the last element over it, order not kept.
 - **Low-level:** Low-level: one MoveSlot inline, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::ExtendFrom`
 
@@ -518,14 +518,14 @@ template <typename U> void ExtendFrom(U&& src) requires std::is_copy_constructib
 
 - **What:** What: append every element of a range (must not alias this vector).
 - **Low-level:** Low-level: Push loop, no host verbs.
-- **Cost:** Cost: O(n) pushes, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(n) pushes, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(n) pushes, no locks.
+- **Price:** Cheap — O(n) pushes, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::RetainIf`
 
@@ -535,14 +535,14 @@ template <typename Pred> uint32_t RetainIf(Pred&& pred) noexcept( std::is_nothro
 
 - **What:** What: keep elements matching pred, drop the rest in place, returns kept count.
 - **Low-level:** Low-level: predicate sweep with move-compact, no host verbs.
-- **Cost:** Cost: O(size) predicate calls plus moves, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(size) predicate calls plus moves, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(size) predicate calls plus moves, no locks.
+- **Price:** Cheap — O(size) predicate calls plus moves, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::begin`
 
@@ -559,7 +559,7 @@ T* begin() noexcept { return data_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::end`
 
@@ -576,7 +576,7 @@ T* end() noexcept { return data_ + size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::begin`
 
@@ -593,7 +593,7 @@ const T* begin() const noexcept { return data_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::end`
 
@@ -610,7 +610,7 @@ const T* end() const noexcept { return data_ + size_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::AsSpan`
 
@@ -627,7 +627,7 @@ std::span<const T> AsSpan() const noexcept { return {data_, size_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::AsMutSpan`
 
@@ -644,7 +644,7 @@ std::span<T> AsMutSpan() noexcept { return {data_, size_}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::First`
 
@@ -661,7 +661,7 @@ Option<T> First() const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Last`
 
@@ -678,7 +678,7 @@ Option<T> Last() const noexcept(std::is_nothrow_copy_constructible_v<T>) {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Contains`
 
@@ -695,7 +695,7 @@ bool Contains(const T& val) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::FindIf`
 
@@ -712,7 +712,7 @@ template <typename Pred> Option<T> FindIf(Pred&& pred) const noexcept( std::is_n
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::CountIf`
 
@@ -729,7 +729,7 @@ template <typename Pred> uint32_t CountIf(Pred&& pred) const noexcept(std::is_no
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::SumBy`
 
@@ -746,7 +746,7 @@ template <typename ScoreFn> float SumBy(ScoreFn&& fn) const noexcept(std::is_not
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::RemoveIf`
 
@@ -763,7 +763,7 @@ template <typename Pred> uint32_t RemoveIf(Pred&& pred) noexcept( std::is_nothro
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Take`
 
@@ -780,7 +780,7 @@ Vec<T, 16, ScratchPolicy> Take(size_t max_n) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::InplaceMerge`
 
@@ -797,7 +797,7 @@ template <typename CompareFn> static void InplaceMerge(T* a, uint32_t lo, uint32
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::StableMergeSort`
 
@@ -814,7 +814,7 @@ template <typename CompareFn> Vec& StableMergeSort(CompareFn&& cmp) noexcept( st
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Sort`
 
@@ -831,7 +831,7 @@ template <typename CompareFn> Vec& Sort(CompareFn&& cmp) noexcept( std::is_nothr
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::SortBy`
 
@@ -848,7 +848,7 @@ template <typename KeyFn> Vec& SortBy(KeyFn&& key_fn) noexcept( noexcept(key_fn(
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::ForEach`
 
@@ -865,7 +865,7 @@ template <typename FnT> const Vec& ForEach(FnT&& fn) const noexcept(std::is_noth
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Filter`
 
@@ -882,7 +882,7 @@ template <typename Pred> Vec<T, 16, ScratchPolicy> Filter(Pred&& pred) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Map`
 
@@ -899,7 +899,7 @@ template <typename Mapper> auto Map(Mapper&& fn) const -> Vec<std::invoke_result
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::Any`
 
@@ -916,7 +916,7 @@ template <typename Pred> bool Any(Pred&& pred) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::All`
 
@@ -933,7 +933,7 @@ template <typename Pred> bool All(Pred&& pred) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::MinBy`
 
@@ -950,7 +950,7 @@ template <typename ScoreFn> Option<T> MinBy(ScoreFn&& score_fn) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::MaxBy`
 
@@ -967,7 +967,7 @@ template <typename ScoreFn> Option<T> MaxBy(ScoreFn&& score_fn) const {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::CheckedIterator::Check`
 
@@ -977,14 +977,14 @@ void Check() const noexcept {
 
 - **What:** What: trap on use after the vector was mutated.
 - **Low-level:** Low-level: generation compare, no host verbs.
-- **Cost:** Cost: one branch, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** one branch, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** one branch, no locks.
+- **Price:** Cheap — one branch, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::CheckedBegin`
 
@@ -994,14 +994,14 @@ CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
 
 - **What:** What: checked forward iterator trapping use after mutation.
 - **Low-level:** Low-level: index walk with a generation snapshot, no host verbs.
-- **Cost:** Cost: O(1) per step plus one generation compare, no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1) per step plus one generation compare, no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1) per step plus one generation compare, no locks.
+- **Price:** Cheap — O(1) per step plus one generation compare, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::CheckedEnd`
 
@@ -1011,14 +1011,14 @@ CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
 
 - **What:** What: end sentinel matching CheckedBegin().
 - **Low-level:** Low-level: constant, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: owning thread only. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::CheckedBegin`
 
@@ -1028,14 +1028,14 @@ CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0
 
 - **What:** What: checked const forward iterator trapping use after mutation.
 - **Low-level:** Low-level: index walk with a generation snapshot, no host verbs.
-- **Cost:** Cost: O(1) per step plus one generation compare, no locks.
-- **Thread:** Thread: any thread while the vector is not mutated. Thread level: Any
+- **Cost:** O(1) per step plus one generation compare, no locks.
+- **Thread:** any thread while the vector is not mutated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1) per step plus one generation compare, no locks.
+- **Price:** Cheap — O(1) per step plus one generation compare, no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::Vec::CheckedEnd`
 
@@ -1045,14 +1045,14 @@ CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, siz
 
 - **What:** What: const end sentinel matching CheckedBegin().
 - **Low-level:** Low-level: constant, no host verbs.
-- **Cost:** Cost: O(1), no locks.
-- **Thread:** Thread: any thread. Thread level: Any
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** O(1), no locks.
+- **Price:** Cheap — O(1), no locks.
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

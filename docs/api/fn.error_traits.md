@@ -15,7 +15,7 @@ static constexpr std::string_view EmptyOption() noexcept { return ; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ErrorTraits::OutOfMemory`
 
@@ -32,7 +32,7 @@ static constexpr std::string_view OutOfMemory() noexcept { return ; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ErrorTraits::EmptyOption`
 
@@ -49,7 +49,7 @@ static constexpr const char* EmptyOption() noexcept { return ; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `fn::ErrorTraits::OutOfMemory`
 
@@ -66,7 +66,7 @@ static constexpr const char* OutOfMemory() noexcept { return ; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

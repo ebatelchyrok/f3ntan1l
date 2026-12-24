@@ -35,7 +35,7 @@ enum class ColorBlind : uint8_t { None = 0, Deuteranopia = 1, Protanopia = 2, Tr
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr std::string_view ColorBlindKey(ColorBlind m) noexcept {
   switch (m) {
@@ -75,7 +75,7 @@ struct AccessSettings {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr float ClampFontScale(float v) noexcept {
   if (v < 1.0f)
@@ -92,7 +92,7 @@ constexpr float ClampFontScale(float v) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
   return base_px * ClampFontScale(s.font_scale);
@@ -109,7 +109,7 @@ constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline float LinearChannel(uint8_t c) noexcept {
   // Точный sRGB EOTF^-1 в точках i/16 (linear(0.5)=0.2140 и т.д.).
@@ -134,7 +134,7 @@ inline float LinearChannel(uint8_t c) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline float ContrastRatio(Color fg, Color bg) noexcept {
   const float lum_fg = 0.2126f * LinearChannel(fg.r) +
@@ -156,7 +156,7 @@ inline float ContrastRatio(Color fg, Color bg) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
   return ContrastRatio(fg, bg) >= (large_text ? 3.0f : 4.5f);
@@ -170,7 +170,7 @@ inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
   if (MeetsContrast(fg, bg, large_text))
@@ -189,7 +189,7 @@ inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
   if (m == ColorBlind::None)
@@ -228,7 +228,7 @@ constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count,
                                int step) noexcept {
@@ -250,7 +250,7 @@ constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view HintFocusKey() noexcept {
   return "a11y.hint.focus";
@@ -263,7 +263,7 @@ constexpr std::string_view HintFocusKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view HintTimerKey() noexcept {
   return "a11y.hint.timer";
@@ -276,7 +276,7 @@ constexpr std::string_view HintTimerKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr std::string_view HintConflictKey() noexcept {
   return "a11y.hint.conflict";
@@ -290,7 +290,7 @@ constexpr std::string_view HintConflictKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: O(N), без аллокаций.
+// Price: Cheap — O(N), без аллокаций.
 // Source: —
 inline locale::Resolved HintText(std::string_view key, const locale::Entry *table,
                                 size_t n, const locale::Entry *fallback_table,

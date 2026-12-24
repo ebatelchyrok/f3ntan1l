@@ -175,7 +175,7 @@ static_assert(std::is_trivially_copyable_v<Special<float>>,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(row count), no allocation, no locks.
+// Price: Cheap — O(row count), no allocation, no locks.
 // Source: —
 constexpr bool HasScepterData(AbilityId id) noexcept {
     const uint32_t want = static_cast<uint32_t>(id);
@@ -195,7 +195,7 @@ constexpr bool HasScepterData(AbilityId id) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(row count), no allocation, no locks.
+// Price: Cheap — O(row count), no allocation, no locks.
 // Source: —
 constexpr bool HasShardData(AbilityId id) noexcept {
     const uint32_t want = static_cast<uint32_t>(id);
@@ -236,7 +236,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; constant data.
+    // Price: Cheap — no allocation; constant data.
     // Source: —
     constexpr AbilityId Id() const noexcept { return id_; }
     // What: whether this view applies the scepter gain.
@@ -246,7 +246,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; constant data.
+    // Price: Cheap — no allocation; constant data.
     // Source: —
     constexpr bool UsesScepter() const noexcept { return scepter_; }
     // What: whether this view applies the shard gain.
@@ -256,7 +256,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocation; constant data.
+    // Price: Cheap — no allocation; constant data.
     // Source: —
     constexpr bool UsesShard() const noexcept { return shard_; }
 
@@ -268,7 +268,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(row scan), no allocation.
+    // Price: Cheap — O(row scan), no allocation.
     // Source: —
     constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
         return values::AtGains(id_, key, level,
@@ -282,7 +282,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(row scan), no allocation.
+    // Price: Cheap — O(row scan), no allocation.
     // Source: —
     template <SpecialKey Key>
     constexpr SpecialType<Key> Special(uint32_t level) const noexcept {
@@ -297,7 +297,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(row scan), no allocation.
+    // Price: Cheap — O(row scan), no allocation.
     // Source: —
     constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
         return SpecialRaw(key, level);
@@ -311,8 +311,8 @@ public:
     // Unit: Duration
     // Thread level: Any
     // Phase: —
-    // Price: O(row scan), no allocation.
-    // Source: kv SpecialKey::AbilityCooldown
+    // Price: Cheap — O(row scan), no allocation.
+    // Source: kv SpecialKey::AbilityCooldown (scripts/npc/npc_abilities.txt + npc_items.txt)
     constexpr Duration Cooldown(uint32_t level) const noexcept {
         return Duration{SpecialRaw(SpecialKey::AbilityCooldown, level)};
     }
@@ -325,7 +325,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any tick phase that may read entities.
-    // Price: up to three verbs, no allocation.
+    // Price: Costly — up to three verbs, no allocation.
     // Source: —
     bool Upgraded() const noexcept {
         if (!h_.IsValid() || !detail::g_Api) return false;

@@ -59,7 +59,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread (marks are tick-local plugin state).
-  // Price: O(Cap) scan; no allocation, no locks.
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
   void Mark(CNPC target, T value, Duration ttl) noexcept {
     const float now = Now();
@@ -97,7 +97,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread (marks are tick-local plugin state).
-  // Price: O(Cap) scan; no allocation, no locks.
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
   fn::Option<T> Get(CNPC target) noexcept {
     const float now = Now();
@@ -120,7 +120,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread (marks are tick-local plugin state).
-  // Price: O(Cap) scan; no allocation, no locks.
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
   bool Has(CNPC target) noexcept { return Get(target).HasValue(); }
 
@@ -131,7 +131,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread (marks are tick-local plugin state).
-  // Price: O(Cap) scan; no allocation, no locks.
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
   void Clear(CNPC target) noexcept {
     for (size_t i = 0; i < Cap; ++i) {
@@ -149,7 +149,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: game thread (marks are tick-local plugin state).
-  // Price: O(Cap) scan; no allocation, no locks.
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
   void Sweep() noexcept {
     const float now = Now();
@@ -166,7 +166,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Cap) scan; no allocation, no locks.
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
   size_t Size() const noexcept {
     size_t n = 0;
@@ -190,7 +190,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: game thread, any tick phase that may read entities.
-  // Price: one verb; no allocation, no locks.
+  // Price: Cheap — one verb; no allocation, no locks.
   // Source: —
   static float Now() noexcept {
     return detail::g_Api && detail::g_Api->GameRules_GetGameTime

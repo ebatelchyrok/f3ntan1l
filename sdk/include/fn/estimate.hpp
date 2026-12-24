@@ -79,18 +79,33 @@ struct Estimate {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — 0 байт в .obj; один регистр.
+  // Source: —
   constexpr float Confidence() const noexcept { return confidence_; }
 
   // What: источник модели (0 = неизвестен/смешанный).
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — 0 байт в .obj; один регистр.
+  // Source: —
   constexpr uint32_t Model() const noexcept { return model_; }
 
   // What: значение, только если доверия хватает (иначе None).
   // Low-level: сравнение float + копия T, ни во что не lowers.
   // Cost: одна копия T при Some; без аллокаций.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — одна копия T при Some; без аллокаций.
+  // Source: —
   constexpr Option<T> Value(float min_confidence) const
       noexcept(std::is_nothrow_copy_constructible_v<T>) {
     if (!(confidence_ >= min_confidence))
@@ -103,6 +118,11 @@ struct Estimate {
   // Low-level: константное число операций над T, ни во что не lowers.
   // Cost: 0 байт в .obj; несколько регистров.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — 0 байт в .obj; несколько регистров.
+  // Source: —
   static constexpr Estimate Combine(const Estimate& a, const Estimate& b) noexcept {
     const float w = a.confidence_ + b.confidence_;
     const uint32_t model = (a.model_ == b.model_) ? a.model_ : 0u;
@@ -119,6 +139,11 @@ struct Estimate {
   // Low-level: только Append-вызовы JsonWriter, без аллокаций и файлов.
   // Cost: O(1) добавлений; точность вещественных — 3 знака.
   // Thread: any (строитель принадлежит вызывающему).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) добавлений; точность вещественных — 3 знака.
+  // Source: —
   template <typename Buf>
   void WriteJson(JsonWriter<Buf>& w) const {
     w.beginObject();
@@ -188,7 +213,7 @@ struct Distribution {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   constexpr void Push(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
     if (count_ < static_cast<uint32_t>(Cap)) {
@@ -207,7 +232,7 @@ struct Distribution {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   constexpr uint32_t Size() const noexcept { return count_; }
 
@@ -218,7 +243,7 @@ struct Distribution {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n) операций над T; без аллокаций.
+  // Price: Cheap — O(n) операций над T; без аллокаций.
   // Source: —
   constexpr Option<T> Mean() const noexcept {
     if (count_ == 0)
@@ -237,7 +262,7 @@ struct Distribution {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(n^2) сравнений T; стек O(Cap).
+  // Price: Cheap — O(n^2) сравнений T; стек O(Cap).
   // Source: —
   constexpr Option<T> Quantile(float q) const noexcept {
     if (count_ == 0)
@@ -268,7 +293,7 @@ struct Distribution {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1); без аллокаций.
+  // Price: Cheap — O(1); без аллокаций.
   // Source: —
   Option<T> Sample(Pcg32& rng) const noexcept {
     if (count_ == 0)
@@ -283,7 +308,7 @@ struct Distribution {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: 0 байт в .obj; один регистр.
+  // Price: Cheap — 0 байт в .obj; один регистр.
   // Source: —
   constexpr const T& At(uint32_t i) const noexcept {
     return buf_[(head_ + i) % static_cast<uint32_t>(Cap)];

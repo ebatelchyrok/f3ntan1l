@@ -20,7 +20,7 @@ namespace fn {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: compile time; runtime — константа, без аллокаций.
+// Price: Cheap — compile time; runtime — константа, без аллокаций.
 // Source: —
 template <typename T> constexpr uint64_t TypeId() noexcept {
 #if defined(_MSC_VER)

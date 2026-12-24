@@ -40,7 +40,7 @@ static_assert(std::is_trivially_copyable_v<AsyncFrame>,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(глубина), без аллокаций и блокировок.
+// Price: Cheap — O(глубина), без аллокаций и блокировок.
 // Source: —
 inline size_t AsyncDepth(const AsyncFrame *f) noexcept {
   size_t n = 0;
@@ -58,7 +58,7 @@ inline size_t AsyncDepth(const AsyncFrame *f) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
   return f.file != nullptr ? std::string_view{f.file} : std::string_view{};
@@ -71,7 +71,7 @@ inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline uint32_t AsyncLine(const AsyncFrame &f) noexcept { return f.line; }
 
@@ -245,7 +245,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   bool HasFrame() const noexcept { return static_cast<bool>(h_); }
   // What: шагнуть к следующему co_yield (false = конец).
@@ -255,7 +255,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: тело до следующего yield.
+  // Price: Cheap — тело до следующего yield.
   // Source: —
   bool MoveNext() noexcept {
     if (!h_ || h_.done())
@@ -271,7 +271,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   bool HasValue() const noexcept {
     return static_cast<bool>(h_) && !h_.done() && h_.promise().has_;
@@ -284,7 +284,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   const T *Current() const noexcept {
     if (!HasValue())
@@ -323,7 +323,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: тело до первого yield.
+  // Price: Cheap — тело до первого yield.
   // Source: —
   Iter begin() noexcept {
     if (!MoveNext())
@@ -337,7 +337,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   End end() noexcept { return {}; }
 
@@ -351,7 +351,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: destroy кадра.
+  // Price: Cheap — destroy кадра.
   // Source: —
   void Reset() noexcept {
     if (h_) {
@@ -462,7 +462,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: один move T; один resume при ожидании.
+  // Price: Cheap — один move T; один resume при ожидании.
   // Source: —
   bool Push(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (has_ || closed_)
@@ -479,7 +479,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void Close() noexcept {
     closed_ = true;
@@ -492,7 +492,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1) при готовности, иначе до Push/Close.
+  // Price: Cheap — O(1) при готовности, иначе до Push/Close.
   // Source: —
   NextAwaiter Next() noexcept { return NextAwaiter{this}; }
   // What: есть ли непрочитанное значение в слоте.
@@ -502,7 +502,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   bool HasValue() const noexcept { return has_; }
   // What: закрыт ли поток производителем.
@@ -512,7 +512,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   bool IsClosed() const noexcept { return closed_; }
 
@@ -532,7 +532,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void Wake() noexcept {
     if (waiter_) {
@@ -553,7 +553,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   T *Slot() noexcept { return reinterpret_cast<T *>(buf_); }
   // What: адрес слота потока, const-вид.
@@ -563,7 +563,7 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   const T *Slot() const noexcept {
     return reinterpret_cast<const T *>(buf_);

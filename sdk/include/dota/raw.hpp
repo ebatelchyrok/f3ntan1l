@@ -652,7 +652,7 @@ private:
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток (фаза тика), как любое чтение полей сущностей.
-// Price: один верб Guard + одно чтение поля, без аллокаций.
+// Price: Cheap — один верб Guard + одно чтение поля, без аллокаций.
 // Source: —
 template <schema::FieldId Id, ReasonTag R,
           typename T = typename schema::FieldTrait<Id>::ValueType>
@@ -678,7 +678,7 @@ fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб Guard сверх стоимости самого шага.
+// Price: Cheap — один верб Guard сверх стоимости самого шага.
 // Source: —
 template <ReasonTag R, typename Task>
 bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
@@ -702,7 +702,7 @@ bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб Guard сверх стоимости самой отмены.
+// Price: Cheap — один верб Guard сверх стоимости самой отмены.
 // Source: —
 template <ReasonTag R, typename Task>
 bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
@@ -727,7 +727,7 @@ bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
+// Price: Costly — один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 // Source: —
 template <ReasonTag R>
 const dota::detail::CoreApiTable *Table(R) noexcept {

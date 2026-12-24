@@ -15,7 +15,7 @@ template <typename Pool> inline bool TryCombo(const CHero &me, const CNPC &targe
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryComboTick`
 
@@ -32,7 +32,7 @@ inline bool TryComboTick(Sequencer &seq, const CHero &me) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryDeny`
 
@@ -49,7 +49,7 @@ inline bool TryDeny(const CNPC &me, float radius_units = 700.0f, bool queue = fa
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::dx::TryHarass`
 
@@ -66,7 +66,7 @@ inline bool TryHarass(const CNPC &me, float radius_units = 900.0f, bool queue = 
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

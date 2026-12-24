@@ -72,7 +72,7 @@ enum class Kind : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: поток Tick (Game или Worker — где тикает вызывающий).
-// Price: вызов плагина, без аллокаций.
+// Price: Costly — вызов плагина, без аллокаций.
 // Source: —
 using LeafFn = BrickStatus (*)(void *ctx, float now_sec, float dt_sec) noexcept;
 
@@ -140,7 +140,7 @@ template <typename T> struct Key {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет.
+// Price: Cheap — нет.
 // Source: —
 template <typename Tag, typename T> constexpr Key<T> TypeKey() noexcept {
   return Key<T>{TypeId<Tag>()};
@@ -162,7 +162,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(слоты), без аллокаций.
+  // Price: Cheap — O(слоты), без аллокаций.
   // Source: —
   template <typename T> fn::Option<T> Get(Key<T> key) const noexcept {
     if constexpr (std::is_same_v<T, int64_t>) {
@@ -190,7 +190,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(слоты), без аллокаций.
+  // Price: Cheap — O(слоты), без аллокаций.
   // Source: —
   template <typename T> bool Set(Key<T> key, T value) noexcept {
     if constexpr (std::is_same_v<T, int64_t>) {
@@ -227,7 +227,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(слоты).
+  // Price: Cheap — O(слоты).
   // Source: —
   void Clear() noexcept {
     i64.Clear();
@@ -242,7 +242,7 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: нет.
+  // Price: Cheap — нет.
   // Source: —
   uint32_t Size() const noexcept {
     return i64.Size() + f64.Size() + b.Size();
@@ -294,6 +294,11 @@ inline constexpr uint64_t kReasonReset = fn::Fnv1a64("bt.reset");
 // Low-level: HashCombine над полями дескрипторов, без вербов.
 // Cost: O(узлы), без аллокаций.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(узлы), без аллокаций.
+// Source: —
 inline uint64_t ComputeSpecId(const NodeDesc *nodes, uint16_t n) noexcept {
   const uint16_t lim =
       nodes == nullptr ? 0 : (n <= kBtMaxNodes ? n : kBtMaxNodes);
@@ -343,6 +348,11 @@ public:
   // Low-level: сканы массива + итеративный DFS, без вербов.
   // Cost: O(узлы^2), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(узлы^2), без аллокаций.
+  // Source: —
   bool Validate() const noexcept {
     if (nodes_ == nullptr || n_ == 0 || n_ > kBtMaxNodes)
       return false;
@@ -447,36 +457,66 @@ public:
   // Low-level: чтение поля, без вербов.
   // Cost: нет.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — нет.
+  // Source: —
   uint64_t SpecId() const noexcept { return spec_id_; }
 
   // What: трасса узла (общий формат Y-23; fn::AsTask(trace) ждёт дерево).
   // Low-level: доступ к Node, без вербов.
   // Cost: нет.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — нет.
+  // Source: —
   fn::Node &Trace() noexcept { return node_; }
 
   // What: трасса узла (константный доступ для инспектора).
   // Low-level: доступ к Node, без вербов.
   // Cost: нет.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — нет.
+  // Source: —
   const fn::Node &Trace() const noexcept { return node_; }
 
   // What: общая доска дерева (ключи плагина, значения перетиков).
   // Low-level: доступ к Board, без вербов.
   // Cost: нет.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — нет.
+  // Source: —
   Board &BoardRef() noexcept { return board_; }
 
   // What: общая доска дерева (константный доступ).
   // Low-level: доступ к Board, без вербов.
   // Cost: нет.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — нет.
+  // Source: —
   const Board &BoardRef() const noexcept { return board_; }
 
   // What: последний статус узла (живые статусы для инспектора U).
   // Low-level: чтение массива, без вербов.
   // Cost: нет.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — нет.
+  // Source: —
   BrickStatus NodeStatus(uint16_t i) const noexcept {
     FN_ASSERT(i < n_, "fn::bt::NodeStatus out of range");
     return static_cast<BrickStatus>(status_[i]);
@@ -486,6 +526,11 @@ public:
   // Low-level: рекурсия по детям, без вербов.
   // Cost: O(поддерево), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(поддерево), без аллокаций.
+  // Source: —
   void Reset(uint16_t root) noexcept {
     if (!Usable() || root >= n_)
       return;
@@ -496,6 +541,11 @@ public:
   // Low-level: обход с хуками плагина, статусы в массивы, без вербов хоста.
   // Cost: O(посещённые узлы) — обычно активная ветвь, без аллокаций.
   // Thread: поток вызывающего (Game или Worker); своих потоков нет.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(посещённые узлы) — обычно активная ветвь, без аллокаций.
+  // Source: —
   BrickStatus Tick(uint16_t root, void *ctx, float now_sec,
                    float dt_sec) noexcept {
     if (!Usable() || root >= n_) {
@@ -514,6 +564,11 @@ public:
   // Low-level: ser::WriteMessage поверх reflect-агрегата, без вербов.
   // Cost: O(узлы + слоты), два прохода; без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Costly — O(узлы + слоты), два прохода; без аллокаций.
+  // Source: —
   bool Save(uint8_t *buf, size_t cap, size_t &out_n,
             uint16_t root = 0) const noexcept {
     if (!Usable() || root >= n_)
@@ -551,6 +606,11 @@ public:
   // Low-level: ser::ParseMessage + полная проверка до мутации, без вербов.
   // Cost: O(узлы + слоты), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(узлы + слоты), без аллокаций.
+  // Source: —
   bool Restore(const uint8_t *buf, size_t n, uint16_t root,
                float now_sec) noexcept {
     if (!Usable() || buf == nullptr || root >= n_)
@@ -613,6 +673,11 @@ public:
   // Low-level: Append в StrBuf вызывающего, ид — десятичные, без вербов.
   // Cost: O(узлы), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(узлы), без аллокаций.
+  // Source: —
   template <size_t N> void WriteDot(fn::StrBuf<N> &sb) const noexcept {
     if (!Usable())
       return;
@@ -640,6 +705,11 @@ public:
   // Low-level: JsonWriter вызывающего, без вербов.
   // Cost: O(узлы + слоты + трасса), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(узлы + слоты + трасса), без аллокаций.
+  // Source: —
   template <typename Buf> void WriteJson(fn::JsonWriter<Buf> &w) const noexcept {
     if (!Usable())
       return;
@@ -739,6 +809,11 @@ private:
   // Low-level: сравнение + SetStatus, без вербов.
   // Cost: O(1).
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1).
+  // Source: —
   void Note(uint16_t i, BrickStatus s, float now_sec, uint64_t reason) noexcept {
     const uint8_t v = static_cast<uint8_t>(s);
     const bool changed = status_[i] != v;
@@ -756,6 +831,11 @@ private:
   // Low-level: рекурсия по детям + запись Cancelled, без вербов.
   // Cost: O(поддерево).
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(поддерево).
+  // Source: —
   void ResetSubtree(uint16_t i, float now_sec, uint64_t reason,
                     uint16_t depth = 0) noexcept {
     if (i >= n_ || depth > n_)
@@ -781,6 +861,11 @@ private:
   // Low-level: switch + хуки плагина, без вербов хоста.
   // Cost: O(поддерево), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(поддерево), без аллокаций.
+  // Source: —
   BrickStatus TickNode(uint16_t i, void *ctx, float now_sec, float dt_sec,
                        uint16_t depth = 0) noexcept {
     if (i >= n_ || depth > n_) {
@@ -862,6 +947,11 @@ private:
   // Low-level: цикл по детям, сброс вытесненных, без вербов хоста.
   // Cost: O(дети + сбросы), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(дети + сбросы), без аллокаций.
+  // Source: —
   BrickStatus TickSequence(uint16_t i, void *ctx, float now_sec, float dt_sec,
                           bool select, uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
@@ -915,6 +1005,11 @@ private:
   // Low-level: цикл + ResetSubtree, без вербов.
   // Cost: O(дети), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(дети), без аллокаций.
+  // Source: —
   void AbortRunning(uint16_t i, float now_sec) noexcept {
     const NodeDesc &d = nodes_[i];
     for (int16_t k = 0; k < static_cast<int16_t>(d.child_count); ++k) {
@@ -929,6 +1024,11 @@ private:
   // Low-level: цикл + ResetSubtree, без вербов.
   // Cost: O(братья), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(братья), без аллокаций.
+  // Source: —
   void AbortSiblings(uint16_t i, int16_t except, float now_sec) noexcept {
     const NodeDesc &d = nodes_[i];
     for (int16_t k = 0; k < static_cast<int16_t>(d.child_count); ++k) {
@@ -946,6 +1046,11 @@ private:
   // Low-level: цикл по детям, сброс остальных по решению, без вербов.
   // Cost: O(дети + сбросы), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(дети + сбросы), без аллокаций.
+  // Source: —
   BrickStatus TickParallel(uint16_t i, void *ctx, float now_sec, float dt_sec,
                            uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
@@ -997,6 +1102,11 @@ private:
   // Low-level: счётчик в cursor_, сброс по терминалу, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) + тик ребёнка.
+  // Source: —
   BrickStatus TickRepeat(uint16_t i, void *ctx, float now_sec, float dt_sec,
                        uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
@@ -1032,6 +1142,11 @@ private:
   // Low-level: счётчик в cursor_, сброс ребёнка, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) + тик ребёнка.
+  // Source: —
   BrickStatus TickRetry(uint16_t i, void *ctx, float now_sec, float dt_sec,
                       uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
@@ -1071,6 +1186,11 @@ private:
   // Low-level: старт в stamp_, сброс по сроку, без вербов.
   // Cost: O(1) + тик ребёнка.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) + тик ребёнка.
+  // Source: —
   BrickStatus TickTimeout(uint16_t i, void *ctx, float now_sec, float dt_sec,
                         uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];
@@ -1100,6 +1220,11 @@ private:
   // Low-level: метка в stamp_, ребёнок не тикает в окне, без вербов.
   // Cost: O(1) (+ тик ребёнка вне окна).
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) (+ тик ребёнка вне окна).
+  // Source: —
   BrickStatus TickCooldown(uint16_t i, void *ctx, float now_sec, float dt_sec,
                            uint16_t depth = 0) noexcept {
     const NodeDesc &d = nodes_[i];

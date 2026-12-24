@@ -79,12 +79,73 @@
       "generated_by": "tools/api_docs.py --write-enrichment",
       "fields": [
         {
+          "name": "AoeRadius",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "SpecialKey::AoeRadius",
+          "match": "dota::CAbility::AoeRadius",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+          "doc": "backed by SpecialKey::AoeRadius in sdk/include/dota/entities.hpp",
+          "source": "kv",
+          "unit": "Distance"
+        },
+        {
+          "name": "AoeRadius",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "SpecialKey::Radius",
+          "match": "dota::CAbility::AoeRadius",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+          "doc": "backed by SpecialKey::Radius in sdk/include/dota/entities.hpp",
+          "source": "kv",
+          "unit": "Distance"
+        },
+        {
+          "name": "RawSpellDamage",
+          "type": "Damage",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "SpecialKey::Damage",
+          "match": "dota::CAbility::RawSpellDamage",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+          "doc": "backed by SpecialKey::Damage in sdk/include/dota/entities.hpp",
+          "source": "kv",
+          "unit": "Damage"
+        },
+        {
+          "name": "AoeRadius",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "SpecialKey::AoeRadius",
+          "match": "dota::CAbilityBase::AoeRadius",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+          "doc": "backed by SpecialKey::AoeRadius in sdk/include/dota/core_entities.hpp",
+          "source": "kv",
+          "unit": "Distance"
+        },
+        {
+          "name": "AoeRadius",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "SpecialKey::Radius",
+          "match": "dota::CAbilityBase::AoeRadius",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+          "doc": "backed by SpecialKey::Radius in sdk/include/dota/core_entities.hpp",
+          "source": "kv",
+          "unit": "Distance"
+        },
+        {
           "name": "ChannelTime",
           "type": "Duration",
           "offset": 0,
           "size": 0,
           "game_ref": "SpecialKey::AbilityChannelTime",
           "match": "dota::CAbilityBase::ChannelTime",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::AbilityChannelTime in sdk/include/dota/core_entities.hpp",
           "source": "kv",
           "unit": "Duration"
@@ -96,9 +157,22 @@
           "size": 0,
           "game_ref": "SpecialKey::Duration",
           "match": "dota::CAbilityBase::ChannelTime",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::Duration in sdk/include/dota/core_entities.hpp",
           "source": "kv",
           "unit": "Duration"
+        },
+        {
+          "name": "EstimatedDamage",
+          "type": "Damage",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "SpecialKey::Damage",
+          "match": "dota::TrackingProjectile::EstimatedDamage",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
+          "doc": "backed by SpecialKey::Damage in sdk/include/dota/prediction.hpp",
+          "source": "kv",
+          "unit": "Damage"
         },
         {
           "name": "Cooldown",
@@ -107,6 +181,7 @@
           "size": 0,
           "game_ref": "SpecialKey::AbilityCooldown",
           "match": "dota::UpgradedAbility::Cooldown",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::AbilityCooldown in sdk/include/dota/special.hpp",
           "source": "kv",
           "unit": "Duration"
@@ -118,6 +193,7 @@
           "size": 0,
           "game_ref": "SpecialKey::Heal",
           "match": "dota::damage::RawHealAmount",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::Heal in sdk/include/dota/damage.hpp",
           "source": "kv",
           "unit": "Health"
@@ -129,6 +205,7 @@
           "size": 0,
           "game_ref": "SpecialKey::HealAmount",
           "match": "dota::damage::RawHealAmount",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::HealAmount in sdk/include/dota/damage.hpp",
           "source": "kv",
           "unit": "Health"
@@ -140,6 +217,7 @@
           "size": 0,
           "game_ref": "SpecialKey::HealthRestore",
           "match": "dota::damage::RawHealAmount",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::HealthRestore in sdk/include/dota/damage.hpp",
           "source": "kv",
           "unit": "Health"
@@ -151,16 +229,18 @@
           "size": 0,
           "game_ref": "SpecialKey::BasicDispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::BasicDispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
         {
           "name": "RankOf",
-          "type": "template Spell DispelRank",
+          "type": "Spell DispelRank",
           "offset": 0,
           "size": 0,
           "game_ref": "SpecialKey::BasicDispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::BasicDispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
@@ -171,16 +251,18 @@
           "size": 0,
           "game_ref": "SpecialKey::Dispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::Dispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
         {
           "name": "RankOf",
-          "type": "template Spell DispelRank",
+          "type": "Spell DispelRank",
           "offset": 0,
           "size": 0,
           "game_ref": "SpecialKey::Dispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::Dispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
@@ -191,16 +273,18 @@
           "size": 0,
           "game_ref": "SpecialKey::HardDispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::HardDispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
         {
           "name": "RankOf",
-          "type": "template Spell DispelRank",
+          "type": "Spell DispelRank",
           "offset": 0,
           "size": 0,
           "game_ref": "SpecialKey::HardDispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::HardDispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
@@ -211,16 +295,18 @@
           "size": 0,
           "game_ref": "SpecialKey::StrongDispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::StrongDispel in sdk/include/dota/play.hpp",
           "source": "kv"
         },
         {
           "name": "RankOf",
-          "type": "template Spell DispelRank",
+          "type": "Spell DispelRank",
           "offset": 0,
           "size": 0,
           "game_ref": "SpecialKey::StrongDispel",
           "match": "dota::play::RankOf",
+          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
           "doc": "backed by SpecialKey::StrongDispel in sdk/include/dota/play.hpp",
           "source": "kv"
         }
@@ -232,24 +318,50 @@
       "generated_by": "tools/api_docs.py --write-enrichment",
       "fields": [
         {
-          "name": "CanLastHitAfterTowerHit",
-          "type": "bool",
+          "name": "UnitsTargetingInto",
+          "type": "size_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_hTowerAttackTarget",
-          "match": "dota::AttackTracker::CanLastHitAfterTowerHit",
+          "match": "dota::Aggro::UnitsTargetingInto",
+          "module": "server",
           "doc": "backed by FieldId::m_hTowerAttackTarget in sdk/include/dota/prediction.hpp",
           "source": "offline"
         },
         {
-          "name": "UnitsTargetingInto",
-          "type": "namespace Aggro size_t",
+          "name": "ChargeRestoreRemaining",
+          "type": "Duration",
           "offset": 0,
           "size": 0,
-          "game_ref": "FieldId::m_hTowerAttackTarget",
-          "match": "dota::AttackTracker::UnitsTargetingInto",
-          "doc": "backed by FieldId::m_hTowerAttackTarget in sdk/include/dota/prediction.hpp",
+          "game_ref": "fields::ChargeRestoreRemaining",
+          "match": "dota::CAbility::ChargeRestoreRemaining",
+          "module": "server",
+          "doc": "backed by fields::ChargeRestoreRemaining in sdk/include/dota/entities.hpp",
+          "source": "offline",
+          "unit": "Duration"
+        },
+        {
+          "name": "DamageTypeOf",
+          "type": "Enum::DamageType",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "fields::DamageType",
+          "match": "dota::CAbility::DamageTypeOf",
+          "module": "server",
+          "doc": "backed by fields::DamageType in sdk/include/dota/entities.hpp",
           "source": "offline"
+        },
+        {
+          "name": "SecondsSinceLastUse",
+          "type": "Duration",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "fields::LastCastClickTime",
+          "match": "dota::CAbility::SecondsSinceLastUse",
+          "module": "server",
+          "doc": "backed by fields::LastCastClickTime in sdk/include/dota/entities.hpp",
+          "source": "offline",
+          "unit": "Duration"
         },
         {
           "name": "IsAutoCastEnabled",
@@ -258,6 +370,7 @@
           "size": 0,
           "game_ref": "fields::AutoCastState",
           "match": "dota::CAbilityBase::IsAutoCastEnabled",
+          "module": "server",
           "doc": "backed by fields::AutoCastState in sdk/include/dota/core_entities.hpp",
           "source": "offline"
         },
@@ -268,296 +381,360 @@
           "size": 0,
           "game_ref": "fields::ToggleState",
           "match": "dota::CAbilityBase::IsToggled",
+          "module": "server",
           "doc": "backed by fields::ToggleState in sdk/include/dota/core_entities.hpp",
           "source": "offline"
         },
         {
+          "name": "IsFlying",
+          "type": "bool",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_bFlyingCourier",
+          "match": "dota::CCourier::IsFlying",
+          "module": "server",
+          "doc": "backed by FieldId::m_bFlyingCourier in sdk/include/dota/player_economy.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "RespawnRemaining",
+          "type": "Duration",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_flRespawnTime",
+          "match": "dota::CCourier::RespawnRemaining",
+          "module": "server",
+          "doc": "backed by FieldId::m_flRespawnTime in sdk/include/dota/player_economy.hpp",
+          "source": "offline",
+          "unit": "Duration"
+        },
+        {
+          "name": "State",
+          "type": "Enum::CourierState",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nCourierState",
+          "match": "dota::CCourier::State",
+          "module": "server",
+          "doc": "backed by FieldId::m_nCourierState in sdk/include/dota/player_economy.hpp",
+          "source": "offline"
+        },
+        {
           "name": "AbilityDraftAdvanceSteps",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nAbilityDraftAdvanceSteps",
           "match": "dota::CGameRules::AbilityDraftAdvanceSteps",
+          "module": "server",
           "doc": "backed by FieldId::m_nAbilityDraftAdvanceSteps in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AbilityDraftCurrentPlayerPicked",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bAbilityDraftCurrentPlayerHasPicked",
           "match": "dota::CGameRules::AbilityDraftCurrentPlayerPicked",
+          "module": "server",
           "doc": "backed by FieldId::m_bAbilityDraftCurrentPlayerHasPicked in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AbilityDraftPhase",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nAbilityDraftPhase",
           "match": "dota::CGameRules::AbilityDraftPhase",
+          "module": "server",
           "doc": "backed by FieldId::m_nAbilityDraftPhase in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AbilityDraftPlayerTracker",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nAbilityDraftPlayerTracker",
           "match": "dota::CGameRules::AbilityDraftPlayerTracker",
+          "module": "server",
           "doc": "backed by FieldId::m_nAbilityDraftPlayerTracker in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AbilityDraftRound",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nAbilityDraftRoundNumber",
           "match": "dota::CGameRules::AbilityDraftRound",
+          "module": "server",
           "doc": "backed by FieldId::m_nAbilityDraftRoundNumber in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "ActiveTeam",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_iActiveTeam",
           "match": "dota::CGameRules::ActiveTeam",
+          "module": "server",
           "doc": "backed by FieldId::m_iActiveTeam in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AllDraftPhase",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nAllDraftPhase",
           "match": "dota::CGameRules::AllDraftPhase",
+          "module": "server",
           "doc": "backed by FieldId::m_nAllDraftPhase in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AllDraftRadiantFirst",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bAllDraftRadiantFirst",
           "match": "dota::CGameRules::AllDraftRadiantFirst",
+          "module": "server",
           "doc": "backed by FieldId::m_bAllDraftRadiantFirst in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "CreepsEnabled",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bCreepSpawningEnabled",
           "match": "dota::CGameRules::CreepsEnabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bCreepSpawningEnabled in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "FreeCourierMode",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bFreeCourierMode",
           "match": "dota::CGameRules::FreeCourierMode",
+          "module": "server",
           "doc": "backed by FieldId::m_bFreeCourierMode in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "GamePausedFlag",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bGamePaused",
           "match": "dota::CGameRules::GamePausedFlag",
+          "module": "server",
           "doc": "backed by FieldId::m_bGamePaused in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "GameStartTime",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_flGameStartTime",
           "match": "dota::CGameRules::GameStartTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flGameStartTime in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "GoldPerTick",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nGoldPerTick",
           "match": "dota::CGameRules::GoldPerTick",
+          "module": "server",
           "doc": "backed by FieldId::m_nGoldPerTick in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "GoldTickTime",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_flGoldTickTime",
           "match": "dota::CGameRules::GoldTickTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flGoldTickTime in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "HeroPickState",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nHeroPickState",
           "match": "dota::CGameRules::HeroPickState",
+          "module": "server",
           "doc": "backed by FieldId::m_nHeroPickState in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "HeroPickStateTransitionTime",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_flHeroPickStateTransitionTime",
           "match": "dota::CGameRules::HeroPickStateTransitionTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flHeroPickStateTransitionTime in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "InCinematicMode",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bIsInCinematicMode",
           "match": "dota::CGameRules::InCinematicMode",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsInCinematicMode in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "IsPlayerDraft",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bIsPlayerDraft",
           "match": "dota::CGameRules::IsPlayerDraft",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsPlayerDraft in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "MatchId",
-          "type": "nodiscard uint64_t",
+          "type": "uint64_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_unMatchID64",
           "match": "dota::CGameRules::MatchId",
+          "module": "server",
           "doc": "backed by FieldId::m_unMatchID64 in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PausingPlayerId",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_pausingPlayerId",
           "match": "dota::CGameRules::PausingPlayerId",
+          "module": "server",
           "doc": "backed by FieldId::m_pausingPlayerId in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PlayerDraftActiveTeam",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nPlayerDraftActiveTeam",
           "match": "dota::CGameRules::PlayerDraftActiveTeam",
+          "module": "server",
           "doc": "backed by FieldId::m_nPlayerDraftActiveTeam in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PlayerDraftChooseTime",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_fPlayerDraftChooseTime",
           "match": "dota::CGameRules::PlayerDraftChooseTime",
+          "module": "server",
           "doc": "backed by FieldId::m_fPlayerDraftChooseTime in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PlayerDraftPhase",
-          "type": "nodiscard schema_enum::server::DOTA_PlayerDraftState",
+          "type": "schema_enum::server::DOTA_PlayerDraftState",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_ePlayerDraftState",
           "match": "dota::CGameRules::PlayerDraftPhase",
+          "module": "server",
           "doc": "backed by FieldId::m_ePlayerDraftState in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PlayerDraftPick",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nPlayerDraftPick",
           "match": "dota::CGameRules::PlayerDraftPick",
+          "module": "server",
           "doc": "backed by FieldId::m_nPlayerDraftPick in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "RuneCycle",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nRuneCycle",
           "match": "dota::CGameRules::RuneCycle",
+          "module": "server",
           "doc": "backed by FieldId::m_nRuneCycle in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "ServerGameState",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nServerGameState",
           "match": "dota::CGameRules::ServerGameState",
+          "module": "server",
           "doc": "backed by FieldId::m_nServerGameState in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "ServerHeroPickState",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nServerHeroPickState",
           "match": "dota::CGameRules::ServerHeroPickState",
+          "module": "server",
           "doc": "backed by FieldId::m_nServerHeroPickState in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "StartingGold",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nStartingGold",
           "match": "dota::CGameRules::StartingGold",
+          "module": "server",
           "doc": "backed by FieldId::m_nStartingGold in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "UnpausingPlayerId",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_unpausingPlayerId",
           "match": "dota::CGameRules::UnpausingPlayerId",
+          "module": "server",
           "doc": "backed by FieldId::m_unpausingPlayerId in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
@@ -568,6 +745,7 @@
           "size": 0,
           "game_ref": "fields::PrimaryAttribute",
           "match": "dota::CHero::PrimaryAttribute",
+          "module": "server",
           "doc": "backed by fields::PrimaryAttribute in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -578,6 +756,7 @@
           "size": 0,
           "game_ref": "fields::RespawnTime",
           "match": "dota::CHero::RespawnRemaining",
+          "module": "server",
           "doc": "backed by fields::RespawnTime in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -589,6 +768,7 @@
           "size": 0,
           "game_ref": "fields::AssembledTime",
           "match": "dota::CItem::AssembledTime",
+          "module": "server",
           "doc": "backed by fields::AssembledTime in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -599,6 +779,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bInVision",
           "match": "dota::CLotusPool::InVision",
+          "module": "server",
           "doc": "backed by FieldId::m_bInVision in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -609,6 +790,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nIntervals",
           "match": "dota::CLotusPool::Intervals",
+          "module": "server",
           "doc": "backed by FieldId::m_nIntervals in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -619,6 +801,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nLotusCount",
           "match": "dota::CLotusPool::LotusCount",
+          "module": "server",
           "doc": "backed by FieldId::m_nLotusCount in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -629,6 +812,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nLotusesAvailable",
           "match": "dota::CLotusPool::LotusCount",
+          "module": "server",
           "doc": "backed by FieldId::m_nLotusesAvailable in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -639,6 +823,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nLotusMax",
           "match": "dota::CLotusPool::MaxLotuses",
+          "module": "server",
           "doc": "backed by FieldId::m_nLotusMax in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -649,6 +834,7 @@
           "size": 0,
           "game_ref": "fields::AuraApplyToCaster",
           "match": "dota::CModifier::IsAura",
+          "module": "server",
           "doc": "backed by fields::AuraApplyToCaster in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -659,6 +845,7 @@
           "size": 0,
           "game_ref": "fields::AuraApplyToParent",
           "match": "dota::CModifier::IsAura",
+          "module": "server",
           "doc": "backed by fields::AuraApplyToParent in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -669,6 +856,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAttackCapabilities",
           "match": "dota::CNPC::AttackCapability",
+          "module": "server",
           "doc": "backed by FieldId::m_iAttackCapabilities in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -679,6 +867,7 @@
           "size": 0,
           "game_ref": "fields::AttackPoint",
           "match": "dota::CNPC::AttackPoint",
+          "module": "server",
           "doc": "backed by fields::AttackPoint in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -690,16 +879,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hAttackTarget",
           "match": "dota::CNPC::AttackTarget",
-          "doc": "backed by FieldId::m_hAttackTarget in sdk/include/dota/entities.hpp",
-          "source": "offline"
-        },
-        {
-          "name": "AttackTarget",
-          "type": "void",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "FieldId::m_hAttackTarget",
-          "match": "dota::CNPC::AttackTarget",
+          "module": "server",
           "doc": "backed by FieldId::m_hAttackTarget in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -710,16 +890,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hAttackTarget",
           "match": "dota::CNPC::AttackTarget",
-          "doc": "backed by FieldId::m_hAttackTarget in sdk/include/dota/entities.hpp",
-          "source": "offline"
-        },
-        {
-          "name": "AttackTarget",
-          "type": "void",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "FieldId::m_hAttackTarget",
-          "match": "dota::CNPC::AttackTarget",
+          "module": "server",
           "doc": "backed by FieldId::m_hAttackTarget in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -730,6 +901,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iDamageMax",
           "match": "dota::CNPC::BaseAttackDamageMax",
+          "module": "server",
           "doc": "backed by FieldId::m_iDamageMax in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Damage"
@@ -741,6 +913,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iDamageMin",
           "match": "dota::CNPC::BaseAttackDamageMin",
+          "module": "server",
           "doc": "backed by FieldId::m_iDamageMin in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Damage"
@@ -752,6 +925,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iBaseAttackSpeed",
           "match": "dota::CNPC::BaseAttackSpeed",
+          "module": "server",
           "doc": "backed by FieldId::m_iBaseAttackSpeed in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -762,6 +936,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flBaseAttackTime",
           "match": "dota::CNPC::BaseAttackTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flBaseAttackTime in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -773,6 +948,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iDamageBonus",
           "match": "dota::CNPC::BonusAttackDamage",
+          "module": "server",
           "doc": "backed by FieldId::m_iDamageBonus in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Damage"
@@ -784,6 +960,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flBoundingRadius",
           "match": "dota::CNPC::BoundingRadius2D",
+          "module": "server",
           "doc": "backed by FieldId::m_flBoundingRadius in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -795,6 +972,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCanSellItems",
           "match": "dota::CNPC::CanSellItems",
+          "module": "server",
           "doc": "backed by FieldId::m_bCanSellItems in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -805,6 +983,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flAdditionalBattleMusicWeight",
           "match": "dota::CNPC::GetAdditionalBattleMusicWeight",
+          "module": "server",
           "doc": "backed by FieldId::m_flAdditionalBattleMusicWeight in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -815,6 +994,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hAggroTarget",
           "match": "dota::CNPC::GetAggroTarget",
+          "module": "server",
           "doc": "backed by FieldId::m_hAggroTarget in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -825,6 +1005,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAttackRangeBuffer",
           "match": "dota::CNPC::GetAttackRangeBuffer",
+          "module": "server",
           "doc": "backed by FieldId::m_iAttackRangeBuffer in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -836,6 +1017,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flBaseAttackRange",
           "match": "dota::CNPC::GetBaseAttackRange",
+          "module": "server",
           "doc": "backed by FieldId::m_flBaseAttackRange in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -847,6 +1029,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iDayTimeVisionRange",
           "match": "dota::CNPC::GetBaseDayTimeVisionRange",
+          "module": "server",
           "doc": "backed by FieldId::m_iDayTimeVisionRange in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -858,6 +1041,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flHealthRegen",
           "match": "dota::CNPC::GetBaseHealthRegen",
+          "module": "server",
           "doc": "backed by FieldId::m_flHealthRegen in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -868,6 +1052,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flMagicalResistanceValue",
           "match": "dota::CNPC::GetBaseMagicalResistanceValue",
+          "module": "server",
           "doc": "backed by FieldId::m_flMagicalResistanceValue in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -878,6 +1063,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flBaseMaxHealth",
           "match": "dota::CNPC::GetBaseMaxHealth",
+          "module": "server",
           "doc": "backed by FieldId::m_flBaseMaxHealth in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Health"
@@ -889,6 +1075,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iNightTimeVisionRange",
           "match": "dota::CNPC::GetBaseNightTimeVisionRange",
+          "module": "server",
           "doc": "backed by FieldId::m_iNightTimeVisionRange in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -900,6 +1087,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flManaRegenGain",
           "match": "dota::CNPC::GetBonusManaRegen",
+          "module": "server",
           "doc": "backed by FieldId::m_flManaRegenGain in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -910,6 +1098,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCollisionPadding",
           "match": "dota::CNPC::GetCollisionPadding",
+          "module": "server",
           "doc": "backed by FieldId::m_flCollisionPadding in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -921,6 +1110,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCreationTime",
           "match": "dota::CNPC::GetCreationTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flCreationTime in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -932,6 +1122,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hActiveAbility",
           "match": "dota::CNPC::GetCurrentActiveAbility",
+          "module": "server",
           "doc": "backed by FieldId::m_hActiveAbility in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -942,6 +1133,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hCursorTarget",
           "match": "dota::CNPC::GetCursorCastTarget",
+          "module": "server",
           "doc": "backed by FieldId::m_hCursorTarget in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -952,6 +1144,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hForceAttackTarget",
           "match": "dota::CNPC::GetForceAttackTarget",
+          "module": "server",
           "doc": "backed by FieldId::m_hForceAttackTarget in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -962,6 +1155,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hGoalEntity",
           "match": "dota::CNPC::GetInitialGoalEntity",
+          "module": "server",
           "doc": "backed by FieldId::m_hGoalEntity in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -972,6 +1166,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vInitialGoalPosition",
           "match": "dota::CNPC::GetInitialGoalPosition",
+          "module": "server",
           "doc": "backed by FieldId::m_vInitialGoalPosition in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -982,6 +1177,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flLastAttackTime",
           "match": "dota::CNPC::GetLastAttackTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flLastAttackTime in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -993,6 +1189,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flLastDamageTime",
           "match": "dota::CNPC::GetLastDamageTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flLastDamageTime in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -1004,6 +1201,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flLastIdleChangeTime",
           "match": "dota::CNPC::GetLastIdleChangeTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flLastIdleChangeTime in sdk/include/dota/entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -1015,6 +1213,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nSoleControllingPlayer",
           "match": "dota::CNPC::GetMainControllingPlayer",
+          "module": "server",
           "doc": "backed by FieldId::m_nSoleControllingPlayer in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1025,6 +1224,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bMustReachEachGoalEntity",
           "match": "dota::CNPC::GetMustReachEachGoalEntity",
+          "module": "server",
           "doc": "backed by FieldId::m_bMustReachEachGoalEntity in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1035,6 +1235,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bNeverMoveToClearSpace",
           "match": "dota::CNPC::GetNeverMoveToClearSpace",
+          "module": "server",
           "doc": "backed by FieldId::m_bNeverMoveToClearSpace in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1045,6 +1246,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nPlayerOwnerID",
           "match": "dota::CNPC::GetPlayerOwnerID",
+          "module": "server",
           "doc": "backed by FieldId::m_nPlayerOwnerID in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1055,6 +1257,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iGoldBountyMax",
           "match": "dota::CNPC::GoldBountyMax",
+          "module": "server",
           "doc": "backed by FieldId::m_iGoldBountyMax in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1065,6 +1268,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iGoldBountyMin",
           "match": "dota::CNPC::GoldBountyMin",
+          "module": "server",
           "doc": "backed by FieldId::m_iGoldBountyMin in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1075,6 +1279,7 @@
           "size": 0,
           "game_ref": "FieldId::m_eMovementCapability",
           "match": "dota::CNPC::HasFlyMovementCapability",
+          "module": "server",
           "doc": "backed by FieldId::m_eMovementCapability in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1085,6 +1290,7 @@
           "size": 0,
           "game_ref": "FieldId::m_eMovementCapability",
           "match": "dota::CNPC::HasGroundMovementCapability",
+          "module": "server",
           "doc": "backed by FieldId::m_eMovementCapability in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1095,6 +1301,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bHasInventory",
           "match": "dota::CNPC::HasInventory",
+          "module": "server",
           "doc": "backed by FieldId::m_bHasInventory in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1105,6 +1312,7 @@
           "size": 0,
           "game_ref": "FieldId::m_eMovementCapability",
           "match": "dota::CNPC::HasMovementCapability",
+          "module": "server",
           "doc": "backed by FieldId::m_eMovementCapability in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1115,6 +1323,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsAncient",
           "match": "dota::CNPC::IsAncient",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsAncient in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1125,6 +1334,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsBossCreature",
           "match": "dota::CNPC::IsBoss",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsBossCreature in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1135,6 +1345,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsNeutralUnitType",
           "match": "dota::CNPC::IsNeutralCreep",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsNeutralUnitType in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1145,6 +1356,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsPhantom",
           "match": "dota::CNPC::IsPhantom",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsPhantom in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1155,6 +1367,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsRealHero",
           "match": "dota::CNPC::IsRealHero",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsRealHero in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1165,6 +1378,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsSummoned",
           "match": "dota::CNPC::IsSummoned",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsSummoned in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1175,6 +1389,7 @@
           "size": 0,
           "game_ref": "fields::WaitingToSpawn",
           "match": "dota::CNPC::IsWaitingToSpawn",
+          "module": "server",
           "doc": "backed by fields::WaitingToSpawn in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1185,6 +1400,7 @@
           "size": 0,
           "game_ref": "fields::ProjectileSpeed",
           "match": "dota::CNPC::ProjectileSpeed",
+          "module": "server",
           "doc": "backed by fields::ProjectileSpeed in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1195,6 +1411,7 @@
           "size": 0,
           "game_ref": "fields::ProjectileSpeedInt",
           "match": "dota::CNPC::ProjectileSpeed",
+          "module": "server",
           "doc": "backed by fields::ProjectileSpeedInt in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1205,6 +1422,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bPrevProvidesVision",
           "match": "dota::CNPC::ProvidesVision",
+          "module": "server",
           "doc": "backed by FieldId::m_bPrevProvidesVision in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1215,6 +1433,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flTurnRate",
           "match": "dota::CNPC::TurnRate",
+          "module": "server",
           "doc": "backed by FieldId::m_flTurnRate in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1225,6 +1444,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCanRespawn",
           "match": "dota::CNPC::UnitCanRespawn",
+          "module": "server",
           "doc": "backed by FieldId::m_bCanRespawn in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1235,6 +1455,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vecAbsVelocity",
           "match": "dota::CNPC::Velocity",
+          "module": "server",
           "doc": "backed by FieldId::m_vecAbsVelocity in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1245,6 +1466,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iXPBounty",
           "match": "dota::CNPC::XPBounty",
+          "module": "server",
           "doc": "backed by FieldId::m_iXPBounty in sdk/include/dota/entities.hpp",
           "source": "offline"
         },
@@ -1255,196 +1477,250 @@
           "size": 0,
           "game_ref": "FieldId::m_hItem",
           "match": "dota::CPhysicalItem::ContainedItem",
+          "module": "server",
           "doc": "backed by FieldId::m_hItem in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
         {
+          "name": "AssignedHero",
+          "type": "CHero",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_hAssignedHero",
+          "match": "dota::CPlayer::AssignedHero",
+          "module": "server",
+          "doc": "backed by FieldId::m_hAssignedHero in sdk/include/dota/player_economy.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "CourierHandle",
+          "type": "Handle",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nSoleControllingPlayer",
+          "match": "dota::CPlayer::CourierHandle",
+          "module": "server",
+          "doc": "backed by FieldId::m_nSoleControllingPlayer in sdk/include/dota/player_economy.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "RespawnRemaining",
+          "type": "Duration",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_flRespawnTime",
+          "match": "dota::CPlayer::RespawnRemaining",
+          "module": "server",
+          "doc": "backed by FieldId::m_flRespawnTime in sdk/include/dota/player_economy.hpp",
+          "source": "offline",
+          "unit": "Duration"
+        },
+        {
           "name": "Actions",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_iActions",
           "match": "dota::CPlayerController::Actions",
+          "module": "server",
           "doc": "backed by FieldId::m_iActions in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AssignedHero",
-          "type": "nodiscard Handle",
+          "type": "Handle",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_hAssignedHero",
           "match": "dota::CPlayerController::AssignedHero",
+          "module": "server",
           "doc": "backed by FieldId::m_hAssignedHero in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "AutoPurchaseItems",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bAutoPurchaseItems",
           "match": "dota::CPlayerController::AutoPurchaseItems",
+          "module": "server",
           "doc": "backed by FieldId::m_bAutoPurchaseItems in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "CenterTime",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_flCenterTime",
           "match": "dota::CPlayerController::CenterTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flCenterTime in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "ChannelRequiresHalt",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bChannelRequiresHalt",
           "match": "dota::CPlayerController::ChannelRequiresHalt",
+          "module": "server",
           "doc": "backed by FieldId::m_bChannelRequiresHalt in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "HeroAssigned",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bHeroAssigned",
           "match": "dota::CPlayerController::HeroAssigned",
+          "module": "server",
           "doc": "backed by FieldId::m_bHeroAssigned in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "LastPingTime",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_flLastPingTime",
           "match": "dota::CPlayerController::LastPingTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flLastPingTime in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "MinimapMove",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_iMinimapMove",
           "match": "dota::CPlayerController::MinimapMove",
+          "module": "server",
           "doc": "backed by FieldId::m_iMinimapMove in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PingAllowance",
-          "type": "nodiscard float",
+          "type": "float",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_flPingAllowance",
           "match": "dota::CPlayerController::PingAllowance",
+          "module": "server",
           "doc": "backed by FieldId::m_flPingAllowance in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PlayerID",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nPlayerID",
           "match": "dota::CPlayerController::PlayerID",
+          "module": "server",
           "doc": "backed by FieldId::m_nPlayerID in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "SelectedControlGroup",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nSelectedControlGroup",
           "match": "dota::CPlayerController::SelectedControlGroup",
+          "module": "server",
           "doc": "backed by FieldId::m_nSelectedControlGroup in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "TeleportRequiresHalt",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bTeleportRequiresHalt",
           "match": "dota::CPlayerController::TeleportRequiresHalt",
+          "module": "server",
           "doc": "backed by FieldId::m_bTeleportRequiresHalt in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "UsingCameraMan",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bUsingCameraMan",
           "match": "dota::CPlayerController::UsingCameraMan",
+          "module": "server",
           "doc": "backed by FieldId::m_bUsingCameraMan in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "WeatherType",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nWeatherType",
           "match": "dota::CPlayerController::WeatherType",
+          "module": "server",
           "doc": "backed by FieldId::m_nWeatherType in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "EventNpcReplaced",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nEventNPCReplaced",
           "match": "dota::CPlayerResource::EventNpcReplaced",
+          "module": "server",
           "doc": "backed by FieldId::m_nEventNPCReplaced in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "EventPlayerInfo",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nEventPlayerInfo",
           "match": "dota::CPlayerResource::EventPlayerInfo",
+          "module": "server",
           "doc": "backed by FieldId::m_nEventPlayerInfo in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "InventoryUpdated",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nInventoryUpdated",
           "match": "dota::CPlayerResource::InventoryUpdated",
+          "module": "server",
           "doc": "backed by FieldId::m_nInventoryUpdated in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "PrimaryEventIndex",
-          "type": "nodiscard int32_t",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_nPrimaryEventIndex",
           "match": "dota::CPlayerResource::PrimaryEventIndex",
+          "module": "server",
           "doc": "backed by FieldId::m_nPrimaryEventIndex in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
         {
           "name": "WasDataUpdateCreated",
-          "type": "nodiscard bool",
+          "type": "bool",
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_bWasDataUpdateCreated",
           "match": "dota::CPlayerResource::WasDataUpdateCreated",
+          "module": "server",
           "doc": "backed by FieldId::m_bWasDataUpdateCreated in sdk/include/dota/core_objects.hpp",
           "source": "offline"
         },
@@ -1455,6 +1731,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flDamageAbsorbed",
           "match": "dota::CTormentor::ShieldAbsorbed",
+          "module": "server",
           "doc": "backed by FieldId::m_flDamageAbsorbed in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1465,7 +1742,30 @@
           "size": 0,
           "game_ref": "FieldId::m_nVisualTeam",
           "match": "dota::CTormentor::VisualTeam",
+          "module": "server",
           "doc": "backed by FieldId::m_nVisualTeam in sdk/include/dota/world_objects.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "ExpireTime",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_fExpireTime",
+          "match": "dota::CTree::ExpireTime",
+          "module": "server",
+          "doc": "backed by FieldId::m_fExpireTime in sdk/include/dota/world_objects.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "IsMangoTree",
+          "type": "bool",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_bIsMangoTree",
+          "match": "dota::CTree::IsMangoTree",
+          "module": "server",
+          "doc": "backed by FieldId::m_bIsMangoTree in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
         {
@@ -1475,6 +1775,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hOtherPortal",
           "match": "dota::CTwinGate::OtherPortal",
+          "module": "server",
           "doc": "backed by FieldId::m_hOtherPortal in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1485,6 +1786,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCanBeCaptured",
           "match": "dota::CWatcher::CanBeCaptured",
+          "module": "server",
           "doc": "backed by FieldId::m_bCanBeCaptured in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1495,6 +1797,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nCurrentActivity",
           "match": "dota::CWatcher::CurrentActivity",
+          "module": "server",
           "doc": "backed by FieldId::m_nCurrentActivity in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1505,6 +1808,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nCurrentOwningTeam",
           "match": "dota::CWatcher::OwningTeam",
+          "module": "server",
           "doc": "backed by FieldId::m_nCurrentOwningTeam in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1515,6 +1819,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nOwningTeamNumber",
           "match": "dota::CWatcher::OwningTeam",
+          "module": "server",
           "doc": "backed by FieldId::m_nOwningTeamNumber in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1525,6 +1830,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nIntervals",
           "match": "dota::CWisdomShrine::Intervals",
+          "module": "server",
           "doc": "backed by FieldId::m_nIntervals in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1535,6 +1841,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bActive",
           "match": "dota::CWisdomShrine::IsActive",
+          "module": "server",
           "doc": "backed by FieldId::m_bActive in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
@@ -1545,58 +1852,129 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsBeingGranted",
           "match": "dota::CWisdomShrine::IsBeingGranted",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsBeingGranted in sdk/include/dota/world_objects.hpp",
           "source": "offline"
         },
         {
-          "name": "Velocity",
-          "type": "Vector",
+          "name": "AbilityDraftAdvanceSteps",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
-          "game_ref": "FieldId::m_vecAbsVelocity",
-          "match": "dota::LinearProjectile::Velocity",
-          "doc": "backed by FieldId::m_vecAbsVelocity in sdk/include/dota/prediction.hpp",
+          "game_ref": "FieldId::m_nAbilityDraftAdvanceSteps",
+          "match": "dota::GameRules::AbilityDraftAdvanceSteps",
+          "module": "server",
+          "doc": "backed by FieldId::m_nAbilityDraftAdvanceSteps in sdk/include/dota/query.hpp",
           "source": "offline"
         },
         {
-          "name": "BaseAttackTime",
-          "type": "clock base_attack_time",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "FieldId::m_flBaseAttackTime",
-          "match": "dota::Log::BaseAttackTime",
-          "doc": "backed by FieldId::m_flBaseAttackTime in sdk/include/dota/entities.hpp",
-          "source": "offline"
-        },
-        {
-          "name": "IsFlying",
+          "name": "AbilityDraftCurrentPlayerPicked",
           "type": "bool",
           "offset": 0,
           "size": 0,
-          "game_ref": "FieldId::m_bFlyingCourier",
-          "match": "dota::Players::IsFlying",
-          "doc": "backed by FieldId::m_bFlyingCourier in sdk/include/dota/player_economy.hpp",
+          "game_ref": "FieldId::m_bAbilityDraftCurrentPlayerHasPicked",
+          "match": "dota::GameRules::AbilityDraftCurrentPlayerPicked",
+          "module": "server",
+          "doc": "backed by FieldId::m_bAbilityDraftCurrentPlayerHasPicked in sdk/include/dota/query.hpp",
           "source": "offline"
         },
         {
-          "name": "RespawnRemaining",
-          "type": "Duration",
+          "name": "AbilityDraftPhase",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
-          "game_ref": "FieldId::m_flRespawnTime",
-          "match": "dota::Players::RespawnRemaining",
-          "doc": "backed by FieldId::m_flRespawnTime in sdk/include/dota/player_economy.hpp",
-          "source": "offline",
-          "unit": "Duration"
+          "game_ref": "FieldId::m_nAbilityDraftPhase",
+          "match": "dota::GameRules::AbilityDraftPhase",
+          "module": "server",
+          "doc": "backed by FieldId::m_nAbilityDraftPhase in sdk/include/dota/query.hpp",
+          "source": "offline"
         },
         {
-          "name": "State",
-          "type": "Enum::CourierState",
+          "name": "AbilityDraftPlayerTracker",
+          "type": "int32_t",
           "offset": 0,
           "size": 0,
-          "game_ref": "FieldId::m_nCourierState",
-          "match": "dota::Players::State",
-          "doc": "backed by FieldId::m_nCourierState in sdk/include/dota/player_economy.hpp",
+          "game_ref": "FieldId::m_nAbilityDraftPlayerTracker",
+          "match": "dota::GameRules::AbilityDraftPlayerTracker",
+          "module": "server",
+          "doc": "backed by FieldId::m_nAbilityDraftPlayerTracker in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "AbilityDraftRound",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nAbilityDraftRoundNumber",
+          "match": "dota::GameRules::AbilityDraftRound",
+          "module": "server",
+          "doc": "backed by FieldId::m_nAbilityDraftRoundNumber in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "AllDraftPhase",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nAllDraftPhase",
+          "match": "dota::GameRules::AllDraftPhase",
+          "module": "server",
+          "doc": "backed by FieldId::m_nAllDraftPhase in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "AllDraftRadiantFirst",
+          "type": "bool",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_bAllDraftRadiantFirst",
+          "match": "dota::GameRules::AllDraftRadiantFirst",
+          "module": "server",
+          "doc": "backed by FieldId::m_bAllDraftRadiantFirst in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "GamePausedFlag",
+          "type": "bool",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_bGamePaused",
+          "match": "dota::GameRules::GamePausedFlag",
+          "module": "server",
+          "doc": "backed by FieldId::m_bGamePaused in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "HeroPickPhase",
+          "type": "schema_enum::server::DOTA_HeroPickState",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nHeroPickState",
+          "match": "dota::GameRules::HeroPickPhase",
+          "module": "server",
+          "doc": "backed by FieldId::m_nHeroPickState in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "HeroPickStateTransitionTime",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_flHeroPickStateTransitionTime",
+          "match": "dota::GameRules::HeroPickStateTransitionTime",
+          "module": "server",
+          "doc": "backed by FieldId::m_flHeroPickStateTransitionTime in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "IsPlayerDraft",
+          "type": "bool",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_bIsPlayerDraft",
+          "match": "dota::GameRules::IsPlayerDraft",
+          "module": "server",
+          "doc": "backed by FieldId::m_bIsPlayerDraft in sdk/include/dota/query.hpp",
           "source": "offline"
         },
         {
@@ -1605,8 +1983,152 @@
           "offset": 0,
           "size": 0,
           "game_ref": "FieldId::m_unMatchID64",
-          "match": "dota::human::GameRules::MatchId",
-          "doc": "backed by FieldId::m_unMatchID64 in sdk/include/dota/match_objects.hpp",
+          "match": "dota::GameRules::MatchId",
+          "module": "server",
+          "doc": "backed by FieldId::m_unMatchID64 in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "PausingPlayerId",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_pausingPlayerId",
+          "match": "dota::GameRules::PausingPlayerId",
+          "module": "server",
+          "doc": "backed by FieldId::m_pausingPlayerId in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "PlayerDraftActiveTeam",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nPlayerDraftActiveTeam",
+          "match": "dota::GameRules::PlayerDraftActiveTeam",
+          "module": "server",
+          "doc": "backed by FieldId::m_nPlayerDraftActiveTeam in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "PlayerDraftChooseTime",
+          "type": "float",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_fPlayerDraftChooseTime",
+          "match": "dota::GameRules::PlayerDraftChooseTime",
+          "module": "server",
+          "doc": "backed by FieldId::m_fPlayerDraftChooseTime in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "PlayerDraftPhase",
+          "type": "schema_enum::server::DOTA_PlayerDraftState",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_ePlayerDraftState",
+          "match": "dota::GameRules::PlayerDraftPhase",
+          "module": "server",
+          "doc": "backed by FieldId::m_ePlayerDraftState in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "PlayerDraftPick",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_nPlayerDraftPick",
+          "match": "dota::GameRules::PlayerDraftPick",
+          "module": "server",
+          "doc": "backed by FieldId::m_nPlayerDraftPick in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "UnpausingPlayerId",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_unpausingPlayerId",
+          "match": "dota::GameRules::UnpausingPlayerId",
+          "module": "server",
+          "doc": "backed by FieldId::m_unpausingPlayerId in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "CanLastHitAfterTowerHit",
+          "type": "bool",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_hTowerAttackTarget",
+          "match": "dota::HealthPrediction::CanLastHitAfterTowerHit",
+          "module": "server",
+          "doc": "backed by FieldId::m_hTowerAttackTarget in sdk/include/dota/prediction.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "BarracksKills",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_iBarracksKills",
+          "match": "dota::Teams::BarracksKills",
+          "module": "server",
+          "doc": "backed by FieldId::m_iBarracksKills in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "HeroKills",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_iHeroKills",
+          "match": "dota::Teams::HeroKills",
+          "module": "server",
+          "doc": "backed by FieldId::m_iHeroKills in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "Score",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_iScore",
+          "match": "dota::Teams::Score",
+          "module": "server",
+          "doc": "backed by FieldId::m_iScore in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "TowerKills",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_iTowerKills",
+          "match": "dota::Teams::TowerKills",
+          "module": "server",
+          "doc": "backed by FieldId::m_iTowerKills in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "VisionRangeOf",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "fields::DayVision",
+          "match": "dota::World::VisionRangeOf",
+          "module": "server",
+          "doc": "backed by fields::DayVision in sdk/include/dota/query.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "VisionRangeOf",
+          "type": "int32_t",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "fields::NightVision",
+          "match": "dota::World::VisionRangeOf",
+          "module": "server",
+          "doc": "backed by fields::NightVision in sdk/include/dota/query.hpp",
           "source": "offline"
         },
         {
@@ -1616,6 +2138,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsAncient",
           "match": "dota::monitors::CCamp::IsAncient",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsAncient in sdk/include/dota/monitors.hpp",
           "source": "offline"
         },
@@ -1626,6 +2149,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bAreWeatherEffectsDisabled",
           "match": "dota::vscript::AreWeatherEffectsDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bAreWeatherEffectsDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1636,6 +2160,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCanBeUsedOutOfInventory",
           "match": "dota::vscript::CanBeUsedOutOfInventory",
+          "module": "server",
           "doc": "backed by FieldId::m_bCanBeUsedOutOfInventory in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1646,6 +2171,7 @@
           "size": 0,
           "game_ref": "FieldId::m_angRotation",
           "match": "dota::vscript::EyeAngles",
+          "module": "server",
           "doc": "backed by FieldId::m_angRotation in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1656,6 +2182,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAbilityTargetFlags",
           "match": "dota::vscript::GetAbilityTargetFlags",
+          "module": "server",
           "doc": "backed by FieldId::m_iAbilityTargetFlags in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1666,6 +2193,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAbilityTargetType",
           "match": "dota::vscript::GetAbilityTargetType",
+          "module": "server",
           "doc": "backed by FieldId::m_iAbilityTargetType in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1676,6 +2204,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAbilityType",
           "match": "dota::vscript::GetAbilityType",
+          "module": "server",
           "doc": "backed by FieldId::m_iAbilityType in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1686,6 +2215,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flAbsScale",
           "match": "dota::vscript::GetAbsScale",
+          "module": "server",
           "doc": "backed by FieldId::m_flAbsScale in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1696,6 +2226,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bAlwaysShowPlayerInventory",
           "match": "dota::vscript::GetAlwaysShowPlayerInventory",
+          "module": "server",
           "doc": "backed by FieldId::m_bAlwaysShowPlayerInventory in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1706,6 +2237,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bAlwaysShowPlayerNames",
           "match": "dota::vscript::GetAlwaysShowPlayerNames",
+          "module": "server",
           "doc": "backed by FieldId::m_bAlwaysShowPlayerNames in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1716,6 +2248,7 @@
           "size": 0,
           "game_ref": "FieldId::m_angAbsRotation",
           "match": "dota::vscript::GetAngles",
+          "module": "server",
           "doc": "backed by FieldId::m_angAbsRotation in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1726,6 +2259,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vecAngVelocity",
           "match": "dota::vscript::GetAngularVelocity",
+          "module": "server",
           "doc": "backed by FieldId::m_vecAngVelocity in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1736,6 +2270,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bAnnouncerDisabled",
           "match": "dota::vscript::GetAnnouncerDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bAnnouncerDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1746,6 +2281,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAttributes",
           "match": "dota::vscript::GetAttributes",
+          "module": "server",
           "doc": "backed by FieldId::m_iAttributes in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1756,6 +2292,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flAuraRadius",
           "match": "dota::vscript::GetAuraRadius",
+          "module": "server",
           "doc": "backed by FieldId::m_flAuraRadius in sdk/include/dota/vscript_entities.hpp",
           "source": "offline",
           "unit": "Distance"
@@ -1767,6 +2304,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAuraSearchFlags",
           "match": "dota::vscript::GetAuraSearchFlags",
+          "module": "server",
           "doc": "backed by FieldId::m_iAuraSearchFlags in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1777,6 +2315,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAuraSearchTeam",
           "match": "dota::vscript::GetAuraSearchTeam",
+          "module": "server",
           "doc": "backed by FieldId::m_iAuraSearchTeam in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1787,6 +2326,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iAuraSearchType",
           "match": "dota::vscript::GetAuraSearchType",
+          "module": "server",
           "doc": "backed by FieldId::m_iAuraSearchType in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1797,6 +2337,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flBackswingTime",
           "match": "dota::vscript::GetBackswingTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flBackswingTime in sdk/include/dota/vscript_entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -1808,6 +2349,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flManaRegen",
           "match": "dota::vscript::GetBaseManaRegen",
+          "module": "server",
           "doc": "backed by FieldId::m_flManaRegen in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1818,6 +2360,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vecMaxs",
           "match": "dota::vscript::GetBoundingMaxs",
+          "module": "server",
           "doc": "backed by FieldId::m_vecMaxs in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1828,6 +2371,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vecMins",
           "match": "dota::vscript::GetBoundingMins",
+          "module": "server",
           "doc": "backed by FieldId::m_vecMins in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1838,6 +2382,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCameraDistanceOverride",
           "match": "dota::vscript::GetCameraDistanceOverride",
+          "module": "server",
           "doc": "backed by FieldId::m_flCameraDistanceOverride in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1848,6 +2393,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flChannelStartTime",
           "match": "dota::vscript::GetChannelStartTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flChannelStartTime in sdk/include/dota/vscript_entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -1859,6 +2405,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hCursorTarget",
           "match": "dota::vscript::GetCursorTarget",
+          "module": "server",
           "doc": "backed by FieldId::m_hCursorTarget in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1869,6 +2416,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCursorTargetingNothing",
           "match": "dota::vscript::GetCursorTargetingNothing",
+          "module": "server",
           "doc": "backed by FieldId::m_bCursorTargetingNothing in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1879,6 +2427,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCustomBackpackCooldownPercent",
           "match": "dota::vscript::GetCustomBackpackCooldownPercent",
+          "module": "server",
           "doc": "backed by FieldId::m_flCustomBackpackCooldownPercent in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1889,6 +2438,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCustomBackpackSwapCooldown",
           "match": "dota::vscript::GetCustomBackpackSwapCooldown",
+          "module": "server",
           "doc": "backed by FieldId::m_flCustomBackpackSwapCooldown in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1899,6 +2449,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nCustomGameDifficulty",
           "match": "dota::vscript::GetCustomGameDifficulty",
+          "module": "server",
           "doc": "backed by FieldId::m_nCustomGameDifficulty in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1909,6 +2460,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCustomGlyphCooldown",
           "match": "dota::vscript::GetCustomGlyphCooldown",
+          "module": "server",
           "doc": "backed by FieldId::m_flCustomGlyphCooldown in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1919,6 +2471,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCustomScanCooldown",
           "match": "dota::vscript::GetCustomScanCooldown",
+          "module": "server",
           "doc": "backed by FieldId::m_flCustomScanCooldown in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1929,6 +2482,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCycle",
           "match": "dota::vscript::GetCycle",
+          "module": "server",
           "doc": "backed by FieldId::m_flCycle in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -1939,6 +2493,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flCreationTime",
           "match": "dota::vscript::GetElapsedTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flCreationTime in sdk/include/dota/vscript_entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -1950,6 +2505,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flFixedRespawnTime",
           "match": "dota::vscript::GetFixedRespawnTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flFixedRespawnTime in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1960,6 +2516,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bFogOfWarDisabled",
           "match": "dota::vscript::GetFogOfWarDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bFogOfWarDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1970,6 +2527,7 @@
           "size": 0,
           "game_ref": "FieldId::m_hGameModeEntity",
           "match": "dota::vscript::GetGameModeEntity",
+          "module": "server",
           "doc": "backed by FieldId::m_hGameModeEntity in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1980,6 +2538,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bGoldSoundDisabled",
           "match": "dota::vscript::GetGoldSoundDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bGoldSoundDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -1990,6 +2549,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iRequiredLevel",
           "match": "dota::vscript::GetHeroLevelRequiredToUpgrade",
+          "module": "server",
           "doc": "backed by FieldId::m_iRequiredLevel in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2000,6 +2560,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iInitialCharges",
           "match": "dota::vscript::GetInitialCharges",
+          "module": "server",
           "doc": "backed by FieldId::m_iInitialCharges in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2010,6 +2571,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flLastAppliedTime",
           "match": "dota::vscript::GetLastAppliedTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flLastAppliedTime in sdk/include/dota/vscript_entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -2021,6 +2583,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vecWrappedLocalOrigin",
           "match": "dota::vscript::GetLocalOrigin",
+          "module": "server",
           "doc": "backed by FieldId::m_vecWrappedLocalOrigin in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2031,6 +2594,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flScale",
           "match": "dota::vscript::GetLocalScale",
+          "module": "server",
           "doc": "backed by FieldId::m_flScale in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2041,6 +2605,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bMatchSignoutComplete",
           "match": "dota::vscript::GetMatchSignoutComplete",
+          "module": "server",
           "doc": "backed by FieldId::m_bMatchSignoutComplete in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2051,6 +2616,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iMaxLevel",
           "match": "dota::vscript::GetMaxLevel",
+          "module": "server",
           "doc": "backed by FieldId::m_iMaxLevel in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2061,6 +2627,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flMaximumAttackSpeed",
           "match": "dota::vscript::GetMaximumAttackSpeed",
+          "module": "server",
           "doc": "backed by FieldId::m_flMaximumAttackSpeed in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2071,6 +2638,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flMinimumAttackSpeed",
           "match": "dota::vscript::GetMinimumAttackSpeed",
+          "module": "server",
           "doc": "backed by FieldId::m_flMinimumAttackSpeed in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2081,6 +2649,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flModelScale",
           "match": "dota::vscript::GetModelScale",
+          "module": "server",
           "doc": "backed by FieldId::m_flModelScale in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2091,6 +2660,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flModifierValue",
           "match": "dota::vscript::GetModifierValue",
+          "module": "server",
           "doc": "backed by FieldId::m_flModifierValue in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2101,7 +2671,19 @@
           "size": 0,
           "game_ref": "FieldId::m_flModifierValueBonus",
           "match": "dota::vscript::GetModifierValueBonus",
+          "module": "server",
           "doc": "backed by FieldId::m_flModifierValueBonus in sdk/include/dota/vscript_entities.hpp",
+          "source": "offline"
+        },
+        {
+          "name": "GetPhysVelocity",
+          "type": "Vec3",
+          "offset": 0,
+          "size": 0,
+          "game_ref": "FieldId::m_vecAbsVelocity",
+          "match": "dota::vscript::GetPhysVelocity",
+          "module": "server",
+          "doc": "backed by FieldId::m_vecAbsVelocity in sdk/include/dota/vscript_global.hpp",
           "source": "offline"
         },
         {
@@ -2111,6 +2693,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flPurchaseTime",
           "match": "dota::vscript::GetPurchaseTime",
+          "module": "server",
           "doc": "backed by FieldId::m_flPurchaseTime in sdk/include/dota/vscript_entities.hpp",
           "source": "offline",
           "unit": "Duration"
@@ -2122,6 +2705,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bRecommendedItemsDisabled",
           "match": "dota::vscript::GetRecommendedItemsDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bRecommendedItemsDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2132,6 +2716,7 @@
           "size": 0,
           "game_ref": "FieldId::m_clrRender",
           "match": "dota::vscript::GetRenderAlpha",
+          "module": "server",
           "doc": "backed by FieldId::m_clrRender in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2142,6 +2727,7 @@
           "size": 0,
           "game_ref": "FieldId::m_clrRender",
           "match": "dota::vscript::GetRenderColor",
+          "module": "server",
           "doc": "backed by FieldId::m_clrRender in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2152,6 +2738,7 @@
           "size": 0,
           "game_ref": "FieldId::m_flRespawnTimeScale",
           "match": "dota::vscript::GetRespawnTimeScale",
+          "module": "server",
           "doc": "backed by FieldId::m_flRespawnTimeScale in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2162,6 +2749,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bScriptDisableRespawns",
           "match": "dota::vscript::GetRespawnsDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bScriptDisableRespawns in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2172,6 +2760,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iSerialNumber",
           "match": "dota::vscript::GetSerialNumber",
+          "module": "server",
           "doc": "backed by FieldId::m_iSerialNumber in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2182,6 +2771,7 @@
           "size": 0,
           "game_ref": "FieldId::m_iSharability",
           "match": "dota::vscript::GetShareability",
+          "module": "server",
           "doc": "backed by FieldId::m_iSharability in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2192,6 +2782,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bStashPurchasingDisabled",
           "match": "dota::vscript::GetStashPurchasingDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bStashPurchasingDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2202,6 +2793,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bStickyItemDisabled",
           "match": "dota::vscript::GetStickyItemDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bStickyItemDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2212,6 +2804,7 @@
           "size": 0,
           "game_ref": "FieldId::m_nStolenActivity",
           "match": "dota::vscript::GetStolenActivityModifier",
+          "module": "server",
           "doc": "backed by FieldId::m_nStolenActivity in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2222,6 +2815,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bTopBarTeamValuesOverride",
           "match": "dota::vscript::GetTopBarTeamValuesOverride",
+          "module": "server",
           "doc": "backed by FieldId::m_bTopBarTeamValuesOverride in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2232,6 +2826,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bTopBarTeamValuesVisible",
           "match": "dota::vscript::GetTopBarTeamValuesVisible",
+          "module": "server",
           "doc": "backed by FieldId::m_bTopBarTeamValuesVisible in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2242,6 +2837,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bTowerBackdoorProtectionEnabled",
           "match": "dota::vscript::GetTowerBackdoorProtectionEnabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bTowerBackdoorProtectionEnabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2252,6 +2848,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bUpgradeRecommended",
           "match": "dota::vscript::GetUpgradeRecommended",
+          "module": "server",
           "doc": "backed by FieldId::m_bUpgradeRecommended in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2262,6 +2859,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bUseCustomHeroLevels",
           "match": "dota::vscript::GetUseCustomHeroLevels",
+          "module": "server",
           "doc": "backed by FieldId::m_bUseCustomHeroLevels in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2272,6 +2870,7 @@
           "size": 0,
           "game_ref": "FieldId::m_vWeatherWindDirection",
           "match": "dota::vscript::GetWeatherWindDirection",
+          "module": "server",
           "doc": "backed by FieldId::m_vWeatherWindDirection in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2282,6 +2881,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bActivated",
           "match": "dota::vscript::IsActivated",
+          "module": "server",
           "doc": "backed by FieldId::m_bActivated in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2292,6 +2892,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bAlertable",
           "match": "dota::vscript::IsAlertableItem",
+          "module": "server",
           "doc": "backed by FieldId::m_bAlertable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2302,6 +2903,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bBuybackEnabled",
           "match": "dota::vscript::IsBuybackEnabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bBuybackEnabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2312,6 +2914,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCastOnPickup",
           "match": "dota::vscript::IsCastOnPickup",
+          "module": "server",
           "doc": "backed by FieldId::m_bCastOnPickup in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2322,6 +2925,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bCombinable",
           "match": "dota::vscript::IsCombinable",
+          "module": "server",
           "doc": "backed by FieldId::m_bCombinable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2332,6 +2936,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsDaynightCycleDisabled",
           "match": "dota::vscript::IsDaynightCycleDisabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsDaynightCycleDisabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2342,6 +2947,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bDroppable",
           "match": "dota::vscript::IsDroppable",
+          "module": "server",
           "doc": "backed by FieldId::m_bDroppable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2352,6 +2958,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bEnabled",
           "match": "dota::vscript::IsEnabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bEnabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2362,6 +2969,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bGrabbable",
           "match": "dota::vscript::IsGrabbable",
+          "module": "server",
           "doc": "backed by FieldId::m_bGrabbable in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2372,6 +2980,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bHeroRespawnEnabled",
           "match": "dota::vscript::IsHeroRespawnEnabled",
+          "module": "server",
           "doc": "backed by FieldId::m_bHeroRespawnEnabled in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2382,6 +2991,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bKillable",
           "match": "dota::vscript::IsKillable",
+          "module": "server",
           "doc": "backed by FieldId::m_bKillable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2392,6 +3002,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bPermanent",
           "match": "dota::vscript::IsPermanent",
+          "module": "server",
           "doc": "backed by FieldId::m_bPermanent in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2402,6 +3013,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsPlayingBack",
           "match": "dota::vscript::IsPlayingBack",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsPlayingBack in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2412,6 +3024,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bPurchasable",
           "match": "dota::vscript::IsPurchasable",
+          "module": "server",
           "doc": "backed by FieldId::m_bPurchasable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2422,6 +3035,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bReincarnating",
           "match": "dota::vscript::IsReincarnating",
+          "module": "server",
           "doc": "backed by FieldId::m_bReincarnating in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2432,6 +3046,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bSequenceFinished",
           "match": "dota::vscript::IsSequenceFinished",
+          "module": "server",
           "doc": "backed by FieldId::m_bSequenceFinished in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2442,6 +3057,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsSharedWithTeammates",
           "match": "dota::vscript::IsSharedWithTeammates",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsSharedWithTeammates in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2452,6 +3068,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bSharedWithTeammates",
           "match": "dota::vscript::IsSharedWithTeammates",
+          "module": "server",
           "doc": "backed by FieldId::m_bSharedWithTeammates in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2462,6 +3079,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bStackable",
           "match": "dota::vscript::IsStackable",
+          "module": "server",
           "doc": "backed by FieldId::m_bStackable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2472,6 +3090,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bStealable",
           "match": "dota::vscript::IsStealable",
+          "module": "server",
           "doc": "backed by FieldId::m_bStealable in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2482,6 +3101,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bStolen",
           "match": "dota::vscript::IsStolen",
+          "module": "server",
           "doc": "backed by FieldId::m_bStolen in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2492,6 +3112,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bIsTemporaryNight",
           "match": "dota::vscript::IsTemporaryNight",
+          "module": "server",
           "doc": "backed by FieldId::m_bIsTemporaryNight in sdk/include/dota/vscript_misc.hpp",
           "source": "offline"
         },
@@ -2502,6 +3123,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bProcsMagicStick",
           "match": "dota::vscript::ProcsMagicStick",
+          "module": "server",
           "doc": "backed by FieldId::m_bProcsMagicStick in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2512,6 +3134,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bRefCountsModifiers",
           "match": "dota::vscript::RefCountsModifiers",
+          "module": "server",
           "doc": "backed by FieldId::m_bRefCountsModifiers in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2522,6 +3145,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bRequiresCharges",
           "match": "dota::vscript::RequiresCharges",
+          "module": "server",
           "doc": "backed by FieldId::m_bRequiresCharges in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2532,6 +3156,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bShouldUseResources",
           "match": "dota::vscript::ShouldUseResources",
+          "module": "server",
           "doc": "backed by FieldId::m_bShouldUseResources in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         },
@@ -2542,6 +3167,7 @@
           "size": 0,
           "game_ref": "FieldId::m_bStackWithOtherOwners",
           "match": "dota::vscript::StacksWithOtherOwners",
+          "module": "server",
           "doc": "backed by FieldId::m_bStackWithOtherOwners in sdk/include/dota/vscript_entities.hpp",
           "source": "offline"
         }

@@ -42,12 +42,22 @@ public:
     // Low-level: constant, no host verbs.
     // Cost: free.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — free.
+    // Source: —
     static constexpr size_t Len() noexcept { return N; }
 
     // What: checked element access, empty Option on bad enumerators.
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
     Option<T*> At(E e) noexcept {
         const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
         if (i >= N) return {};
@@ -58,6 +68,11 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the map is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
     Option<const T*> At(E e) const noexcept {
         const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
         if (i >= N) return {};
@@ -83,7 +98,7 @@ class EnumSet {
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     static constexpr uint64_t Bit(E e) noexcept {
         const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
@@ -100,7 +115,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
     // What: remove an element.
@@ -110,7 +125,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
     // What: membership test.
@@ -120,7 +135,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
     // What: number of set elements.
@@ -130,7 +145,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations, no locks.
+    // Price: Cheap — no allocations, no locks.
     // Source: —
     constexpr size_t Count() const noexcept {
         size_t c = 0;
@@ -144,7 +159,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr bool Empty() const noexcept { return bits_ == 0; }
     // What: remove all elements.
@@ -154,7 +169,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations beyond the container policy, no locks.
+    // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
     constexpr void Clear() noexcept { bits_ = 0; }
     // What: underlying bit mask.
@@ -164,7 +179,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: any thread, any tick phase.
-    // Price: no allocations, no locks.
+    // Price: Cheap — no allocations, no locks.
     // Source: —
     constexpr uint64_t Raw() const noexcept { return bits_; }
     constexpr bool operator==(const EnumSet&) const noexcept = default;

@@ -74,7 +74,7 @@ public:
 // Unit: —
 // Thread level: Any
 // Phase: any thread, any tick phase.
-// Price: no allocations, no locks.
+// Price: Cheap — no allocations, no locks.
 // Source: —
 template <typename R, typename... Args>
 FnRef(R (*)(Args...)) -> FnRef<R(Args...)>;
@@ -107,7 +107,7 @@ class UniqueFunction<R(Args...), MemPolicy> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: no allocations, no locks.
+    // Price: Cheap — no allocations, no locks.
     // Source: —
     template <typename D>
     static const VTable* GetVTable() noexcept {
@@ -198,7 +198,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: O(1) plus one T destructor, no locks.
+    // Price: Cheap — O(1) plus one T destructor, no locks.
     // Source: —
     void Reset() noexcept {
         if (obj_ != nullptr) {

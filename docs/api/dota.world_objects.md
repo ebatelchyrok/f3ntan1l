@@ -1,5 +1,226 @@
 # API: `sdk/include/dota/world_objects.hpp`
 
+## `dota::CTree::IsValid`
+
+```cpp
+constexpr bool IsValid() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::Id`
+
+```cpp
+constexpr Handle Id() const noexcept { return raw_.id; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::Entity`
+
+```cpp
+CEntity Entity() const noexcept { return CEntity(raw_.id); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::TreeId`
+
+```cpp
+constexpr uint32_t TreeId() const noexcept { return raw_.tree_id; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::Pos`
+
+```cpp
+constexpr Vector Pos() const noexcept { return raw_.pos; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::IsStanding`
+
+```cpp
+constexpr bool IsStanding() const noexcept { return raw_.is_alive; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::IsActive`
+
+```cpp
+constexpr bool IsActive() const noexcept { return IsStanding(); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::IsTemporary`
+
+```cpp
+constexpr bool IsTemporary() const noexcept { return raw_.is_temp; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::Abi`
+
+```cpp
+constexpr const TreeInfoAbi &Abi() const noexcept { return raw_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::IsMangoTree`
+
+```cpp
+bool IsMangoTree() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** offline FieldId::m_bIsMangoTree (server)
+- **Since:** —
+
+## `dota::CTree::ExpireTime`
+
+```cpp
+float ExpireTime() const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** offline FieldId::m_fExpireTime (server)
+- **Since:** —
+
+## `dota::CTree::DistanceTo`
+
+```cpp
+Distance DistanceTo(CEntity other) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::CTree::DistanceTo`
+
+```cpp
+Distance DistanceTo(Vector pt) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** Distance (тип возврата)
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
 ## `dota::CRune::IsValid`
 
 ```cpp
@@ -15,7 +236,7 @@ constexpr bool IsValid() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::Id`
 
@@ -32,7 +253,7 @@ constexpr Handle Id() const noexcept { return raw_.id; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::Entity`
 
@@ -49,7 +270,7 @@ CEntity Entity() const noexcept { return CEntity(raw_.id); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::Type`
 
@@ -66,7 +287,7 @@ constexpr Enum::RuneType Type() const noexcept { return raw_.type; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::IsBounty`
 
@@ -83,7 +304,7 @@ constexpr bool IsBounty() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::IsWater`
 
@@ -100,7 +321,7 @@ constexpr bool IsWater() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::IsWisdom`
 
@@ -117,7 +338,7 @@ constexpr bool IsWisdom() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::IsShield`
 
@@ -134,7 +355,7 @@ constexpr bool IsShield() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::Pos`
 
@@ -151,7 +372,7 @@ constexpr Vector Pos() const noexcept { return raw_.pos; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::SpawnTime`
 
@@ -168,7 +389,7 @@ constexpr float SpawnTime() const noexcept { return raw_.spawn_time; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::Abi`
 
@@ -185,7 +406,7 @@ constexpr const RuneInfoAbi &Abi() const noexcept { return raw_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::IsPowerup`
 
@@ -202,7 +423,7 @@ constexpr bool IsPowerup() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::DistanceTo`
 
@@ -219,7 +440,7 @@ Distance DistanceTo(CEntity other) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::DistanceTo`
 
@@ -236,7 +457,7 @@ Distance DistanceTo(Vector pt) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CRune::PickUp`
 
@@ -253,7 +474,7 @@ void PickUp(CNPC unit, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::IsValid`
 
@@ -270,7 +491,7 @@ constexpr bool IsValid() const noexcept { return raw_.id.IsValid(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::Id`
 
@@ -287,7 +508,7 @@ constexpr Handle Id() const noexcept { return raw_.id; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::Entity`
 
@@ -304,7 +525,7 @@ CEntity Entity() const noexcept { return CEntity(raw_.id); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::Pos`
 
@@ -321,7 +542,7 @@ constexpr Vector Pos() const noexcept { return raw_.pos; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::DropTime`
 
@@ -338,7 +559,7 @@ constexpr float DropTime() const noexcept { return raw_.spawn_time; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::Abi`
 
@@ -355,7 +576,7 @@ constexpr const PhysicalItemInfoAbi &Abi() const noexcept { return raw_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::ContainedItem`
 
@@ -371,8 +592,8 @@ CItem ContainedItem() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_hItem
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_hItem (server)
+- **Since:** —
 
 ## `dota::CPhysicalItem::ItemType`
 
@@ -389,7 +610,7 @@ ItemId ItemType() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::DistanceTo`
 
@@ -406,7 +627,7 @@ Distance DistanceTo(CEntity other) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::DistanceTo`
 
@@ -423,7 +644,7 @@ Distance DistanceTo(Vector pt) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CPhysicalItem::PickUp`
 
@@ -440,7 +661,7 @@ void PickUp(CNPC unit, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::IsValid`
 
@@ -457,7 +678,7 @@ constexpr bool IsValid() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Id`
 
@@ -474,7 +695,7 @@ constexpr Handle Id() const noexcept { return raw_.id; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Entity`
 
@@ -491,7 +712,7 @@ CEntity Entity() const noexcept { return CEntity(raw_.id); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Caster`
 
@@ -508,7 +729,7 @@ CNPC Caster() const noexcept { return CNPC(raw_.caster); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Ability`
 
@@ -525,7 +746,7 @@ CAbility Ability() const noexcept { return CAbility(raw_.ability); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::ModifierId`
 
@@ -542,7 +763,7 @@ constexpr BuffId ModifierId() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Pos`
 
@@ -559,7 +780,7 @@ constexpr Vector Pos() const noexcept { return raw_.pos; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Radius`
 
@@ -576,7 +797,7 @@ constexpr Distance Radius() const noexcept { return Distance{raw_.radius}; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::CreateTime`
 
@@ -593,7 +814,7 @@ constexpr float CreateTime() const noexcept { return raw_.create_time; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Abi`
 
@@ -610,7 +831,7 @@ constexpr const ThinkerInfoAbi &Abi() const noexcept { return raw_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Team`
 
@@ -627,7 +848,7 @@ Enum::TeamNum Team() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Remaining`
 
@@ -644,7 +865,7 @@ Duration Remaining() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::Contains`
 
@@ -661,7 +882,7 @@ bool Contains(WorldPos pos) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::IsHostileTo`
 
@@ -678,7 +899,7 @@ bool IsHostileTo(CEntity unit) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::DistanceTo`
 
@@ -695,7 +916,7 @@ Distance DistanceTo(CEntity other) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CThinker::DistanceTo`
 
@@ -712,7 +933,7 @@ Distance DistanceTo(Vector pt) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::IsValid`
 
@@ -729,7 +950,7 @@ constexpr bool IsValid() const noexcept { return raw_.id.IsValid(); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Id`
 
@@ -746,7 +967,7 @@ constexpr Handle Id() const noexcept { return raw_.id; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Entity`
 
@@ -763,7 +984,7 @@ CEntity Entity() const noexcept { return CEntity(raw_.id); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Owner`
 
@@ -780,7 +1001,7 @@ CNPC Owner() const noexcept { return CNPC(raw_.owner); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Team`
 
@@ -797,7 +1018,7 @@ constexpr Enum::TeamNum Team() const noexcept { return raw_.team; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Pos`
 
@@ -814,7 +1035,7 @@ constexpr Vector Pos() const noexcept { return raw_.pos; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::IsObserver`
 
@@ -831,7 +1052,7 @@ constexpr bool IsObserver() const noexcept { return !raw_.is_sentry; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::IsSentry`
 
@@ -848,7 +1069,7 @@ constexpr bool IsSentry() const noexcept { return raw_.is_sentry; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::SpawnTime`
 
@@ -865,7 +1086,7 @@ constexpr float SpawnTime() const noexcept { return raw_.spawn_time; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Abi`
 
@@ -882,7 +1103,7 @@ constexpr const WardInfoAbi &Abi() const noexcept { return raw_; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::VisionRadius`
 
@@ -899,7 +1120,7 @@ constexpr Distance VisionRadius() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::TrueSightRadius`
 
@@ -916,7 +1137,7 @@ constexpr Distance TrueSightRadius() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::Remaining`
 
@@ -933,7 +1154,7 @@ Duration Remaining() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::IsEnemyOf`
 
@@ -950,7 +1171,7 @@ bool IsEnemyOf(CEntity unit) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::DistanceTo`
 
@@ -967,7 +1188,7 @@ Distance DistanceTo(CEntity other) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWard::DistanceTo`
 
@@ -984,7 +1205,7 @@ Distance DistanceTo(Vector pt) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::LiveStoreLookup::Find`
 
@@ -994,14 +1215,14 @@ static fn::Option<CTree> Find(Handle id) noexcept {
 
 - **What:** What: полный снапшот дерева по id для Live::Now (вид с данными, не probe).
 - **Low-level:** Low-level: StoreFindById по World_GetTrees, окно 128, как World::Trees.
-- **Cost:** Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
-- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
+- **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
+- **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
-- **Price:** один скан окна без аллокаций; холодный путь (проверка при Now).
+- **Price:** Cheap — один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::LiveStoreLookup::Find`
 
@@ -1011,14 +1232,14 @@ static fn::Option<CRune> Find(Handle id) noexcept {
 
 - **What:** What: полный снапшот руны по id для Live::Now (вид с данными, не probe).
 - **Low-level:** Low-level: StoreFindById по World_GetRunes, окно 32, как World::Runes.
-- **Cost:** Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
-- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
+- **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
+- **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
-- **Price:** один скан окна без аллокаций; холодный путь (проверка при Now).
+- **Price:** Cheap — один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::LiveStoreLookup::Find`
 
@@ -1028,14 +1249,14 @@ static fn::Option<CWard> Find(Handle id) noexcept {
 
 - **What:** What: полный снапшот варда по id для Live::Now (вид с данными, не probe).
 - **Low-level:** Low-level: StoreFindById по World_GetWards, окно 64, как World::Wards.
-- **Cost:** Cost: один скан окна без аллокаций; холодный путь (проверка при Now).
-- **Thread:** Thread: игровой поток в фазе чтения тика. Thread level: Game
+- **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
+- **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
-- **Price:** один скан окна без аллокаций; холодный путь (проверка при Now).
+- **Price:** Cheap — один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CLotusPool::LotusCount`
 
@@ -1051,8 +1272,8 @@ int32_t LotusCount() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nLotusCount; offline FieldId::m_nLotusesAvailable
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nLotusCount (server); offline FieldId::m_nLotusesAvailable (server)
+- **Since:** —
 
 ## `dota::CLotusPool::MaxLotuses`
 
@@ -1068,8 +1289,8 @@ int32_t MaxLotuses() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nLotusMax
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nLotusMax (server)
+- **Since:** —
 
 ## `dota::CLotusPool::HasLotuses`
 
@@ -1086,7 +1307,7 @@ bool HasLotuses() const noexcept { return LotusCount() > 0; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CLotusPool::InVision`
 
@@ -1102,8 +1323,8 @@ bool InVision() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bInVision
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bInVision (server)
+- **Since:** —
 
 ## `dota::CLotusPool::Intervals`
 
@@ -1119,8 +1340,8 @@ int32_t Intervals() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nIntervals
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nIntervals (server)
+- **Since:** —
 
 ## `dota::CWisdomShrine::IsActive`
 
@@ -1136,8 +1357,8 @@ bool IsActive() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bActive
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bActive (server)
+- **Since:** —
 
 ## `dota::CWisdomShrine::IsBeingGranted`
 
@@ -1153,8 +1374,8 @@ bool IsBeingGranted() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsBeingGranted
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bIsBeingGranted (server)
+- **Since:** —
 
 ## `dota::CWisdomShrine::Intervals`
 
@@ -1170,8 +1391,8 @@ int32_t Intervals() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nIntervals
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nIntervals (server)
+- **Since:** —
 
 ## `dota::CTormentor::VisualTeam`
 
@@ -1187,8 +1408,8 @@ Enum::TeamNum VisualTeam() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nVisualTeam
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nVisualTeam (server)
+- **Since:** —
 
 ## `dota::CTormentor::HasShield`
 
@@ -1205,7 +1426,7 @@ bool HasShield() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTormentor::HasReflect`
 
@@ -1222,7 +1443,7 @@ bool HasReflect() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTormentor::ReflectStacks`
 
@@ -1239,7 +1460,7 @@ int32_t ReflectStacks() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTormentor::ShieldAbsorbed`
 
@@ -1255,8 +1476,8 @@ float ShieldAbsorbed() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_flDamageAbsorbed
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_flDamageAbsorbed (server)
+- **Since:** —
 
 ## `dota::CTormentor::BarrierAmount`
 
@@ -1273,7 +1494,7 @@ float BarrierAmount() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWatcher::OwningTeam`
 
@@ -1289,8 +1510,8 @@ Enum::TeamNum OwningTeam() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nCurrentOwningTeam; offline FieldId::m_nOwningTeamNumber
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nCurrentOwningTeam (server); offline FieldId::m_nOwningTeamNumber (server)
+- **Since:** —
 
 ## `dota::CWatcher::IsCaptured`
 
@@ -1307,7 +1528,7 @@ bool IsCaptured() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWatcher::IsCapturedBy`
 
@@ -1324,7 +1545,7 @@ bool IsCapturedBy(Enum::TeamNum team) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CWatcher::CanBeCaptured`
 
@@ -1340,8 +1561,8 @@ bool CanBeCaptured() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bCanBeCaptured
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_bCanBeCaptured (server)
+- **Since:** —
 
 ## `dota::CWatcher::CurrentActivity`
 
@@ -1357,8 +1578,8 @@ int32_t CurrentActivity() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_nCurrentActivity
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_nCurrentActivity (server)
+- **Since:** —
 
 ## `dota::CTwinGate::OtherPortal`
 
@@ -1374,8 +1595,8 @@ CTwinGate OtherPortal() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_hOtherPortal
-- **Since:** build 11300839
+- **Source:** offline FieldId::m_hOtherPortal (server)
+- **Since:** —
 
 ## `dota::CTwinGate::CanWarp`
 
@@ -1392,7 +1613,7 @@ bool CanWarp() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CTwinGate::Warp`
 
@@ -1409,7 +1630,7 @@ void Warp(CNPC unit, bool queue = false) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::Tier`
 
@@ -1426,7 +1647,7 @@ constexpr Enum::CampTier Tier() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::Center`
 
@@ -1443,7 +1664,7 @@ constexpr Vector Center() const noexcept { return data_.center; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::BoxMin`
 
@@ -1460,7 +1681,7 @@ constexpr Vector BoxMin() const noexcept { return data_.box_min; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::BoxMax`
 
@@ -1477,7 +1698,7 @@ constexpr Vector BoxMax() const noexcept { return data_.box_max; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::KnownStacks`
 
@@ -1494,7 +1715,7 @@ constexpr int32_t KnownStacks() const noexcept { return data_.known_stacks; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::IsKnownClear`
 
@@ -1511,7 +1732,7 @@ constexpr bool IsKnownClear() const noexcept { return data_.is_known_clear; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::IsEmpty`
 
@@ -1528,7 +1749,7 @@ constexpr bool IsEmpty() const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::IsStacked`
 
@@ -1545,7 +1766,7 @@ constexpr bool IsStacked() const noexcept { return data_.known_stacks > 1; }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::Contains`
 
@@ -1562,7 +1783,7 @@ constexpr bool Contains(Vector pos) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::DistTo`
 
@@ -1579,7 +1800,7 @@ float DistTo(Vector pos) const noexcept { return data_.center.Dist2D(pos); }
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::CCampBox::DistTo`
 
@@ -1596,7 +1817,7 @@ float DistTo(CEntity ent) const noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Camps::AllInto`
 
@@ -1613,7 +1834,7 @@ inline size_t AllInto(std::span<CCampBox> out) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Camps::AllStream`
 
@@ -1630,9 +1851,9 @@ inline fn::Vec<CCampBox, 32> AllStream() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Camps::deprecated`
+## `dota::Camps::All`
 
 ```cpp
 [[deprecated( )]] inline std::span<const CCampBox> All() noexcept {
@@ -1647,7 +1868,7 @@ inline fn::Vec<CCampBox, 32> AllStream() noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Camps::InRadiusInto`
 
@@ -1664,7 +1885,7 @@ inline size_t InRadiusInto(Vector center, Distance radius, std::span<CCampBox> o
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Camps::InRadiusStream`
 
@@ -1681,9 +1902,9 @@ inline fn::Vec<CCampBox, 32> InRadiusStream(Vector center, Distance radius) noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
-## `dota::Camps::deprecated`
+## `dota::Camps::InRadius`
 
 ```cpp
 [[deprecated( )]] inline std::span<const CCampBox> InRadius(Vector center, Distance radius) noexcept {
@@ -1698,7 +1919,7 @@ inline fn::Vec<CCampBox, 32> InRadiusStream(Vector center, Distance radius) noex
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ## `dota::Camps::NearestUnclear`
 
@@ -1715,7 +1936,7 @@ inline fn::Option<CCampBox> NearestUnclear(Vector from) noexcept {
 - **Phase:** —
 - **Price:** —
 - **Source:** —
-- **Since:** build 11300839
+- **Since:** —
 
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

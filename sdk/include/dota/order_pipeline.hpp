@@ -78,7 +78,7 @@ enum class OrderTier : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr OrderTier TierOf(Enum::OrderPriority p) noexcept {
   using P = Enum::OrderPriority;
@@ -112,7 +112,7 @@ constexpr OrderTier TierOf(Enum::OrderPriority p) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(OrderTier t) noexcept {
   switch (t) {
@@ -151,7 +151,7 @@ enum class OrderSlot : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr OrderSlot SlotOf(Enum::UnitOrder o) noexcept {
   using U = Enum::UnitOrder;
@@ -204,7 +204,7 @@ constexpr OrderSlot SlotOf(Enum::UnitOrder o) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(OrderSlot s) noexcept {
   switch (s) {
@@ -242,7 +242,7 @@ enum class PipeStage : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(PipeStage s) noexcept {
   switch (s) {
@@ -289,7 +289,7 @@ enum class OrderLife : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(OrderLife l) noexcept {
   switch (l) {
@@ -386,7 +386,7 @@ struct OrderChain {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr OrderChain ChainFromEvent(uint64_t event_id) noexcept {
   OrderChain c{};
@@ -403,7 +403,7 @@ constexpr OrderChain ChainFromEvent(uint64_t event_id) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr uint64_t NextChainId(uint64_t base, uint64_t salt) noexcept {
   return detail_pipe::MixId(base, salt);
@@ -448,7 +448,7 @@ enum class LinkOp : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 inline bool LinkAllowed(uint64_t caps, LinkScope scope, LinkOp op, bool own,
                         bool user_order, bool is_host) noexcept {
@@ -498,7 +498,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1) на звено.
+  // Price: Cheap — O(1) на звено.
   // Source: —
   LinkFlow Invoke(Ctx &ctx) noexcept;
 
@@ -560,7 +560,7 @@ enum class LinkAuthError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(LinkAuthError e) noexcept {
   switch (e) {
@@ -587,7 +587,7 @@ template <class Ctx> struct LinkAuth {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n), без аллокаций.
+// Price: Cheap — O(n), без аллокаций.
 // Source: —
 template <class Ctx>
 LinkAuth<Ctx> AuthorizeOrderLinks(const LinkDecl<Ctx> *decls, uint32_t n,
@@ -638,7 +638,7 @@ static_assert(kOriginPlanSalt == fn::Fnv1a32("plan"), "kOriginPlanSalt drift");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr bool IsUserOrigin(Hash32 origin) noexcept {
   return origin == kOriginUser;
@@ -651,7 +651,7 @@ constexpr bool IsUserOrigin(Hash32 origin) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr Hash32 PluginOrigin(uint32_t plugin) noexcept {
   return static_cast<Hash32>(kOriginPluginSalt ^
@@ -667,7 +667,7 @@ constexpr Hash32 PluginOrigin(uint32_t plugin) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr Hash32 IntentOrigin(uint64_t intent_id) noexcept {
   return static_cast<Hash32>(detail_pipe::MixId(intent_id, kOriginIntentSalt) &
@@ -681,7 +681,7 @@ constexpr Hash32 IntentOrigin(uint64_t intent_id) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr Hash32 PlanOrigin(uint64_t plan_id) noexcept {
   return static_cast<Hash32>(detail_pipe::MixId(plan_id, kOriginPlanSalt) &
@@ -719,7 +719,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Advance(OrderLife l) noexcept {
     if (life == OrderLife::Failed || life == OrderLife::Replaced)
@@ -739,7 +739,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Fail(const char *why, orders::OrderError e) noexcept {
     if (life == OrderLife::Done || life == OrderLife::Failed ||
@@ -759,7 +759,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Stop(const char *why,
             orders::OrderError e = orders::OrderError::Vetoed) noexcept {
@@ -777,7 +777,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void NoteReplacedBy(uint32_t winner, const char *why) noexcept {
     if (life == OrderLife::Done || life == OrderLife::Failed ||
@@ -803,7 +803,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void BindTicket(Ticket *t) noexcept {
     ticket = t;
@@ -818,7 +818,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void RememberVersions(uint32_t target_ver, uint32_t unit_ver) noexcept {
     target_version = target_ver;
@@ -834,7 +834,7 @@ struct OrderCtx {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool CheckFresh(uint32_t cur_target_ver, uint32_t cur_unit_ver) noexcept {
     if (cur_target_ver != target_version || cur_unit_ver != unit_version) {
@@ -866,7 +866,7 @@ struct OrderLinksParse {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr PipeStage StageFromText(std::string_view s) noexcept {
   if (s == "validate")
@@ -892,7 +892,7 @@ constexpr PipeStage StageFromText(std::string_view s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 constexpr int16_t PrioFromText(std::string_view s) noexcept {
   bool neg = false;
@@ -922,7 +922,7 @@ constexpr int16_t PrioFromText(std::string_view s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(len), без аллокаций.
+// Price: Cheap — O(len), без аллокаций.
 // Source: —
 inline OrderLinksParse ParseOrderLinks(std::string_view text,
                                        LinkDecl<OrderCtx> *out,
@@ -1084,7 +1084,7 @@ inline OrderLinksParse ParseOrderLinks(std::string_view text,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 template <class Ctx>
 constexpr Next<Ctx>::Next(PipeRunner<Ctx> *r, uint32_t seq) noexcept
@@ -1116,7 +1116,7 @@ template <class Ctx> LinkFlow Next<Ctx>::Invoke(Ctx &ctx) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(число звеньев), без аллокаций.
+// Price: Cheap — O(число звеньев), без аллокаций.
 // Source: —
 template <class Ctx>
 LinkFlow RunPipe(PipeRunner<Ctx> &r, Ctx &ctx) noexcept {
@@ -1143,7 +1143,7 @@ LinkFlow RunPipe(PipeRunner<Ctx> &r, Ctx &ctx) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(число звеньев), без аллокаций.
+// Price: Cheap — O(число звеньев), без аллокаций.
 // Source: —
 template <class Ctx>
 LinkFlow RunPipeChecked(PipeRunner<Ctx> &r, Ctx &ctx,
@@ -1168,7 +1168,7 @@ LinkFlow RunPipeChecked(PipeRunner<Ctx> &r, Ctx &ctx,
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(число звеньев слайса), без аллокаций.
+// Price: Cheap — O(число звеньев слайса), без аллокаций.
 // Source: —
 inline LinkFlow RunStageSlice(const LinkDecl<OrderCtx> *const *chain,
                               uint32_t n, OrderCtx &ctx,
@@ -1198,7 +1198,7 @@ enum class ResolveError : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: нет аллокаций, нет блокировок.
+// Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
 constexpr const char *Describe(ResolveError e) noexcept {
   switch (e) {
@@ -1236,7 +1236,7 @@ template <class Ctx, size_t Max> struct OrderResolution {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n^2), n <= Max, без аллокаций.
+// Price: Cheap — O(n^2), n <= Max, без аллокаций.
 // Source: —
 template <class Ctx, size_t Max>
 OrderResolution<Ctx, Max> ResolveOrder(const LinkDecl<Ctx> *decls, uint32_t n,
@@ -1371,7 +1371,7 @@ OrderResolution<Ctx, Max> ResolveOrder(const LinkDecl<Ctx> *decls, uint32_t n,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(len), без аллокаций.
+// Price: Cheap — O(len), без аллокаций.
 // Source: —
 constexpr bool HasBannedPipelineLinkName(std::string_view name) noexcept {
   constexpr std::string_view kBanned[2] = {"humaniz", "jitter"};
@@ -1416,7 +1416,7 @@ struct HumanizeAudit {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n * len), без аллокаций.
+// Price: Cheap — O(n * len), без аллокаций.
 // Source: —
 template <class Ctx>
 HumanizeAudit CheckNoHumanizeLinks(const LinkDecl<Ctx> *decls,
@@ -1460,7 +1460,7 @@ struct ManifestLinksVerdict {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(n^2), n <= kMaxManifestOrderLinks, без аллокаций.
+// Price: Cheap — O(n^2), n <= kMaxManifestOrderLinks, без аллокаций.
 // Source: —
 template <class Ctx>
 ManifestLinksVerdict CheckManifestLinks(std::string_view text,
@@ -1510,7 +1510,7 @@ inline constexpr uint32_t kNoPlugin = 0xFFFFFFFFu;
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: копия спеки, без аллокаций.
+// Price: Cheap — копия спеки, без аллокаций.
 // Source: —
 inline OrderCtx MakeCtx(const OrderSpec &spec, uint32_t plugin, uint64_t tick,
                         OrderChain chain) noexcept {
@@ -1536,7 +1536,7 @@ inline OrderCtx MakeCtx(const OrderSpec &spec, uint32_t plugin, uint64_t tick,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: копия спеки, без аллокаций.
+// Price: Cheap — копия спеки, без аллокаций.
 // Source: —
 inline OrderCtx MakeUserCtx(OrderSpec spec, uint32_t plugin, uint64_t tick,
                             OrderChain chain) noexcept {
@@ -1555,7 +1555,7 @@ inline OrderCtx MakeUserCtx(OrderSpec spec, uint32_t plugin, uint64_t tick,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(число дескрипторов), без аллокаций.
+// Price: Cheap — O(число дескрипторов), без аллокаций.
 // Source: —
 inline bool ValidateOrder(OrderCtx &c) noexcept {
   const auto built = c.spec.ToBuilder();
@@ -1612,7 +1612,7 @@ struct NormProbes {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline bool NormalizeOrder(OrderCtx &c, const NormProbes &p) noexcept {
   using orders::OrderError;
@@ -1705,7 +1705,7 @@ inline constexpr float kMoveDedupeCell = 8.0f;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: O(1), без аллокаций.
+// Price: Cheap — O(1), без аллокаций.
 // Source: —
 inline uint64_t IdempotencyKey(const OrderSpec &s) noexcept {
   uint64_t h = 14695981039346656037ULL;
@@ -1781,7 +1781,7 @@ template <size_t Cap = 64> struct DedupeWindow {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(Cap), без аллокаций.
+  // Price: Cheap — O(Cap), без аллокаций.
   // Source: —
   bool SeenOrAdd(uint64_t key, uint64_t tick, uint64_t window_ticks) noexcept {
     return SeenOrAddGrace(key, tick, window_ticks, window_ticks);
@@ -1796,7 +1796,7 @@ template <size_t Cap = 64> struct DedupeWindow {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(Cap), без аллокаций.
+  // Price: Cheap — O(Cap), без аллокаций.
   // Source: —
   bool SeenOrAddGrace(uint64_t key, uint64_t tick, uint64_t window_ticks,
                       uint64_t expected_ticks) noexcept {
@@ -1821,7 +1821,7 @@ template <size_t Cap = 64> struct DedupeWindow {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   void Clear() noexcept {
     n_ = 0;
@@ -1835,7 +1835,7 @@ template <size_t Cap = 64> struct DedupeWindow {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(1).
+  // Price: Cheap — O(1).
   // Source: —
   uint32_t Size() const noexcept { return n_; }
 };
@@ -1848,7 +1848,7 @@ template <size_t Cap = 64> struct DedupeWindow {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(Cap), без аллокаций.
+// Price: Cheap — O(Cap), без аллокаций.
 // Source: —
 template <size_t Cap>
 bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w,
@@ -1870,7 +1870,7 @@ bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(Cap), без аллокаций.
+// Price: Cheap — O(Cap), без аллокаций.
 // Source: —
 template <size_t Cap>
 bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w, uint64_t window_ticks,
@@ -1902,7 +1902,7 @@ bool DedupeOrder(OrderCtx &c, DedupeWindow<Cap> &w, uint64_t window_ticks,
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(n^2) при малых n, без аллокаций.
+// Price: Cheap — O(n^2) при малых n, без аллокаций.
 // Source: —
 inline uint32_t CoalesceMoves(OrderCtx *ctxs, uint32_t n) noexcept {
   if (ctxs == nullptr)
@@ -1990,7 +1990,7 @@ struct Conflict {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: без аллокаций; журнал — кольцо (старые бои вытесняются).
+// Price: Cheap — без аллокаций; журнал — кольцо (старые бои вытесняются).
 // Source: —
 template <size_t Cap>
 uint32_t Arbitrate(OrderCtx *ctxs, uint32_t n, const uint32_t *plugin_rank,
@@ -2107,7 +2107,7 @@ struct BatchResult {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: без аллокаций; журнал — кольцо (старые бои вытесняются).
+// Price: Cheap — без аллокаций; журнал — кольцо (старые бои вытесняются).
 // Source: —
 template <size_t Cap>
 BatchResult ArbitrateBatch(OrderCtx *ctxs, uint32_t n,
@@ -2144,7 +2144,7 @@ BatchResult ArbitrateBatch(OrderCtx *ctxs, uint32_t n,
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(звенья + окно дедупа), без аллокаций.
+// Price: Cheap — O(звенья + окно дедупа), без аллокаций.
 // Source: —
 template <size_t Cap>
 LinkFlow RunOrderPipeline(OrderCtx &ctx, PipeRunner<OrderCtx> &links,
@@ -2329,7 +2329,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(число шагов), без аллокаций.
+  // Price: Cheap — O(число шагов), без аллокаций.
   // Source: —
   Result Run() noexcept {
     ResetSteps<0>();
@@ -2346,7 +2346,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   SagaNode Node() const noexcept {
     const uint32_t total = static_cast<uint32_t>(sizeof...(Steps));
@@ -2362,7 +2362,7 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   template <size_t I> OrderLife StatusAt() const noexcept {
     static_assert(I < sizeof...(Steps), "Saga step index out of range");
@@ -2380,7 +2380,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(число шагов).
+  // Price: Cheap — O(число шагов).
   // Source: —
   template <size_t I> void ResetSteps() noexcept {
     if constexpr (I < sizeof...(Steps)) {
@@ -2396,7 +2396,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(оставшиеся шаги), без аллокаций.
+  // Price: Cheap — O(оставшиеся шаги), без аллокаций.
   // Source: —
   template <size_t I> Result RunAt() noexcept {
     if constexpr (I >= sizeof...(Steps)) {
@@ -2419,7 +2419,7 @@ private:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: O(I), без аллокаций.
+  // Price: Cheap — O(I), без аллокаций.
   // Source: —
   template <size_t I> uint32_t CompensateDown() noexcept {
     if constexpr (I == 0) {
@@ -2438,7 +2438,7 @@ private:
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 template <class... Steps>
 constexpr Saga<Steps...>::Saga(Steps... steps) noexcept
@@ -2548,7 +2548,7 @@ template <size_t Kinds = 8, size_t Cap = 16> struct LatencyTable {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: O(Kinds), без аллокаций.
+  // Price: Cheap — O(Kinds), без аллокаций.
   // Source: —
   void Observe(Enum::UnitOrder kind, Duration sample) noexcept {
     if (kind == Enum::UnitOrder::None || !(sample.seconds > 0.0f))
@@ -2584,7 +2584,7 @@ template <size_t Kinds = 8, size_t Cap = 16> struct LatencyTable {
   // Unit: Duration (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: O(Kinds + Cap^2), без аллокаций.
+  // Price: Cheap — O(Kinds + Cap^2), без аллокаций.
   // Source: —
   fn::Estimate<Duration> EstimateFor(Enum::UnitOrder kind,
                                      float tick_hz = 30.0f) const noexcept {
@@ -2606,7 +2606,7 @@ template <size_t Kinds = 8, size_t Cap = 16> struct LatencyTable {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: O(Cap^2), без аллокаций.
+// Price: Cheap — O(Cap^2), без аллокаций.
 // Source: —
 template <size_t Cap>
 void ApplyExpectedAck(OrderCtx &ctx, const LatencyEstimator<Cap> &est,
@@ -2650,7 +2650,7 @@ struct UserGuardDecision {
 // Unit: —
 // Thread level: Game
 // Phase: игровой поток, фаза Commit.
-// Price: O(1) + Push в кольцо, без аллокаций.
+// Price: Cheap — O(1) + Push в кольцо, без аллокаций.
 // Source: —
 template <size_t Cap>
 void NoteUserGuard(OrderCtx &ctx,
@@ -2685,7 +2685,7 @@ struct UserGuardRepeat {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   void Remember(uint64_t pressed_key, uint64_t pressed_tick) noexcept {
     key = pressed_key;
@@ -2701,7 +2701,7 @@ struct UserGuardRepeat {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool ShouldBypass(uint64_t pressed_key, uint64_t now_tick,
                     uint64_t window_ticks) const noexcept {
@@ -2726,7 +2726,7 @@ inline constexpr std::string_view kEngineLimitLinkName = "engine-limit";
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: ноль.
+// Price: Cheap — ноль.
 // Source: —
 inline LinkDecl<OrderCtx> EngineLimitDecl(
     LinkFlow (*fn)(OrderCtx &ctx, Next<OrderCtx> next) noexcept) noexcept {
@@ -2757,7 +2757,7 @@ struct EngineLimitWindow {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: ноль.
+  // Price: Cheap — ноль.
   // Source: —
   bool Admit(OrderTier tier, uint64_t tick) noexcept {
     if (window_ticks == 0)
