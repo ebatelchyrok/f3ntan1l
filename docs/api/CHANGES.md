@@ -18,6 +18,8 @@ none
 
 ## Commits
 
+- c429b2fd250a 2026-12-24 [SAM-222] CI fix 1: codegen + header gates (linux), fn-budget (windows)
+- 5bc212ef2414 2026-12-24 [SAM-222] Review fix 1
 - e768264b5577 2026-12-24 [SAM-222] CI fix 5: codegen + header gates (linux)
 - 2f74cf59c55d 2026-12-24 [SAM-222] CI fix 3: codegen + header gates (linux)
 - f9da20f6acf3 2026-12-23 [SAM-222] CI fix 2: codegen + header gates (linux)
