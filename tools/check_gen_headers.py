@@ -582,7 +582,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Watchdog_SetBudgetUs verb-row deletion; no new header enters the closure,
 # omni ratio steady at ~2.30x); re-measured via this tool's output,
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 11871836
+# SAM-216 CI fix 3 (B3-24 breaking-removal release): 11871836 -> 11872059
+# (+223 at 88 files; only closure member changed: abi_autogen.hpp +223
+# removal-remainder wording on orders::SubmitAsync/Draft::SubmitAsync vs
+# OrderBuilder transport core; orders.hpp itself stays outside the lion
+# closure, no new header enters the closure, omni ratio steady at ~2.30x);
+# re-measured via this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 11872059
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

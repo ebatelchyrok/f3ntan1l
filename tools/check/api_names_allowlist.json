@@ -181,13 +181,7 @@
   ],
   "plugin_static_counts": {
     "plugins/industrial_showcase.cpp": {
-      "FrameArena::": 1,
-      "OrderBuilder": 2,
-      "SubmitAsync": 2,
-      "(void)co_await": 2
-    },
-    "plugins/layered_reference.cpp": {
-      "OrderBuilder": 1
+      "FrameArena::": 1
     },
     "plugins/safe_auto_farmer.cpp": {
       "World::": 8
@@ -202,16 +196,13 @@
       "World::": 1
     },
     "plugins/sam75_sugar_reference.cpp": {
-      "World::": 1,
-      "OrderBuilder": 2,
-      "SubmitAsync": 1
+      "World::": 1
     },
     "plugins/sam76_sugar_reference.cpp": {
       "World::": 4
     },
     "plugins/sam98_industrial_typed.cpp": {
-      "FrameArena::": 1,
-      "OrderBuilder": 2
+      "FrameArena::": 1
     }
   }
 }
