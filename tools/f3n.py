@@ -587,7 +587,7 @@ def _tier_pins() -> tuple[int, int, int]:
     except (OSError, ValueError, KeyError, TypeError):
         # shortcut: копия пинов на случай нечитаемого JSON (fn_tier_size.py
         # --check держит JSON свежим; при расхождении обновить и фолбэк).
-        return (88354, 294371, 1480517)
+        return (88354, 294371, 1483836)
 
 
 def _image_tier(size: int) -> str:

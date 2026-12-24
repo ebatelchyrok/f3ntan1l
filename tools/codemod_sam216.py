@@ -246,6 +246,13 @@ def iter_targets() -> list[Path]:
             # they intentionally hold old spellings, never rewrite them.
             if "codemod_sam216_golden" in p.parts:
                 continue
+            # SAM-230: f3n migrate golden input intentionally holds
+            # edition-1 spellings (the golden test migrates it to
+            # plugin_after.cpp); never rewrite it here. plugin_after.cpp
+            # stays scanned (must be clean, like any migrated result).
+            if "f3n_migrate_golden" in p.parts and \
+                    p.name == "plugin_before.cpp":
+                continue
             files.append(p)
     if SDK_ROOT.is_dir():
         for p in sorted(SDK_ROOT.rglob("*")):
