@@ -250,15 +250,6 @@ sdk/include/dota/core_entities.hpp:dota::CTower::HasBackdoorProtection
 sdk/include/dota/core_entities.hpp:dota::CVambrace::Stat
 sdk/include/dota/core_entities.hpp:dota::CVectorTargetAbility::CanCastVector
 sdk/include/dota/core_entities.hpp:dota::CVectorTargetAbility::CastVector
-sdk/include/dota/core_entities.hpp:dota::Charges
-sdk/include/dota/core_entities.hpp:dota::InActiveSlot
-sdk/include/dota/core_entities.hpp:dota::InBackpack
-sdk/include/dota/core_entities.hpp:dota::InStash
-sdk/include/dota/core_entities.hpp:dota::IsItemEnabled
-sdk/include/dota/core_entities.hpp:dota::IsNeutralSlot
-sdk/include/dota/core_entities.hpp:dota::IsTPScrollSlot
-sdk/include/dota/core_entities.hpp:dota::SecondaryCharges
-sdk/include/dota/core_entities.hpp:dota::Slot
 sdk/include/dota/core_entities.hpp:dota::special::get
 sdk/include/dota/core_objects.hpp:dota::CGameRules::AbilityDraftAdvanceSteps
 sdk/include/dota/core_objects.hpp:dota::CGameRules::AbilityDraftCurrentPlayerPicked
@@ -1296,7 +1287,6 @@ sdk/include/dota/match_objects.hpp:dota::human::Team::PlayersValue
 sdk/include/dota/match_objects.hpp:dota::human::Team::Score
 sdk/include/dota/match_objects.hpp:dota::human::Team::SumPlayerKills
 sdk/include/dota/match_objects.hpp:dota::human::Team::TowerKills
-sdk/include/dota/menu_and_callbacks.hpp:DotaPluginEntry
 sdk/include/dota/menu_and_callbacks.hpp:dota::CMenuCombo::Set
 sdk/include/dota/menu_and_callbacks.hpp:dota::CMenuGroup::Button
 sdk/include/dota/menu_and_callbacks.hpp:dota::CMenuGroup::ColorPicker

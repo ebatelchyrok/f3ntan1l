@@ -207,7 +207,7 @@ bool CompareExchange(T& expected, T desired) noexcept {
 ## `fn::AtomicCell::WideDst`
 
 ```cpp
-private: volatile int64_t* WideDst() const noexcept {
+volatile int64_t* WideDst() const noexcept {
 ```
 
 - **What:** TODO

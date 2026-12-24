@@ -43,7 +43,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/combo.hpp` | 8 | 1 |
 | `sdk/include/dota/config.hpp` | 58 | 3 |
 | `sdk/include/dota/context.hpp` | 86 | 56 |
-| `sdk/include/dota/core_entities.hpp` | 106 | 5 |
+| `sdk/include/dota/core_entities.hpp` | 97 | 5 |
 | `sdk/include/dota/core_objects.hpp` | 115 | 1 |
 | `sdk/include/dota/damage.hpp` | 11 | 5 |
 | `sdk/include/dota/data_host.hpp` | 23 | 23 |
@@ -77,7 +77,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/map_farm.hpp` | 6 | 6 |
 | `sdk/include/dota/map_index.hpp` | 25 | 25 |
 | `sdk/include/dota/match_objects.hpp` | 78 | 0 |
-| `sdk/include/dota/menu_and_callbacks.hpp` | 98 | 4 |
+| `sdk/include/dota/menu_and_callbacks.hpp` | 95 | 4 |
 | `sdk/include/dota/middleware.hpp` | 35 | 35 |
 | `sdk/include/dota/mind.hpp` | 59 | 59 |
 | `sdk/include/dota/monitors.hpp` | 27 | 2 |
@@ -234,4 +234,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6235 functions, 2277 documented.
+Total: 6223 functions, 2277 documented.

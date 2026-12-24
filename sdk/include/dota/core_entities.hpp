@@ -942,71 +942,26 @@ public:
 // ====================
 
 #define DOTA_ITEM_COMMON_METHODS()                                             \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   int32_t Charges() const noexcept {                                           \
     return (detail::g_Api && detail::g_Api->Item_GetCurrentCharges)            \
                ? detail::g_Api->Item_GetCurrentCharges(h_)                     \
                : 0;                                                            \
   }                                                                            \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   int32_t SecondaryCharges() const noexcept {                                  \
     return (detail::g_Api && detail::g_Api->Item_GetSecondaryCharges)          \
                ? detail::g_Api->Item_GetSecondaryCharges(h_)                   \
                : 0;                                                            \
   }                                                                            \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   int32_t Slot() const noexcept {                                              \
     return (detail::g_Api && detail::g_Api->Item_GetSlot)                      \
                ? detail::g_Api->Item_GetSlot(h_)                               \
                : -1;                                                           \
   }                                                                            \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   bool InActiveSlot() const noexcept { return CItem(h_).InActiveSlot(); }      \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   bool InBackpack() const noexcept { return CItem(h_).InBackpack(); }          \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   bool InStash() const noexcept { return CItem(h_).InStash(); }                \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   bool IsTPScrollSlot() const noexcept { return CItem(h_).IsTPScrollSlot(); }  \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   bool IsNeutralSlot() const noexcept { return CItem(h_).IsNeutralSlot(); }    \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   bool IsItemEnabled() const noexcept {                                        \
     return (detail::g_Api && detail::g_Api->Item_IsItemEnabled)                \
                ? detail::g_Api->Item_IsItemEnabled(h_)                         \

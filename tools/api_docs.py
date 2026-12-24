@@ -243,13 +243,29 @@ def parse_file(path, bodies=None):
         return None
 
     buf_line = None
+    in_macro = False
     for lineno, raw in enumerate(text.split("\n"), 1):
         line = raw.rstrip()
         code = line.split("//", 1)[0] if "//" in line else line
         stripped = code.strip()
         nos = strip_strings(code)
         if stripped.startswith("#"):
+            # Multi-line `#define ... \` bodies are not declarations:
+            # without tracking, a function-looking line inside the body
+            # (e.g. `DOTA_ITEM_COMMON_METHODS`, `DOTA_SCRIPT`) is recorded
+            # and later annotated, and the inserted `//` lines eat the
+            # trailing `\` and terminate the macro (MSVC C2270/C2065,
+            # f3n redefinition). Track continuation instead.
+            in_macro = raw.rstrip().endswith("\\")
             pending_doc = []
+            buf = ""
+            buf_line = None
+            continue
+        if in_macro:
+            in_macro = raw.rstrip().endswith("\\")
+            pending_doc = []
+            buf = ""
+            buf_line = None
             continue
         if not stripped:
             if not buf.strip():
@@ -823,6 +839,22 @@ def _doc_indent(doc_lines, decl_line):
     return re.match(r"\s*", (kept or [decl_line] or [""])[0]).group(0)
 
 
+def _macro_body_lines(lines):
+    r"""1-based line numbers inside multi-line `#define ... \` bodies."""
+    out = set()
+    in_macro = False
+    for i, raw in enumerate(lines, 1):
+        s = raw.strip()
+        if s.startswith("#"):
+            in_macro = raw.rstrip().endswith("\\")
+            continue
+        if in_macro:
+            out.add(i)
+            if not raw.rstrip().endswith("\\"):
+                in_macro = False
+    return out
+
+
 def cmd_annotate_headers(all_funcs, enrichment, build, backing):
     """Materialize codegen lines into every header doc block (D-22).
 
@@ -848,8 +880,11 @@ def cmd_annotate_headers(all_funcs, enrichment, build, backing):
     for rel, items in sorted(targets.items()):
         path = ROOT / rel
         lines = path.read_text(encoding="utf-8").split("\n")
+        macro_lines = _macro_body_lines(lines)
         file_changed = False
         for lineno, block in sorted(items, reverse=True):
+            if lineno in macro_lines:
+                continue
             decl_idx = lineno - 1  # 0-based declaration line
             end, doc_lines = _doc_span(lines, decl_idx)
             kept = [d for d in doc_lines if not _managed_re().match(d)]
@@ -886,7 +921,10 @@ def check_annotate_headers(all_funcs, enrichment, build, backing):
         except OSError as e:
             findings.append("%s: unreadable (%s)" % (rel, e))
             continue
+        macro_lines = _macro_body_lines(lines)
         for f in documented:
+            if f["line"] in macro_lines:
+                continue
             decl_idx = f["line"] - 1
             _end, doc_lines = _doc_span(lines, decl_idx)
             want = _managed_want(f, enrichment, build, backing)
@@ -1573,6 +1611,28 @@ def self_test():
             check("annotate-bare-shape",
                   blk[0].startswith("// Unit: Damage") and len(blk) == 5,
                   str(blk))
+    # Macro bodies are not declarations: `//` lines inside `#define ... \`
+    # would eat the continuation `\` and break the build (MSVC C2270,
+    # f3n DotaPluginEntry redefinition). Parser skips them, annotate
+    # and check ignore decls on macro lines.
+    with tempfile.TemporaryDirectory() as td:
+        hp4 = Path(td) / "macro.hpp"
+        hp4.write_text(
+            "namespace dota {\n"
+            "#define DOTA_ITEM_COMMON_METHODS() \\\n"
+            "  int32_t Charges() const noexcept { return 0; } \\\n"
+            "  int32_t Slot() const noexcept { return 0; }\n"
+            "inline int32_t Real() noexcept { return 0; }\n"
+            "} // namespace dota\n", encoding="utf-8")
+        parsed4 = parse_file(hp4)
+        check("parse-macro-skip",
+              [f["qual"] for f in parsed4] == ["dota::Real"],
+              str([f["qual"] for f in parsed4]))
+        macro_lines = _macro_body_lines(
+            hp4.read_text(encoding="utf-8").split("\n"))
+        check("macro-lines-cover-body", 3 in macro_lines and
+              4 in macro_lines and 5 not in macro_lines,
+              str(sorted(macro_lines)))
     print("api-docs --self-test: " + ("OK" if failures == 0 else "FAILED"))
     return 1 if failures else 0
 

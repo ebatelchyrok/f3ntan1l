@@ -2695,11 +2695,6 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
 // DOTA_ABI_REQUIRES_DEFAULT_LITERAL; (a literal: an array cannot initialize
 // another array, MSVC C2440).
 #define DOTA_SCRIPT(ScriptClass)                                               \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
       ::dota::PluginCallbacks *out_cb) {                                       \
@@ -2714,11 +2709,6 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_DECLARE_PLUGIN(PluginClass, PluginNameStr, PriorityVal)           \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
       ::dota::PluginCallbacks *out_cb) {                                       \
@@ -2734,11 +2724,6 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_HERO_SCRIPT(ScriptClass, HeroType)                                \
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
       ::dota::PluginCallbacks *out_cb) {                                       \

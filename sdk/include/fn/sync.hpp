@@ -433,6 +433,11 @@ public:
 // Source: —
 private:
 #ifdef _MSC_VER
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     volatile int64_t* WideDst() const noexcept {
         return reinterpret_cast<volatile int64_t*>(const_cast<unsigned char*>(storage_.bytes));
     }
