@@ -107,7 +107,7 @@ inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
   const auto threat_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);
   for (const traits::IShieldOrSave &sv : threat_saves) {
     CItem it(sv.ability.Id());
-    if (it && it.IsReady()) {
+    if (it && it.IsCastable()) {
       out.save = it;
       break;
     }

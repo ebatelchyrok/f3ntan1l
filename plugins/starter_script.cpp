@@ -83,7 +83,7 @@ public:
         pool[n++] = ult;
       // Typed predicate on live snapshot: caller-owned buffer, no shared state.
       if (auto nuke = me.FindAbility(
-              [](const CAbility &a) { return a.IsReady(); })) {
+              [](const CAbility &a) { return a.Ready(); })) {
         if (n < 4)
           pool[n++] = *nuke;
       }

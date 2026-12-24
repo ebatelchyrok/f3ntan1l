@@ -419,7 +419,7 @@ class SafeAutoFarmer {
 
         const auto farmer_nukes = me.QueryCapabilitiesVec<traits::INuke>(true);
         for (const auto& nuke : farmer_nukes) {
-            if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.IsReady()) {
+            if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.Ready()) {
                 continue;
             }
             float raw_r = nuke.ability.CastRange();

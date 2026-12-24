@@ -9222,7 +9222,7 @@ bool RunSuite16(const HostBindings &host,
   CHECK(itemstream.Size() == lina.ItemsInto(std::span<CItem>(ibuf, 64)));
   // FindAbility/FindItem run on caller buffers internally.
   const auto found = lina.FindAbility(
-      [](const CAbility &a) noexcept { return a && a.IsReady(); });
+      [](const CAbility &a) noexcept { return a && a.Ready(); });
   CHECK(found.HasValue());
   const auto missing = lina.FindItem(
       [](const CItem &it) noexcept { return static_cast<bool>(it); });
@@ -33077,7 +33077,7 @@ bool RunSuiteSam198(const HostBindings &host,
     CHECK(m.Caster().Id() == api->Modifier_GetCaster(m.Id()));
     CHECK(m.Parent().Id() == api->Modifier_GetParent(m.Id()));
     dota::CAbility ab{};
-    CHECK(ab.Ready() == ab.IsReady());
+    CHECK(!ab.Ready());
   }
 
   // 2. Контекстные точки входа: Init регистрирует, Think/Orders — через GameCtx.
@@ -46003,7 +46003,7 @@ bool RunSuiteSam239(const HostBindings &host) {
     decide::ObserveFoes(pc, me, Distance{900.0f});
     pc.Publish<decide::SelfHp>(me.HealthPct(), 1.0f, 0.5f);
     auto ab = me.FindAbility(
-        [](const CAbility &a) noexcept { return a.IsReady(); });
+        [](const CAbility &a) noexcept { return a.Ready(); });
     if (ab.HasValue())
       pc.Publish<decide::CanCast>(ab.Value(), 1.0f, 0.5f);
     const auto sight = b.Get<decide::NearestFoe>(300.0f);

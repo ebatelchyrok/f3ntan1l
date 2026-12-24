@@ -86,7 +86,7 @@ public:
 
         CItem obs = dx::Item(me, ItemId::WardObserver, true);
         if (!obs) obs = dx::Item(me, ItemId::WardSentry, true);
-        if (!obs || !obs.IsReady()) return;
+        if (!obs || !obs.IsCastable()) return;
 
         orders::CastPosition(me, obs, best->pos, WardTriTuning::kOrderTag,
                              Enum::OrderPriority::StandardCast);

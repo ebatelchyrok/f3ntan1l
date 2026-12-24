@@ -170,7 +170,6 @@ sdk/include/dota/core_entities.hpp:dota::CAbilityBase::IsChannelling
 sdk/include/dota/core_entities.hpp:dota::CAbilityBase::IsHidden
 sdk/include/dota/core_entities.hpp:dota::CAbilityBase::IsInAbilityPhase
 sdk/include/dota/core_entities.hpp:dota::CAbilityBase::IsLearned
-sdk/include/dota/core_entities.hpp:dota::CAbilityBase::IsReady
 sdk/include/dota/core_entities.hpp:dota::CAbilityBase::IsToggled
 sdk/include/dota/core_entities.hpp:dota::CAbilityBase::Judge
 sdk/include/dota/core_entities.hpp:dota::CAbilityBase::JudgeOn
@@ -504,7 +503,6 @@ sdk/include/dota/entities.hpp:dota::CEntity::DistanceTo
 sdk/include/dota/entities.hpp:dota::CEntity::Field
 sdk/include/dota/entities.hpp:dota::CEntity::GetHeroesInRadiusInto
 sdk/include/dota/entities.hpp:dota::CEntity::GetHeroesInRadiusStream
-sdk/include/dota/entities.hpp:dota::CEntity::GetOwner
 sdk/include/dota/entities.hpp:dota::CEntity::HealthPct
 sdk/include/dota/entities.hpp:dota::CEntity::Index
 sdk/include/dota/entities.hpp:dota::CEntity::IsAlive
@@ -607,12 +605,8 @@ sdk/include/dota/entities.hpp:dota::CModifier::AuraOwner
 sdk/include/dota/entities.hpp:dota::CModifier::CreationTime
 sdk/include/dota/entities.hpp:dota::CModifier::Field
 sdk/include/dota/entities.hpp:dota::CModifier::FullDuration
-sdk/include/dota/entities.hpp:dota::CModifier::GetAbility
-sdk/include/dota/entities.hpp:dota::CModifier::GetCaster
 sdk/include/dota/entities.hpp:dota::CModifier::GetDieTime
 sdk/include/dota/entities.hpp:dota::CModifier::GetDuration
-sdk/include/dota/entities.hpp:dota::CModifier::GetName
-sdk/include/dota/entities.hpp:dota::CModifier::GetParent
 sdk/include/dota/entities.hpp:dota::CModifier::GetRemainingTime
 sdk/include/dota/entities.hpp:dota::CModifier::GetStackCount
 sdk/include/dota/entities.hpp:dota::CModifier::GetStacks
@@ -873,12 +867,9 @@ sdk/include/dota/entities.hpp:dota::CObject::TryRead
 sdk/include/dota/entities.hpp:dota::Cast
 sdk/include/dota/entities.hpp:dota::CastSmart
 sdk/include/dota/entities.hpp:dota::CastTarget
-sdk/include/dota/entities.hpp:dota::GetAbility
-sdk/include/dota/entities.hpp:dota::GetCaster
 sdk/include/dota/entities.hpp:dota::GetHeroesInRadius
 sdk/include/dota/entities.hpp:dota::GetHeroesInRadiusInto
 sdk/include/dota/entities.hpp:dota::GetOwnerNPC
-sdk/include/dota/entities.hpp:dota::GetParent
 sdk/include/dota/entities.hpp:dota::GiveTo
 sdk/include/dota/entities.hpp:dota::Http::Get
 sdk/include/dota/entities.hpp:dota::Http::Request
@@ -1636,10 +1627,6 @@ sdk/include/dota/snapshot.hpp:dota::SpatialGrid::InRadius
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::IsBuilt
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::Measure
 sdk/include/dota/snapshot.hpp:dota::SpatialGrid::RowsInRadius
-sdk/include/dota/spaces.hpp:dota::Clocks::ToMinimap
-sdk/include/dota/spaces.hpp:dota::Clocks::ToScreen
-sdk/include/dota/spaces.hpp:dota::Clocks::ToWorld
-sdk/include/dota/spaces.hpp:dota::Clocks::deprecated
 sdk/include/dota/tactical_intelligence.hpp:dota::prediction::ComputeSaveFireWindow
 sdk/include/dota/tactical_intelligence.hpp:dota::prediction::DiscReachPoint
 sdk/include/dota/tactical_intelligence.hpp:dota::prediction::EvaluateArrivalWatchdog

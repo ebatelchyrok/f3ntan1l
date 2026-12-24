@@ -119,20 +119,25 @@ namespace dota::detail {
 // Memory 30.2 + Runtime 30.1.
 // SAM-216 (plan_v3 B3-24, волна 3): удалены старые имена SDK-поверхности —
 // CEntity::Health/MaxHealth (единственные имена Hp()/MaxHp),
+// CEntity::GetOwner (единственное имя Owner()),
+// CModifier::GetAbility/GetCaster/GetParent/GetName (единственные имена
+// Ability()/Caster()/Parent()/Name()), CAbility::IsReady (канон Ready() для
+// способностей, IsCastable() для предметов), dota::Clocks::Game/Engine/Real
+// (канон GameRules-вербы и вербы часов пула),
+// Watchdog::SetBudgetUs (понятие удалено, Q-30),
+// orders::OrderBuilder/SubmitAsync (канон draft-фабрики/Ticket/dota::Send),
 // World::LocalHero/Me()/Me<T>/Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/
 // Buildings/OfClass/ControllableUnits/Couriers (канон Entities/GetLocal),
 // World::Snapshot (канон SnapshotAcquire, то же тело),
-// World::EnemyHeroes (вызовов не осталось); вызовы
-// GetOwner/GetAbility/GetCaster/GetParent/Clocks:: переведены на
-// Owner()/Ability()/Caster()/Parent()/GameRules-вербы. Вербы хоста не
-// менялись (состав и порядок таблицы те же, пин 0x768DEC4A при 602);
-// слово версии — след ломающего удаления -> 0x001E'000E.
-// Не удалены здесь (ручной остаток, трекер docs/sam216_manual_remainder.md,
-// удаление после V3-24): World::SoA/Trees/TempTrees/TreesInRadius/Runes/
-// DroppedItems/Thinkers/Wards/Watchers/LotusPools/WisdomShrines/TwinGates/
-// Tormentors — замены тем же типом в репозитории нет (нужны dota::q +
-// Live<>/Snap<> с GameCtx); эквивалентные тесты держат их как оракулы.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Eu;
+// World::EnemyHeroes (вызовов не было),
+// World::Trees/TempTrees/Runes/DroppedItems/Thinkers/Wards/Watchers/
+// LotusPools/WisdomShrines/TwinGates/Tormentors и World::detail_q (замены —
+// dota::q::Trees()/Wards()/Thinkers()/Watchers()/LotusPools()/WisdomShrines()/
+// TwinGates()/Tormentors(), dota::q::Runes()/RuneValues(), dota::q::Items()).
+// Верб Watchdog_SetBudgetUs удалён из таблицы (состав и порядок остального —
+// те же, новый пин 0x8FAB09BF при 601); слово версии — след ломающего
+// удаления -> 0x001E'000F.
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Fu;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -214,12 +219,17 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // SAM-195 round 2: +1 верб Appendix [Group:Jobs] (Exec_EnqueueIdle,
 // группа Jobs 30.3 -> 30.4) -> 0x768DEC4A при 602 (тот же метод:
 // воспроизводит 0x64854A16 на 601 вербе до изменения).
-inline constexpr uint32_t kPinnedApiPin = 0x768DEC4Au;
-inline constexpr uint32_t kPinnedApiCount = 602u;
-static_assert(kApiPin == 0x768DEC4Au,
+// SAM-216 (plan_v3 B3-24, волна 3): -1 верб Watchdog_SetBudgetUs (понятие
+// бюджетов удалено, Q-30; удаление mid-table сдвигает индексы хвоста —
+// именно поэтому слово версии и пин бампятся, legacy-плагины той же мажоры
+// отсекаются пином) -> 0x8FAB09BF при 601 (тот же метод: воспроизводит
+// 0x768DEC4A на 602 вербах до изменения).
+inline constexpr uint32_t kPinnedApiPin = 0x8FAB09BFu;
+inline constexpr uint32_t kPinnedApiCount = 601u;
+static_assert(kApiPin == 0x8FAB09BFu,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 602u,
+static_assert(kApiCount == 601u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

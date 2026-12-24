@@ -77,7 +77,7 @@ private:
             return;
         }
 
-        if (auto rearm = me.Rearm(); !me.Laser().IsReady() && rearm.CanTrigger()) {
+        if (auto rearm = me.Rearm(); !me.Laser().Ready() && rearm.CanTrigger()) {
             rearm.Trigger();
         }
     }

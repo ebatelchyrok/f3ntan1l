@@ -812,7 +812,7 @@ inline bool ExecuteItemSave(
     (void)threat_buff;
     if (!me || !me.IsAlive() || !me.CanUseItems()) return false;
     CItem it = me.GetItemById(static_cast<Hash32>(item_id), true);
-    if (!it || !it.InActiveSlot() || !it.IsReady() ||
+    if (!it || !it.InActiveSlot() || !it.IsCastable() ||
         it.ManaCost() > me.Mana().ValueOr(0.0f)) {
         return false;
     }
@@ -903,7 +903,7 @@ inline bool ExecuteItemSave(
 }
 
 inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_origin) noexcept {
-    if (!me || !me.IsAlive() || !push_item || !push_item.IsReady()) {
+    if (!me || !me.IsAlive() || !push_item || !push_item.IsCastable()) {
         co_return false;
     }
     auto safe = PickSafeEscapeDest(me, threat_origin, Distance{600.0f});
@@ -919,7 +919,7 @@ inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_orig
             },
             Duration{0.22f});
     }
-    if (!me || !me.IsAlive() || !me.CanUseItems() || !push_item || !push_item.IsReady()) {
+    if (!me || !me.IsAlive() || !me.CanUseItems() || !push_item || !push_item.IsCastable()) {
         co_return false;
     }
     push_item.CastTarget(me, Enum::OrderPriority::EscapeMove);

@@ -629,15 +629,15 @@ public:
     return IsInRange(other, r.units);
   }
 
-  CEntity GetOwner() const noexcept {
+  // What: владелец сущности (A-25: одно имя — Owner; V3-24: GetOwner удалён).
+  // Low-level: 1:1 over the Entity_GetOwner verb; invalid handle, missing
+  // API, or missing verb yields an invalid entity.
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  CEntity Owner() const noexcept {
     return detail::g_Api ? CEntity(detail::g_Api->Entity_GetOwner(h_))
                          : CEntity{};
   }
-  // What: canonical short spelling of GetOwner() (A-25: getters without Get).
-  // Low-level: same Entity_GetOwner verb; no extra cost.
-  // Cost: no allocation, no extra verbs, no locks.
-  // Thread: game thread, tick phase that may read entities.
-  CEntity Owner() const noexcept { return GetOwner(); }
 
   void SetModel(std::string_view vmdl_path) const noexcept {
     if (detail::g_Api && detail::g_Api->Scene_SetEntityModel) {
@@ -758,15 +758,14 @@ public:
     return ReadField<T>(Id, T{});
   }
 
-  std::string_view GetName() const noexcept {
-    return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
-                         : std::string_view{};
-  }
-  // What: canonical short spelling of GetName() (A-25: getters without Get).
+  // What: имя модификатора (A-25: одно имя — Name; V3-24: GetName удалён).
   // Low-level: same Modifier_GetName verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
-  std::string_view Name() const noexcept { return GetName(); }
+  std::string_view Name() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
+                         : std::string_view{};
+  }
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_GetRuntimeNameHash)
@@ -812,20 +811,17 @@ public:
     return host_data::FindThreat(static_cast<BuffId>(NameHash()));
   }
   bool IsThreat() const noexcept { return Threat() != nullptr; }
-  inline CAbility GetAbility() const noexcept;
-  inline CNPC GetCaster() const noexcept;
-  inline CNPC GetParent() const noexcept;
-  // What: canonical short spelling of GetAbility() (A-25: getters without Get).
+  // What: способность-источник модификатора (A-25: одно имя — Ability).
   // Low-level: same Entity_GetAbility verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
   inline CAbility Ability() const noexcept;
-  // What: canonical short spelling of GetCaster() (A-25: getters without Get).
+  // What: кастер модификатора (A-25: одно имя — Caster).
   // Low-level: same Entity_GetCaster verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
   inline CNPC Caster() const noexcept;
-  // What: canonical short spelling of GetParent() (A-25: getters without Get).
+  // What: родитель модификатора (A-25: одно имя — Parent).
   // Low-level: same Entity_GetParent verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
@@ -1085,13 +1081,11 @@ public:
   }
   bool IsLearned() const noexcept { return Level() > 0; }
 
-  bool IsReady() const noexcept {
-    return detail::g_Api ? detail::g_Api->Ability_IsReady(h_) : false;
-  }
-  // What: canonical A-25 spelling of IsReady() (adjective, not Is-prefix).
-  // Low-level: State() == Ready by construction, never diverges from State()
-  // (the raw Ability_IsReady host flag may stay true while silenced,
-  // chargeless or short on mana, so Ready() does not read it).
+  // What: канон готовности способности (A-25: одно имя — Ready; V3-24:
+  // IsReady удалён). State() == Ready по построению и никогда не расходится
+  // с State() (сырой хостовый флаг Ability_IsReady может стоять, пока цель
+  // замолчана, без зарядов или без маны, поэтому Ready() его не читает).
+  // Для сырого флага готовности без вердикта каста — IsCastable().
   // Cost: same verbs as State(), no allocation, no locks.
   // Thread: game thread, tick phase that may read entities.
   bool Ready() const noexcept { return State() == AbilityState::Ready; }
@@ -2508,7 +2502,7 @@ private:
       CItem it = GetItemById(static_cast<Hash32>(id), true);
       if (!it)
         continue;
-      if (it.IsReady())
+      if (it.IsCastable())
         return it;
       if (!fallback)
         fallback = it;
@@ -2866,8 +2860,9 @@ public:
     if (HasModifierById(static_cast<Hash32>(BuffId::Modifier_ItemSphereTarget)))
       return true;
     CItem sphere = GetItemById(static_cast<Hash32>(ItemId::Sphere), true);
-    // Passive sphere is never cast-Ready: protection is the host ready flag.
-    return sphere && sphere.InActiveSlot() && sphere.IsReady();
+    // Passive sphere is never cast-Ready: protection is the raw host
+    // usability flag (IsCastable), not the State() cast verdict.
+    return sphere && sphere.InActiveSlot() && sphere.IsCastable();
   }
   bool HasSpellReflect() const noexcept {
     if (!h_.IsValid())
@@ -3325,7 +3320,7 @@ public:
     const float mana = Mana().ValueOr(0.0f);
     for (ItemId id : host_data::LinkensPoppers()) {
       CItem it = GetItemById(static_cast<Hash32>(id), true);
-      if (!it || !it.InActiveSlot() || !it.IsReady())
+      if (!it || !it.InActiveSlot() || !it.IsCastable())
         continue;
       if (it.ManaCost() > mana)
         continue;
@@ -3440,31 +3435,28 @@ public:
   }
 };
 
-inline CAbility CModifier::GetAbility() const noexcept {
+// What: способность-источник модификатора (определение CModifier::Ability).
+// Low-level: same Entity_GetAbility verb; no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline CAbility CModifier::Ability() const noexcept {
   return detail::g_Api ? CAbility(detail::g_Api->Modifier_GetAbility(h_))
                        : CAbility{};
 }
-inline CNPC CModifier::GetCaster() const noexcept {
+// What: кастер модификатора (определение CModifier::Caster).
+// Low-level: same Entity_GetCaster verb; no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline CNPC CModifier::Caster() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetCaster(h_)) : CNPC{};
 }
-inline CNPC CModifier::GetParent() const noexcept {
+// What: родитель модификатора (определение CModifier::Parent).
+// Low-level: same Entity_GetParent verb; no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
+inline CNPC CModifier::Parent() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
 }
-// What: short-spelling body, see CModifier::Ability() declaration.
-// Low-level: same verb as GetAbility(); no extra cost.
-// Cost: no allocation, no extra verbs, no locks.
-// Thread: game thread, tick phase that may read entities.
-inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
-// What: short-spelling body, see CModifier::Caster() declaration.
-// Low-level: same verb as GetCaster(); no extra cost.
-// Cost: no allocation, no extra verbs, no locks.
-// Thread: game thread, tick phase that may read entities.
-inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
-// What: short-spelling body, see CModifier::Parent() declaration.
-// Low-level: same verb as GetParent(); no extra cost.
-// Cost: no allocation, no extra verbs, no locks.
-// Thread: game thread, tick phase that may read entities.
-inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
 inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
              ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))
