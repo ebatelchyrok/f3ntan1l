@@ -1889,6 +1889,34 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       env.restart_strategy = v;
     }
   }
+  // SAM-230: издание API (`const uint32_t DotaPluginEdition`, V-03).
+  // Отсутствие экспорта = legacy (0): грузится как раньше, без гейта.
+  // Значение читается здесь (образ ещё доступен), проверяется в LoadInto
+  // до выполнения кода (см. EditionGateCheck ниже).
+  env.manifest_edition = 0;
+  env.manifest_edition_found = false;
+  {
+    auto it_ed =
+        global_defined_syms.find(dota::coff::kManifestEditionSymbol);
+    if (it_ed != global_defined_syms.end()) {
+      // Crafted symbol near the image end must not read past it (same shape
+      // as DotaPluginModes/DotaPluginRestart above).
+      const uintptr_t eaddr = it_ed->second;
+      const uintptr_t ebase = reinterpret_cast<uintptr_t>(image);
+      if (eaddr < ebase ||
+          eaddr + sizeof(uint32_t) > ebase + alloc_size) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "plugin manifest edition symbol outside image (DotaPluginEdition)";
+        set_code(LoadError::BadManifest);
+        return false;
+      }
+      uint32_t v = 0;
+      std::memcpy(&v, reinterpret_cast<const void *>(eaddr), sizeof(v));
+      env.manifest_edition = v;
+      env.manifest_edition_found = true;
+    }
+  }
   // SAM-204: звенья конвейера приказов (`const char DotaPluginOrderLinks[]`,
   // грамматика fn::CheckManifest). Отсутствие/пусто = звеньев нет (legacy).
   // Читается и валидируется ДО OnLoad: код плагина с битым манифестом не
@@ -2195,6 +2223,18 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
       if (cb.OnUnload)
         CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
       fail(LoadError::AbiMismatch, refuse);
+      FreeMappedImage(out);
+      env.api.reset();
+      return false;
+    }
+    // SAM-230: издание API (V-03): чужое издание — отказ до OnLoad
+    // с командой миграции; legacy без экспорта грузится как раньше.
+    const std::string edition_refuse = host::EditionGateCheck(
+        env.manifest_edition_found, env.manifest_edition);
+    if (!edition_refuse.empty()) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
+      fail(LoadError::BadManifest, edition_refuse);
       FreeMappedImage(out);
       env.api.reset();
       return false;
@@ -2718,6 +2758,25 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
             GetProcAddress(hmod, dota::coff::kManifestRestartSymbol))) {
       if (const char *bad = dota::coff::ValidateManifestRestart(*pr)) {
         host::SetLastErrorStr(bad);
+        FreeLibrary(hmod);
+        return false;
+      }
+    }
+    // SAM-230: издание API едино для COFF и DLL (V-03): отсутствие экспорта —
+    // legacy, грузится как раньше; чужое издание — отказ до OnLoad с командой
+    // миграции (как режимы выше).
+    {
+      uint32_t dll_edition = 0;
+      bool dll_edition_found = false;
+      if (const auto *pe = reinterpret_cast<const uint32_t *>(
+              GetProcAddress(hmod, dota::coff::kManifestEditionSymbol))) {
+        dll_edition = *pe;
+        dll_edition_found = true;
+      }
+      const std::string edition_refuse =
+          host::EditionGateCheck(dll_edition_found, dll_edition);
+      if (!edition_refuse.empty()) {
+        host::SetLastErrorStr(edition_refuse);
         FreeLibrary(hmod);
         return false;
       }

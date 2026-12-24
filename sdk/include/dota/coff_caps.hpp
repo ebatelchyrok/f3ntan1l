@@ -195,6 +195,15 @@ constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
 // Отсутствие экспорта = OneForOne (дефолт). Чужое значение — E1019.
 inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
 
+// SAM-230 (plan_v3 V-03): `const uint32_t DotaPluginEdition` — издание API
+// из манифеста (fn::kCurrentEdition у новых плагинов). Отсутствие экспорта =
+// legacy (0): грузится как раньше, без гейта изданий. Хост сверяет значение
+// до выполнения кода: старое — отказ с командой `f3n migrate`, из будущего —
+// отказ с требованием нового хоста. Single-source rule, как у имени:
+// экспорт обязан повторять kManifest.edition — зафиксировать через
+// static_assert(fn::ManifestEditionMatch(<литерал>, kManifest.edition)).
+inline constexpr char kManifestEditionSymbol[] = "DotaPluginEdition";
+
 // What: предикат ошибки загрузки E1019 для стратегии супервизии из манифеста.
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.

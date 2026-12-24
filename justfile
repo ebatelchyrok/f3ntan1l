@@ -2572,7 +2572,7 @@ decay-gates:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/changelog.py --check
+    python tools/changelog.py --check --enforce
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --out build/CHANGES.md
     exit $LASTEXITCODE

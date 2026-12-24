@@ -26664,6 +26664,46 @@ bool RunSuiteSam175(const HostBindings &host,
   CHECK(!fn::ManifestErrorName(fn::ManifestError::UnknownCaps).empty());
   CHECK(!fn::ManifestErrorName(fn::ManifestError::OptionalNotSubset).empty());
 
+  // SAM-230 (plan_v3 V-03): издания API. Текущее — 2 (волна 3 удалила
+  // старые имена одним пакетом с кодмодом 1 -> 2); хост держит ровно одно
+  // издание (Q против параллельных), legacy без экспорта грузится как раньше.
+  static_assert(fn::kCurrentEdition == 2);
+  CHECK(fn::kCurrentEdition == 2);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, false, 0) ==
+                fn::EditionVerdict::Load);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, true,
+                                fn::kCurrentEdition) ==
+                fn::EditionVerdict::Load);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, true, 1) ==
+                fn::EditionVerdict::Migrate);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, true,
+                                fn::kCurrentEdition + 1) ==
+                fn::EditionVerdict::TooNew);
+  CHECK(fn::CheckEdition(fn::kCurrentEdition, false, 0) ==
+        fn::EditionVerdict::Load);
+  CHECK(fn::CheckEdition(fn::kCurrentEdition, true, 1) ==
+        fn::EditionVerdict::Migrate);
+  CHECK(fn::CheckEdition(fn::kCurrentEdition, true, fn::kCurrentEdition + 1) ==
+        fn::EditionVerdict::TooNew);
+  static_assert(fn::ManifestEditionMatch(2, 2));
+  static_assert(!fn::ManifestEditionMatch(1, 2));
+  CHECK(fn::ManifestEditionMatch(fn::kCurrentEdition, fn::kCurrentEdition));
+  constexpr fn::Manifest kEdCurrent{.name = "probe",
+                                    .version = {1, 0, 0},
+                                    .edition = 2};
+  static_assert(fn::CheckManifest(kEdCurrent) == fn::ManifestError::Ok);
+  CHECK(fn::CheckManifest(kEdCurrent) == fn::ManifestError::Ok);
+  constexpr fn::Manifest kEdOld{.name = "probe",
+                                .version = {1, 0, 0},
+                                .edition = 1};
+  static_assert(fn::CheckManifest(kEdOld) == fn::ManifestError::Ok);
+  constexpr fn::Manifest kEdFuture{.name = "probe",
+                                   .version = {1, 0, 0},
+                                   .edition = 3};
+  static_assert(fn::CheckManifest(kEdFuture) == fn::ManifestError::BadEdition);
+  CHECK(fn::CheckManifest(kEdFuture) == fn::ManifestError::BadEdition);
+  CHECK(!fn::ManifestErrorName(fn::ManifestError::BadEdition).empty());
+
   // 3. Дескрипторы: каждое право гейтит свои глаголы (K-08: отказ в праве
   // закрывает импорт). Cleanup-парники (Unsubscribe/Release/Unintercept)
   // остаются открытыми, чтобы выгрузка не текла.

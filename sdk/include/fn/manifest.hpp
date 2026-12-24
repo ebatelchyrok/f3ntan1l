@@ -128,6 +128,47 @@ constexpr std::string_view ModeName(uint32_t mode) noexcept {
   return "unknown-mode";
 }
 
+// What: текущее издание API (plan_v3 V-03, SAM-230).
+// Low-level: чистая константа, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+inline constexpr uint32_t kCurrentEdition = 2;
+
+// What: издание API из манифеста плагина (0 = не указано, legacy).
+// Low-level: чистое enum, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+enum class EditionVerdict : uint8_t {
+  Load = 0, // грузить: издание совпало или манифест без издания (legacy)
+  Migrate,  // чужое старое издание: плагин правится через `f3n migrate`
+  TooNew,   // издание новее хоста: нужен более новый хост
+};
+
+// What: сверить издание плагина с изданием хоста до выполнения кода.
+// Low-level: чистое constexpr-сравнение, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+constexpr EditionVerdict CheckEdition(uint32_t host_edition,
+                                      bool plugin_has_edition,
+                                      uint32_t plugin_edition) noexcept {
+  if (!plugin_has_edition)
+    return EditionVerdict::Load;
+  if (plugin_edition == host_edition)
+    return EditionVerdict::Load;
+  if (plugin_edition < host_edition)
+    return EditionVerdict::Migrate;
+  return EditionVerdict::TooNew;
+}
+
+// What: экспорт DotaPluginEdition обязан повторять kManifest.edition.
+// Low-level: чистое constexpr-сравнение, без вербов хоста.
+// Cost: compile time only.
+// Thread: compile time.
+constexpr bool ManifestEditionMatch(uint32_t edition_export,
+                                    uint32_t manifest_edition) noexcept {
+  return edition_export == manifest_edition;
+}
+
 // What: версия манифеста плагина (major.minor.patch, сравнение покомпонентно).
 // Low-level: чистый value-тип, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
@@ -181,6 +222,11 @@ struct Manifest {
   // NOTE: тип объявлен выше (до struct), т.к. MSVC отклоняет use-before-decl
   // в default member initializer (C3646/C2653).
   RestartStrategy restart = RestartStrategy::OneForOne;
+  // Издание API (plan_v3 V-03, SAM-230): пакет имён и умолчаний, под который
+  // написан плагин. 0 = не указано (legacy: грузится как раньше, без гейта);
+  // иначе хост сверяет с kCurrentEdition до выполнения кода. В конце struct,
+  // чтобы позиционные инициализаторы старых манифестов не сдвинулись.
+  uint32_t edition = 0;
   // Звенья конвейера приказов (SAM-204 M-01/M-18): записи через запятую
   // в порядке объявления; пусто — звеньев нет. Запись:
   // `name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y]`
@@ -220,6 +266,7 @@ enum class ManifestError : uint8_t {
   BadDeps,          // deps не в грамматике "имя[>=версия],..."
   BadModes,         // modes 0 (вечный Suspended) или чужой бит
   BadOrderLinks,    // order_links не в грамматике записей звеньев (см. ниже)
+  BadEdition,      // edition новее kCurrentEdition (SDK плагина новее хоста)
 };
 
 // What: текст кода проверки манифеста для ошибок и журнала.
@@ -245,6 +292,9 @@ constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
   case ManifestError::BadOrderLinks:
     return "bad order_links entry (want "
            "name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y],...)";
+  case ManifestError::BadEdition:
+    return "edition newer than host kCurrentEdition (rebuild the plugin "
+           "against this SDK or take a newer host)";
   }
   return "unknown manifest error";
 }
@@ -494,6 +544,11 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
   // dota::order_pipe::ParseOrderLinks; пусто — звеньев нет (валидно).
   if (!detail_manifest::IsOrderLinksList(m.order_links))
     return ManifestError::BadOrderLinks;
+  // SAM-230: издание из будущего (SDK плагина новее хоста) ловится на
+  // стороне автора; старое издание валидно, но хост его не грузит
+  // (CheckEdition → Migrate с командой `f3n migrate`).
+  if (m.edition > kCurrentEdition)
+    return ManifestError::BadEdition;
   return ManifestError::Ok;
 }
 

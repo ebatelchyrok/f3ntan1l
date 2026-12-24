@@ -1,0 +1,10 @@
+{
+  "current_edition": 2,
+  "steps": {
+    "1": {
+      "to": 2,
+      "codemod": "tools/codemod_sam216.py",
+      "summary": "wave-3 spellings to current: World::Heroes/Creeps/LocalHero/Me/Snapshot/SoA/detail_q -> dota::Entities/GetLocal/SnapshotAcquire/dota::q, Health/MaxHealth -> Hp/MaxHp, GetOwner/GetAbility/GetCaster/GetParent/GetName/IsReady -> Owner/Ability/Caster/Parent/Name/Ready, nx::Sleeper -> fn::Sleeper, orders::SubmitAsync/draft SubmitAsync -> Submit/Done, Watchdog_SetBudgetUs dropped"
+    }
+  }
+}

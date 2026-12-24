@@ -8,6 +8,7 @@
   python3 tools/f3n.py new <имя> --form <форма> --style <стиль>
   python3 tools/f3n.py build --dir <каталог> | --plugin <имя>
   python3 tools/f3n.py test --dir <каталог>
+  python3 tools/f3n.py migrate --dir <каталог> [--edition N] [--dry-run]
   python3 tools/f3n.py pack <каталог> <пакет.f3p> [--sign-key ключ.json]
   python3 tools/f3n.py keygen --key-id <id> --out <ключ.json>
   python3 tools/f3n.py publish <пакет.f3p> --index <каталог.json> --location <url|файл>
@@ -34,6 +35,8 @@
 from __future__ import annotations
 
 import argparse
+import difflib
+import importlib
 import json
 import os
 import re
@@ -46,6 +49,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
+import codemod_sam216  # noqa: E402
 import f3n_catalog  # noqa: E402
 import f3n_explain  # noqa: E402
 import f3n_keys  # noqa: E402
@@ -323,11 +327,40 @@ def _caps_expr(caps: list[str]) -> str:
     return " | ".join(f"fn::caps::{c}" for c in caps) or "0"
 
 
-def _render_plugin(name: str, form: str, style: str, caps: list[str]) -> str:
+def _editions() -> dict:
+    """Codemod registry (SAM-230, plan_v3 V-03/V-04): single source is
+    docs/api/editions.json (current edition + one codemod module per step).
+    A step module honours the codemod_sam216 contract: process_text(text,
+    is_md) -> (new_text, sites), findings(text, is_md) -> (deleted, manual)
+    and run_apply_on(files, dry_run) -> exit code; comments and string
+    literals are never rewritten (same masking discipline as fix_api)."""
+    try:
+        data = json.loads((REPO / "docs" / "api" / "editions.json").read_text(
+            encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(
+                data.get("current_edition"), int):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def _current_edition() -> int:
+    try:
+        return int(_editions()["current_edition"])
+    except (KeyError, TypeError, ValueError):
+        # shortcut: editions.json unreadable (never in-repo); mirrors
+        # fn::kCurrentEdition, the f3n self-test pins them together.
+        return 2
+
+
+def _render_plugin(name: str, form: str, style: str, caps: list[str],
+                   edition: int | None = None) -> str:
     struct = "".join(w[:1].upper() + w[1:] for w in name.split("_"))
     snippet = _STYLE_SNIPPETS[style].replace("BODY", struct)
     body = _form_body(struct, form)
     preamble = _FORM_FREE_PREAMBLE if form == "free" else ""
+    ed = _current_edition() if edition is None else edition
     return f"""// {name} (f3n new --form {form} --style {style}, SAM-213 / plan_v3 Y, U-01).
 // {_FORM_NOTES[form]}.
 // AGENTS.md: typed ids, typed units, no std containers, no exceptions/RTTI.
@@ -389,6 +422,7 @@ inline constexpr fn::Manifest kPluginManifest{{
     .version = {{0, 1, 0}},
     .caps_required = {_caps_expr(caps)},
     .caps_optional = 0,
+    .edition = {ed},
 }};
 DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = kPluginManifest.caps_required;
 DOTA_EXPORT_ATTR const uint64_t DotaPluginCapsOptional =
@@ -398,6 +432,11 @@ DOTA_EXPORT_ATTR const char DotaPluginName[] = "{name}";
 DOTA_EXPORT_ATTR const char DotaPluginDeps[] = "";
 static_assert(fn::ManifestExportsMatch("{name}", "", kPluginManifest),
               "manifest/name drift: keep DotaPluginName/Deps in sync");
+// SAM-230 (plan_v3 V-03): издание API из манифеста; хост сверяет до
+// выполнения кода и отказывает чужому с командой `f3n migrate`.
+DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = {ed};
+static_assert(fn::ManifestEditionMatch({ed}, kPluginManifest.edition),
+              "manifest/edition drift: keep DotaPluginEdition in sync");
 
 DOTA_EXPORT_ATTR bool DotaPluginEntry(const dota::detail::CoreApiTable *api,
                                       dota::PluginCallbacks *out_cb) {{
@@ -456,13 +495,15 @@ def cmd_new(args: argparse.Namespace) -> int:
         return _fail("F3N_EXISTS", f"{out} already exists and is not empty",
                      args.json, f"remove it or pass --dir <empty-dir>")
     out.mkdir(parents=True, exist_ok=True)
+    ed = _current_edition()
     (out / "plugin.cpp").write_text(
-        _render_plugin(name, args.form, args.style, caps_req),
+        _render_plugin(name, args.form, args.style, caps_req, ed),
         encoding="utf-8")
     (out / ".f3n.manifest").write_text(json.dumps({
         "format_version": 1, "name": name, "version": "0.1.0",
         "caps_required": sorted(caps_req), "caps_optional": [],
         "deps": [], "form": args.form, "style": args.style,
+        "edition": ed,
     }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     (out / "settings_schema.json").write_text(json.dumps({
         "enabled": {"type": "toggle", "default": True},
@@ -757,6 +798,33 @@ _MANIFEST_REQ = re.compile(r"caps_required\s*=\s*([^;,]+)")
 _MANIFEST_OPT = re.compile(r"caps_optional\s*=\s*([^;,]+)")
 
 
+def _edition_link(man: dict, src_text: str) -> tuple[bool, str]:
+    """JSON card edition vs DotaPluginEdition export coherence.
+
+    Both absent = legacy (loads, host does not gate); exactly one present =
+    transitional (host gates at load); both present must agree, otherwise
+    the card and the image would ship different editions.
+    """
+    man_ed = man.get("edition")
+    if isinstance(man_ed, bool) or (
+            man_ed is not None and (not isinstance(man_ed, int)
+                                    or man_ed < 1)):
+        return False, (f"bad 'edition' {man_ed!r} in .f3n.manifest "
+                       f"(want integer >= 1)")
+    m = _EDITION_EXPORT_RE.search(_strip_code(src_text))
+    code_ed = int(m.group(0)[len(m.group(1)):]) if m is not None else None
+    if man_ed is None and code_ed is None:
+        return True, "no edition anywhere (legacy)"
+    if man_ed is None or code_ed is None:
+        return True, ("edition one-sided (legacy transitional; "
+                      "host gates at load)")
+    if man_ed != code_ed:
+        return False, (f"manifest edition {man_ed} != code "
+                       f"DotaPluginEdition {code_ed} "
+                       f"(run f3n migrate --dir <dir>)")
+    return True, f"edition {man_ed}"
+
+
 def _source_caps(src: str) -> tuple[list[str] | None, list[str] | None]:
     """Caps declared in a plugin.cpp manifest expression (or (None, None)).
 
@@ -857,6 +925,15 @@ def cmd_build(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as e:
         return _fail("F3P_02", f"corrupt package: .f3n.manifest unreadable ({e})",
                      args.json, "f3n new заново или проверьте JSON")
+    try:
+        src_text = src.read_text(encoding="utf-8")
+    except OSError as e:
+        return _fail("F3N_USAGE", f"cannot read {src}: {e}",
+                     args.json, "")
+    link_ok, link_note = _edition_link(man, src_text)
+    if not link_ok:
+        return _fail("F3P_05", f"invalid manifest: {link_note}",
+                     args.json, "run f3n migrate to sync the edition")
     req = man.get("caps_required", [])
     opt = man.get("caps_optional", [])
     obj = srcdir / "plugin.obj"
@@ -928,6 +1005,268 @@ def cmd_test(args: argparse.Namespace) -> int:
     else:
         _emit({"ok": ok, "suites": suites, "problems": problems}, True)
     return 0 if ok else 1
+
+
+_EDITION_EXPORT_RE = re.compile(
+    r"(DOTA_EXPORT_ATTR\s+const\s+uint32_t\s+DotaPluginEdition\s*=\s*)\d+")
+_EDITION_INIT_RE = re.compile(r"(\.edition\s*=\s*)\d+")
+_EDITION_MATCH_RE = re.compile(r"(ManifestEditionMatch\()\d+")
+# Files a plugin migration rewrites (same text-file scope as `f3n test`
+# discovers suites in, plus headers; meta/ and locale/ are data, not code).
+_MIGRATE_GLOBS = ("*.cpp", "*.hpp")
+
+
+def _migrate_files(srcdir: Path) -> list[Path]:
+    files: list[Path] = []
+    for pat in _MIGRATE_GLOBS:
+        files.extend(sorted(srcdir.glob(pat)))
+        tdir = srcdir / "tests"
+        if tdir.is_dir():
+            files.extend(sorted(tdir.glob(pat)))
+    return [p for p in files if p.is_file()]
+
+
+def _step_module(codemod: str):
+    """Import a registry codemod module (path like tools/codemod_sam216.py)."""
+    mod_name = codemod.replace("\\", "/")
+    if "/" in mod_name:
+        mod_name = mod_name.rsplit("/", 1)[1]
+    if mod_name.endswith(".py"):
+        mod_name = mod_name[:-3]
+    return importlib.import_module(mod_name)
+
+
+def cmd_migrate(args: argparse.Namespace) -> int:
+    """f3n migrate --dir <каталог> [--edition N] [--dry-run] [--json].
+
+    Applies every registry step from the plugin's edition to the target
+    (default: current), prints the diff report, bumps the edition in
+    .f3n.manifest and in plugin.cpp (DotaPluginEdition export + .edition
+    init), and syntax-checks the result when a toolchain is on PATH.
+    --dry-run prints the same report and writes nothing.
+    """
+    srcdir = Path(args.dir or ".")
+    plugin_cpp = srcdir / "plugin.cpp"
+    if not plugin_cpp.is_file():
+        return _fail("F3N_USAGE", f"{plugin_cpp} not found (f3n new --dir?)",
+                     args.json, f"f3n new demo --dir {srcdir}")
+    data = _editions()
+    if not data:
+        return _fail("F3N_USAGE", "codemod registry unreadable "
+                     "(docs/api/editions.json)",
+                     args.json, "restore docs/api/editions.json from dev")
+    current = int(data.get("current_edition", 0))
+    target = int(args.edition) if args.edition else current
+    if target < 1 or target > current:
+        return _fail("F3N_USAGE",
+                     f"bad target edition {args.edition!r} "
+                     f"(want 1..{current})",
+                     args.json, f"omit --edition to migrate to {current}")
+    manifest_path = srcdir / ".f3n.manifest"
+    man: dict = {}
+    if manifest_path.is_file():
+        try:
+            man = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as e:
+            return _fail("F3P_02",
+                         f"corrupt package: .f3n.manifest unreadable ({e})",
+                         args.json, "f3n new заново или проверьте JSON")
+        if not isinstance(man, dict):
+            return _fail("F3P_05", "invalid manifest: top-level JSON "
+                         "must be an object", args.json, "")
+    try:
+        src_text = plugin_cpp.read_text(encoding="utf-8")
+    except OSError as e:
+        return _fail("F3N_USAGE", f"cannot read {plugin_cpp}: {e}",
+                     args.json, "")
+    code_ed: int | None = None
+    m = _EDITION_EXPORT_RE.search(_strip_code(src_text))
+    if m is not None:
+        # The match ends with the digits (the group is the kept prefix).
+        code_ed = int(m.group(0)[len(m.group(1)):])
+    man_ed = man.get("edition")
+    if isinstance(man_ed, bool) or not isinstance(man_ed, int):
+        man_ed = None
+    # No edition anywhere = pre-edition code (edition 1, the wave-3
+    # spellings): migrate it, then stamp the target.
+    from_ed = man_ed if man_ed is not None else (
+        code_ed if code_ed is not None else 1)
+    if from_ed < 1 or from_ed > current:
+        return _fail("F3N_USAGE",
+                     f"plugin edition {from_ed} unknown to this SDK "
+                     f"(current {current}; take a newer f3n)",
+                     args.json, "docs/migrate.md")
+    if from_ed == target:
+        if not args.json:
+            print(f"f3n migrate: already at edition {target}, nothing to do")
+        else:
+            _emit({"ok": True, "from": from_ed, "to": target,
+                   "dry_run": bool(args.dry_run), "files": [],
+                   "rewrites": 0, "manual": []}, True)
+        return 0
+    if from_ed > target:
+        return _fail("F3N_USAGE",
+                     f"downgrade {from_ed} -> {target} unsupported "
+                     f"(editions only move forward)",
+                     args.json, "drop --edition to migrate forward")
+    files = _migrate_files(srcdir)
+    if not files:
+        return _fail("F3N_USAGE", f"no plugin sources in {srcdir}",
+                     args.json, "")
+    touched: list[dict] = []
+    manual: list[str] = []
+    rewrites = 0
+    for step in range(from_ed, target):
+        cfg = data.get("steps", {}).get(str(step))
+        if not isinstance(cfg, dict) or cfg.get("to") != step + 1 or \
+                not cfg.get("codemod"):
+            return _fail("F3N_USAGE",
+                         f"no codemod step {step} -> {step + 1} "
+                         f"(add docs/api/editions.json)",
+                         args.json, "docs/migrate.md")
+        try:
+            mod = _step_module(str(cfg["codemod"]))
+        except ImportError as e:
+            return _fail("F3N_USAGE",
+                         f"cannot load codemod {cfg['codemod']!r}: {e}",
+                         args.json, "")
+        for need in ("process_text", "findings"):
+            if not hasattr(mod, need):
+                return _fail("F3N_USAGE",
+                             f"codemod {cfg['codemod']!r} has no {need}() "
+                             f"(want the codemod_sam216 contract)",
+                             args.json, "")
+        for path in files:
+            try:
+                text = path.read_text(encoding="utf-8")
+            except OSError as e:
+                return _fail("F3N_USAGE", f"cannot read {path}: {e}",
+                             args.json, "")
+            is_md = path.suffix == ".md"
+            try:
+                new_text, n = mod.process_text(text, is_md)
+            except (ValueError, re.error) as e:
+                return _fail("F3N_BUILD",
+                             f"codemod {cfg['codemod']!r} failed "
+                             f"on {path}: {e}",
+                             args.json, "")
+            if n:
+                rel = path.name
+                try:
+                    rel = path.relative_to(REPO).as_posix()
+                except ValueError:
+                    pass
+                if not args.json:
+                    print(f"{'would rewrite' if args.dry_run else 'rewrote'} "
+                          f"{rel}: {n} site(s)")
+                    for line in difflib.unified_diff(
+                            text.splitlines(), new_text.splitlines(),
+                            fromfile=rel, tofile=rel, lineterm=""):
+                        print(line)
+                touched.append({"file": rel, "sites": n,
+                                "step": f"{step}->{step + 1}"})
+                rewrites += n
+            # Manual remainder is reported against the post-state (what the
+            # codemod could not rewrite itself), like codemod --report.
+            _, hints = mod.findings(new_text, is_md)
+            for h in hints:
+                try:
+                    rel = path.relative_to(REPO).as_posix()
+                except ValueError:
+                    rel = path.name
+                manual.append(f"{rel}:{h}")
+            if n and not args.dry_run:
+                if "\r\n" in text and "\n" in new_text:
+                    new_text = new_text.replace("\n", "\r\n")
+                try:
+                    path.write_text(new_text, encoding="utf-8")
+                except OSError as e:
+                    return _fail("F3N_BUILD", f"cannot write {path}: {e}",
+                                 args.json, "")
+        if not args.json:
+            print(f"f3n migrate: step {step} -> {step + 1} "
+                  f"({cfg['codemod']}) done")
+    # Bump the edition: JSON card + code export + manifest init stay in sync
+    # (the scaffold static_asserts the pair); dry-run writes nothing.
+    stripped_src = _strip_code(src_text)
+    has_init = _EDITION_INIT_RE.search(stripped_src) is not None or \
+        _EDITION_MATCH_RE.search(stripped_src) is not None
+    hints: list[str] = []
+    if not args.dry_run:
+        if manifest_path.is_file():
+            man["edition"] = target
+            try:
+                manifest_path.write_text(json.dumps(
+                    man, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            except OSError as e:
+                return _fail("F3N_BUILD",
+                             f"cannot write {manifest_path}: {e}",
+                             args.json, "")
+        if code_ed is not None:
+            try:
+                text = plugin_cpp.read_text(encoding="utf-8")
+                text = _EDITION_EXPORT_RE.sub(
+                    rf"\g<1>{target}", text, count=1)
+                text = _EDITION_INIT_RE.sub(
+                    rf"\g<1>{target}", text, count=1)
+                text = _EDITION_MATCH_RE.sub(
+                    rf"\g<1>{target}", text, count=1)
+                plugin_cpp.write_text(text, encoding="utf-8")
+            except OSError as e:
+                return _fail("F3N_BUILD", f"cannot write {plugin_cpp}: {e}",
+                             args.json, "")
+            if not has_init:
+                hints.append("add `.edition = <N>` to kPluginManifest "
+                             "(single-source with DotaPluginEdition)")
+        else:
+            hints.append(f"add `DOTA_EXPORT_ATTR const uint32_t "
+                         f"DotaPluginEdition = {target};` to plugin.cpp "
+                         f"(host gates the edition before OnLoad)")
+    else:
+        if code_ed is None:
+            hints.append(f"would need `DOTA_EXPORT_ATTR const uint32_t "
+                         f"DotaPluginEdition = {target};` in plugin.cpp")
+    # The migrated result must still build: syntax-check it when a
+    # toolchain is on PATH (same check as f3n build --dir).
+    compiled: bool | None = None
+    compile_note = ""
+    if not args.dry_run:
+        ok, log = _try_syntax_compile(plugin_cpp)
+        if ok is None:
+            compile_note = f"no C++ toolchain on PATH ({log})"
+        else:
+            compiled = ok
+            if not ok:
+                if not args.json:
+                    print(f"f3n migrate FAIL: migrated {plugin_cpp} does "
+                          f"not compile:\n{log}")
+                else:
+                    _emit({"ok": False, "code": "F3N_BUILD",
+                           "error": f"migrated {plugin_cpp} does not "
+                           f"compile: {log}"}, True)
+                return 1
+    if not args.json:
+        print(f"f3n migrate: edition {from_ed} -> {target} "
+              f"({'dry-run' if args.dry_run else 'applied'}), "
+              f"{rewrites} site(s) in {len(touched)} file(s)")
+        for h in manual:
+            print(f"  manual: {h}")
+        for h in hints:
+            print(f"  hint: {h}")
+        if compiled:
+            print("f3n migrate: migrated plugin syntax-compiles")
+        elif compile_note:
+            print(f"f3n migrate: compile skipped ({compile_note}; "
+                  f"run f3n build --dir {srcdir})")
+        if not args.dry_run:
+            print(f"next: f3n build --dir {srcdir} && f3n test --dir "
+                  f"{srcdir}")
+    else:
+        _emit({"ok": True, "from": from_ed, "to": target,
+               "dry_run": bool(args.dry_run), "files": touched,
+               "rewrites": rewrites, "manual": manual, "hints": hints,
+               "compiled": compiled}, True)
+    return 0
 
 
 _PACK_DIRS = ("meta", "rules", "tables", "locale", "assets")
@@ -1413,7 +1752,8 @@ def _ns(**kw) -> argparse.Namespace:
             "cycle_out": None, "sign_key": None, "key_id": None,
             "keyring": None, "summary": "", "author": "", "location": None,
             "index": None, "game": "", "sdk": "", "pkg": None, "name": None,
-            "version": None, "store": None, "allow_unsigned": False}
+            "version": None, "store": None, "allow_unsigned": False,
+            "edition": None, "dry_run": False}
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -1539,6 +1879,113 @@ def self_test() -> int:
             check("chain-verify", isinstance(rep, dict))
         except f3p.F3PError as e:
             check("chain-verify", False, str(e))
+        # SAM-230 (plan_v3 V-03/V-04): editions + f3n migrate.
+        edata = _editions()
+        check("editions-current",
+              edata.get("current_edition") == 2 and
+              edata.get("steps", {}).get("1", {}).get("to") == 2)
+        step_path = REPO / str(edata.get("steps", {}).get("1", {}).get(
+            "codemod", ""))
+        check("editions-codemod-exists", step_path.is_file())
+        # editions.json current pins fn::kCurrentEdition (the JSON is the
+        # runner-side source, the header the host-side truth).
+        try:
+            mhead = re.search(
+                r"kCurrentEdition\s*=\s*(\d+)",
+                (REPO / "sdk" / "include" / "fn" / "manifest.hpp").read_text(
+                    encoding="utf-8"))
+            head_ed = int(mhead.group(1)) if mhead else -1
+        except OSError:
+            head_ed = -1
+        check("editions-header-sync",
+              head_ed == edata.get("current_edition"),
+              f"json={edata.get('current_edition')} header={head_ed}")
+        # Scaffold stamps the current edition in code + JSON card, linked.
+        ed = _current_edition()
+        demo_src = (Path(d) / "plugin.cpp").read_text(encoding="utf-8")
+        check("new-edition-stamped",
+              f"DotaPluginEdition = {ed}" in demo_src and
+              f".edition = {ed}" in demo_src and
+              "ManifestEditionMatch" in demo_src)
+        check("new-edition-manifest",
+              json.loads((Path(d) / ".f3n.manifest").read_text(
+                  encoding="utf-8")).get("edition") == ed)
+        check("edition-link-ok", _edition_link(
+            {"edition": ed}, "DOTA_EXPORT_ATTR const uint32_t "
+            f"DotaPluginEdition = {ed};")[0])
+        check("edition-link-mismatch", not _edition_link(
+            {"edition": ed}, "DOTA_EXPORT_ATTR const uint32_t "
+            "DotaPluginEdition = 1;")[0])
+        check("edition-link-legacy", _edition_link({}, "int f();\n")[0])
+        check("edition-link-bad", not _edition_link(
+            {"edition": "2"}, "")[0] and not _edition_link(
+            {"edition": True}, "")[0] and not _edition_link(
+            {"edition": 0}, "")[0])
+        # Golden fixture: old plugin -> expected diff, result builds.
+        gold = REPO / "tests" / "f3n_migrate_golden"
+        gdir = Path(td) / "migrate_probe"
+        gdir.mkdir()
+        (gdir / "plugin.cpp").write_text(
+            (gold / "plugin_before.cpp").read_text(encoding="utf-8"),
+            encoding="utf-8")
+        (gdir / ".f3n.manifest").write_text(
+            (gold / "manifest_before.json").read_text(encoding="utf-8"),
+            encoding="utf-8")
+        check("migrate-dry-run",
+              cmd_migrate(_ns(dir=str(gdir), dry_run=True)) == 0)
+        check("migrate-dry-run-clean",
+              (gdir / "plugin.cpp").read_text(encoding="utf-8") ==
+              (gold / "plugin_before.cpp").read_text(encoding="utf-8") and
+              (gdir / ".f3n.manifest").read_text(encoding="utf-8") ==
+              (gold / "manifest_before.json").read_text(encoding="utf-8"))
+        check("migrate-apply",
+              cmd_migrate(_ns(dir=str(gdir))) == 0)
+        check("migrate-diff",
+              (gdir / "plugin.cpp").read_text(encoding="utf-8") ==
+              (gold / "plugin_after.cpp").read_text(encoding="utf-8"))
+        check("migrate-manifest",
+              (gdir / ".f3n.manifest").read_text(encoding="utf-8") ==
+              (gold / "manifest_after.json").read_text(encoding="utf-8"))
+        # The migrated result carries no auto-rewritable site (it would
+        # fail codemod --check) and needs no further manual step.
+        migrated = (gdir / "plugin.cpp").read_text(encoding="utf-8")
+        _, left = codemod_sam216.process_text(migrated, False)
+        _, mmanual = codemod_sam216.findings(migrated, False)
+        check("migrate-clean", left == 0 and not mmanual)
+        # The migrated result still builds (skipped without a toolchain,
+        # same contract as f3n build --dir).
+        okc, logc = _try_syntax_compile(gdir / "plugin.cpp")
+        check("migrate-compiles", okc is not False,
+              "" if okc is not False else logc[-500:])
+        # Second run is a no-op; downgrade and unknown targets fail closed.
+        check("migrate-idempotent",
+              cmd_migrate(_ns(dir=str(gdir))) == 0)
+        check("migrate-downgrade",
+              cmd_migrate(_ns(dir=str(gdir), edition=1)) != 0)
+        check("migrate-bad-target",
+              cmd_migrate(_ns(dir=str(gdir), edition=99)) != 0)
+        # JSON report shape.
+        jdir = Path(td) / "migrate_json"
+        jdir.mkdir()
+        (jdir / "plugin.cpp").write_text(
+            (gold / "plugin_before.cpp").read_text(encoding="utf-8"),
+            encoding="utf-8")
+        (jdir / ".f3n.manifest").write_text(
+            (gold / "manifest_before.json").read_text(encoding="utf-8"),
+            encoding="utf-8")
+        import io as _iom
+        import contextlib as _ctxm
+        _bufm = _iom.StringIO()
+        with _ctxm.redirect_stdout(_bufm):
+            _rcm = cmd_migrate(_ns(dir=str(jdir), json=True))
+        try:
+            _jdoc = json.loads(_bufm.getvalue())
+        except ValueError:
+            _jdoc = None
+        check("migrate-json",
+              _rcm == 0 and isinstance(_jdoc, dict) and
+              _jdoc.get("from") == 1 and _jdoc.get("to") == ed and
+              _jdoc.get("rewrites", 0) > 0)
         # build preflight catches forbidden constructs.
         baddir = str(Path(td) / "bad")
         cmd_new(_ns(name="bad", dir=baddir))
@@ -1824,6 +2271,15 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(p)
     p.add_argument("--dir", default=None)
 
+    p = sub.add_parser("migrate", help="codemod a plugin to a newer API "
+                       "edition (V-03/V-04)")
+    _add_json(p)
+    p.add_argument("--dir", default=None)
+    p.add_argument("--edition", type=int, default=None,
+                   help="target edition (default: current)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="print the diff report, write nothing")
+
     p = sub.add_parser("pack", help="build a .f3p package (K-03)")
     _add_json(p)
     p.add_argument("src")
@@ -1911,6 +2367,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_build(args)
     if args.cmd == "test":
         return cmd_test(args)
+    if args.cmd == "migrate":
+        return cmd_migrate(args)
     if args.cmd == "pack":
         return cmd_pack(args)
     if args.cmd == "keygen":
