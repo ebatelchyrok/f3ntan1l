@@ -56,6 +56,11 @@ namespace dota::low {
 // Оффсет поля из GameIR; -1 когда хост не знает пару (модуль, класс, поле).
 // CoreApiTable принимает const char* (NUL-terminated): string_view
 // копируется в стековый буфер, никакого кэша здесь.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline int32_t Offset(std::string_view module, std::string_view cls,
                       std::string_view field) noexcept {
   if (!detail::g_Api || !detail::g_Api->Schema_ResolveOffset)
@@ -75,12 +80,22 @@ inline int32_t Offset(std::string_view module, std::string_view cls,
 }
 
 // Hash-точный вариант без копирования: 1:1 к Schema_ResolveOffsetByHash.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline int32_t OffsetByHash(Hash32 mod, Hash32 cls, Hash32 field) noexcept {
   if (!detail::g_Api || !detail::g_Api->Schema_ResolveOffsetByHash)
     return -1;
   return detail::g_Api->Schema_ResolveOffsetByHash(mod, cls, field);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline fn::Option<T> GetField(Handle h, Hash32 mod, Hash32 field) noexcept {
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Schema_ReadField)
@@ -97,6 +112,11 @@ inline fn::Option<T> GetField(Handle h, Hash32 mod, Hash32 field) noexcept {
   return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline fn::Option<T> GetField(Handle h, Hash32 mod,
                               std::span<const Hash32> chain) noexcept {
@@ -111,6 +131,11 @@ inline fn::Option<T> GetField(Handle h, Hash32 mod,
   return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline bool SetField(Handle h, Hash32 mod, Hash32 field,
                      const T &val) noexcept {
@@ -124,16 +149,31 @@ inline bool SetField(Handle h, Hash32 mod, Hash32 field,
 }
 
 // Имя модуля по умолчанию — клиентская схема, как у CObject.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr Hash32 kClientMod() noexcept { return Hash("client"); }
 
 // ---- хэндлы и их внутренности: ничего не прячем ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsA(Handle h, Hash32 mod, Hash32 class_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Schema_IsA)
              ? detail::g_Api->Schema_IsA(h, mod, class_hash)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline std::string_view ClassName(Handle h) noexcept {
   return (detail::g_Api && detail::g_Api->Schema_GetClassName)
              ? detail::g_Api->Schema_GetClassName(h)
@@ -143,6 +183,11 @@ inline std::string_view ClassName(Handle h) noexcept {
 // Рантайм-имя объекта 1:1 (тот же верб, что у
 // CEntity/CAbility/CModifier::NameHash): Hash32 кодоген-ID (AbilityId/BuffId/
 // HeroId/UnitClassId). Строк нет — сравнение только с константами кодогена.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Hash32 NameHash(Handle h) noexcept {
   return (h.IsValid() && detail::g_Api &&
           detail::g_Api->Data_GetRuntimeNameHash)
@@ -152,6 +197,11 @@ inline Hash32 NameHash(Handle h) noexcept {
 
 // ---- вербы 1:1: прямой order emission, без посредников ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void EmitOrder(const OrderEvent &ev, int32_t priority,
                       uint32_t ttl_ms) noexcept {
   if (detail::g_Api && detail::g_Api->Order_Submit)
@@ -172,6 +222,11 @@ inline void EmitOrder(const OrderEvent &ev, int32_t priority,
 // kDefaultOrderTtlMs=250 у core, здесь задаётся явно. Недефолтные флаги
 // (execute_fast=true, show_effects=false) — только через low::EmitOrder
 // с собранным вручную OrderEvent, без посредников.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void EmitAbilityOrder(Handle issuer, Handle ability, OrderType order,
                              Handle target_unit, Vec3 target_pos, bool queue,
                              int32_t priority, uint32_t ttl_ms) noexcept {
@@ -202,6 +257,11 @@ struct SnapshotTick {
 // «снимка нет» в обоих случаях (нет верба тика или нет верба среза).
 // Пустой, но валидный срез (tick есть, сущностей 0) — это has_tick=true
 // при cols.count==0; вызывающий различает их по has_tick/cols.count.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline SnapshotTick SnapshotNow() noexcept {
   SnapshotTick s;
   if (!detail::g_Api)
@@ -221,6 +281,11 @@ inline SnapshotTick SnapshotNow() noexcept {
 
 // ---- запросы мира 1:1 (те же вербы, что у core World::*) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Handle LocalHero() noexcept {
   return (detail::g_Api && detail::g_Api->Heroes_GetLocal)
              ? detail::g_Api->Heroes_GetLocal()
@@ -228,6 +293,11 @@ inline Handle LocalHero() noexcept {
 }
 
 // COFF-safe core: пишет в caller-буфер, возвращает count.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t HeroesInRadiusInto(Vec3 center, float radius, Enum::TeamNum team,
                                  Enum::TeamType type, std::span<Handle> out,
                                  bool omit_illusions = true,
@@ -240,6 +310,11 @@ inline size_t HeroesInRadiusInto(Vec3 center, float radius, Enum::TeamNum team,
   return n > out.size() ? out.size() : n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t CreepsInto(std::span<Handle> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->World_GetCreeps || out.empty())
     return 0;
@@ -247,6 +322,11 @@ inline size_t CreepsInto(std::span<Handle> out) noexcept {
   return n > out.size() ? out.size() : n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t AbilitiesInto(Handle npc, std::span<Handle> out) noexcept {
   if (!npc.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetAbilities ||
       out.empty())
@@ -257,18 +337,33 @@ inline size_t AbilitiesInto(Handle npc, std::span<Handle> out) noexcept {
 
 // ---- состояние юнита 1:1 (те же вербы, что у CEntity/CNPC) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool UnitAlive(Handle h) noexcept {
   return (detail::g_Api && detail::g_Api->Entity_IsAlive)
              ? detail::g_Api->Entity_IsAlive(h)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool UnitDormant(Handle h) noexcept {
   return (detail::g_Api && detail::g_Api->Entity_IsDormant)
              ? detail::g_Api->Entity_IsDormant(h)
              : true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Enum::TeamNum UnitTeam(Handle h) noexcept {
   return (detail::g_Api && detail::g_Api->Entity_GetTeamNum)
              ? detail::g_Api->Entity_GetTeamNum(h)
@@ -277,24 +372,44 @@ inline Enum::TeamNum UnitTeam(Handle h) noexcept {
 
 // §4.4: отсутствующие данные — пустой Option, а не правдоподобный ноль
 // (та же семантика, что у core Pos()/Health()/Mana(): нет данных — пусто).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<Vec3> UnitPos(Handle h) noexcept {
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetAbsOrigin)
     return {};
   return fn::Option<Vec3>{detail::g_Api->Entity_GetAbsOrigin(h)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t> UnitHealth(Handle h) noexcept {
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetHealth)
     return {};
   return fn::Option<int32_t>{detail::g_Api->Entity_GetHealth(h)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<float> NpcMana(Handle h) noexcept {
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMana)
     return {};
   return fn::Option<float>{detail::g_Api->NPC_GetMana(h)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<float> NpcMaxMana(Handle h) noexcept {
   if (!h.IsValid() || !detail::g_Api || !detail::g_Api->NPC_GetMaxMana)
     return {};
@@ -303,30 +418,55 @@ inline fn::Option<float> NpcMaxMana(Handle h) noexcept {
 
 // ---- состояние способностей 1:1 (те же вербы, что у CAbility) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool AbilityReady(Handle ab) noexcept {
   return (detail::g_Api && detail::g_Api->Ability_IsReady)
              ? detail::g_Api->Ability_IsReady(ab)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool AbilityIsCastable(Handle ab, float owner_mana) noexcept {
   return (detail::g_Api && detail::g_Api->Ability_IsCastable)
              ? detail::g_Api->Ability_IsCastable(ab, owner_mana)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float AbilityCost(Handle ab) noexcept {
   return (detail::g_Api && detail::g_Api->Ability_GetManaCost)
              ? detail::g_Api->Ability_GetManaCost(ab)
              : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float AbilityRange(Handle ab) noexcept {
   return (detail::g_Api && detail::g_Api->Ability_GetCastRange)
              ? detail::g_Api->Ability_GetCastRange(ab)
              : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float AbilityCastPoint(Handle ab) noexcept {
   return (detail::g_Api && detail::g_Api->Ability_GetCastPoint)
              ? detail::g_Api->Ability_GetCastPoint(ab)
@@ -335,18 +475,33 @@ inline float AbilityCastPoint(Handle ab) noexcept {
 
 // ---- состояние и инвентарь 1:1 (те же вербы, что у CNPC) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasState(Handle h, Enum::ModifierState state) noexcept {
   return (detail::g_Api && detail::g_Api->NPC_HasState)
              ? detail::g_Api->NPC_HasState(h, state)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasModifier(Handle h, Hash32 buff_id) noexcept {
   return (detail::g_Api && detail::g_Api->NPC_HasModifierById)
              ? detail::g_Api->NPC_HasModifierById(h, buff_id)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Handle ItemById(Handle npc, Hash32 item_id,
                        bool only_active_slots = true) noexcept {
   return (npc.IsValid() && detail::g_Api && detail::g_Api->NPC_GetItemById)
@@ -354,6 +509,11 @@ inline Handle ItemById(Handle npc, Hash32 item_id,
              : Handle{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float NpcArmor(Handle h) noexcept {
   return (detail::g_Api && detail::g_Api->NPC_GetPhysicalArmor)
              ? detail::g_Api->NPC_GetPhysicalArmor(h)
@@ -363,20 +523,40 @@ inline float NpcArmor(Handle h) noexcept {
 // Публичные low-имена канонической митигации (формула выше, в detail::).
 // Каноническая формула, гейт G10math: единственное место формулы во всём
 // SDK — этот слой; копии в core/high запрещены гейтом.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float PhysicalDamageMultiplier(float armor) noexcept {
   return detail::PhysicalDamageMultiplier(armor);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float MagicalDamageMultiplier(float resistance) noexcept {
   return detail::MagicalDamageMultiplier(resistance);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<float> HullRadius(Handle h) noexcept {
   if (!detail::g_Api || !detail::g_Api->NPC_GetHullRadius)
     return {};
   return fn::Option<float>{detail::g_Api->NPC_GetHullRadius(h)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vec3 PredictPos(Handle h, float ahead_sec,
                        bool clamp_path = false) noexcept {
   return (detail::g_Api && detail::g_Api->NPC_PredictPos)
@@ -386,12 +566,22 @@ inline Vec3 PredictPos(Handle h, float ahead_sec,
 
 // ---- навигация и предсказание 1:1 ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Traversable(Vec3 pos) noexcept {
   return (detail::g_Api && detail::g_Api->GridNav_IsTraversable)
              ? detail::g_Api->GridNav_IsTraversable(pos)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float PredictHp(Handle target, float ahead_sec) noexcept {
   return (detail::g_Api && detail::g_Api->HealthPred_PredictHP)
              ? detail::g_Api->HealthPred_PredictHP(target, ahead_sec)

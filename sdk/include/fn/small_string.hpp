@@ -24,6 +24,11 @@ public:
 
   explicit SmallString(std::string_view sv) noexcept { Append(sv); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   SmallString &Append(std::string_view sv) noexcept {
     const size_t avail = (N - 1) - len_;
     const size_t copy_n = sv.size() < avail ? sv.size() : avail;
@@ -37,6 +42,11 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   SmallString &AppendUInt(uint64_t val) noexcept {
     char tmp[24]{};
     int pos = 23;
@@ -47,6 +57,11 @@ public:
     return Append(std::string_view(&tmp[pos + 1], static_cast<size_t>(23 - pos)));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   SmallString &AppendInt(int64_t val) noexcept {
     if (val < 0) {
       Append("-");
@@ -55,12 +70,22 @@ public:
     return AppendUInt(static_cast<uint64_t>(val));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   SmallString &AppendFloatFmt(float val, int precision = 2) noexcept {
     char tmp[32]{};
     size_t n = FormatFloat(val, precision, std::span<char>(tmp, 32));
     return Append(std::string_view(tmp, n < 32 ? n : 32));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename... A>
   SmallString &Format(FmtString<std::type_identity_t<A>...> fmt,
                       const A &...args) noexcept {
@@ -68,16 +93,51 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Clear() noexcept {
     len_ = 0;
     trunc_ = false;
     buf_[0] = '\0';
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Truncated() const noexcept { return trunc_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Empty() const noexcept { return len_ == 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t Size() const noexcept { return len_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t MaxSize() const noexcept { return N - 1; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr std::string_view View() const noexcept { return {buf_, len_}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const char *CStr() const noexcept { return buf_; }
   constexpr operator std::string_view() const noexcept { return View(); }
 

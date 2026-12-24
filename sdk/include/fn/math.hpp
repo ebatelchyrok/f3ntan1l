@@ -116,6 +116,11 @@ constexpr double AtanhPoly(double t) noexcept {
 
 } // namespace detail_math
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float Sin(float x) noexcept {
   if (!(x == x))
     return detail_math::QuietNaN();
@@ -123,6 +128,11 @@ constexpr float Sin(float x) noexcept {
       detail_math::SinReduced(static_cast<double>(x), 0.0));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float Cos(float x) noexcept {
   if (!(x == x))
     return detail_math::QuietNaN();
@@ -130,6 +140,11 @@ constexpr float Cos(float x) noexcept {
       static_cast<double>(x), detail_math::kHalfPiD));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float Sqrt(float x) noexcept {
   if (x == 0.0f)
     return 0.0f;
@@ -143,6 +158,11 @@ constexpr float Sqrt(float x) noexcept {
   return g;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float Atan2(float y, float x) noexcept {
   if (!(y == y) || !(x == x))
     return detail_math::QuietNaN();
@@ -170,6 +190,11 @@ constexpr float Atan2(float y, float x) noexcept {
 // Overflow-safe hypotenuse composed over the local Sqrt (no CrtApi verb,
 // no <cmath> in COFF): scaled so x*x can never overflow — hypotf-equivalent
 // (infinity dominates NaN, so Hypot(inf, NaN) is +inf), unlike Sqrt(x*x+y*y).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float Hypot(float x, float y) noexcept {
   if (!(x == x) || !(y == y)) {
     // NaN must propagate instead of dissolving into max/min; check the bits
@@ -191,6 +216,11 @@ constexpr float Hypot(float x, float y) noexcept {
 }
 
 // Angle into (-pi, pi]. |x| <= 1e9 rad; beyond that (or non-finite) -> NaN.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float WrapPi(float x) noexcept {
   if (!(x == x))
     return detail_math::QuietNaN();
@@ -209,6 +239,11 @@ constexpr float WrapPi(float x) noexcept {
 }
 
 // Shortest-path interpolation between headings (radians).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr float AngleLerp(float a, float b, float t) noexcept {
   return a + WrapPi(b - a) * t;
 }

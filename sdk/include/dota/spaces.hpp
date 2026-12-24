@@ -14,6 +14,11 @@
 // do not remove it here. Use is deprecated: new code takes a context.
 namespace dota::Clocks {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy static clock (SAM-198): use GameRules::GetGameTime() "
              "or ctx time instead; removal in V3-24, see docs/api_migration.md")]]
 inline GameTime Game() noexcept {
@@ -22,6 +27,11 @@ inline GameTime Game() noexcept {
                         : 0.0f);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy static clock (SAM-198): use pool clock verbs "
              "(Clock_GetEngineTime) instead; removal in V3-24, see "
              "docs/api_migration.md")]]
@@ -31,6 +41,11 @@ inline EngineTime Engine() noexcept {
                           : 0.0f);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy static clock (SAM-198): use pool clock verbs "
              "(Clock_GetRealTime) instead; removal in V3-24, see "
              "docs/api_migration.md")]]
@@ -44,6 +59,11 @@ inline RealTime Real() noexcept {
 
 namespace dota::Project {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Render_WorldToScreen) return std::nullopt;
     ScreenPoint sp = detail::g_Api->Render_WorldToScreen(Vec3{wp.x, wp.y, wp.z});
@@ -51,12 +71,22 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     return ScreenPos{sp.pos.x, sp.pos.y};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_MinimapToWorld) return {};
     Vec3 w = detail::g_Api->Gui_MinimapToWorld(Vec2{mp.x, mp.y});
     return WorldPos{w.x, w.y, w.z};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap) return {};
     Vec2 m = detail::g_Api->Gui_WorldToMinimap(Vec3{wp.x, wp.y, wp.z});
@@ -279,6 +309,11 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
 }
 
 // Checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const WorldPos &p) {
@@ -290,6 +325,11 @@ void FnFormat(S &sb, int, const WorldPos &p) {
     sb.AppendFloatFmt(p.z, 1);
     sb.Append(")");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const WorldVec &v) {

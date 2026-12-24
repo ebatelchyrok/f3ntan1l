@@ -13,6 +13,11 @@
 namespace fn {
 
 // True when a usable wall clock is available: NanoTime bound AND answering >= 0.0.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasClock() noexcept {
   const CrtApi* crt = detail::LoadCrt();
   if (!crt || !crt->NanoTime)
@@ -21,6 +26,11 @@ inline bool HasClock() noexcept {
 }
 
 // Host wall-clock seconds. Aborts without a clock (missing clock != epoch).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline double NowSeconds() noexcept {
   const CrtApi* crt = detail::LoadCrt();
   FN_ASSERT(crt && crt->NanoTime,
@@ -40,20 +50,50 @@ class Deadline {
 public:
   constexpr Deadline() noexcept = default;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static Deadline After(double seconds) noexcept {
     return Deadline(NowSeconds() + seconds);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr Deadline At(double at_seconds) noexcept {
     return Deadline(at_seconds);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool ExpiredAt(double now) const noexcept { return now >= at_; }
   // Signed: negative after expiry (overshoot == lateness).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr double RemainingAt(double now) const noexcept {
     return at_ - now;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Expired() const noexcept { return ExpiredAt(NowSeconds()); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   double Remaining() const noexcept { return RemainingAt(NowSeconds()); }
 };
 

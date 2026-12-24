@@ -952,6 +952,11 @@ template <Target K> class CastDraft {
     spec_.kind = kind;
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
   // What: цель-юнит (только для видов с целью-юнитом).
   // Low-level: поле спеки, без вербов.

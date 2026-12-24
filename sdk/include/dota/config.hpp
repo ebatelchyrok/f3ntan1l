@@ -62,6 +62,11 @@ struct Toggle {
       return detail::g_Api->Menu_GetBool(widget_);
     return value;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Set(bool v) noexcept {
     value = v;
     if (widget_ && detail::g_Api && detail::g_Api->Menu_SetBool)
@@ -69,9 +74,24 @@ struct Toggle {
   }
   operator bool() const noexcept { return Get(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PullFromWidget() noexcept { value = Get(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Snapshot() const noexcept { return Get(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Restore(bool v) noexcept { Set(v); }
 };
 
@@ -89,6 +109,11 @@ template <typename U> struct Slider {
   U max_{};
   mutable uint64_t widget_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static float ToFloat(const U &v) noexcept {
     if constexpr (std::is_same_v<U, float>) {
       return v;
@@ -105,6 +130,11 @@ template <typename U> struct Slider {
       return 0.0f;
     }
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static U FromFloat(float f) noexcept {
     if constexpr (std::is_same_v<U, float>) {
       return f;
@@ -119,11 +149,21 @@ template <typename U> struct Slider {
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   U Get() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetFloat)
       return FromFloat(detail::g_Api->Menu_GetFloat(widget_));
     return value;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Set(U v) noexcept {
     value = v;
     if (widget_ && detail::g_Api && detail::g_Api->Menu_SetFloat)
@@ -131,6 +171,11 @@ template <typename U> struct Slider {
   }
   operator U() const noexcept { return Get(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PullFromWidget() noexcept { value = Get(); }
 
   struct Snap {
@@ -138,7 +183,17 @@ template <typename U> struct Slider {
     U min_{};
     U max_{};
   };
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Snap Snapshot() const noexcept { return {Get(), min_, max_}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Restore(Snap s) noexcept {
     min_ = s.min_;
     max_ = s.max_;
@@ -155,6 +210,11 @@ struct Key {
   uint8_t mode = 0; // 0 hold, 1 toggle — как UI::KeyMode
   mutable uint64_t widget_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsActive() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetBool)
       return detail::g_Api->Menu_GetBool(widget_);
@@ -168,7 +228,17 @@ struct Key {
     int32_t vk = 0;
     uint8_t mode = 0;
   };
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   State Snapshot() const noexcept { return {vk, mode}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Restore(State s) noexcept {
     vk = s.vk;
     mode = s.mode;
@@ -189,6 +259,11 @@ template <typename E> struct Choice {
   std::span<const std::string_view> labels{};
   mutable uint64_t widget_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   E Get() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetInt) {
       const int32_t i = detail::g_Api->Menu_GetInt(widget_);
@@ -201,6 +276,11 @@ template <typename E> struct Choice {
     }
     return value;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Set(E v) noexcept {
     value = v;
     if (widget_ && detail::g_Api && detail::g_Api->Menu_SetInt)
@@ -208,9 +288,24 @@ template <typename E> struct Choice {
   }
   operator E() const noexcept { return Get(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PullFromWidget() noexcept { value = Get(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   E Snapshot() const noexcept { return Get(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Restore(E v) noexcept { Set(v); }
 };
 
@@ -233,11 +328,26 @@ template <typename Id, size_t N = 8> struct PriorityList {
       : ids_{first, rest...}, count_(static_cast<uint8_t>(1 + sizeof...(Rest))) {
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<const Id> Order() const noexcept {
     return {ids_, count_ < N ? count_ : N};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t Size() const noexcept { return count_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PullFromWidget() noexcept {
     if (!widget_ || !detail::g_Api || !detail::g_Api->Menu_GetPriorityOrder)
       return;
@@ -248,6 +358,11 @@ template <typename Id, size_t N = 8> struct PriorityList {
       ids_[count_++] = static_cast<Id>(raw[i]);
     }
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PushToWidget() const noexcept {
     if (!widget_ || !detail::g_Api || !detail::g_Api->Menu_SetPriorityOrder)
       return;
@@ -263,6 +378,11 @@ template <typename Id, size_t N = 8> struct PriorityList {
     uint8_t count_ = 0;
   };
   // Виджет — правда: снапшот читает живой порядок, кэш не трогает.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Snap Snapshot() const noexcept {
     Snap s{};
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetPriorityOrder) {
@@ -278,6 +398,11 @@ template <typename Id, size_t N = 8> struct PriorityList {
       s.ids_[i] = ids_[i];
     return s;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Restore(Snap s) noexcept {
     count_ = s.count_ > N ? static_cast<uint8_t>(N) : s.count_;
     for (size_t i = 0; i < count_; ++i)
@@ -311,6 +436,11 @@ concept IsEntityHandle =
       std::constructible_from<std::remove_cvref_t<T>, Handle>));
 
 // Единый путь поле -> Handle: приведением, иначе через Id().
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename F> Handle ToHandle(const F &f) noexcept {
   // SAM-114 E11: ручка или сущность с Id(), не число и не указатель.
   static_assert(IsEntityHandle<F>,
@@ -325,6 +455,11 @@ template <typename F> Handle ToHandle(const F &f) noexcept {
 
 // ---- Лог без CRT: префикс + имя + суффикс в счётный буфер ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void EmitLog(uint8_t level, const char *prefix, std::string_view name,
                     const char *suffix) noexcept {
   if (!prefix || !detail::g_Api || !detail::g_Api->Log_Write)
@@ -352,6 +487,11 @@ inline constexpr uint32_t kBlobVersion = 1u;
 inline constexpr size_t kMaxRecords = 128;
 inline constexpr size_t kMaxNameLen = 96;
 inline constexpr size_t kStashCap = 65536;
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr Hash32 kConfigBlobSalt = Hash("fenv.config.blob.v1");
 
 struct Record {
@@ -366,12 +506,22 @@ struct Writer {
   size_t n = 0;
   uint32_t records = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Put(const void *p, size_t len) noexcept {
     if (out && p && len)
       for (size_t i = 0; i < len; ++i)
         out[n + i] = static_cast<const uint8_t *>(p)[i];
     n += len;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Put32(uint32_t v) noexcept {
     const uint8_t b[4] = {static_cast<uint8_t>(v),
                           static_cast<uint8_t>(v >> 8),
@@ -390,6 +540,11 @@ struct Writer {
   // Price: Cheap — 12 bytes, no allocations, no locks.
   // Source: —
   void PutHeader(uint32_t count) noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PutRecord(std::string_view name, uint32_t tag, const void *data,
                  size_t size) noexcept {
     ++records;
@@ -416,6 +571,11 @@ inline void Writer::PutHeader(uint32_t count) noexcept {
   Put32(count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Read32(const uint8_t *&p, const uint8_t *end,
                    uint32_t &v) noexcept {
   if (end - p < 4)
@@ -427,6 +587,11 @@ inline bool Read32(const uint8_t *&p, const uint8_t *end,
 }
 
 // Разбор блоба в счётный массив; битый хвост обрезается (fail-closed).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t ParseBlob(const void *blob, size_t size, Record *out,
                         size_t cap) noexcept {
   if (!blob || !out || !cap)
@@ -459,6 +624,11 @@ inline size_t ParseBlob(const void *blob, size_t size, Record *out,
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline const Record *FindRecord(const Record *recs, size_t n,
                                 std::string_view name) noexcept {
   for (size_t i = 0; i < n; ++i)
@@ -542,6 +712,11 @@ inline const Record *FindRecordAliased(const T &obj, const Record *recs,
 
 // ---- Снапшот поля: полезная нагрузка без id виджетов ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename F> auto SnapshotOf(const F &f) noexcept {
   return f.Snapshot(); // bool / Key::State / Slider<>::Snap / E / Prio::Snap
 }
@@ -551,6 +726,11 @@ using SnapshotT = decltype(SnapshotOf(std::declval<const F &>()));
 
 // ---- Обход экземпляра: запись полей в Writer (dotted-имена) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void StashOne(Writer &w, std::string_view path, uint32_t tag,
                      const void *data, size_t size) noexcept {
   if (path.size() > kMaxNameLen || size > kStashCap)
@@ -558,6 +738,11 @@ inline void StashOne(Writer &w, std::string_view path, uint32_t tag,
   w.PutRecord(path, tag, data, size);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
                  const char *origin) noexcept {
@@ -600,6 +785,11 @@ void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
 
 // ---- Восстановление: совпало имя+тип — перенести, иначе default+лог ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename F>
 bool RestoreLeaf(F &field, const Record *r, std::string_view full,
                  const char *origin) noexcept {
@@ -662,6 +852,11 @@ bool RestoreLeaf(F &field, const Record *r, std::string_view full,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 void RestoreFields(T &obj, const Record *recs, size_t n, char *path,
                    size_t prefix, const char *origin) noexcept {
@@ -694,6 +889,11 @@ void RestoreFields(T &obj, const Record *recs, size_t n, char *path,
 }
 
 // Удалённые поля: есть в блобе, нет в типе — в лог, без ошибки.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 void LogDropped(const T &obj, const Record *recs, size_t n,
                 const char *origin) noexcept {
@@ -740,6 +940,11 @@ void LogDropped(const T &obj, const Record *recs, size_t n,
 
 inline constexpr std::string_view kPluginRecordName = "@plugin";
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 bool StashInstance(const T &obj, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
@@ -765,6 +970,11 @@ bool StashInstance(const T &obj, std::string_view plugin) noexcept {
 
 // Деструктивное чтение stash хоста в объект; false — stash пуст/бит/чужой
 // (чужой кладётся обратно через StashState, чтобы его забрал свой плагин).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 bool RestoreInstance(T &obj, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
@@ -796,10 +1006,20 @@ bool RestoreInstance(T &obj, std::string_view plugin) noexcept {
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Hash32 BlobKey(std::string_view plugin) noexcept {
   return Hash(plugin) ^ kConfigBlobSalt;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Cfg> bool SavePersisted(const Cfg &cfg, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
   if (!detail::g_Api || !detail::g_Api->Storage_Set ||
@@ -823,6 +1043,11 @@ template <typename Cfg> bool SavePersisted(const Cfg &cfg, std::string_view plug
 
 // Неизвестные сохранённые поля игнорируются с записью в лог (внутри
 // LogDropped), значения по умолчанию — при несовпадении имени/типа.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Cfg> bool LoadPersisted(Cfg &cfg, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
   if (!detail::g_Api || !detail::g_Api->Storage_Get ||
@@ -850,6 +1075,11 @@ template <typename Cfg> bool LoadPersisted(Cfg &cfg, std::string_view plugin) no
   return ok;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T> bool SaveIfCfg(const T &obj, std::string_view plugin) noexcept {
   if constexpr (HasCfg<T>)
     return SavePersisted(obj.cfg, plugin);
@@ -859,6 +1089,11 @@ template <typename T> bool SaveIfCfg(const T &obj, std::string_view plugin) noex
 
 // ---- Меню из Config: группа плагина + виджеты из тех же вербов ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Cfg>
 std::string_view FieldLabel(Cfg &cfg, std::string_view fname) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
@@ -890,6 +1125,11 @@ std::string_view FieldLabel(Cfg &cfg, std::string_view fname) noexcept {
 // Поле — правда: после создания виджет доводится до значения поля (важно
 // при смене типа поля между reload: виджет со старым kind переиспользуется
 // хостом, поле обязано остаться восстановленным, а не прочитать чужой kind).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void BuildField(uint64_t group, std::string_view label, Toggle &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
     return;
@@ -898,6 +1138,11 @@ inline void BuildField(uint64_t group, std::string_view label, Toggle &f) {
   f.Set(f.value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename U>
 void BuildField(uint64_t group, std::string_view label, Slider<U> &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -908,6 +1153,11 @@ void BuildField(uint64_t group, std::string_view label, Slider<U> &f) {
   f.Set(f.value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void BuildField(uint64_t group, std::string_view label, Key &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
     return;
@@ -919,6 +1169,11 @@ inline void BuildField(uint64_t group, std::string_view label, Key &f) {
   f.widget_ = detail::g_Api->Menu_CreateWidget(group, 4, label, &init);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename E>
 void BuildField(uint64_t group, std::string_view label, Choice<E> &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateCombo)
@@ -932,6 +1187,11 @@ void BuildField(uint64_t group, std::string_view label, Choice<E> &f) {
   f.Set(f.value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Id, size_t N>
 void BuildField(uint64_t group, std::string_view label,
                 PriorityList<Id, N> &f) {
@@ -946,6 +1206,11 @@ void BuildField(uint64_t group, std::string_view label,
   f.PushToWidget();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Cfg>
 void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
@@ -979,6 +1244,11 @@ void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group) noexcept {
 }
 
 // Группа «Config» на табе плагина; возвращает id группы (0 — нет хоста).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Cfg> uint64_t BuildMenu(Cfg &cfg, std::string_view plugin) {
   static_assert(::fn::Reflectable<Cfg>);
   if (!detail::g_Api || !detail::g_Api->Menu_CreateTab ||
@@ -999,6 +1269,11 @@ template <typename Cfg> uint64_t BuildMenu(Cfg &cfg, std::string_view plugin) {
 // грузим persist; затем строим меню (дефы виджетов — из восстановленного).
 // Состояние всего экземпляра переживает reload только если сам T —
 // рефлектабельный агрегат; cfg грузится всегда.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 void WirePluginConfig(T &inst, std::string_view plugin) {
   if constexpr (HasCfg<T>) {

@@ -42,6 +42,11 @@ struct ComboPlan {
 // Greedy plan: walk `pool` in caller-priority order, keep every spell that is
 // currently castable on `target` while the remaining mana budget lasts.
 // t_land accumulates cast points (travel is folded into the aim prediction).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<ComboPlan>
 PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
   if (!me || !me.IsAlive() || !target || !target.IsAlive()) {
@@ -111,6 +116,11 @@ inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
 // Issue every step of a plan built by PlanCombo. Pops Linken's first when a
 // unit-target step is shielded and a popper is available; aborts (false) on
 // the first step that is no longer castable.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool CommitCombo(CHero me, const ComboPlan &plan) noexcept {
   if (!me || plan.n == 0 || plan.n > 8) {
     return false;
@@ -163,12 +173,22 @@ struct Sequencer {
 
   static constexpr Duration kSettleDelay{0.1f};
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static float Now() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetGameTime)
                ? detail::g_Api->GameRules_GetGameTime()
                : 0.0f;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Start(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     Cancel();
     if (auto p = PlanCombo(me, target, pool); p.HasValue()) {
@@ -179,6 +199,11 @@ struct Sequencer {
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   SeqState Tick(CHero me) noexcept {
     if (!armed) return SeqState::Idle;
     if (!me || !me.IsAlive()) { armed = false; return SeqState::Aborted; }
@@ -209,7 +234,17 @@ struct Sequencer {
     return SeqState::Fired;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Cancel() noexcept { armed = false; plan = ComboPlan{}; next = 0; ready_at = 0.0f; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Active() const noexcept { return armed; }
 };
 } // namespace dota::combo

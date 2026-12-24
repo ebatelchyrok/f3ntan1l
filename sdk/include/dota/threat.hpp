@@ -90,6 +90,11 @@ struct RetreatVerdict {
   bool operator==(const RetreatVerdict &) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
   RetreatVerdict out{};
   if (!me || !me.IsAlive()) {

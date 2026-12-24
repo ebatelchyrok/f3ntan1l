@@ -64,28 +64,63 @@ public:
   constexpr GameEventId Id() const noexcept {
     return static_cast<GameEventId>(ev_ ? ev_->name : 0u);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Handle Entity() const noexcept {
     return ev_ ? ev_->entity : Handle{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint8_t Count() const noexcept {
     if (!ev_)
       return 0;
     return ev_->value_count <= kMaxGameEventValues ? ev_->value_count
                                                    : kMaxGameEventValues;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Empty() const noexcept { return Count() == 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const GameEventExAbi *Raw() const noexcept { return ev_; }
 
   // Typed payload view for this event, e.g.
   // view.As<payload::DotaPlayerKill::View>().VictimUserid().
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename PayloadView> PayloadView As() const noexcept {
     return PayloadView::From(ev_);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Has(GameEventKey key) const noexcept {
     return FindSlot(key) != nullptr;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<int64_t> Int(GameEventKey key) const noexcept {
     static constexpr uint8_t kFloat =
         static_cast<uint8_t>(GameEventKeyType::Float);
@@ -95,6 +130,11 @@ public:
     return fn::Option<int64_t>{slot->i};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<float> Float(GameEventKey key) const noexcept {
     static constexpr uint8_t kFloat =
         static_cast<uint8_t>(GameEventKeyType::Float);
@@ -104,6 +144,11 @@ public:
     return fn::Option<float>{slot->f};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<Hash32> StringHash(GameEventKey key) const noexcept {
     static constexpr uint8_t kString =
         static_cast<uint8_t>(GameEventKeyType::String);
@@ -113,6 +158,11 @@ public:
     return fn::Option<Hash32>{static_cast<Hash32>(slot->i)};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<GameEventKeyType> TypeOf(GameEventKey key) const noexcept {
     if (!ev_)
       return fn::Option<GameEventKeyType>{};
@@ -122,6 +172,11 @@ public:
     return fn::Option<GameEventKeyType>{spec->type};
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 private:
   constexpr const GameEventValueAbi *FindSlot(GameEventKey key) const noexcept {
     if (!ev_)
@@ -142,12 +197,22 @@ private:
 // not part of the event, so a VPK/gameevents drift surfaces at compile time
 // instead of silently reading an absent slot at runtime.
 template <GameEventId E, GameEventKey K> struct BoundGameEventKey {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr const GameEventKeySpec *kSpec = FindGameEventKey(E, K);
   static_assert(kSpec != nullptr,
                 "dota::events: key is not part of this game event");
   static constexpr GameEventKeyType kType = kSpec->type;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <GameEventId E, GameEventKey K>
 fn::Option<int64_t> GetInt(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType != GameEventKeyType::Float,
@@ -155,6 +220,11 @@ fn::Option<int64_t> GetInt(GameEventView view) noexcept {
   return view.Int(K);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <GameEventId E, GameEventKey K>
 fn::Option<float> GetFloat(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType == GameEventKeyType::Float,
@@ -162,6 +232,11 @@ fn::Option<float> GetFloat(GameEventView view) noexcept {
   return view.Float(K);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <GameEventId E, GameEventKey K>
 fn::Option<Hash32> GetStringHash(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType == GameEventKeyType::String,
@@ -173,12 +248,22 @@ fn::Option<Hash32> GetStringHash(GameEventView view) noexcept {
 // events::From<payload::DotaPlayerKill::View>(view).VictimUserid().
 // Equivalent to view.As<...>(); the payload View validates the event id via
 // Valid() and yields None for absent keys.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
   return PayloadView::From(view.Raw());
 }
 
 // Copies the newest Ex events into the caller buffer (newest last). Returns
 // the number of entries written; never touches TLS or statics.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_CopyGameEx || out.empty())
     return 0;
@@ -187,6 +272,11 @@ inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
 
 // Newest Ex event with this id (scans newest-first). Returns false when no
 // buffered event matches; `*out` is untouched on failure.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool FindRecent(GameEventId event, GameEventExAbi *out) noexcept {
   if (out == nullptr)
     return false;
@@ -203,6 +293,11 @@ inline bool FindRecent(GameEventId event, GameEventExAbi *out) noexcept {
 }
 
 // Visits buffered Ex events oldest-first through a caller-local snapshot.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
   if (!visitor)
     return;
@@ -218,6 +313,11 @@ inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
 // FNV-1a Hash32 in `i` (never a pointer); Bool/Byte/Short/Long/Player go in
 // `i`; Float goes in `f`; UInt64 is transported as int64. Key codes come
 // from the generated GameEventKey enum (hashes, same as the read path).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v,
                                    GameEventKeyType type) noexcept {
   GameEventValueAbi slot{};
@@ -227,14 +327,29 @@ inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v,
   return slot;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakeInt(GameEventKey key, int32_t v) noexcept {
   return MakeValue(key, v, GameEventKeyType::Long);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakeBool(GameEventKey key, bool v) noexcept {
   return MakeValue(key, v ? 1 : 0, GameEventKeyType::Bool);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
   GameEventValueAbi slot{};
   slot.key_hash = static_cast<uint32_t>(key);
@@ -243,20 +358,40 @@ inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
   return slot;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakeStringHash(GameEventKey key, Hash32 v) noexcept {
   return MakeValue(key, static_cast<int64_t>(v), GameEventKeyType::String);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakePlayer(GameEventKey key, int32_t player_id) noexcept {
   return MakeValue(key, player_id, GameEventKeyType::Player);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
   return MakeValue(key, static_cast<int64_t>(v), GameEventKeyType::UInt64);
 }
 
 // Posts one event to the host queue. Returns false when the bridge is
 // absent or the payload exceeds kMaxGameEventValues; never touches TLS.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Fire(GameEventId id, CEntity entity,
                  std::span<const GameEventValueAbi> values) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_PostGameEx)
@@ -274,6 +409,11 @@ inline bool Fire(GameEventId id, CEntity entity,
 }
 
 // Convenience: fire a bare event with no entity or payload.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Fire(GameEventId id) noexcept {
   return Fire(id, CEntity{}, {});
 }
@@ -287,6 +427,11 @@ inline bool Fire(GameEventId id) noexcept {
 // repeats an event; events evicted from the host ring before the call are
 // skipped (the cursor jumps forward). No TLS, no statics, no allocation:
 // the traversal buffer is caller-owned (here: a stack snapshot).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t ListenSince(std::span<GameEventExAbi> out,
                           uint64_t &cursor) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_CopyGameExSince || out.empty())
@@ -297,6 +442,11 @@ inline size_t ListenSince(std::span<GameEventExAbi> out,
 
 // Visits events newer than cursor oldest-first through a caller-local
 // snapshot; advances cursor past everything delivered.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void Listen(uint64_t &cursor,
                    const fn::Fn<void(GameEventView)> &visitor) noexcept {
   if (!visitor)
@@ -310,6 +460,11 @@ inline void Listen(uint64_t &cursor,
 // Listen filtered by event id. The cursor still advances past ALL buffered
 // events (including other ids), so a filtered listener never re-sees
 // skipped events on the next call.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void Listen(GameEventId event, uint64_t &cursor,
                    const fn::Fn<void(GameEventView)> &visitor) noexcept {
   if (!visitor)
@@ -327,6 +482,11 @@ inline void Listen(GameEventId event, uint64_t &cursor,
 // Valid() check, so a renamed/removed event fails at compile time instead
 // of silently matching nothing. Low-level equivalent: Listen(cursor,
 // visitor) with a manual Valid() gate.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename PayloadView>
 inline void ListenAs(uint64_t &cursor,
                      const fn::Fn<void(PayloadView)> &visitor) noexcept {

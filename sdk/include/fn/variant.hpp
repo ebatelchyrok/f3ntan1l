@@ -15,6 +15,11 @@ struct Overload : Fs... {
     using Fs::operator()...;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename... Fs>
 Overload(Fs...) -> Overload<Fs...>;
 
@@ -23,6 +28,11 @@ template <typename... Fs>
 struct Overloaded : Fs... {
     using Fs::operator()...;
 };
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename... Fs>
 Overloaded(Fs...) -> Overloaded<Fs...>;
 
@@ -188,6 +198,11 @@ class Variant {
     alignas(kMaxAlign) uint8_t storage_[kMaxSize]{};
     uint8_t index_ = 0;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <size_t... Is>
     void DestroyImpl(std::index_sequence<Is...>) noexcept {
         if constexpr (!(std::is_trivially_destructible_v<Ts> && ...)) {
@@ -195,22 +210,42 @@ class Variant {
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <size_t... Is>
     void CopyConstructImpl(const Variant& o, std::index_sequence<Is...>) {
         ((index_ == Is ? (detail_variant::CopyConstructAt<Ts>(storage_, o.storage_), true) : false) || ...);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <size_t... Is>
     void MoveConstructImpl(Variant& o, std::index_sequence<Is...>) noexcept(
         (std::is_nothrow_move_constructible_v<Ts> && ...)) {
         ((index_ == Is ? (detail_variant::MoveConstructAt<Ts>(storage_, o.storage_), true) : false) || ...);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <size_t... Is>
     void CopyAssignSameImpl(const Variant& o, std::index_sequence<Is...>) {
         ((index_ == Is ? (detail_variant::CopyAssignAt<Ts>(storage_, o.storage_), true) : false) || ...);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <size_t... Is>
     void MoveAssignSameImpl(Variant& o, std::index_sequence<Is...>) noexcept(
         ((std::is_move_assignable_v<Ts> ? std::is_nothrow_move_assignable_v<Ts>
@@ -218,6 +253,11 @@ class Variant {
         ((index_ == Is ? (detail_variant::MoveAssignAt<Ts>(storage_, o.storage_), true) : false) || ...);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <size_t... Is>
     bool EqualsImpl(const Variant& o, std::index_sequence<Is...>) const {
         return ((index_ == Is
@@ -225,6 +265,11 @@ class Variant {
                      : false) || ...);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <bool IsConst, bool IsRvalue, typename Visitor>
     auto DispatchVisitor(Visitor& vis) {
         using StoragePtr = std::conditional_t<IsConst, const uint8_t*, uint8_t*>;
@@ -249,6 +294,11 @@ class Variant {
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Visitor>
     auto DispatchVisitorConst(Visitor& vis) const {
         static_assert((std::is_invocable_v<Visitor&, const Ts&> && ...),
@@ -418,6 +468,11 @@ public:
         return *::new (storage_) T(std::forward<Args>(args)...);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr size_t Index() const noexcept { return index_; }
 
     template <typename T>
@@ -500,6 +555,11 @@ template <typename VarT, typename... Fs>
 requires requires(VarT&& v, Fs&&... fns) {
     std::forward<VarT>(v).Match(std::forward<Fs>(fns)...);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 auto Match(VarT&& v, Fs&&... fns) {
     return std::forward<VarT>(v).Match(std::forward<Fs>(fns)...);
 }

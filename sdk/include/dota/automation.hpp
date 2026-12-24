@@ -35,9 +35,24 @@ struct SpellList {
   Hash32 ids[kCap]{};
   uint8_t count = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr void Clear() noexcept { count = 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Empty() const noexcept { return count == 0; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Contains(Hash32 id) const noexcept {
     for (uint8_t i = 0; i < count; ++i) {
       if (ids[i] == id)
@@ -46,6 +61,11 @@ struct SpellList {
     return false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Add(Hash32 id) noexcept {
     if (id == 0 || Contains(id) || count >= kCap)
       return false;
@@ -53,6 +73,11 @@ struct SpellList {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename Id> constexpr bool Add(Id id) noexcept {
     return Add(static_cast<Hash32>(id));
   }
@@ -68,11 +93,21 @@ struct TargetQuery {
   bool allow_fog = false;
   Handle locked{};
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Allows(UnitKind kind) const noexcept {
     return (kinds & static_cast<uint8_t>(kind)) != 0;
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Accept(const CNPC &actor, const CNPC &unit, const TargetQuery &query,
                    UnitKind kind) noexcept {
   if (!actor || !unit || !unit.IsAlive() || unit.Id() == actor.Id())
@@ -109,6 +144,11 @@ inline bool Accept(const CNPC &actor, const CNPC &unit, const TargetQuery &query
   return actor.DistanceTo(unit) <= query.radius;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float Score(const CNPC &actor, const CNPC &unit, TargetStyle style) noexcept {
   switch (style) {
   case TargetStyle::Cursor: {
@@ -129,6 +169,11 @@ inline float Score(const CNPC &actor, const CNPC &unit, TargetStyle style) noexc
   return actor.DistanceTo(unit).units;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CNPC Pick(const CNPC &actor, TargetQuery &query) noexcept {
   if (!actor)
     return {};
@@ -171,6 +216,11 @@ inline CNPC Pick(const CNPC &actor, TargetQuery &query) noexcept {
   return best;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Listed(const SpellList &list, const CAbility &spell) noexcept {
   if (!spell || spell.IsPassive() || spell.IsHidden())
     return false;
@@ -182,6 +232,11 @@ inline bool Listed(const SpellList &list, const CAbility &spell) noexcept {
   return host_data::IsNuke(id) || host_data::IsDisable(id);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CAbility Owned(const CNPC &actor, Hash32 id) noexcept {
   CAbility spell = actor.GetAbilityById(id);
   if (spell)
@@ -189,6 +244,11 @@ inline CAbility Owned(const CNPC &actor, Hash32 id) noexcept {
   return actor.GetItemById(id, true);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CAbility FirstReady(const CNPC &actor, const CNPC &target,
                            const SpellList &list) noexcept {
   if (!actor || !target)
@@ -213,6 +273,11 @@ inline CAbility FirstReady(const CNPC &actor, const CNPC &target,
   return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vector StandPoint(const CNPC &actor, const CNPC &enemy, MoveStyle style,
                          float keep) noexcept {
   Vector me = actor ? actor.Pos().ValueOr(Vector{}) : Vector{};
@@ -241,6 +306,11 @@ inline Vector StandPoint(const CNPC &actor, const CNPC &enemy, MoveStyle style,
   return them + away * (reach * keep);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vector SpawnPoint(const CNPC &caster, const CNPC &enemy, SpawnAt where) noexcept {
   switch (where) {
   case SpawnAt::Cursor: {
@@ -259,11 +329,21 @@ inline Vector SpawnPoint(const CNPC &caster, const CNPC &enemy, SpawnAt where) n
   return enemy.PredictPos(Duration{0.3f}, true);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool BothInside(const CNPC &a, const CNPC &b, Vector point,
                        Distance radius) noexcept {
   return a && b && a.DistanceTo(point) <= radius && b.DistanceTo(point) <= radius;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<CHero> AllyBelow(const CNPC &actor, float hp_pct) noexcept {
   auto heroes = ::dota::Entities::Heroes();
   heroes.AlliesOf(actor).Alive().NotDormant();
@@ -276,16 +356,31 @@ inline fn::Option<CHero> AllyBelow(const CNPC &actor, float hp_pct) noexcept {
   return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline int32_t EnemiesAround(const CNPC &actor, Distance radius) noexcept {
   auto heroes = ::dota::Entities::Heroes();
   heroes.EnemiesOf(actor).Alive().NotDormant().InRadiusOf(actor, radius);
   return static_cast<int32_t>(heroes.Size());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool ShotAt(const CNPC &actor) noexcept {
   return actor && !Projectiles::IncomingToStream(actor).Empty();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Saves(const CItem &item) noexcept {
   if (!item)
     return false;

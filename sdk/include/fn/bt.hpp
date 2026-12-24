@@ -786,6 +786,11 @@ public:
     w.endObject();
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 private:
   // What: спека влезает в капы рантайма (дешёвый гард без полного Validate).
   // Low-level: сравнения счётчиков, без вербов.

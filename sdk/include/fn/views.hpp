@@ -67,11 +67,26 @@ public:
     }
   };
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator begin() const noexcept(
       std::is_nothrow_move_constructible_v<P>) {
     return Iterator(this, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator end() const noexcept { return Iterator(this, s_.size()); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr std::span<T> base() const noexcept { return s_; }
 };
 
@@ -115,9 +130,29 @@ public:
     }
   };
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator begin() const noexcept { return Iterator(this, 0); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator end() const noexcept { return Iterator(this, s_.size()); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t size() const noexcept { return s_.size(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr std::span<T> base() const noexcept { return s_; }
 };
 
@@ -130,8 +165,23 @@ public:
       : s_(s.first(n < s.size() ? n : s.size())) {}
 
   constexpr T *begin() const noexcept { return s_.data(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr T *end() const noexcept { return s_.data() + s_.size(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t size() const noexcept { return s_.size(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr std::span<T> base() const noexcept { return s_; }
 };
 
@@ -172,8 +222,23 @@ public:
     }
   };
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator begin() const noexcept { return Iterator(this, 0); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator end() const noexcept { return Iterator(this, n_); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t size() const noexcept { return n_; }
 };
 
@@ -204,34 +269,69 @@ public:
   };
   constexpr explicit EnumerateView(std::span<T> s) noexcept : s_(s) {}
   constexpr Iterator begin() const noexcept { return Iterator(s_, 0); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Iterator end() const noexcept { return Iterator(s_, s_.size()); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t size() const noexcept { return s_.size(); }
 };
 
 // ---- factories ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 constexpr EnumerateView<T> Enumerate(std::span<T> s) noexcept {
   return EnumerateView<T>(s);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename P>
 constexpr FilterView<T, P> Filter(std::span<T> s, P pred) noexcept(
     std::is_nothrow_move_constructible_v<P>) {
   return FilterView<T, P>(s, std::move(pred));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename F>
 constexpr MapView<T, F> Map(std::span<T> s, F func) noexcept(
     std::is_nothrow_move_constructible_v<F>) {
   return MapView<T, F>(s, std::move(func));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 constexpr TakeView<T> Take(std::span<T> s, size_t n) noexcept {
   return TakeView<T>(s, n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename A, typename B>
 constexpr ZipView<A, B> Zip(std::span<A> a, std::span<B> b) noexcept {
   return ZipView<A, B>(a, b);

@@ -33,10 +33,25 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr void Dismiss() noexcept { active_ = false; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsActive() const noexcept { return active_; }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename FnT>
 Defer(FnT) -> Defer<FnT>;
 

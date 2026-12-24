@@ -403,6 +403,11 @@ struct WhenAllSender : SenderTag {
 } // namespace detail
 
 // Bulk/WhenAll factories (moved from the shared factory block).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Fn>
 constexpr auto Bulk(size_t count, size_t min_batch, Fn&& fn) noexcept {
     return detail::BulkClosure<std::decay_t<Fn>>{{}, count, min_batch, std::forward<Fn>(fn)};
@@ -415,6 +420,11 @@ constexpr auto Bulk(size_t count, Fn&& fn) noexcept {
         {}, count, ::fn::par::kDefaultMinBatch, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Bulk(Sender&& s, size_t count, size_t min_batch, Fn&& fn) noexcept {
@@ -467,10 +477,20 @@ constexpr auto WhenAll(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
 }
 
 // Stop-token adapter (moved from the section 12 factory row).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr auto WithStop(::fn::StopToken tok) noexcept {
     return detail::WithEnvClosure<detail::StopSetter>{{}, detail::StopSetter{tok}};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto WithStop(Sender&& s, ::fn::StopToken tok) noexcept {
@@ -785,10 +805,20 @@ struct AsIdempotentClosure : ClosureTag {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr auto Timeout(dota::Duration d) noexcept {
     return detail::TimeoutClosure{{}, static_cast<double>(d.seconds)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Timeout(Sender&& s, dota::Duration d) noexcept {
@@ -796,6 +826,11 @@ constexpr auto Timeout(Sender&& s, dota::Duration d) noexcept {
                                                        static_cast<double>(d.seconds)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Sender, typename Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Timeout(Sender&& s, dota::Duration d, Sched sched) noexcept {
@@ -813,10 +848,20 @@ constexpr auto Retry(Sender&& s, detail::RetryPolicy pol = {}) noexcept {
                                                       pol};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr auto AsIdempotent() noexcept {
     return detail::AsIdempotentClosure{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto AsIdempotent(Sender&& s) noexcept {
@@ -1989,6 +2034,11 @@ class AnySender : detail::SenderTag {
 
     ~AnySender() noexcept { Reset(); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Reset() noexcept {
         if (box_) {
             vt_->destroy_box(box_);
@@ -2000,6 +2050,11 @@ class AnySender : detail::SenderTag {
 
     explicit operator bool() const noexcept { return box_ != nullptr; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
         // Transfer box ownership into the op: after Connect the sender is
@@ -2017,6 +2072,11 @@ class AnySender : detail::SenderTag {
     // outlive the op and its Start (same contract as every other const&
     // Connect). Inner senders without a const& Connect fail at Start with
     // Failed — type-erasure cannot test borrowability at compile time.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) const& noexcept {
         return detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_, kind_,
@@ -2116,6 +2176,11 @@ struct DetachedBlock {
 // start_detached(sender, owner): fire-and-forget on a quota box. The result
 // is dropped; the block frees itself at completion. Owner token overrides
 // Env (0 = module token). Low-level equivalent: quota box + upstream Start.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
@@ -2192,14 +2257,29 @@ class EventBuffer {
     ExecError               last_    = ExecError::None;
     mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Lock() const noexcept {
         while (lock_.test_and_set(std::memory_order_acquire)) {
             _mm_pause();
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Unlock() const noexcept { lock_.clear(std::memory_order_release); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void ClearLocked() noexcept {
         for (size_t i = 0; i < count_; ++i) {
             detail::EventDestroyAt(buf_, (head_ + i) % cap_);
@@ -2208,6 +2288,11 @@ class EventBuffer {
         count_ = 0;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void FreeLocked() noexcept {
         ClearLocked();
         detail::ExecFree(buf_, bytes_, align_, kind_);
@@ -2260,6 +2345,11 @@ class EventBuffer {
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         Lock();
         FreeLocked();
@@ -2291,6 +2381,11 @@ class EventBuffer {
     // DropNewest keeps the first N (arrival counted as dropped), Fail rejects
     // with Overflow. A raw buffer has no key function, so CoalesceByKey
     // falls back to DropOldest — use KeyedEventBuffer to merge by key.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Push(T v) noexcept {
         Lock();
         if (!buf_) {
@@ -2329,6 +2424,11 @@ class EventBuffer {
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Pop(T& out) noexcept {
         Lock();
         if (count_ == 0) {
@@ -2343,6 +2443,11 @@ class EventBuffer {
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ::fn::Option<T> TryPop() noexcept {
         Lock();
         if (count_ == 0) {
@@ -2357,48 +2462,88 @@ class EventBuffer {
         return ::fn::Option<T>(std::move(v));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Clear() noexcept {
         Lock();
         ClearLocked();
         Unlock();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Size() const noexcept {
         Lock();
         const size_t n = count_;
         Unlock();
         return n;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Capacity() const noexcept {
         Lock();
         const size_t n = cap_;
         Unlock();
         return n;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Dropped() const noexcept {
         Lock();
         const size_t n = dropped_;
         Unlock();
         return n;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ExecError LastError() const noexcept {
         Lock();
         const ExecError e = last_;
         Unlock();
         return e;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     detail::Overflow Policy() const noexcept {
         Lock();
         const detail::Overflow p = pol_;
         Unlock();
         return p;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Empty() const noexcept {
         Lock();
         const bool e = count_ == 0;
         Unlock();
         return e;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Full() const noexcept {
         Lock();
         const bool f = cap_ > 0 && count_ >= cap_;
@@ -2439,14 +2584,29 @@ class KeyedEventBuffer {
     KeyFn                   keyfn_{};
     mutable std::atomic_flag lock_   = ATOMIC_FLAG_INIT;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Lock() const noexcept {
         while (lock_.test_and_set(std::memory_order_acquire)) {
             _mm_pause();
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Unlock() const noexcept { lock_.clear(std::memory_order_release); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void ClearLocked() noexcept {
         for (size_t i = 0; i < count_; ++i) {
             buf_[i].~Entry();
@@ -2477,6 +2637,11 @@ class KeyedEventBuffer {
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         if (cap == 0 || buf_ != nullptr) return buf_ != nullptr && cap > 0;
         pol_ = pol;
@@ -2500,6 +2665,11 @@ class KeyedEventBuffer {
     // CoalesceByKey: an arrival whose key is already queued overwrites the
     // stored value (latest wins), never counts as dropped. New keys on a
     // full buffer follow the Overflow policy (default: evict oldest).
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Push(T v) noexcept {
         Lock();
         if (!buf_) {
@@ -2549,6 +2719,11 @@ class KeyedEventBuffer {
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Pop(T& out) noexcept {
         Lock();
         if (count_ == 0) {
@@ -2567,42 +2742,77 @@ class KeyedEventBuffer {
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Clear() noexcept {
         Lock();
         ClearLocked();
         Unlock();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Size() const noexcept {
         Lock();
         const size_t n = count_;
         Unlock();
         return n;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Capacity() const noexcept {
         Lock();
         const size_t n = cap_;
         Unlock();
         return n;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Dropped() const noexcept {
         Lock();
         const size_t n = dropped_;
         Unlock();
         return n;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ExecError LastError() const noexcept {
         Lock();
         const ExecError e = last_;
         Unlock();
         return e;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Empty() const noexcept {
         Lock();
         const bool e = count_ == 0;
         Unlock();
         return e;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Full() const noexcept {
         Lock();
         const bool f = cap_ > 0 && count_ >= cap_;
@@ -2611,12 +2821,22 @@ class KeyedEventBuffer {
     }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline EventBuffer<T> MakeEventBuffer(size_t cap,
                                       detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
     return EventBuffer<T>(cap, pol);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename Key, typename KeyFn>
 inline KeyedEventBuffer<T, Key, KeyFn>
 MakeKeyedEventBuffer(size_t cap, KeyFn keyfn,

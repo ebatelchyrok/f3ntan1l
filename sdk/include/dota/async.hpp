@@ -719,10 +719,20 @@ struct WaitTicks : fn::exec::detail::SenderTag {
         }
     };
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
         return Op<Rcvr>{ticks, std::move(rcvr)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
         return Op<Rcvr>{ticks, std::move(rcvr)};
@@ -834,10 +844,20 @@ struct WaitSeconds : fn::exec::detail::SenderTag {
         float deadline_ = 0.0f;  // legacy fallback only
     };
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
         return Op<Rcvr>{seconds, std::move(rcvr)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
         return Op<Rcvr>{seconds, std::move(rcvr)};
@@ -859,6 +879,11 @@ struct WaitDuration : fn::exec::detail::SenderTag {
     auto Connect(Rcvr rcvr) && noexcept {
         return WaitSeconds::Op<Rcvr>{duration.seconds, std::move(rcvr)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) const& noexcept {
         return WaitSeconds::Op<Rcvr>{duration.seconds, std::move(rcvr)};
@@ -989,10 +1014,20 @@ struct WaitUntil : fn::exec::detail::SenderTag {
         float deadline_ = 0.0f;  // legacy path only
     };
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
         return Op<Rcvr>{std::move(predicate), timeout, std::move(rcvr)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
         requires std::is_copy_constructible_v<Pred>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
@@ -1000,9 +1035,19 @@ struct WaitUntil : fn::exec::detail::SenderTag {
     }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Pred>
 WaitUntil(Pred, float = 5.0f) -> WaitUntil<std::decay_t<Pred>>;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Pred>
 WaitUntil(Pred, Duration) -> WaitUntil<std::decay_t<Pred>>;
 
@@ -1070,11 +1115,21 @@ struct CastSender : fn::exec::detail::SenderTag {
         }
     };
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
         return Op<Rcvr>{ability, pos,   target,
                        has_target,     has_pos, std::move(rcvr)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
         return Op<Rcvr>{ability, pos,   target,
@@ -1082,10 +1137,20 @@ struct CastSender : fn::exec::detail::SenderTag {
     }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CastSender CAbility::CastVerified(Vector pos) const noexcept {
     return CastSender{*this, pos, {}, false, pos.length_2d_sqr() > 0.0f};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CastSender CAbility::CastVerified(const CNPC& target) const noexcept {
     return CastSender{*this, {}, target, true, false};
 }
@@ -1140,6 +1205,11 @@ public:
     Task& operator=(const Task&) = delete;
     ~Task() { Cancel(); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void SetStopToken(fn::StopToken t) noexcept {
         if (coro_) coro_.promise().stop = t;
     }
@@ -1173,6 +1243,11 @@ public:
         return r != nullptr ? r->load(std::memory_order_relaxed) : dflt;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
         auto& pr = coro_.promise();
@@ -1196,6 +1271,11 @@ public:
         return !coro_.done();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Cancel() noexcept {
         if (coro_) {
             coro_.promise().AbandonPending();
@@ -1204,8 +1284,23 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool IsRunning() const noexcept { return coro_ && !coro_.done(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool IsDone() const noexcept { return coro_ && coro_.done(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const fn::Option<T>& Result() const noexcept {
         if constexpr (std::is_trivially_destructible_v<T>) {
             static constexpr fn::Option<T> kEmpty{};
@@ -1215,6 +1310,11 @@ public:
             return coro_ ? coro_.promise().value : kEmpty;
         }
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     HandleType Release() noexcept {
         auto h = coro_;
         coro_ = {};
@@ -1271,9 +1371,19 @@ public:
             if (child_coro && !linked_) child_coro.destroy();
         }
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         bool await_ready() noexcept {
             return !child_coro || child_coro.done();
         }
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         template <typename Promise>
         std::coroutine_handle<> await_suspend(
             std::coroutine_handle<Promise> h) noexcept {
@@ -1356,6 +1466,11 @@ public:
                 return child_coro;
             }
         }
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         T await_resume() noexcept(std::is_nothrow_move_constructible_v<T> || std::is_nothrow_default_constructible_v<T>) {
             T out{};
             if (child_coro) {
@@ -1393,6 +1508,11 @@ public:
         return ChildAwaiter{Release()};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Task Completed(T val) noexcept {
         co_return std::move(val);
     }
@@ -1440,6 +1560,11 @@ public:
     Task& operator=(const Task&) = delete;
     ~Task() { Cancel(); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void SetStopToken(fn::StopToken t) noexcept {
         if (coro_) coro_.promise().stop = t;
     }
@@ -1473,6 +1598,11 @@ public:
         return r != nullptr ? r->load(std::memory_order_relaxed) : dflt;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
         auto& pr = coro_.promise();
@@ -1496,6 +1626,11 @@ public:
         return !coro_.done();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Cancel() noexcept {
         if (coro_) {
             coro_.promise().AbandonPending();
@@ -1504,8 +1639,23 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool IsRunning() const noexcept { return coro_ && !coro_.done(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool IsDone() const noexcept { return coro_ && coro_.done(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     HandleType Release() noexcept {
         auto h = coro_;
         coro_ = {};
@@ -1562,9 +1712,19 @@ public:
             if (child_coro && !linked_) child_coro.destroy();
         }
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         bool await_ready() noexcept {
             return !child_coro || child_coro.done();
         }
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         template <typename Promise>
         std::coroutine_handle<> await_suspend(
             std::coroutine_handle<Promise> h) noexcept {
@@ -1640,6 +1800,11 @@ public:
                 return child_coro;
             }
         }
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         void await_resume() noexcept {
             if (child_coro) {
                 child_coro.destroy();
@@ -1672,6 +1837,11 @@ public:
         return ChildAwaiter{Release()};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Task Completed() noexcept {
         co_return;
     }
@@ -1753,14 +1923,29 @@ inline Task<bool> CastNoBackswingImpl(
 
 } // namespace detail_cast
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Task<bool> CastNoBackswing(CHero hero, CAbility abil, Vector pos) noexcept {
     return detail_cast::CastNoBackswingImpl(hero, abil, detail_cast::CastMode::Position, pos, {});
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Task<bool> CastNoBackswing(CHero hero, CAbility abil, CNPC target) noexcept {
     return detail_cast::CastNoBackswingImpl(hero, abil, detail_cast::CastMode::Target, {}, target);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Task<bool> CastNoBackswing(CHero hero, CAbility abil) noexcept {
     return detail_cast::CastNoBackswingImpl(hero, abil, detail_cast::CastMode::NoTarget, {}, {});
 }
@@ -1958,6 +2143,11 @@ namespace detail_sched {
     inline std::array<Entry, 64> g_Entries{};
 } // namespace detail_sched
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void RunForUnit(const CNPC& unit, Task<void> task, int32_t priority = 100, bool preempt_current = true) noexcept {
     for (auto& e : detail_sched::g_Entries) {
         if (e.unit == unit.Id() && e.task.IsRunning()) {
@@ -1985,6 +2175,11 @@ inline void RunForUnit(const CNPC& unit, Task<void> task, int32_t priority = 100
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void CancelUnitTasks(const CNPC& unit) noexcept {
     for (auto& e : detail_sched::g_Entries) {
         if (e.unit == unit.Id() && e.task.IsRunning()) {
@@ -1994,6 +2189,11 @@ inline void CancelUnitTasks(const CNPC& unit) noexcept {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasActiveTask(const CNPC& unit) noexcept {
     for (const auto& e : detail_sched::g_Entries) {
         if (e.unit == unit.Id() && e.task.IsRunning()) return true;
@@ -2001,6 +2201,11 @@ inline bool HasActiveTask(const CNPC& unit) noexcept {
     return false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void TickAll() noexcept {
     for (auto& e : detail_sched::g_Entries) {
         if (e.task.IsRunning()) {

@@ -16,11 +16,10 @@ SAM-222 (plan_v3 U-12/D-22): pages also carry the codegen fields —
 unit, thread level, phase, price class, data source (KV key / schema
 field), patch version. ``--annotate-headers`` materializes the five
 ``Unit:`` / ``Thread level:`` / ``Phase:`` / ``Price:`` / ``Source:``
-lines into every documented header doc block and ``--check`` gates
-their freshness (ANNOTATE findings); clangd shows the header doc
-block, so for documented functions the IDE hint and the page agree by
-construction. Undocumented functions (allowlist debt) have no complete
-doc block to attach to: their page lines are generator inference only.
+lines into every header doc block (D-22: every member carries them;
+allowlist debt included) and ``--check`` gates their freshness
+(ANNOTATE findings); clangd shows the header doc block, so the IDE
+hint and the page agree by construction for every function.
 Source of truth, in priority order: (1) the header doc lines;
 (2) ``docs/api/ir_enrichment.json`` (member-IR encoding
 from tools/ir/ir.py: unit, thread_level, source, game_ref, since_patch;
@@ -762,7 +761,7 @@ def cmd_write_enrichment(all_funcs, backing):
 
 
 def header_codegen_block(func, enrichment, build, backing):
-    """The five `// Key: value` lines for a documented backing function."""
+    """The five `// Key: value` lines for a function (D-22: every member)."""
     stripped = [d for d in func["doc"]
                 if not re.match(r"\s*(?:" + "|".join(CODEGEN_FIELDS) + r")\s*:",
                                 d, re.I)]
@@ -825,22 +824,21 @@ def _doc_indent(doc_lines, decl_line):
 
 
 def cmd_annotate_headers(all_funcs, enrichment, build, backing):
-    """Materialize codegen lines into every documented header doc block.
+    """Materialize codegen lines into every header doc block (D-22).
 
-    Every fully documented function is annotated (Thread:/Cost:/return
-    type map to unit/level/phase/price; Source: names the backing or "—"):
-    the five `// Unit:`…`// Source:` markers are tool-owned, hand-written
-    text around them is preserved. The same text renders on the page, so
-    the IDE hint (clangd shows the header doc block) and the page agree
-    by construction. Idempotent: re-running changes nothing when headers
-    and inference agree. Undocumented functions (allowlist debt) have no
-    complete doc block to attach to and stay page-only.
+    Every function is annotated (Thread:/Cost:/return type map to
+    unit/level/phase/price; Source: names the backing or "—"): the five
+    `// Unit:`…`// Source:` markers are tool-owned, hand-written text
+    around them is preserved. The same text renders on the page, so the
+    IDE hint (clangd shows the header doc block) and the page agree by
+    construction — including allowlist-debt functions, which gain a
+    tool-owned block above the declaration (inference/"—" until they
+    are documented). Idempotent: re-running changes nothing when
+    headers and inference agree.
     """
     targets = {}  # path -> [(line, [codegen lines])]
     for rel, funcs in sorted(all_funcs.items()):
         for f in funcs:
-            if not all(doc_fields(f["doc"]).values()):
-                continue
             if not f.get("line"):
                 continue
             targets.setdefault(rel, []).append(
@@ -874,14 +872,13 @@ def cmd_annotate_headers(all_funcs, enrichment, build, backing):
 def check_annotate_headers(all_funcs, enrichment, build, backing):
     """Header codegen lines drifted from the generator (empty = fresh).
 
-    Read-only mirror of cmd_annotate_headers: for every documented
-    function the five tool-owned `// Unit:`…`// Source:` lines must equal
-    what the generator would write. Fix with --annotate-headers.
+    Read-only mirror of cmd_annotate_headers: for every function the
+    five tool-owned `// Unit:`…`// Source:` lines must equal what the
+    generator would write. Fix with --annotate-headers.
     """
     findings = []
     for rel, funcs in sorted(all_funcs.items()):
-        documented = [f for f in funcs
-                      if all(doc_fields(f["doc"]).values()) and f.get("line")]
+        documented = [f for f in funcs if f.get("line")]
         if not documented:
             continue
         try:
@@ -1006,8 +1003,9 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
     index.append("")
     index.append("1. строка `Unit:`/`Thread level:`/`Phase:`/`Price:`/`Source:` "
                  "в док-блоке заголовка — `tools/api_docs.py --annotate-headers` "
-                 "материализует её в каждую документированную функцию, `--check` "
-                 "гейтит свежесть (ту же строку показывает clangd в подсказке IDE);")
+                 "материализует её в каждую функцию (D-22: и в allowlist-долг), "
+                 "`--check` гейтит свежесть (ту же строку показывает clangd "
+                 "в подсказке IDE);")
     index.append("2. `docs/api/ir_enrichment.json` "
                  "(`--write-enrichment` собирает её из тел функций);")
     index.append("3. вывод: единица — из типа возврата (только настоящие единицы "
@@ -1016,8 +1014,8 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
                  "`Thread:` (включая русские, с учётом продолжений); цена — класс R-20 "
                  "(`Free`/`Cheap`/`Costly`/`Heavy`) по строке `Cost:`, детали — там же; источник — "
                  "токены `SpecialKey::…`/`FieldId::…`/`fields::…` из тела и дока с файлом/модулем. "
-                 "Пункт 3 виден на странице всегда, в подсказке IDE — только "
-                 "у документированных функций (пункт 1).")
+                 "Пункт 3 виден на странице всегда; подсказка IDE берёт пункт 1, "
+                 "поэтому совпадает со страницей по построению.")
     index.append("- версия патча — `Since:`: IR `since_patch`, если известен, иначе «—» "
                  "(сборка Dota %s — штамп генерации индекса, не провенанс функции)." % build)
     index.append("- «—» означает отсутствие данных (нет единицы / нет бэкинга / "
@@ -1129,12 +1127,18 @@ def check_fresh(all_funcs, root=OUT_DIR):
     return stale
 
 
+def count_documented(all_funcs):
+    """Per-function documented count (same basis as --gen; the gate set
+    may collapse overloads sharing one `rel:qual` allowlist entry)."""
+    return sum(1 for v in all_funcs.values() for f in v
+               if all(doc_fields(f["doc"]).values()))
+
+
 def cmd_gen(all_funcs):
     rendered = render_all(all_funcs)
     write_all(rendered)
     total = sum(len(v) for v in all_funcs.values())
-    documented = sum(1 for v in all_funcs.values() for f in v
-                     if all(doc_fields(f["doc"]).values()))
+    documented = count_documented(all_funcs)
     pages = sum(1 for n in rendered if n not in ("index.md", "WHERE.md"))
     print("api-docs: %d functions, %d documented, %d pages in docs/api/"
           % (total, documented, pages))
@@ -1224,7 +1228,7 @@ def cmd_check(all_funcs):
     annotate = check_annotate_headers(all_funcs, load_enrichment(),
                                       read_build_pin(), collect_backing())
     if annotate:
-        print("docs-check FAIL: %d documented function(s) with stale "
+        print("docs-check FAIL: %d function(s) with stale "
               "header codegen lines:" % len(annotate))
         for e in annotate[:20]:
             print("  ANNOTATE " + e)
@@ -1236,7 +1240,7 @@ def cmd_check(all_funcs):
     total = sum(len(v) for v in all_funcs.values())
     print("ok docs-check: %d/%d functions fully documented, "
           "allowlist holds %d known-debt entries"
-          % (total - len(missing), total, len(allowed)))
+          % (count_documented(all_funcs), total, len(allowed)))
     return 0
 
 
@@ -1529,6 +1533,46 @@ def self_test():
         check("parse-attribute-name",
               [f["qual"] for f in got2] == ["dota::Old"],
               str([f["qual"] for f in got2]))
+    # D-22: codegen lines materialize for EVERY function, allowlist debt
+    # included (the IDE hint carries Unit:/Thread level:/Phase:/Price:/
+    # Source: for documented and undocumented alike).
+    bare_probe = {"name": "Bare", "qual": "dota::Bare",
+                  "sig": "Damage BareValue() noexcept", "doc": [],
+                  "line": 3}
+    bare_block = header_codegen_block(bare_probe, [], "1", {})
+    check("annotate-undocumented-block",
+          bare_block == ["// Unit: Damage (тип возврата)",
+                         "// Thread level: —", "// Phase: —",
+                         "// Price: —", "// Source: —"],
+          str(bare_block))
+    check("annotate-undocumented-not-documented",
+          not all(doc_fields(bare_probe["doc"]).values()),
+          "codegen lines must not flip the documented count")
+    check("count-parity",
+          count_documented(fake) == 1 and count_documented(bare) == 0,
+          "--check and --gen count documented per function")
+    # Round-trip on a scratch header: annotate writes the block for an
+    # undocumented function too, the mirror stays silent afterwards.
+    with tempfile.TemporaryDirectory() as td:
+        hp3 = Path(td) / "bare.hpp"
+        hp3.write_text(
+            "namespace dota {\n"
+            "// Just a note.\n"
+            "inline Damage BareValue() noexcept;\n"
+            "} // namespace dota\n", encoding="utf-8")
+        parsed3 = parse_file(hp3)
+        got3 = [f["qual"] for f in parsed3]
+        check("annotate-parse-bare", got3 == ["dota::BareValue"], str(got3))
+        if parsed3:
+            blk = header_codegen_block(parsed3[0], [], "1", {})
+            want_pairs = _managed_want(parsed3[0], [], "1", {})
+            check("annotate-bare-want",
+                  [kv for kv in want_pairs if kv[1] != "—"] ==
+                  [("unit", "Damage (тип возврата)")],
+                  str(want_pairs))
+            check("annotate-bare-shape",
+                  blk[0].startswith("// Unit: Damage") and len(blk) == 5,
+                  str(blk))
     print("api-docs --self-test: " + ("OK" if failures == 0 else "FAILED"))
     return 1 if failures else 0
 

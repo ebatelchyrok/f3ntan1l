@@ -368,57 +368,272 @@ public:
 
 namespace Topic {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnUpdate = Hash64Str("OnUpdate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnDraw = Hash64Str("OnDraw");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnModifierCreate = Hash64Str("OnModifierCreate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnModifierDestroy = Hash64Str("OnModifierDestroy");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnParticleCreate = Hash64Str("OnParticleCreate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnPrepareUnitOrders = Hash64Str("OnPrepareUnitOrders");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnOrderIntercept = Hash64Str("OnOrderIntercept");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnPrepareStructuredOrder =
     Hash64Str("OnPrepareStructuredOrder");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnTeleportChanged = Hash64Str("OnTeleportChanged");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnRoshanChanged = Hash64Str("OnRoshanChanged");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnFocusFire = Hash64Str("OnFocusFire");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnFoWCampActivity = Hash64Str("OnFoWCampActivity");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnLinearProjectileCreate =
     Hash64Str("OnLinearProjectileCreate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnLinearProjectileDestroy =
     Hash64Str("OnLinearProjectileDestroy");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnTrackingProjectile =
     Hash64Str("OnTrackingProjectile");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnAttackStart = Hash64Str("OnAttackStart");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnEntityCreate = Hash64Str("OnEntityCreate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnEntityDestroy = Hash64Str("OnEntityDestroy");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnGameSound = Hash64Str("OnGameSound");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnGameStateChange = Hash64Str("OnGameStateChange");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnFrame = Hash64Str("OnFrame");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnUpdateEx = Hash64Str("OnUpdateEx");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnNpcSpawned = Hash64Str("OnNpcSpawned");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnNpcDying = Hash64Str("OnNpcDying");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnSetDormant = Hash64Str("OnSetDormant");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnUnitAnimation = Hash64Str("OnUnitAnimation");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnUnitAnimationEnd = Hash64Str("OnUnitAnimationEnd");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnUnitAddGesture = Hash64Str("OnUnitAddGesture");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnModifierUpdate = Hash64Str("OnModifierUpdate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnEntityHurt = Hash64Str("OnEntityHurt");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnEntityKilled = Hash64Str("OnEntityKilled");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnParticleUpdate = Hash64Str("OnParticleUpdate");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnParticleDestroy = Hash64Str("OnParticleDestroy");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnKeyEvent = Hash64Str("OnKeyEvent");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnGameEnd = Hash64Str("OnGameEnd");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnUnitInventoryUpdated =
     Hash64Str("OnUnitInventoryUpdated");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnChat = Hash64Str("OnChat");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnOverhead = Hash64Str("OnOverhead");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnTextInput = Hash64Str("OnTextInput");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnGameEvent = Hash64Str("OnGameEvent");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnGameEventEx = Hash64Str("OnGameEventEx");
 // SAM-178 (plan_v3 K-15): смена режима хоста. Публикует ядро из SetHostMode;
 // приостановленные сменой плагины в этот момент уже Suspended.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnModeChanged = Hash64Str("OnModeChanged");
 // SAM-178 (plan_v3 K-11): поставщик сервиса выгружен или упал. Публикует
 // ядро при стирании сервисов владельца; повторный Query вернёт nullptr.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 
 // SAM-175: host-to-plugin lifecycle broadcasts (AutoWireCallbacks subscribes
@@ -532,6 +747,11 @@ public:
     return static_cast<EnumT>(detail::g_Api->Menu_GetInt(widget_id_));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Set(EnumT v) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_SetInt || !widget_id_)
       return;
@@ -550,6 +770,11 @@ class CMenuMultiSelect
   std::array<IdT, 64> item_ids_{};
   size_t count_ = 0;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
   constexpr CMenuMultiSelect(uint64_t id = 0,
                              std::span<const IdT> item_ids = {}) noexcept
@@ -561,6 +786,11 @@ public:
     count_ = n;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   uint64_t Mask() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_GetMultiSelectMask ||
         !widget_id_)
@@ -568,6 +798,11 @@ public:
     return detail::g_Api->Menu_GetMultiSelectMask(widget_id_);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void SetMask(uint64_t mask) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_SetMultiSelectMask ||
         !widget_id_)
@@ -575,12 +810,22 @@ public:
     detail::g_Api->Menu_SetMultiSelectMask(widget_id_, mask);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsSelectedIndex(size_t idx) const noexcept {
     if (idx >= count_ || idx >= 64)
       return false;
     return (Mask() & (uint64_t{1} << idx)) != 0ULL;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsSelected(IdT id) const noexcept {
     for (size_t i = 0; i < count_; ++i) {
       if (item_ids_[i] == id) {
@@ -590,6 +835,11 @@ public:
     return false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void SetSelectedIndex(size_t idx, bool on) noexcept {
     if (idx >= count_ || idx >= 64)
       return;
@@ -599,6 +849,11 @@ public:
     SetMask(m);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void SetSelected(IdT id, bool on) noexcept {
     for (size_t i = 0; i < count_; ++i) {
       if (item_ids_[i] == id) {
@@ -608,7 +863,17 @@ public:
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t Count() const noexcept { return count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr std::span<const IdT> Items() const noexcept {
     return {item_ids_.data(), count_};
   }
@@ -640,6 +905,11 @@ public:
     return n;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Vec<IdT, 64> Order() const noexcept {
     fn::Vec<IdT, 64> out;
     IdT buf[64]{};
@@ -650,6 +920,11 @@ public:
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void SetOrder(std::span<const IdT> order) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_SetPriorityOrder || !widget_id_)
       return;
@@ -659,6 +934,11 @@ public:
                                          std::span<const Hash32>(raw_buf, n));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void SetOrder(std::initializer_list<IdT> order) noexcept {
     SetOrder(std::span<const IdT>(order.begin(), order.size()));
   }
@@ -680,11 +960,21 @@ public:
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Set(std::string_view text) noexcept {
     if (detail::g_Api && detail::g_Api->Menu_SetText && this->Id())
       detail::g_Api->Menu_SetText(this->Id(), text);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Matches() const noexcept {
     return detail::g_Api && detail::g_Api->Menu_WidgetMatches && this->Id() &&
            detail::g_Api->Menu_WidgetMatches(this->Id());
@@ -757,6 +1047,11 @@ public:
       { s.Id() } -> std::convertible_to<uint64_t>;
       { s.Get() } -> std::same_as<bool>;
     })
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Follow(const DstW &dst, const SrcW &src, bool invert = false) noexcept {
     if (count_ >= kMaxRules || dst.Id() == 0 || src.Id() == 0)
       return false;
@@ -764,6 +1059,11 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Refresh() noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_GetBool ||
         !detail::g_Api->Menu_SetWidgetMeta)
@@ -776,7 +1076,17 @@ public:
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   uint8_t Size() const noexcept { return count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Empty() const noexcept { return count_ == 0; }
 };
 
@@ -798,6 +1108,11 @@ public:
     return w;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuSliderInt Slider(std::string_view name, int32_t min_v, int32_t max_v,
                         int32_t def) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -809,6 +1124,11 @@ public:
         detail::g_Api->Menu_CreateWidget(group_id_, 1, name, &init));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuSliderFloat Slider(std::string_view name, float min_v, float max_v,
                           float def) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -820,16 +1140,31 @@ public:
         detail::g_Api->Menu_CreateWidget(group_id_, 2, name, &init));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuSliderFloat SliderDistance(std::string_view name, Distance min_v,
                                   Distance max_v, Distance def) noexcept {
     return Slider(name, min_v.units, max_v.units, def.units);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuSliderFloat SliderDuration(std::string_view name, Duration min_v,
                                   Duration max_v, Duration def) noexcept {
     return Slider(name, min_v.seconds, max_v.seconds, def.seconds);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuColorPicker ColorPicker(std::string_view name, Color def,
                                std::string_view icon = "") noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -860,6 +1195,11 @@ public:
         def);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename IdT = uint32_t>
   CMenuMultiSelect<IdT> MultiSelect(std::string_view name,
                                     std::span<const IdT> item_ids,
@@ -873,6 +1213,11 @@ public:
     return CMenuMultiSelect<IdT>(id, item_ids);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename IdT = uint32_t>
   CMenuMultiSelect<IdT> MultiSelect(std::string_view name,
                                     std::initializer_list<IdT> item_ids,
@@ -895,6 +1240,11 @@ public:
                             default_mask);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename IdT = uint32_t>
   CMenuPriorityList<IdT>
   PriorityList(std::string_view name,
@@ -907,6 +1257,11 @@ public:
         group_id_, name, std::span<const Hash32>(raw_buf, n)));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename IdT = uint32_t>
   CMenuPriorityList<IdT>
   PriorityList(std::string_view name,
@@ -933,11 +1288,21 @@ public:
     return CMenuText(detail::g_Api->Menu_CreateText(group_id_, name, initial));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Filter(std::string_view query) noexcept {
     if (detail::g_Api && detail::g_Api->Menu_SetSearch)
       detail::g_Api->Menu_SetSearch(group_id_, query);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuButton Button(std::string_view name) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateButton)
       return {};
@@ -959,12 +1324,22 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuTab Create(std::string_view sub_tab) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateSubTab)
       return {};
     return CMenuTab(detail::g_Api->Menu_CreateSubTab(tab_id_, sub_tab));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CMenuGroup CreateGroup(std::string_view group_name) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateGroup)
       return {};
@@ -974,6 +1349,11 @@ public:
 
 namespace Menu {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CMenuTab Create(std::string_view first_tab, std::string_view section,
                        std::string_view second_tab) noexcept {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateTab)
@@ -982,11 +1362,21 @@ inline CMenuTab Create(std::string_view first_tab, std::string_view section,
       detail::g_Api->Menu_CreateTab(first_tab, section, second_tab));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void SetTheme(ThemeSlot slot, Color color) noexcept {
   if (detail::g_Api && detail::g_Api->Menu_SetThemeColor)
     detail::g_Api->Menu_SetThemeColor(static_cast<uint8_t>(slot), color);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Color Theme(ThemeSlot slot) noexcept {
   if (!detail::g_Api || !detail::g_Api->Menu_GetThemeColor)
     return {};
@@ -1000,32 +1390,67 @@ namespace Config {
 // Storage key namespace for persisted profiles:
 //   key = Hash(profile) ^ kConfigProfileStorageSalt
 // Keeps the on-disk layout stable and collision-separated from plugin keys.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr Hash32 kConfigProfileStorageSalt = Hash("fenv.config.profile");
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr Hash32 StorageKey(std::string_view profile) noexcept {
   return Hash(profile) ^ kConfigProfileStorageSalt;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Save(std::string_view profile = "default") noexcept {
   return (detail::g_Api && detail::g_Api->Config_SaveProfile)
              ? detail::g_Api->Config_SaveProfile(profile)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Load(std::string_view profile = "default") noexcept {
   return (detail::g_Api && detail::g_Api->Config_LoadProfile)
              ? detail::g_Api->Config_LoadProfile(profile)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr Hash32 kConfigKeySalt = Hash("fenv.config.key");
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline bool Read(Hash32 key, T &out) noexcept {
   static_assert(std::is_trivially_copyable_v<T>);
   return Storage::GetT(key ^ kConfigKeySalt, out);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline bool Write(Hash32 key, const T &value) noexcept {
   static_assert(std::is_trivially_copyable_v<T>);
@@ -1045,6 +1470,11 @@ template <typename T> class Var {
   T max_{};
   mutable uint64_t id_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void EnsureInit() const noexcept {
     if (id_ != 0 || !detail::g_Api || !detail::g_Api->Menu_CreateWidget)
       return;
@@ -1063,6 +1493,11 @@ template <typename T> class Var {
     }
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
   constexpr Var(std::string_view path, T def, T min_v = T{},
                 T max_v = T{}) noexcept
@@ -1084,6 +1519,11 @@ public:
 
   // Id виджета для MenuSync::Follow (та же ленивая инициализация, что у
   // Get(): первый вызов создаёт виджет). 0 — виджет не создан (нет хоста).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   uint64_t Id() const noexcept {
     EnsureInit();
     return id_;
@@ -1098,6 +1538,11 @@ class KeyBind {
   KeyMode mode_ = KeyMode::Hold;
   mutable uint64_t id_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void EnsureInit() const noexcept {
     if (id_ != 0 || !detail::g_Api || !detail::g_Api->Menu_CreateWidget)
       return;
@@ -1262,8 +1707,18 @@ struct PluginCallbacks {
 };
 
 class PluginBase {
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
   bool OnLoad() { return true; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void OnUnload() {}
 };
 
@@ -2240,6 +2695,11 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
 // DOTA_ABI_REQUIRES_DEFAULT_LITERAL; (a literal: an array cannot initialize
 // another array, MSVC C2440).
 #define DOTA_SCRIPT(ScriptClass)                                               \
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
       ::dota::PluginCallbacks *out_cb) {                                       \
@@ -2254,6 +2714,11 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_DECLARE_PLUGIN(PluginClass, PluginNameStr, PriorityVal)           \
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
       ::dota::PluginCallbacks *out_cb) {                                       \
@@ -2269,6 +2734,11 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
       DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
 
 #define DOTA_HERO_SCRIPT(ScriptClass, HeroType)                                \
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
       const ::dota::detail::CoreApiTable *api,                                 \
       ::dota::PluginCallbacks *out_cb) {                                       \

@@ -42,28 +42,73 @@ struct SnapRow {
     const SoAEntityView* cols = nullptr;
     uint32_t index = 0;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Vec3 Pos() const noexcept {
         return (cols && cols->positions) ? cols->positions[index] : Vec3{};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     float Hp() const noexcept {
         return (cols && cols->healths) ? cols->healths[index] : 0.0f;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     float MaxHp() const noexcept {
         return (cols && cols->max_healths) ? cols->max_healths[index] : 0.0f;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     float Mana() const noexcept {
         return (cols && cols->manas) ? cols->manas[index] : 0.0f;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint8_t Team() const noexcept {
         return (cols && cols->teams) ? cols->teams[index] : 0u;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint32_t Flags() const noexcept {
         return (cols && cols->flags) ? cols->flags[index] : 0u;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Handle Id() const noexcept {
         return (cols && cols->handles) ? cols->handles[index] : Handle{};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Alive() const noexcept { return (Flags() & SoAEntityView::kFlagAlive) != 0u; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool IsHero() const noexcept { return (Flags() & SoAEntityView::kFlagHero) != 0u; }
 };
 
@@ -142,16 +187,31 @@ public:
 
     size_t Batch() const noexcept { return min_batch_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ParQuery<T, Pred> batch(size_t b) const noexcept {
         return ParQuery<T, Pred>(items_, pred_, b);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename F>
     auto filter(F f) const noexcept {
         detail_pq::AndPred<T, Pred, std::decay_t<F>> both{pred_, std::move(f)};
         return ParQuery<T, decltype(both)>(items_, std::move(both), min_batch_);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t count() const noexcept {
         if (items_.empty())
             return 0;
@@ -164,6 +224,11 @@ public:
                                            chunk);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Pred2>
     size_t count_if(Pred2 extra) const noexcept {
         return filter(std::move(extra)).count();
@@ -171,6 +236,11 @@ public:
 
     // Ядро: собрать совпадения в caller-буфер. Возвращает число записанных
     // (= count(), усечённое размером буфера). Порядок — индексный.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t collect_into(std::span<T> out) const noexcept {
         if (items_.empty() || out.empty())
             return 0;
@@ -227,6 +297,11 @@ public:
     // Материализация в растущий Vec. Порядок индексный, реаллокаций нет
     // (размер известен заранее из параллельного count()); само копирование —
     // двухпроходное параллельное через collect_into.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ::fn::Vec<T> collect() const {
         ::fn::Vec<T> out;
         const size_t n = count();
@@ -254,6 +329,11 @@ public:
     // для позднего исполнения. Для строк снапшота ЗАПРЕЩЁН (ловится типом):
     // SnapRow заимствует колонки хоста без пина — используйте блокирующий
     // collect(), пока вызывающий держит вид.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     auto collect_sender() const noexcept {
         static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
                       "dota::ParQuery<SnapRow>::collect_sender forbidden: "
@@ -267,6 +347,11 @@ public:
 
     // Ordered reduce: сборка по дереву в индексном порядке, результат
     // бит-в-бит равен последовательному при любом батчинге.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename IdentityT, typename MapFn, typename ReduceFn>
     IdentityT reduce(IdentityT init, MapFn map_fn, ReduceFn reduce_fn) const noexcept {
         if (items_.empty())
@@ -323,6 +408,11 @@ public:
 
     // Минимальный индекс совпадения: параллельный par_find, детерминированно
     // (побаточный локальный минимум + глобальный минимум), {} если нет.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Pred2>
     ::fn::Option<size_t> find_index(Pred2 extra) const noexcept {
         detail_pq::AndPred<T, Pred, std::decay_t<Pred2>> both{
@@ -330,11 +420,21 @@ public:
         return ::fn::par::par_find(items_, both, min_batch_);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Pred2>
     bool any(Pred2 extra) const noexcept {
         return find_index(std::move(extra)).HasValue();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename ScoreFn>
     ::fn::Option<T> min_by(ScoreFn score_fn) const noexcept {
         ::fn::Option<size_t> best;
@@ -355,6 +455,11 @@ public:
         return ::fn::Option<T>(items_[best.Value()]);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename ScoreFn>
     ::fn::Option<T> max_by(ScoreFn score_fn) const noexcept {
         ::fn::Option<size_t> best;
@@ -375,9 +480,19 @@ public:
         return ::fn::Option<T>(items_[best.Value()]);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename MapFn>
     auto map(MapFn map_fn) const noexcept;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 private:
     bool UsesPool() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
@@ -385,6 +500,11 @@ private:
                ::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_ParallelFor;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t CountSeq() const noexcept {
         size_t c = 0;
         for (size_t i = 0; i < items_.size(); ++i) {
@@ -394,11 +514,21 @@ private:
         return c;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t BatchCount() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
         return ::fn::par::detail::ComputeBatches(items_.size(), eff);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Chunk(size_t batches) const noexcept {
         return (items_.size() + batches - 1) / batches;
     }
@@ -437,6 +567,11 @@ public:
     // Двухпроходной параллельный сбор: подсчёт совпадений по батчам, затем
     // параллельная запись map-результатов по префикс-смещениям. Порядок —
     // индексный, результат бит-в-бит равен последовательному.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t collect_into(std::span<U> out) const noexcept {
         if (items_.empty() || out.empty())
             return 0;
@@ -491,6 +626,11 @@ public:
         return total;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ::fn::Vec<U> collect() const {
         ::fn::Vec<U> out;
         const size_t n = count();
@@ -516,6 +656,11 @@ public:
     // ЗАПРЕЩЁН (ловится типом): входной спан SnapRow заимствует колонки
     // хоста без пина — используйте блокирующий collect(), пока вызывающий
     // держит вид.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     auto collect_sender() const noexcept {
         static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
                       "dota::MappedQuery<SnapRow>::collect_sender forbidden: "
@@ -529,6 +674,11 @@ public:
 
     // Ordered reduce поверх map: побатчличные локальные свёртки на пуле,
     // сборка в индексном порядке — бит-в-бит равен последовательному.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename IdentityT, typename ReduceFn>
     IdentityT reduce(IdentityT init, ReduceFn reduce_fn) const noexcept {
         if (items_.empty())
@@ -587,6 +737,11 @@ public:
         return acc;
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 private:
     bool UsesPool() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
@@ -594,11 +749,21 @@ private:
                ::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_ParallelFor;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t BatchCount() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
         return ::fn::par::detail::ComputeBatches(items_.size(), eff);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Chunk(size_t batches) const noexcept {
         return (items_.size() + batches - 1) / batches;
     }
@@ -609,6 +774,11 @@ private:
     size_t min_batch_ = ::fn::par::kDefaultMinBatch;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename Pred>
 template <typename MapFn>
 inline auto ParQuery<T, Pred>::map(MapFn map_fn) const noexcept {
@@ -622,6 +792,11 @@ inline auto ParQuery<T, Pred>::map(MapFn map_fn) const noexcept {
 // (хост отдаёт не более MaxCap хэндлов за вызов), а не лимит запроса:
 // полный набор собирается вызывающим (повторные Into-вызовы / свой буфер),
 // затем один ParFromSpan покрывает его целиком.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline ParQuery<T, IdentityPred<T>> ParFromSpan(
     std::span<const T> items,
@@ -637,6 +812,11 @@ inline ParQuery<T, IdentityPred<T>> ParFromSpan(
 // перепроверить.
 //
 // Low-level эквивалент: цикл по SoAEntityView.count с чтением cols.*[i].
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
     out.Clear();
     const size_t n = snap.Size();
@@ -649,6 +829,11 @@ inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 
 // Пул-вариант: индекс строки i независим от остальных, запись —
 // в фиксированный слот (без гонок), порядок индексный.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
     out.Clear();
     const size_t n = snap.Size();
@@ -668,6 +853,11 @@ inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 // (grid-ускорение вместо линейного скана всех строк), дальше — обычный
 // ParQuery<SnapRow> только по колонкам снапшота. Возвращает число строк
 // в out, порядок — возрастание индексов (порядок грида).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t SnapRowsInRadius(const SnapshotView& snap,
                                const SpatialGrid& grid, Vec3 center,
                                float radius, ::fn::Vec<SnapRow>& out) {
@@ -703,6 +893,11 @@ inline auto par_sort_sender(std::span<T> items, Cmp cmp = Cmp{},
            });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename PredFn>
 inline auto par_partition_sender(std::span<const T> in, std::span<T> out,
                                  PredFn pred_fn,
@@ -728,6 +923,11 @@ inline auto par_minmax_sender(std::span<const T> items, Cmp cmp = Cmp{},
            });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename PredFn>
 inline auto par_count_if_sender(std::span<const T> items, PredFn pred_fn,
                                 size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
@@ -744,12 +944,22 @@ inline auto par_count_if_sender(std::span<const T> items, PredFn pred_fn,
 // одна точка перехода в параллельный ParQuery. Покрывает буферизованный
 // префикс стрима (кап верба виден через Overflowed()); полный набор без капа —
 // через dota::ParFromSpan над спаном вызывающего.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename TUnit, size_t MaxCap>
 inline ParQuery<TUnit, IdentityPred<TUnit>>
 UnitStream<TUnit, MaxCap>::par() const noexcept {
     return ParQuery<TUnit, IdentityPred<TUnit>>(AsSpan());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, size_t MaxCap>
 inline ParQuery<T, IdentityPred<T>> ObjectStream<T, MaxCap>::par() const noexcept {
     return ParQuery<T, IdentityPred<T>>(AsSpan());

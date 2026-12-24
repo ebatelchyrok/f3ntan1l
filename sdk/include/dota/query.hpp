@@ -125,6 +125,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return fn::FrameSpan<uint32_t>(out.data(), n, snap.tick);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename ScoreFn>
   fn::Option<TUnit> MinOptionBy(ScoreFn &&score_fn) const noexcept {
     if (count_ == 0)
@@ -145,6 +150,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
 
   // Кап верба: сверх MaxCap дропает и ставит Overflowed() (не молча).
   // Возвращает false, если элемент не влез или пустой.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Push(TUnit u) noexcept {
     if (!static_cast<bool>(u))
       return false;
@@ -161,8 +171,18 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
 
   // true = часть выборки отрезана капом: .par() покрывает только префикс.
   // Полный набор без капа — dota::ParFromSpan над спаном вызывающего.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Overflowed() const noexcept { return overflowed_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &EnemiesOf(CEntity me) noexcept {
     auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
@@ -190,6 +210,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
         });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &AlliesOf(CEntity me) noexcept {
     auto my_team = me.Team();
     if (my_team == Enum::TeamNum::None) {
@@ -211,9 +236,24 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
         });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   inline UnitStream &Enemies() noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   inline UnitStream &Allies() noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &InRadius(Vector center, float radius) noexcept {
     if (fuse_ok_ && spec_.has_radius) {
       // Повторный радиус: скаляр даёт пересечение кругов, один FilterSpec
@@ -252,10 +292,20 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
         });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &InRadius(Vector center, Distance radius) noexcept {
     return InRadius(center, radius.units);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
     if (!center_ent) {
       count_ = 0;
@@ -265,6 +315,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &ExcludeIllusions() noexcept {
     return WhereTracked(
         [](const TUnit &u) {
@@ -279,10 +334,20 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
         });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &Exclude(CEntity other) noexcept {
     return Where([other](const TUnit &u) { return u.Id() != other.Id(); });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &Alive() noexcept {
     return WhereTracked(
         [](const TUnit &u) { return u.IsAlive(); },
@@ -291,6 +356,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
         });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &NotDormant() noexcept {
     return WhereTracked(
         [](const TUnit &u) { return !u.IsDormant(); },
@@ -299,6 +369,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
         });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &VisibleToEnemies() noexcept {
     return Where([](const TUnit &u) {
       if constexpr (requires { u.IsVisibleToEnemies(); }) {
@@ -309,6 +384,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &CanBeAttacked() noexcept {
     return Where([](const TUnit &u) {
       if (!u.IsAlive() || u.IsDormant())
@@ -324,6 +404,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &Stunned() noexcept {
     return Where([](const TUnit &u) {
       if constexpr (requires { u.IsStunned(); }) {
@@ -334,6 +419,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &Channeling() noexcept {
     return Where([](const TUnit &u) {
       if constexpr (requires { u.IsChanneling(); }) {
@@ -344,6 +434,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   UnitStream &BelowHealthPct(float pct_0_to_1) noexcept {
     return Where([pct_0_to_1](const TUnit &u) {
       return u.MaxHealth().ValueOr(0) > 0 && u.HealthPct() < pct_0_to_1;
@@ -375,6 +470,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename BuffT> UnitStream &WithBuff() noexcept {
     return Where([](const TUnit &u) {
       if constexpr (requires { u.template HasBuff<BuffT>(); }) {
@@ -385,6 +485,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename BuffT> UnitStream &WithoutBuff() noexcept {
     return Where([](const TUnit &u) {
       if constexpr (requires { u.template HasBuff<BuffT>(); }) {
@@ -395,6 +500,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename Pred> UnitStream &Where(Pred &&pred) noexcept {
     fuse_ok_ = false; // ad-hoc predicate has no FilterSpec projection
     size_t write_idx = 0;
@@ -406,30 +516,55 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<TUnit> First() const noexcept {
     if (count_ == 0)
       return {};
     return items_[0];
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<TUnit> ClosestTo(Vector pt) const noexcept {
     return MinOptionBy([pt](const TUnit &u) noexcept {
       return u.Pos().ValueOr(Vector{}).DistanceSqr2D(pt);
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<TUnit> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
     return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<TUnit> LowestHP() const noexcept {
     return MinOptionBy([](const TUnit &u) noexcept {
       return static_cast<float>(u.Health().ValueOr(0));
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<TUnit> LowestEffectiveHP(
       Enum::DamageType dmg_type = Enum::DamageType::Magical) const noexcept {
     return MinOptionBy([dmg_type](const TUnit &u) noexcept {
@@ -441,6 +576,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<TUnit> HighestBounty() const noexcept {
     if (count_ == 0)
       return {};
@@ -456,6 +596,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return items_[best_i];
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename ScoreFn>
   std::optional<TUnit> BestBy(ScoreFn &&score_fn) const noexcept {
     if (count_ == 0)
@@ -472,10 +617,20 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return items_[best_i];
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename ScoreFn> TUnit MinBy(ScoreFn &&score_fn) const noexcept {
     return MinOptionBy(std::forward<ScoreFn>(score_fn)).ValueOr(TUnit{});
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::TempVec<TUnit> ToVec() const {
     fn::TempVec<TUnit> out;
     out.Reserve(static_cast<uint32_t>(count_));
@@ -484,6 +639,11 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<const TUnit> Collect() const noexcept {
     return {items_.data(), count_};
   }
@@ -491,24 +651,69 @@ FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out,
   // value semantics, no shared static storage.
   const TUnit &operator[](size_t i) const noexcept { return items_[i]; }
   TUnit &operator[](size_t i) noexcept { return items_[i]; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   const TUnit *Data() const noexcept { return items_.data(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   TUnit *Data() noexcept { return items_.data(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<const TUnit> AsSpan() const noexcept {
     return {items_.data(), count_};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<TUnit> AsMutSpan() noexcept { return {items_.data(), count_}; }
   operator std::span<const TUnit>() const noexcept {
     return {items_.data(), count_};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   auto begin() const noexcept { return items_.begin(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   auto end() const noexcept { return items_.begin() + count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t Size() const noexcept { return count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Empty() const noexcept { return count_ == 0; }
 
   // Одна точка перехода в параллельную цепочку (dota/par_query.hpp):
   // последовательные Where-интерфейсы остаются, .par() — тот же набор над
   // тем же пулом. Покрывает буферизованный префикс (см. Overflowed());
   // полный набор без капа — dota::ParFromSpan.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ParQuery<TUnit, IdentityPred<TUnit>> par() const noexcept;
 };
 
@@ -517,6 +722,11 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
   size_t count_ = 0;
   bool overflowed_ = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static Vector ExtractPos(const T &obj) noexcept {
     // Units return fn::Option<Vector>; world objects return a plain Vector.
     if constexpr (requires { obj.Pos().ValueOr(Vector{}); })
@@ -525,6 +735,11 @@ template <typename T, size_t MaxCap = 128> class ObjectStream {
       return obj.Pos();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename ScoreFn>
   fn::Option<T> MinOptionBy(ScoreFn &&score_fn) const noexcept {
     if (count_ == 0)
@@ -545,6 +760,11 @@ public:
   constexpr ObjectStream() noexcept = default;
 
   // Кап верба: сверх MaxCap дропает и ставит Overflowed() (не молча).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Push(const T &obj) noexcept {
     if (!static_cast<bool>(obj))
       return false;
@@ -558,8 +778,18 @@ public:
 
   // true = часть выборки отрезана капом: .par() покрывает только префикс.
   // Полный набор без капа — dota::ParFromSpan над спаном вызывающего.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Overflowed() const noexcept { return overflowed_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename Pred> ObjectStream &Where(Pred &&pred) noexcept {
     size_t write_idx = 0;
     for (size_t i = 0; i < count_; ++i) {
@@ -570,6 +800,11 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ObjectStream &InRadius(Vector center, float radius) noexcept {
     if (radius < 0.0f) {
       count_ = 0;
@@ -581,10 +816,20 @@ public:
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ObjectStream &InRadius(Vector center, Distance radius) noexcept {
     return InRadius(center, radius.units);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ObjectStream &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
     if (!center_ent) {
       count_ = 0;
@@ -593,24 +838,44 @@ public:
     return InRadius(center_ent.Pos().ValueOr(Vector{}), radius.units);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<T> ClosestTo(Vector pt) const noexcept {
     return MinOptionBy([pt](const T &obj) noexcept {
       return ExtractPos(obj).DistanceSqr2D(pt);
     });
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<T> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return {};
     return ClosestTo(ref.Pos().ValueOr(Vector{}));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<T> First() const noexcept {
     if (count_ == 0)
       return {};
     return items_[0];
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<const T> Collect() const noexcept {
     return {items_.data(), count_};
   }
@@ -618,19 +883,64 @@ public:
   // value semantics, no shared static storage.
   const T &operator[](size_t i) const noexcept { return items_[i]; }
   T &operator[](size_t i) noexcept { return items_[i]; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   const T *Data() const noexcept { return items_.data(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   T *Data() noexcept { return items_.data(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<const T> AsSpan() const noexcept { return {items_.data(), count_}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<T> AsMutSpan() noexcept { return {items_.data(), count_}; }
   operator std::span<const T>() const noexcept {
     return {items_.data(), count_};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   auto begin() const noexcept { return items_.begin(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   auto end() const noexcept { return items_.begin() + count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t Size() const noexcept { return count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Empty() const noexcept { return count_ == 0; }
 
   // Одна точка перехода в параллельную цепочку (dota/par_query.hpp).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ParQuery<T, IdentityPred<T>> par() const noexcept;
 };
 
@@ -650,6 +960,11 @@ inline UnitStream<WrapT, Cap> FetchNpcHandlesStream(Handle h, FnT fn) noexcept {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CAbility, 64> CNPC::AbilitiesStream() const noexcept {
   UnitStream<CAbility, 64> s;
   CAbility buf[64]{};
@@ -659,6 +974,11 @@ inline UnitStream<CAbility, 64> CNPC::AbilitiesStream() const noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CItem, 64> CNPC::ItemsStream() const noexcept {
   UnitStream<CItem, 64> s;
   CItem buf[64]{};
@@ -668,6 +988,11 @@ inline UnitStream<CItem, 64> CNPC::ItemsStream() const noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CModifier, 64> CNPC::ModifiersStream() const noexcept {
   UnitStream<CModifier, 64> s;
   CModifier buf[64]{};
@@ -677,6 +1002,11 @@ inline UnitStream<CModifier, 64> CNPC::ModifiersStream() const noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 64>
 CEntity::GetHeroesInRadiusStream(float radius, Enum::TeamType type,
                                  bool omit_illusions,
@@ -690,6 +1020,11 @@ CEntity::GetHeroesInRadiusStream(float radius, Enum::TeamType type,
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 64>
 CEntity::GetHeroesInRadiusStream(Distance radius, Enum::TeamType type,
                                  bool omit_illusions,
@@ -698,6 +1033,11 @@ CEntity::GetHeroesInRadiusStream(Distance radius, Enum::TeamType type,
                                  omit_dormant);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> CPlayer::SelectedUnitsStream() const noexcept {
   UnitStream<CNPC, 64> s;
   CNPC buf[64]{};
@@ -709,10 +1049,20 @@ inline UnitStream<CNPC, 64> CPlayer::SelectedUnitsStream() const noexcept {
 
 namespace Heroes {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CHero GetLocal() noexcept {
   return detail::g_Api ? CHero(detail::g_Api->Heroes_GetLocal()) : CHero{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CHero GetTempestDouble() noexcept {
   return detail::g_Api ? CHero(detail::g_Api->Heroes_GetTempestDouble())
                        : CHero{};
@@ -720,6 +1070,11 @@ inline CHero GetTempestDouble() noexcept {
 
 // COFF-safe core: writes into caller-provided storage, returns count.
 // No shared static buffer — safe under fn::par and re-entrant calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t GetAllInto(std::span<CHero> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->Heroes_GetAll || out.empty())
     return 0;
@@ -731,6 +1086,11 @@ inline size_t GetAllInto(std::span<CHero> out) noexcept {
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 32> All() noexcept {
   UnitStream<CHero, 32> s;
   CHero buf[32]{};
@@ -740,6 +1100,11 @@ inline UnitStream<CHero, 32> All() noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use Heroes::GetAllInto(out) or Heroes::All() — shared static "
              "buffer is racy under fn::par")]]
 inline std::span<const CHero> GetAll() noexcept {
@@ -755,6 +1120,11 @@ inline std::span<const CHero> GetAll() noexcept {
 }
 
 // COFF-safe core for radius queries.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t InRadiusInto(Vector pos, float radius, Enum::TeamNum team,
                            Enum::TeamType type, std::span<CHero> out,
                            bool omit_illusions = false,
@@ -773,6 +1143,11 @@ inline size_t InRadiusInto(Vector pos, float radius, Enum::TeamNum team,
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t InRadiusInto(Vector pos, Distance radius, Enum::TeamNum team,
                            Enum::TeamType type, std::span<CHero> out,
                            bool omit_illusions = false,
@@ -782,6 +1157,11 @@ inline size_t InRadiusInto(Vector pos, Distance radius, Enum::TeamNum team,
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 32> InRadiusStream(Vector pos, float radius,
                                             Enum::TeamNum team,
                                             Enum::TeamType type,
@@ -796,6 +1176,11 @@ inline UnitStream<CHero, 32> InRadiusStream(Vector pos, float radius,
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 32> InRadiusStream(Vector pos, Distance radius,
                                             Enum::TeamNum team,
                                             Enum::TeamType type,
@@ -805,6 +1190,11 @@ inline UnitStream<CHero, 32> InRadiusStream(Vector pos, Distance radius,
                         omit_dormant);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use Heroes::InRadiusInto(...) or Heroes::InRadiusStream(...) — "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const CHero>
@@ -818,6 +1208,11 @@ InRadius(Vector pos, float radius, Enum::TeamNum team, Enum::TeamType type,
   return {s_buf.data(), n};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use Heroes::InRadiusInto(...) or Heroes::InRadiusStream(...) — "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const CHero>
@@ -835,10 +1230,20 @@ InRadius(Vector pos, Distance radius, Enum::TeamNum team, Enum::TeamType type,
 
 namespace CustomEntities {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CHero GetTempestDouble(CAbility /*tempest_ability*/) noexcept {
   return Heroes::GetTempestDouble();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CNPC GetSpiritBear(CAbility /*bear_ability*/) noexcept {
   if (!detail::g_Api || !detail::g_Api->Control_GetUnits)
     return CNPC{};
@@ -896,14 +1301,29 @@ inline void AppendUniqueByClassId(UnitStream<CNPC, 64> &dst,
 
 } // namespace detail_ent
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 32> Heroes() noexcept { return ::dota::Heroes::All(); }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> ByClassId(UnitClassId class_id) noexcept {
   UnitStream<CNPC, 64> s;
   detail_ent::AppendUniqueByClassId(s, class_id);
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename UnitT, size_t Cap = 64>
 inline UnitStream<UnitT, Cap> OfClass() noexcept {
   UnitStream<UnitT, Cap> s;
@@ -925,6 +1345,11 @@ inline UnitStream<UnitT, Cap> OfClass() noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> Creeps() noexcept {
   if (detail::g_Api && detail::g_Api->World_GetCreeps) {
     return detail_ent::FetchHandleStream<CNPC, 64>(
@@ -938,6 +1363,11 @@ inline UnitStream<CNPC, 64> Creeps() noexcept {
   return s.Where([](const CNPC &u) { return u.IsCreep(); });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
   if (detail::g_Api && detail::g_Api->World_GetCreeps) {
     return Creeps().Where([](const CNPC &u) { return !u.IsNeutralCreep(); });
@@ -949,6 +1379,11 @@ inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
   return s.Where([](const CNPC &u) { return u.IsLaneCreep(); });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
   if (detail::g_Api && detail::g_Api->World_GetCreeps) {
     return Creeps().Where([](const CNPC &u) {
@@ -962,6 +1397,11 @@ inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
   return s.Where([](const CNPC &u) { return u.IsNeutralCreep(); });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> Towers() noexcept {
   if (detail::g_Api && detail::g_Api->World_GetTowers) {
     return detail_ent::FetchHandleStream<CNPC, 64>(
@@ -972,6 +1412,11 @@ inline UnitStream<CNPC, 64> Towers() noexcept {
   });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> Buildings() noexcept {
   if (detail::g_Api && detail::g_Api->World_GetBuildings) {
     return detail_ent::FetchHandleStream<CNPC, 64>(
@@ -991,6 +1436,11 @@ inline UnitStream<CNPC, 64> Buildings() noexcept {
   });
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CCourier, 32> Couriers() noexcept {
   if (detail::g_Api && detail::g_Api->World_GetCouriers) {
     return detail_ent::FetchHandleStream<CCourier, 32>(
@@ -1011,6 +1461,11 @@ inline UnitStream<CCourier, 32> Couriers() noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64>
 ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
   UnitStream<CNPC, 64> s;
@@ -1029,10 +1484,20 @@ ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
 
 namespace Engine {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsInGame() noexcept {
   return detail::g_Api ? detail::g_Api->Engine_IsInGame() : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void ExecuteCommand(std::string_view cmd) noexcept {
   if (detail::g_Api && detail::g_Api->Engine_ExecuteCommand) {
     detail::g_Api->Engine_ExecuteCommand(cmd);
@@ -1046,10 +1511,20 @@ namespace ConCommand {
 // Typed console-command invocation: the command name comes from the
 // generated registry (never a script-side literal). Extra arguments are
 // appended verbatim, exactly as the engine console would tokenize them.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void Run(Enum::ConCommandId id) noexcept {
   Engine::ExecuteCommand(ConCommandName(id));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void Run(Enum::ConCommandId id, std::string_view args) noexcept {
   if (args.empty()) {
     Run(id);
@@ -1075,23 +1550,48 @@ inline void Run(Enum::ConCommandId id, std::string_view args) noexcept {
 
 namespace GameRules {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float GetGameTime() noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetGameTime() : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float GetDOTATime(bool pregame = false, bool negative = false) noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetDOTATime(pregame, negative)
                        : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float GetPing() noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetPing() : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint32_t GetTick() noexcept {
   return detail::g_Api ? detail::g_Api->GameRules_GetTick() : 0u;
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration MinutePhase() noexcept {
   float t = GetDOTATime(false, false);
   if (t <= 0.0f)
@@ -1108,41 +1608,76 @@ inline bool IsInStackPullWindow(Duration pull_start = Duration{53.0f},
   return ph >= pull_start && ph <= pull_end;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Enum::GameState State() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_GetState)
              ? detail::g_Api->GameRules_GetState()
              : Enum::GameState::Init;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsGameInProgress() noexcept {
   return State() == Enum::GameState::GameInProgress;
 }
 
 // Канон §4.2: единственное имя — Mode(); GetGameMode удалён (раунд 1).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Enum::GameMode Mode() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_GetGameMode)
              ? detail::g_Api->GameRules_GetGameMode()
              : Enum::GameMode::None;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsDaytime() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_IsDaytime)
              ? detail::g_Api->GameRules_IsDaytime()
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsNightstalkerNight() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_IsNightstalkerNight)
              ? detail::g_Api->GameRules_IsNightstalkerNight()
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsNighttime() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_IsDaytime)
     return false;
   return !IsDaytime() || IsNightstalkerNight();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float TimeOfDay() noexcept {
   return (detail::g_Api && detail::g_Api->GameRules_GetTimeOfDay)
              ? detail::g_Api->GameRules_GetTimeOfDay()
@@ -1170,42 +1705,82 @@ inline Duration NextIntervalCountdown(float first_spawn_sec,
 
 } // namespace detail_rules
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration NextBountyRuneIn() noexcept {
   static constexpr float kBountyPeriodSec = 240.0f;
   return detail_rules::NextIntervalCountdown(0.0f, kBountyPeriodSec);
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration NextPowerRuneIn() noexcept {
   static constexpr float kPowerFirstSec = 360.0f;
   static constexpr float kPowerPeriodSec = 120.0f;
   return detail_rules::NextIntervalCountdown(kPowerFirstSec, kPowerPeriodSec);
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration NextLotusIn() noexcept {
   static constexpr float kLotusPeriodSec = 180.0f;
   return detail_rules::NextIntervalCountdown(kLotusPeriodSec, kLotusPeriodSec);
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration NextWisdomIn() noexcept {
   static constexpr float kWisdomPeriodSec = 420.0f;
   return detail_rules::NextIntervalCountdown(kWisdomPeriodSec,
                                              kWisdomPeriodSec);
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration
 GlyphCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   return ::dota::TeamActions::GlyphCooldown(team);
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration
 ScanCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   return ::dota::TeamActions::ScanCooldown(team);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline int32_t ScanCharges(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   return ::dota::TeamActions::ScanCharges(team);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsPaused() noexcept {
   if (detail::g_Api && detail::g_Api->GameRules_IsPaused)
     return detail::g_Api->GameRules_IsPaused();
@@ -1214,6 +1789,11 @@ inline bool IsPaused() noexcept {
 
 // Match id from C_DOTAGamerules::m_unMatchID64 (BLOB-8, uint64_t) via the
 // typed FieldId registry. 0 when the GameRules singleton is unavailable.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_unMatchID64 (server)
 inline uint64_t MatchId() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetSingleton)
     return 0u;
@@ -1223,6 +1803,11 @@ inline uint64_t MatchId() noexcept {
   return CObject(gr).ReadField<uint64_t>(schema::FieldId::m_unMatchID64, 0u);
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration FrameTime() noexcept {
   float dt = (detail::g_Api && detail::g_Api->GameRules_GetFrameTime)
                  ? detail::g_Api->GameRules_GetFrameTime()
@@ -1234,6 +1819,11 @@ inline Duration FrameTime() noexcept {
 // No new ABI: every read goes through Schema_ReadField with a generated
 // FieldId/FieldArrayId. All return 0/false/empty when the singleton or the
 // API is unavailable (same contract as MatchId() above).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CObject RulesObject() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetSingleton)
     return CObject{};
@@ -1241,86 +1831,186 @@ inline CObject RulesObject() noexcept {
       detail::g_Api->GameRules_GetSingleton(SingletonId::GameRules));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_bGamePaused (server)
 inline bool GamePausedFlag() noexcept {
   return RulesObject().ReadField<bool>(schema::FieldId::m_bGamePaused,
                                        false);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_pausingPlayerId (server)
 inline int32_t PausingPlayerId() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_pausingPlayerId, -1);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_unpausingPlayerId (server)
 inline int32_t UnpausingPlayerId() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_unpausingPlayerId, -1);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t> PausesRemaining(uint32_t player_id) noexcept {
   return RulesObject()
       .ArrayAt<schema::FieldArrayId::m_nPausesRemaining>(player_id);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<float> LastPauseTime(uint32_t player_id) noexcept {
   return RulesObject()
       .ArrayAt<schema::FieldArrayId::m_nLastPauseTime>(player_id);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nHeroPickState (server)
 inline schema_enum::server::DOTA_HeroPickState
 HeroPickPhase() noexcept {
   return static_cast<schema_enum::server::DOTA_HeroPickState>(
       RulesObject().ReadField<int32_t>(schema::FieldId::m_nHeroPickState,
                                        0));
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_flHeroPickStateTransitionTime (server)
 inline float HeroPickStateTransitionTime() noexcept {
   return RulesObject().ReadField<float>(
       schema::FieldId::m_flHeroPickStateTransitionTime, 0.0f);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nAllDraftPhase (server)
 inline int32_t AllDraftPhase() noexcept {
   return RulesObject().ReadField<int32_t>(schema::FieldId::m_nAllDraftPhase,
                                           0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_bAllDraftRadiantFirst (server)
 inline bool AllDraftRadiantFirst() noexcept {
   return RulesObject().ReadField<bool>(
       schema::FieldId::m_bAllDraftRadiantFirst, false);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nAbilityDraftPhase (server)
 inline int32_t AbilityDraftPhase() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_nAbilityDraftPhase, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nAbilityDraftRoundNumber (server)
 inline int32_t AbilityDraftRound() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_nAbilityDraftRoundNumber, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nAbilityDraftAdvanceSteps (server)
 inline int32_t AbilityDraftAdvanceSteps() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_nAbilityDraftAdvanceSteps, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nAbilityDraftPlayerTracker (server)
 inline int32_t AbilityDraftPlayerTracker() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_nAbilityDraftPlayerTracker, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_bAbilityDraftCurrentPlayerHasPicked (server)
 inline bool AbilityDraftCurrentPlayerPicked() noexcept {
   return RulesObject().ReadField<bool>(
       schema::FieldId::m_bAbilityDraftCurrentPlayerHasPicked, false);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_bIsPlayerDraft (server)
 inline bool IsPlayerDraft() noexcept {
   return RulesObject().ReadField<bool>(schema::FieldId::m_bIsPlayerDraft,
                                        false);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_ePlayerDraftState (server)
 inline schema_enum::server::DOTA_PlayerDraftState
 PlayerDraftPhase() noexcept {
   return static_cast<schema_enum::server::DOTA_PlayerDraftState>(
       RulesObject().ReadField<int32_t>(schema::FieldId::m_ePlayerDraftState,
                                        0));
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nPlayerDraftPick (server)
 inline int32_t PlayerDraftPick() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_nPlayerDraftPick, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_nPlayerDraftActiveTeam (server)
 inline int32_t PlayerDraftActiveTeam() noexcept {
   return RulesObject().ReadField<int32_t>(
       schema::FieldId::m_nPlayerDraftActiveTeam, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_fPlayerDraftChooseTime (server)
 inline float PlayerDraftChooseTime() noexcept {
   return RulesObject().ReadField<float>(
       schema::FieldId::m_fPlayerDraftChooseTime, 0.0f);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<float>
 PlayerDraftTimeBank(uint32_t team_index) noexcept {
   return RulesObject()
@@ -1330,6 +2020,11 @@ PlayerDraftTimeBank(uint32_t team_index) noexcept {
 // in the dump, no vote game event), so this maps a caller-supplied
 // match-vote payload integer onto the generated DOTAMatchVote domain
 // enum; unknown values collapse to INVALID.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline schema_enum::server::DOTAMatchVote
 DecodeMatchVote(int32_t raw_vote) noexcept {
   using Vote = schema_enum::server::DOTAMatchVote;
@@ -1348,15 +2043,35 @@ DecodeMatchVote(int32_t raw_vote) noexcept {
 // entity first (e.g. by scanning Entity_FromIndex for the C_DOTATeam class).
 namespace Teams {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_iScore (server)
 inline int32_t Score(Handle team) noexcept {
   return CObject(team).ReadField<int32_t>(schema::FieldId::m_iScore, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_iHeroKills (server)
 inline int32_t HeroKills(Handle team) noexcept {
   return CObject(team).ReadField<int32_t>(schema::FieldId::m_iHeroKills, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_iTowerKills (server)
 inline int32_t TowerKills(Handle team) noexcept {
   return CObject(team).ReadField<int32_t>(schema::FieldId::m_iTowerKills, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline FieldId::m_iBarracksKills (server)
 inline int32_t BarracksKills(Handle team) noexcept {
   return CObject(team).ReadField<int32_t>(schema::FieldId::m_iBarracksKills, 0);
 }
@@ -1383,6 +2098,11 @@ public:
   }
 
   // COFF-safe core: writes into caller storage, returns true when valid.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static bool OfInto(Enum::TeamNum team, TeamStats *out) noexcept {
     if (!out)
       return false;
@@ -1390,40 +2110,110 @@ public:
     return out->IsValid();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsValid() const noexcept { return abi_.valid; }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Enum::TeamNum Team() const noexcept { return abi_.team; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr dota::Handle Entity() const noexcept { return abi_.team_entity; }
   // TeamStatField bits that actually resolved this tick.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint8_t ReadMask() const noexcept { return abi_.read_mask; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr int32_t ScoreValue() const noexcept { return abi_.score; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr int32_t HeroKillsValue() const noexcept { return abi_.hero_kills; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr int32_t TowerKillsValue() const noexcept {
     return abi_.tower_kills;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr int32_t BarracksKillsValue() const noexcept {
     return abi_.barracks_kills;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Hash32 NameHash() const noexcept { return abi_.name_hash; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const dota::TeamStatsAbi &Abi() const noexcept { return abi_; }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline TeamStats Stats(Enum::TeamNum team) noexcept {
   return TeamStats::Of(team);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool StatsInto(Enum::TeamNum team, TeamStats *out) noexcept {
   return TeamStats::OfInto(team, out);
 }
 
 } // namespace Teams
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename TUnit, size_t MaxCap>
 inline UnitStream<TUnit, MaxCap> &
 UnitStream<TUnit, MaxCap>::Enemies() noexcept {
   return EnemiesOf(::dota::Heroes::GetLocal());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename TUnit, size_t MaxCap>
 inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
   return AlliesOf(::dota::Heroes::GetLocal());
@@ -1431,6 +2221,11 @@ inline UnitStream<TUnit, MaxCap> &UnitStream<TUnit, MaxCap>::Allies() noexcept {
 
 namespace World {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy static entry (SAM-198): use g.Me()/dota::q; removal in "
              "V3-24, see docs/api_migration.md")]]
 inline CHero LocalHero() noexcept { return ::dota::Heroes::GetLocal(); }
@@ -1470,42 +2265,82 @@ inline fn::Option<HeroT> Me() noexcept {
   return me.As<HeroT>();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use g.Heroes()/dota::q; removal in V3-24")]]
 inline UnitStream<CHero, 32> Heroes() noexcept {
   return ::dota::Entities::Heroes();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> Creeps() noexcept {
   return ::dota::Entities::Creeps();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> LaneCreeps() noexcept {
   return ::dota::Entities::LaneCreeps();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use g.Creeps()/dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> NeutralCreeps() noexcept {
   return ::dota::Entities::NeutralCreeps();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> Towers() noexcept {
   return ::dota::Entities::Towers();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64> Buildings() noexcept {
   return ::dota::Entities::Buildings();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename UnitT, size_t Cap = 64>
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<UnitT, Cap> OfClass() noexcept {
   return ::dota::Entities::OfClass<UnitT, Cap>();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CNPC, 64>
 ControllableUnits(Enum::UnitRole role_mask = Enum::kAllUnitRoles) noexcept {
@@ -1552,12 +2387,22 @@ inline UnitStream<ObjT, Cap> FetchMapObjectives(UnitClassId class_id) noexcept {
 
 } // namespace detail_q
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CTree, 128> Trees() noexcept {
   return detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
       detail::g_Api ? detail::g_Api->World_GetTrees : nullptr);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CTree, 128> TempTrees() noexcept {
   ObjectStream<CTree, 128> s = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
@@ -1566,61 +2411,116 @@ inline ObjectStream<CTree, 128> TempTrees() noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use g.Runes()/dota::q; removal in V3-24")]]
 inline ObjectStream<CRune, 32> Runes() noexcept {
   return detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(
       detail::g_Api ? detail::g_Api->World_GetRunes : nullptr);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use g.Items()/dota::q; removal in V3-24")]]
 inline ObjectStream<CPhysicalItem, 64> DroppedItems() noexcept {
   return detail_q::FetchAbiObjects<CPhysicalItem, PhysicalItemInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetPhysicalItems : nullptr);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CThinker, 64> Thinkers() noexcept {
   return detail_q::FetchAbiObjects<CThinker, ThinkerInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetThinkers : nullptr);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline ObjectStream<CWard, 64> Wards() noexcept {
   return detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(
       detail::g_Api ? detail::g_Api->World_GetWards : nullptr);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CCourier, 32> Couriers() noexcept {
   return ::dota::Entities::Couriers();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CWatcher, 32> Watchers() noexcept {
   return detail_q::FetchMapObjectives<CWatcher, 32>(UnitClassId::Lantern);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CLotusPool, 16> LotusPools() noexcept {
   return detail_q::FetchMapObjectives<CLotusPool, 16>(UnitClassId::LotusPool);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CWisdomShrine, 16> WisdomShrines() noexcept {
   return detail_q::FetchMapObjectives<CWisdomShrine, 16>(
       UnitClassId::XPFountain);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CTwinGate, 16> TwinGates() noexcept {
   return detail_q::FetchMapObjectives<CTwinGate, 16>(UnitClassId::TwinGate);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy list entry (SAM-197): use dota::q; removal in V3-24")]]
 inline UnitStream<CTormentor, 16> Tormentors() noexcept {
   return detail_q::FetchMapObjectives<CTormentor, 16>(UnitClassId::Miniboss);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vector AlliedFountainPos(CEntity me) noexcept {
   // Canonical map geometry lives in dota::map (types.hpp): no local copies.
   return (me.Team() == Enum::TeamNum::Dire)
@@ -1644,6 +2544,11 @@ inline bool IsUnderEnemyTower(Vector pos, CEntity me,
               .Empty();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t EnemyHeroesNearCount(Vector pos, CEntity me,
                                    Distance danger_radius) noexcept {
   return ::dota::Entities::Heroes()
@@ -1655,6 +2560,11 @@ inline size_t EnemyHeroesNearCount(Vector pos, CEntity me,
       .Size();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasIncomingEnemyTeleportNear(Vector pos, CEntity me,
                                          Distance danger_radius) noexcept {
   auto tps = monitors::GetActiveTeleportsStream();
@@ -1667,18 +2577,33 @@ inline bool HasIncomingEnemyTeleportNear(Vector pos, CEntity me,
   return false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float GroundZ(Vector pos) noexcept {
   if (detail::g_Api && detail::g_Api->World_GroundZ)
     return detail::g_Api->World_GroundZ(pos);
   return pos.z;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasLineOfSight(Vector from, Vector to) noexcept {
   if (detail::g_Api && detail::g_Api->World_HasLineOfSight)
     return detail::g_Api->World_HasLineOfSight(from, to);
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline ObjectStream<CTree, 128> TreesInRadius(Vector pos,
                                               Distance radius) noexcept {
   auto trees = detail_q::FetchAbiObjects<CTree, TreeInfoAbi, 128>(
@@ -1689,6 +2614,11 @@ inline ObjectStream<CTree, 128> TreesInRadius(Vector pos,
   return trees;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: offline fields::DayVision (server); offline fields::NightVision (server)
 inline int32_t VisionRangeOf(const CNPC &unit) noexcept {
   if (!unit)
     return 0;
@@ -1703,6 +2633,11 @@ inline int32_t VisionRangeOf(const CNPC &unit) noexcept {
   return GameRules::IsNighttime() ? 800 : 1800;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsPointVisible(Vector pos,
                            Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   CHero local = ::dota::Heroes::GetLocal();
@@ -1721,6 +2656,11 @@ inline bool IsPointVisible(Vector pos,
   return false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CHero
 NearestHeroToCursor(Enum::TeamType side = Enum::TeamType::Enemy) noexcept {
   Vector cursor = Input::CursorWorldPos();
@@ -1781,6 +2721,11 @@ namespace Census {
 // COFF-safe core: writes into caller storage, returns rows written.
 // The row type is the ABI struct itself, so a caller with a large buffer can
 // retrieve the whole bounded table in one call.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t ClassesInto(std::span<ClassCensusEntryAbi> out) noexcept {
   if (out.empty() || !detail::g_Api || !detail::g_Api->World_GetClassCensus)
     return 0;
@@ -1788,6 +2733,11 @@ inline size_t ClassesInto(std::span<ClassCensusEntryAbi> out) noexcept {
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<ClassCensusEntryAbi, 32> ClassesValue() noexcept {
   fn::Vec<ClassCensusEntryAbi, 32> v;
   ClassCensusEntryAbi buf[32]{};
@@ -1797,6 +2747,11 @@ inline fn::Vec<ClassCensusEntryAbi, 32> ClassesValue() noexcept {
   return v;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Get(WorldCensusAbi *out) noexcept {
   if (!out || !detail::g_Api || !detail::g_Api->World_GetCensus)
     return false;
@@ -1804,12 +2759,22 @@ inline bool Get(WorldCensusAbi *out) noexcept {
 }
 
 // Number of distinct classes seen this tick (bounded-table rows plus dropped).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint32_t ClassCount() noexcept {
   WorldCensusAbi c{};
   return Get(&c) ? c.distinct_classes : 0u;
 }
 
 // True when the host tracked this exact class hash this tick.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool HasClass(Hash32 class_hash) noexcept {
   if (class_hash == 0)
     return false;
@@ -1823,6 +2788,11 @@ inline bool HasClass(Hash32 class_hash) noexcept {
 }
 
 // Sample handles recorded for one class hash (up to 4 per the census bound).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t EntitiesInto(Hash32 class_hash, std::span<Handle> out) noexcept {
   if (class_hash == 0 || out.empty())
     return 0;
@@ -1845,6 +2815,11 @@ inline size_t EntitiesInto(Hash32 class_hash, std::span<Handle> out) noexcept {
 // Плоский фасад Player::GetSelectedUnitsStream — тело здесь: только тут
 // одновременно полны UnitStream (этот заголовок) и Players/CPlayer
 // (dota/player_economy.hpp). Объявление — в player_economy.hpp.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CNPC, 64> Player::GetSelectedUnitsStream() noexcept {
   UnitStream<CNPC, 64> s;
   CNPC buf[64]{};

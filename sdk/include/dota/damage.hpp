@@ -64,6 +64,11 @@ struct DamageInstance {
 // RawSpellDamage/DamageTypeOf). Flags stay caller-provided (default None);
 // the ability path below re-derives spell-immunity piercing from the DB spec
 // exactly like EvalDamage does.
+// Unit: Damage
+// Thread level: Game
+// Phase: —
+// Price: —
+// Source: kv SpecialKey::Damage; offline fields::DamageType
 inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
                                          CNPC victim) noexcept {
   DamageInstance in{};
@@ -79,8 +84,18 @@ inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
 
 // Forward declaration (MSVC C3861): Predict() below calls it before its
 // definition; the single definition stays at the end of this header.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   DamageReport rep{};
   if (!src || !spell || !dst) {
@@ -158,6 +173,11 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   return rep;
 }
 
+// Unit: Damage (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
   if (!src || !dst || !dst.IsAlive() || dst.IsInvulnerable()) {
     return Damage{0.0f};
@@ -168,6 +188,11 @@ inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
 // Estimate time for src to kill dst with ready spells (from pool) followed by
 // attacks. Returns Duration{-1} when the kill is not achievable with the
 // given pool + attacks (e.g. target immune or damage is zero).
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration TimeToKill(CNPC src, CNPC dst,
                            std::span<const CAbility> spells) noexcept {
   constexpr float kNoKill = -1.0f;
@@ -329,6 +354,11 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
   return rep.dealt.value + kKillHpTolerance >= hp_at_hit;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   DamageReport rep{};
   if (!in.attacker || !in.victim)

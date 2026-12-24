@@ -31,6 +31,11 @@ template <typename Pred> struct Where {
   constexpr explicit Where(Pred p) noexcept : pred_(std::move(p)) {}
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Pred> constexpr auto where(Pred &&p) noexcept {
   return Where<std::decay_t<Pred>>{std::forward<Pred>(p)};
 }
@@ -40,8 +45,18 @@ struct Nearest {
   bool any_ = true;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Nearest nearest(Vector pt) noexcept { return Nearest{pt, true}; }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Nearest nearest(CEntity ref) noexcept {
   if (!ref)
     return Nearest{Vector{}, false};
@@ -49,6 +64,11 @@ inline Nearest nearest(CEntity ref) noexcept {
 }
 
 struct First {};
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr First first() noexcept { return First{}; }
 
 // ---- UnitStream ----

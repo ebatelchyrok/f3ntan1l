@@ -19,13 +19,33 @@ concept HasErrorTraits = requires {
 
 template <>
 struct ErrorTraits<std::string_view> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr std::string_view EmptyOption() noexcept { return "empty option"; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr std::string_view OutOfMemory() noexcept { return "coroutine oom"; }
 };
 
 template <>
 struct ErrorTraits<const char*> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr const char* EmptyOption() noexcept { return "empty option"; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr const char* OutOfMemory() noexcept { return "coroutine oom"; }
 };
 

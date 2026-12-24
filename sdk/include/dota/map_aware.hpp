@@ -121,6 +121,11 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
 } // namespace detail_map_aware
 
 // Average danger along a->b plus the least-dangerous sampled point.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline DangerField PathDanger(Vector a, Vector b) noexcept {
   DangerField out{};
   out.safest = a;
@@ -156,6 +161,11 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
 // Heuristic ward spot near `zone` (UNVERIFIED: no ward-spot DB in ABI).
 // Observer: traversable point with line of sight to `zone`, preferring
 // distance from known wards; sentry: closest traversable point to `zone`.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
   constexpr float kRadii[2] = {350.0f, 700.0f};
   constexpr size_t kDirs = 8;
@@ -217,6 +227,11 @@ struct ObjectiveTimer {
 
 // Nearest visible rune (in == 0), else the earliest upcoming rune timer.
 // Future-spawn `pos` falls back to the requester (documented simplification).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   if (!me) {
     return {};

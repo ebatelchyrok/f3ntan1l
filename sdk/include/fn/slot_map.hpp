@@ -48,11 +48,26 @@ template <typename T, size_t N, typename Tag> class SlotMap {
   size_t nfree_ = N;
   size_t count_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   T *At(size_t i) noexcept { return reinterpret_cast<T *>(slots_[i].mem); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   const T *At(size_t i) const noexcept {
     return reinterpret_cast<const T *>(slots_[i].mem);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Stale(Handle<Tag> h) const noexcept {
     return !h.Valid() || h.index >= N || !live_[h.index] ||
            gen_[h.index] != h.gen;
@@ -69,7 +84,17 @@ public:
 
   ~SlotMap() noexcept { Clear(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t Capacity() const noexcept { return N; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t Size() const noexcept { return count_; }
   // What: live element count, fn spelling.
   // Low-level: header load, no host verbs.
@@ -81,9 +106,24 @@ public:
   // Price: Cheap — O(1), no locks.
   // Source: —
   constexpr size_t Len() const noexcept { return count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Empty() const noexcept { return count_ == 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Full() const noexcept { return count_ == N; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Option<Handle<Tag>> Insert(const T &v) noexcept(
       std::is_nothrow_copy_constructible_v<T>) {
     if (Full())
@@ -118,6 +158,11 @@ public:
     return Option<Handle<Tag>>{Handle<Tag>{i, gen_[i]}};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Erase(Handle<Tag> h) noexcept(std::is_nothrow_destructible_v<T>) {
     if (Stale(h))
       return false;
@@ -138,17 +183,32 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Option<T *> Get(Handle<Tag> h) noexcept {
     if (Stale(h))
       return Option<T *>{};
     return Option<T *>{At(h.index)};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Option<const T *> Get(Handle<Tag> h) const noexcept {
     if (Stale(h))
       return Option<const T *>{};
     return Option<const T *>{At(h.index)};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Contains(Handle<Tag> h) const noexcept { return !Stale(h); }
 
   // What: weak view of a slot (never frees, only observes).
@@ -193,6 +253,11 @@ public:
   // Source: —
   bool Contains(WeakRef w) const noexcept { return Contains(w.h); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Clear() noexcept(std::is_nothrow_destructible_v<T>) {
     for (size_t i = 0; i < N; ++i) {
       if (!live_[i])
@@ -218,6 +283,11 @@ public:
     using R = std::conditional_t<C, const T, T>;
     M *m_ = nullptr;
     size_t i_ = 0;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void SkipDead() noexcept {
       while (i_ < N && !m_->live_[i_])
         ++i_;
@@ -228,6 +298,11 @@ public:
     Iter(M *m, size_t i) noexcept : m_(m), i_(i) { SkipDead(); }
     R &operator*() const noexcept { return *m_->At(i_); }
     R *operator->() const noexcept { return m_->At(i_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Handle<Tag> Key() const noexcept {
       return Handle<Tag>{static_cast<uint32_t>(i_), m_->gen_[i_]};
     }
@@ -244,9 +319,29 @@ public:
   using Iterator = Iter<false>;
   using ConstIterator = Iter<true>;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Iterator begin() noexcept { return Iterator(this, 0); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Iterator end() noexcept { return Iterator(this, N); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ConstIterator end() const noexcept { return ConstIterator(this, N); }
 };
 

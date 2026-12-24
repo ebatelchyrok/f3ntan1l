@@ -21,6 +21,11 @@ namespace dota {
 
 namespace inspect_detail {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <class F> constexpr InspectorFieldKind FieldKindOf() noexcept {
   using Raw = std::remove_cvref_t<F>;
   if constexpr (std::is_same_v<Raw, bool>) {
@@ -38,6 +43,11 @@ template <class F> constexpr InspectorFieldKind FieldKindOf() noexcept {
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void CopyName(char *dst, size_t cap, std::string_view src) noexcept {
   if (cap == 0)
     return;
@@ -54,6 +64,11 @@ inline void CopyName(char *dst, size_t cap, std::string_view src) noexcept {
 // (safe no-op: the plugin keeps running without inspector support).
 // T must be an fn::Reflectable aggregate of small POD fields; fields larger
 // than 255 bytes are skipped (InspectorFieldDesc::size is one byte).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <class T>
 bool RegisterInspectorPlugin(const detail::CoreApiTable *api,
                              const char *plugin_name,

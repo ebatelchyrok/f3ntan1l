@@ -86,6 +86,11 @@ public:
     constexpr Special(Handle h, const SpecialData* data) noexcept : h_(h), data_(data) {}
 
     constexpr Handle Ability() const noexcept { return h_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr const SpecialData* Data() const noexcept { return data_; }
 
     // Live final value (host verb: current level + talents + scepter/shard).
@@ -100,13 +105,28 @@ public:
     }
 
     // Base table value at level `n` (`0` clamps to 1).
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, n); }
 
     // Base table value at the current ability level, no upgrades.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T Base() const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, level()); }
 
     // Base + scepter delta at the current level; empty when the data has
     // no scepter upgrade for this special.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     fn::Option<T> Scepter() const noexcept {
         if (!data_ || data_->scepter.count == 0 || data_->scepter.values == nullptr)
             return fn::Option<T>{};
@@ -115,6 +135,11 @@ public:
 
     // Base + shard delta at the current level; empty when the data has no
     // shard upgrade for this special.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     fn::Option<T> Shard() const noexcept {
         if (!data_ || data_->shard.count == 0 || data_->shard.values == nullptr)
             return fn::Option<T>{};
@@ -123,12 +148,22 @@ public:
 
     // Base + linked-talent delta ("as if learned"); plain `Base()` when no
     // talent is linked in the data.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T WithTalent() const noexcept {
         if (!data_ || data_->talent.count == 0 || data_->talent.values == nullptr)
             return Base();
         return add(data_->base, data_->talent, level());
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 private:
     static T sample(SpecialSpan s, uint32_t n) noexcept {
         if (s.values == nullptr || s.count == 0)
@@ -137,6 +172,11 @@ private:
         return detail::SpecialFromFloat<T>(s.values[i < s.count ? i : s.count - 1u]);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
         const uint32_t i = lvl == 0 ? 0u : lvl - 1u;
         float b = 0.0f;
@@ -148,6 +188,11 @@ private:
         return detail::SpecialFromFloat<T>(b + d);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint32_t level() const noexcept {
         if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Ability_GetLevel)
             return 1u;

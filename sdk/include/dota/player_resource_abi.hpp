@@ -21,12 +21,22 @@ enum class PlayerResourceStatValid : uint32_t {
   KillMatrix = 1u << 5, // DataTeamPlayer_t kills per opposing team member
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr bool
 HasPlayerResourceStatValid(uint32_t mask,
                            PlayerResourceStatValid bit) noexcept {
   return (mask & static_cast<uint32_t>(bit)) != 0u;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint32_t Mask(PlayerResourceStatValid bits) noexcept {
   return static_cast<uint32_t>(bits);
 }

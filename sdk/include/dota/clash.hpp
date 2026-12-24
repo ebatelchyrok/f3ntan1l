@@ -29,6 +29,11 @@ struct ClashVerdict {
   constexpr bool operator==(const ClashVerdict &) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline ClashVerdict EvalClash(CEntity center, std::span<const CAbility> allies,
                               uint8_t adv_lvl = 1) noexcept {
   ClashVerdict out{};
@@ -64,6 +69,11 @@ namespace dota {
 namespace lane {
 
 // COFF-safe core: writes into caller-provided storage, returns count.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t WavesInto(std::span<LaneWaveInfoAbi> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->Lane_GetWaves || out.empty())
     return 0;
@@ -74,6 +84,11 @@ inline size_t WavesInto(std::span<LaneWaveInfoAbi> out) noexcept {
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<LaneWaveInfoAbi, 32> WavesStream() noexcept {
   fn::Vec<LaneWaveInfoAbi, 32> s;
   s.Reserve(32);
@@ -84,6 +99,11 @@ inline fn::Vec<LaneWaveInfoAbi, 32> WavesStream() noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use lane::WavesInto(out) or lane::WavesStream(): shared static "
              "buffer is racy under fn::par")]]
 inline std::span<const LaneWaveInfoAbi> Waves() noexcept {
@@ -95,6 +115,11 @@ inline std::span<const LaneWaveInfoAbi> Waves() noexcept {
 }
 
 // COFF-safe core: writes into caller-provided storage, returns count.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t WavesInto(Enum::LaneId lane_id,
                         std::span<LaneWaveInfoAbi> out) noexcept {
   if (out.empty())
@@ -111,6 +136,11 @@ inline size_t WavesInto(Enum::LaneId lane_id,
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<LaneWaveInfoAbi, 32>
 WavesStream(Enum::LaneId lane_id) noexcept {
   fn::Vec<LaneWaveInfoAbi, 32> s;
@@ -122,6 +152,11 @@ WavesStream(Enum::LaneId lane_id) noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use lane::WavesInto(lane, out) or lane::WavesStream(lane): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
@@ -132,6 +167,11 @@ inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
   return {s_filtered.data(), n};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline LaneClashPredictionAbi PredictClash(Enum::LaneId lane_id) noexcept {
   if (!detail::g_Api || !detail::g_Api->Lane_PredictClash) {
     return LaneClashPredictionAbi{.lane = lane_id};
@@ -139,6 +179,11 @@ inline LaneClashPredictionAbi PredictClash(Enum::LaneId lane_id) noexcept {
   return detail::g_Api->Lane_PredictClash(lane_id);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr Vector MirrorPos(Vector pos) noexcept {
   return {-pos.x, -pos.y, pos.z};
 }

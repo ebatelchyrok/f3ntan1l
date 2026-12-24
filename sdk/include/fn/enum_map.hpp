@@ -26,6 +26,11 @@ class EnumMap {
     static_assert(N > 0, "fn::EnumMap: give N explicitly or add E::kCount");
     T v_[N]{};
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr size_t Ix(E e) noexcept {
         const auto i = static_cast<size_t>(static_cast<std::underlying_type_t<E>>(e));
         FN_ASSERT(i < N, "fn::EnumMap index out of range");
@@ -36,6 +41,11 @@ public:
     constexpr EnumMap() noexcept = default;
     constexpr T& operator[](E e) noexcept { return v_[Ix(e)]; }
     constexpr const T& operator[](E e) const noexcept { return v_[Ix(e)]; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr size_t size() noexcept { return N; }
 
     // What: enumerator count, fn spelling of size().
@@ -78,10 +88,35 @@ public:
         if (i >= N) return {};
         return Option<const T*>{&v_[i]};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr T* begin() noexcept { return v_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr T* end() noexcept { return v_ + N; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr const T* begin() const noexcept { return v_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr const T* end() const noexcept { return v_ + N; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr void Fill(const T& x) noexcept { for (auto& e : v_) e = x; }
 };
 

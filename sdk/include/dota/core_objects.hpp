@@ -52,6 +52,11 @@ public:
   constexpr explicit CInventory(Handle owner) noexcept : owner_(owner) {}
 
   [[nodiscard]] constexpr Handle Owner() const noexcept { return owner_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] constexpr bool IsValid() const noexcept {
     return owner_.IsValid();
   }
@@ -61,12 +66,22 @@ public:
   constexpr bool operator==(const CInventory &) const noexcept = default;
 
   // COFF-safe core: caller-owned storage, returns item count.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t ItemsInto(std::span<CItem> out) const noexcept {
     return detail::FetchNpcHandlesInto<CItem, kMaxItems>(
         owner_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr, out);
   }
 
   // Item in an explicit inventory slot (empty CItem when absent).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] CItem InSlot(Enum::InventorySlot slot) const noexcept {
     CItem items[kMaxItems]{};
     const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
@@ -79,17 +94,32 @@ public:
   }
 
   // Item in one of the six active slots (0..5).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] CItem InActiveSlot(uint32_t index) const noexcept {
     if (index >= Enum::kActiveInventorySlots.size())
       return {};
     return InSlot(Enum::kActiveInventorySlots[index]);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool HasSlot(Enum::InventorySlot slot) const noexcept {
     return static_cast<bool>(InSlot(slot));
   }
 
   // Number of carried items (active slots + backpack by default).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] uint32_t Count(bool include_backpack = true) const noexcept {
     CItem items[kMaxItems]{};
     const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
@@ -101,15 +131,30 @@ public:
     return count;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t Charges(Enum::InventorySlot slot) const noexcept {
     return InSlot(slot).Charges();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t
   SecondaryCharges(Enum::InventorySlot slot) const noexcept {
     return InSlot(slot).GetSecondaryCharges();
   }
 
   // First item matching ItemId (typed enum, never a string).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] fn::Option<CItem>
   ById(ItemId id, bool include_backpack = true) const noexcept {
     const Hash32 wanted = static_cast<Hash32>(id);
@@ -124,10 +169,20 @@ public:
     }
     return {};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool Has(ItemId id,
                          bool include_backpack = true) const noexcept {
     return ById(id, include_backpack).HasValue();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename ItemT>
   [[nodiscard]] fn::Option<ItemT>
   Get(bool include_backpack = true) const noexcept {
@@ -138,6 +193,11 @@ public:
     return ItemT(it.Id());
   }
   // Typed presence check (K8): `inv.Has<items::Sheepstick>()`.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename ItemT>
   [[nodiscard]] bool Has(bool include_backpack = true) const noexcept {
     return Get<ItemT>(include_backpack).HasValue();
@@ -161,6 +221,11 @@ public:
   }
 
   // Summed charges of every copy of ItemId (e.g. stacked consumables).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t
   TotalCharges(ItemId id, bool include_backpack = true) const noexcept {
     const Hash32 wanted = static_cast<Hash32>(id);
@@ -177,6 +242,11 @@ public:
     return total;
   }
 
+  // Unit: Gold (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Gold Value(bool include_backpack = true) const noexcept {
     CItem items[kMaxItems]{};
     const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
@@ -189,6 +259,11 @@ public:
     return Gold{total > 0 ? total : 0};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename Pred>
   [[nodiscard]] fn::Option<CItem> Find(Pred pred) const noexcept {
     CItem items[kMaxItems]{};
@@ -216,11 +291,21 @@ class CGameRules : public CObject {
 public:
   using CObject::CObject;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static Handle Resolve() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
                ? detail::g_Api->GameRules_GetSingleton(SingletonId::GameRules)
                : Handle{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static CGameRules Get() noexcept {
     return CGameRules(Resolve());
   }
@@ -230,91 +315,231 @@ public:
   }
 
   // ABI clock/state: usable even when the live singleton handle is stale.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] float GameTime() const noexcept {
     return ::dota::GameRules::GetGameTime();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] float DotaTime(bool pregame = false,
                                bool negative = false) const noexcept {
     return ::dota::GameRules::GetDOTATime(pregame, negative);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] float Ping() const noexcept {
     return ::dota::GameRules::GetPing();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] uint32_t Tick() const noexcept {
     return ::dota::GameRules::GetTick();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Enum::GameState State() const noexcept {
     return ::dota::GameRules::State();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Enum::GameMode Mode() const noexcept {
     return ::dota::GameRules::Mode();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool IsDaytime() const noexcept {
     return ::dota::GameRules::IsDaytime();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool IsNight() const noexcept {
     return ::dota::GameRules::IsNighttime();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] float TimeOfDay() const noexcept {
     return ::dota::GameRules::TimeOfDay();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool Paused() const noexcept {
     return ::dota::GameRules::IsPaused();
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Duration FrameTime() const noexcept {
     return ::dota::GameRules::FrameTime();
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Duration NextBountyRuneIn() const noexcept {
     return ::dota::GameRules::NextBountyRuneIn();
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Duration NextPowerRuneIn() const noexcept {
     return ::dota::GameRules::NextPowerRuneIn();
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Duration NextLotusIn() const noexcept {
     return ::dota::GameRules::NextLotusIn();
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Duration NextWisdomIn() const noexcept {
     return ::dota::GameRules::NextWisdomIn();
   }
 
   // Schema-backed state (compile-time FieldId, 0/false when the handle is
   // dead).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_unMatchID64 (server)
   [[nodiscard]] uint64_t MatchId() const noexcept {
     return ReadField<uint64_t>(schema::FieldId::m_unMatchID64, 0u);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nRuneCycle (server)
   [[nodiscard]] int32_t RuneCycle() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nRuneCycle, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nStartingGold (server)
   [[nodiscard]] int32_t StartingGold() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nStartingGold, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nGoldPerTick (server)
   [[nodiscard]] int32_t GoldPerTick() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nGoldPerTick, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flGoldTickTime (server)
   [[nodiscard]] float GoldTickTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flGoldTickTime, 0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flGameStartTime (server)
   [[nodiscard]] float GameStartTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flGameStartTime, 0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iActiveTeam (server)
   [[nodiscard]] int32_t ActiveTeam() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_iActiveTeam, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nHeroPickState (server)
   [[nodiscard]] int32_t HeroPickState() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nHeroPickState, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nServerHeroPickState (server)
   [[nodiscard]] int32_t ServerHeroPickState() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nServerHeroPickState, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nServerGameState (server)
   [[nodiscard]] int32_t ServerGameState() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nServerGameState, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bCreepSpawningEnabled (server)
   [[nodiscard]] bool CreepsEnabled() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bCreepSpawningEnabled, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsInCinematicMode (server)
   [[nodiscard]] bool InCinematicMode() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bIsInCinematicMode, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bFreeCourierMode (server)
   [[nodiscard]] bool FreeCourierMode() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bFreeCourierMode, false);
   }
@@ -322,80 +547,190 @@ public:
   // ---- Pause state (C_DOTAGameRules schema reads; 0/false when dead) ----
   // m_bGamePaused is the networked pause flag; Paused() above is the ABI
   // clock view. Pausing/UnpausingPlayerId are PlayerID_t wire ints.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bGamePaused (server)
   [[nodiscard]] bool GamePausedFlag() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bGamePaused, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_pausingPlayerId (server)
   [[nodiscard]] int32_t PausingPlayerId() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_pausingPlayerId, -1);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_unpausingPlayerId (server)
   [[nodiscard]] int32_t UnpausingPlayerId() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_unpausingPlayerId, -1);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] fn::Option<int32_t>
   PausesRemaining(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_nPausesRemaining>(player_id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] fn::Option<float>
   LastPauseTime(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_nLastPauseTime>(player_id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] size_t
   PausesRemainingInto(std::span<int32_t> out) const noexcept {
     return ReadArrayInto<schema::FieldArrayId::m_nPausesRemaining>(out);
   }
 
   // ---- Draft state (typed engine enums, raw int fallback) ----
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t HeroPickStateRaw() const noexcept {
     return HeroPickState();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] schema_enum::server::DOTA_HeroPickState
   HeroPickPhase() const noexcept {
     return static_cast<schema_enum::server::DOTA_HeroPickState>(
         HeroPickState());
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flHeroPickStateTransitionTime (server)
   [[nodiscard]] float HeroPickStateTransitionTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flHeroPickStateTransitionTime,
                             0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nAllDraftPhase (server)
   [[nodiscard]] int32_t AllDraftPhase() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAllDraftPhase, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bAllDraftRadiantFirst (server)
   [[nodiscard]] bool AllDraftRadiantFirst() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bAllDraftRadiantFirst, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nAbilityDraftPhase (server)
   [[nodiscard]] int32_t AbilityDraftPhase() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftPhase, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nAbilityDraftRoundNumber (server)
   [[nodiscard]] int32_t AbilityDraftRound() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftRoundNumber, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nAbilityDraftAdvanceSteps (server)
   [[nodiscard]] int32_t AbilityDraftAdvanceSteps() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftAdvanceSteps, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nAbilityDraftPlayerTracker (server)
   [[nodiscard]] int32_t AbilityDraftPlayerTracker() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftPlayerTracker, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bAbilityDraftCurrentPlayerHasPicked (server)
   [[nodiscard]] bool AbilityDraftCurrentPlayerPicked() const noexcept {
     return ReadField<bool>(
         schema::FieldId::m_bAbilityDraftCurrentPlayerHasPicked, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsPlayerDraft (server)
   [[nodiscard]] bool IsPlayerDraft() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bIsPlayerDraft, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_ePlayerDraftState (server)
   [[nodiscard]] schema_enum::server::DOTA_PlayerDraftState
   PlayerDraftPhase() const noexcept {
     return static_cast<schema_enum::server::DOTA_PlayerDraftState>(
         ReadField<int32_t>(schema::FieldId::m_ePlayerDraftState, 0));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nPlayerDraftPick (server)
   [[nodiscard]] int32_t PlayerDraftPick() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPlayerDraftPick, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nPlayerDraftActiveTeam (server)
   [[nodiscard]] int32_t PlayerDraftActiveTeam() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPlayerDraftActiveTeam, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_fPlayerDraftChooseTime (server)
   [[nodiscard]] float PlayerDraftChooseTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_fPlayerDraftChooseTime, 0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] fn::Option<float>
   PlayerDraftTimeBank(uint32_t team_index) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_flPlayerDraftTimeBank>(team_index);
@@ -410,6 +745,11 @@ public:
   // NOTE: intentionally self-contained (mirrors
   // dota::GameRules::DecodeMatchVote in query.hpp) so this header stays
   // standalone and never depends on include order via the umbrella header.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static schema_enum::server::DOTAMatchVote
   DecodeMatchVote(int32_t raw_vote) noexcept {
     using Vote = schema_enum::server::DOTAMatchVote;
@@ -431,12 +771,22 @@ class CPlayerResource : public CObject {
 public:
   using CObject::CObject;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static Handle Resolve() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
                ? detail::g_Api->GameRules_GetSingleton(
                      SingletonId::PlayerResource)
                : Handle{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static CPlayerResource Get() noexcept {
     return CPlayerResource(Resolve());
   }
@@ -447,15 +797,35 @@ public:
 
   // Player economy/identity comes from the host ABI (Player_*), which reads
   // the live PlayerResource. Works even if the raw singleton handle is stale.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] CPlayer Player(int32_t player_id) const noexcept {
     return Players::ById(player_id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] CPlayer LocalPlayer() const noexcept {
     return Players::Local();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] size_t PlayersInto(std::span<CPlayer> out) const noexcept {
     return Players::AllInto(out);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] uint32_t PlayerCount() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Player_GetAllEconomies)
       return 0u;
@@ -464,15 +834,30 @@ public:
         detail::g_Api->Player_GetAllEconomies(economies, kPlayerSlotCount);
     return n > kPlayerSlotCount ? kPlayerSlotCount : static_cast<uint32_t>(n);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] Handle Hero(int32_t player_id) const noexcept {
     return Players::ById(player_id).Abi().hero;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t LocalPlayerID() const noexcept {
     return (detail::g_Api && detail::g_Api->Player_GetLocalID)
                ? detail::g_Api->Player_GetLocalID()
                : -1;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] PlayerResourceStatsAbi Stats(int32_t player_id) const noexcept {
     PlayerResourceStatsAbi out{};
     if (detail::g_Api && detail::g_Api->Player_GetResourceStats)
@@ -480,6 +865,11 @@ public:
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] PlayerResourceSummaryAbi Summary() const noexcept {
     PlayerResourceSummaryAbi out{};
     if (detail::g_Api && detail::g_Api->Player_GetResourceSummary)
@@ -487,17 +877,37 @@ public:
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t NumPlayers() const noexcept {
     return Summary().total_players;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t NumTeamPlayers() const noexcept {
     return Summary().team_players;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool HaveAllPlayersJoined() const noexcept {
     const auto summary = Summary();
     return summary.valid && summary.all_joined;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t
   GetPlayerCountForTeam(Enum::TeamNum team) const noexcept {
     if (team == Enum::TeamNum::None)
@@ -511,10 +921,20 @@ public:
     return count;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool IsValidTeamPlayerID(int32_t player_id) const noexcept {
     return Players::ById(player_id).IsTeamPlayer();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t GetNthPlayerIDOnTeam(Enum::TeamNum team,
                                              int32_t nth) const noexcept {
     if (team == Enum::TeamNum::None || nth < 0)
@@ -529,10 +949,20 @@ public:
     return -1;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] bool IsHeroSelected(std::string_view hero_name) const noexcept {
     return WhoSelectedHero(hero_name) >= 0;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t
   WhoSelectedHero(std::string_view hero_name) const noexcept {
     if (hero_name.empty())
@@ -548,6 +978,11 @@ public:
     return -1;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] int32_t
   GetNumCouriersForTeam(Enum::TeamNum team) const noexcept {
     if (team == Enum::TeamNum::None)
@@ -560,6 +995,11 @@ public:
     return count;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] CCourier GetNthCourierForTeam(Enum::TeamNum team,
                                               int32_t nth) const noexcept {
     if (team == Enum::TeamNum::None || nth < 0)
@@ -577,28 +1017,63 @@ public:
   }
 
   // Typed per-player arrays (generated FieldArrayId, no magic stride/count).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] fn::Option<bool>
   SwapWillingness(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_bSwapWillingness>(player_id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] fn::Option<uintptr_t>
   NameSymbol(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_iszName>(player_id);
   }
 
   // Schema-backed broadcast/event counters.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nPrimaryEventIndex (server)
   [[nodiscard]] int32_t PrimaryEventIndex() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPrimaryEventIndex, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nInventoryUpdated (server)
   [[nodiscard]] int32_t InventoryUpdated() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nInventoryUpdated, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nEventPlayerInfo (server)
   [[nodiscard]] int32_t EventPlayerInfo() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nEventPlayerInfo, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nEventNPCReplaced (server)
   [[nodiscard]] int32_t EventNpcReplaced() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nEventNPCReplaced, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bWasDataUpdateCreated (server)
   [[nodiscard]] bool WasDataUpdateCreated() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bWasDataUpdateCreated, false);
   }
@@ -614,12 +1089,22 @@ class CPlayerController : public CObject {
 public:
   using CObject::CObject;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static Handle Resolve() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
                ? detail::g_Api->GameRules_GetSingleton(
                      SingletonId::LocalPlayerController)
                : Handle{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] static CPlayerController Local() noexcept {
     return CPlayerController(Resolve());
   }
@@ -629,58 +1114,138 @@ public:
   }
 
   // m_nPlayerID is a 4-byte engine PlayerID_t blob; -1 when unavailable.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nPlayerID (server)
   [[nodiscard]] int32_t PlayerID() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPlayerID, -1);
   }
 
   // m_hAssignedHero is a 4-byte CHandle; convert through dota::CHandle.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hAssignedHero (server)
   [[nodiscard]] Handle AssignedHero() const noexcept {
     return ReadField<CHandle>(schema::FieldId::m_hAssignedHero, CHandle{})
         .to_handle();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   [[nodiscard]] CHero AssignedHeroEntity() const noexcept {
     return CHero(AssignedHero());
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bHeroAssigned (server)
   [[nodiscard]] bool HeroAssigned() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bHeroAssigned, false);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iMinimapMove (server)
   [[nodiscard]] int32_t MinimapMove() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_iMinimapMove, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flCenterTime (server)
   [[nodiscard]] float CenterTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flCenterTime, 0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bAutoPurchaseItems (server)
   [[nodiscard]] bool AutoPurchaseItems() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bAutoPurchaseItems, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nSelectedControlGroup (server)
   [[nodiscard]] int32_t SelectedControlGroup() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nSelectedControlGroup, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iActions (server)
   [[nodiscard]] int32_t Actions() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_iActions, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flPingAllowance (server)
   [[nodiscard]] float PingAllowance() const noexcept {
     return ReadField<float>(schema::FieldId::m_flPingAllowance, 0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flLastPingTime (server)
   [[nodiscard]] float LastPingTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flLastPingTime, 0.0f);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bTeleportRequiresHalt (server)
   [[nodiscard]] bool TeleportRequiresHalt() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bTeleportRequiresHalt, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bChannelRequiresHalt (server)
   [[nodiscard]] bool ChannelRequiresHalt() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bChannelRequiresHalt, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bUsingCameraMan (server)
   [[nodiscard]] bool UsingCameraMan() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bUsingCameraMan, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nWeatherType (server)
   [[nodiscard]] int32_t WeatherType() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nWeatherType, 0);
   }
 
   // Local player's currently selected units (ABI Player_GetSelectedUnits,
   // which is local-player scoped and takes no npc handle).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Player_GetSelectedUnits ||
         out.empty())
@@ -701,6 +1266,11 @@ static_assert(std::is_trivially_copyable_v<CPlayerController>,
               "CPlayerController must be trivially copyable (COFF-safe)");
 
 // CNPC inventory facade (declared in dota/entities.hpp).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CInventory CNPC::Inventory() const noexcept { return CInventory(h_); }
 
 } // namespace dota

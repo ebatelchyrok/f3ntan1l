@@ -120,6 +120,11 @@ class Signal {
     uint32_t slot_ = 0;
     T        value_{};
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
     explicit Signal(T initial = T{}) noexcept
         : slot_(detail_rx::g_NextSignalId++ % detail_rx::kMaxSignalSlots), value_(std::move(initial)) {
@@ -128,13 +133,28 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& Get() const noexcept {
         detail_rx::RecordRead(slot_);
         return value_;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& Peek() const noexcept { return value_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Set(T new_value) noexcept {
         if constexpr (requires(const T& a, const T& b) { a == b; }) {
             if (value_ == new_value) return;
@@ -143,6 +163,11 @@ public:
         detail_rx::NotifyWrite(slot_);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint64_t Version() const noexcept { return detail_rx::g_SignalVersions[slot_]; }
     operator const T&() const noexcept { return Get(); }
 };
@@ -176,6 +201,11 @@ public:
         return cached_;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Invalidate() noexcept { evaluated_ = false; }
     operator const T&() const noexcept { return Get(); }
 };
@@ -194,11 +224,21 @@ public:
         return BakedCanvas(id, size);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Invalidate() noexcept {
         has_baked_ = false;
         surf_.Invalidate();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename BakeFn>
     void Render(ScreenPos pos, BakeFn&& bake_commands, float opacity = 1.0f) noexcept {
         if (!has_baked_ || deps_.IsAnyDirty()) {
@@ -224,6 +264,11 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void ApplyGaussianBlur(float radius) noexcept {
         surf_.ApplyGaussianBlur(radius);
     }
@@ -249,10 +294,20 @@ struct ChangedSender : fn::exec::detail::SenderTag {
         uint64_t seen = 0;
         Rcvr rcvr;
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         void Start() noexcept {
             fn::exec::GameTick().Enqueue(&Dispatch, this);
         }
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         static void Dispatch(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
@@ -269,16 +324,31 @@ struct ChangedSender : fn::exec::detail::SenderTag {
         }
     };
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
         return Op<Rcvr>{sig, seen, std::move(rcvr)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
         return Op<Rcvr>{sig, seen, std::move(rcvr)};
     }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline ChangedSender<T> WhenChanged(const Signal<T>& sig) noexcept {
     return ChangedSender<T>{{}, &sig, sig.Version()};

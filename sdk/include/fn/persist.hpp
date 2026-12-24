@@ -28,6 +28,11 @@ namespace fn {
 // Stable setting/state key: FNV-1a over the dotted name, e.g.
 // fn::PersistKey("sam68.stacker.enabled"). Same function as dota::Hash for
 // 32-bit ids, so keys stay interchangeable with dota::Storage call sites.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint32_t PersistKey(std::string_view name) noexcept {
   return Fnv1a32(name);
 }
@@ -36,6 +41,11 @@ constexpr uint32_t PersistKey(std::string_view name) noexcept {
 // substituted signature, so same-size type changes hash differently. Only
 // compared within one binary (Store never touches disk), so spelling
 // differences across compilers do not matter.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T> constexpr uint32_t TypeTag() noexcept {
 #if defined(_MSC_VER)
   constexpr std::string_view sig = __FUNCSIG__;
@@ -62,6 +72,11 @@ class Store {
   Entry slots_[Capacity] = {};
   size_t count_ = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const Entry *Find(uint32_t key) const noexcept {
     for (size_t i = 0; i < Capacity; ++i) {
       if (slots_[i].used && slots_[i].key == key)
@@ -70,6 +85,11 @@ class Store {
     return nullptr;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Entry *Find(uint32_t key) noexcept {
     return const_cast<Entry *>(
         static_cast<const Store *>(this)->Find(key));
@@ -78,9 +98,24 @@ class Store {
 public:
   constexpr Store() noexcept = default;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t Size() const noexcept { return count_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr size_t MaxSize() noexcept { return Capacity; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr void Clear() noexcept {
     for (size_t i = 0; i < Capacity; ++i)
       slots_[i].used = false;
@@ -89,6 +124,11 @@ public:
 
   // Raw put: replaces the record under key, or claims a free slot.
   // False when size exceeds MaxRecord or the store is full (old record kept).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Put(uint32_t key, uint32_t version, const void *data,
                      size_t size) noexcept {
     if (size > MaxRecord || (data == nullptr && size > 0))
@@ -117,6 +157,11 @@ public:
   }
 
   // Raw get: true only on key + version + size match; out untouched else.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Get(uint32_t key, uint32_t version, void *out,
                      size_t size) const noexcept {
     const Entry *slot = Find(key);
@@ -129,6 +174,11 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename T>
   constexpr bool Put(uint32_t key, uint32_t version, const T &value) noexcept {
     static_assert(std::is_trivially_copyable_v<T>,
@@ -160,6 +210,11 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename T>
   constexpr bool Get(uint32_t key, uint32_t version, T &out) const noexcept {
     static_assert(std::is_trivially_copyable_v<T>,
@@ -179,6 +234,11 @@ public:
   }
 
   // Miss-tolerant read: record on version/size mismatch, fallback otherwise.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename T>
   constexpr T LoadOr(uint32_t key, uint32_t version,
                      const T &fallback) const noexcept {
@@ -188,6 +248,11 @@ public:
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Remove(uint32_t key) noexcept {
     Entry *slot = Find(key);
     if (slot == nullptr)
@@ -204,6 +269,11 @@ public:
 // touch CrtApi, <cmath>, or a single external.
 static_assert(::fn::PersistKey("sam86.probe") == ::fn::Fnv1a32("sam86.probe"),
               "fn::PersistKey is FNV-1a");
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr bool FnPersistRoundtrip() {
   ::fn::Store<4, 32> s;
   const uint32_t k = ::fn::PersistKey("sam86.probe");

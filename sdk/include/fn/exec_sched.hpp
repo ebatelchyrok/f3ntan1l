@@ -98,15 +98,45 @@ constexpr const char* Describe(OrderError e) noexcept {
 
 namespace fn {
 template <> struct ErrorTraits<exec::ExecError> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr exec::ExecError EmptyOption() noexcept { return exec::ExecError::Failed; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr exec::ExecError OutOfMemory() noexcept { return exec::ExecError::Overflow; }
 };
 template <> struct ErrorTraits<exec::CastError> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr exec::CastError EmptyOption() noexcept { return exec::CastError::Failed; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr exec::CastError OutOfMemory() noexcept { return exec::CastError::Failed; }
 };
 template <> struct ErrorTraits<exec::OrderError> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr exec::OrderError EmptyOption() noexcept { return exec::OrderError::Failed; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr exec::OrderError OutOfMemory() noexcept { return exec::OrderError::Failed; }
 };
 } // namespace fn
@@ -181,9 +211,19 @@ struct WorkerPoolScheduler {
     // Draw ban (task §5): pool threads never emit orders.
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -204,6 +244,11 @@ struct WorkerPoolScheduler {
     constexpr bool operator==(const WorkerPoolScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 
 struct GameTickScheduler {
@@ -211,9 +256,19 @@ struct GameTickScheduler {
     static constexpr Affinity kAffinity = Affinity::MainTick;
     // Draw ban (task §5): main-tick continuations may emit orders, hence true.
     static constexpr bool kCanEmitOrders = true;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -233,6 +288,11 @@ struct GameTickScheduler {
     constexpr bool operator==(const GameTickScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr GameTickScheduler GameTick() noexcept { return {}; }
 
 // Priority lane of the pool (design M4): the lane rides the LaneSubmit path.
@@ -243,9 +303,19 @@ struct LaneScheduler {
     // Draw ban (task §5): pool lanes never emit orders.
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -279,6 +349,11 @@ struct LaneScheduler {
     constexpr bool operator==(const LaneScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <Lane L>
 constexpr LaneScheduler<L> LanePool() noexcept {
     return {};
@@ -290,9 +365,19 @@ struct SnapshotScheduler {
     static constexpr Affinity kAffinity = Affinity::Any;
     // Draw ban (task §5): snapshot readers never emit orders.
     static constexpr bool kCanEmitOrders = false;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -304,6 +389,11 @@ struct SnapshotScheduler {
     constexpr bool operator==(const SnapshotScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Tick-phase schedulers live in dota::PhaseScheduler<P>.

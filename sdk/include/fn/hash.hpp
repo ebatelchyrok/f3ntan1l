@@ -18,12 +18,22 @@ inline constexpr uint32_t kFnv1a32Prime = 16777619u;
 inline constexpr uint64_t kFnv1a64Offset = 14695981039346656037ULL;
 inline constexpr uint64_t kFnv1a64Prime = 1099511628211ULL;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint32_t Fnv1a32Step(uint32_t hash, char c) noexcept {
   hash ^= static_cast<uint8_t>(c);
   hash *= kFnv1a32Prime;
   return hash;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint64_t Fnv1a64Step(uint64_t hash, char c) noexcept {
   hash ^= static_cast<uint8_t>(c);
   hash *= kFnv1a64Prime;
@@ -32,6 +42,11 @@ constexpr uint64_t Fnv1a64Step(uint64_t hash, char c) noexcept {
 
 // FNV-1a over a byte view. Matches dota::Hash for 32 bit and
 // dota::Hash64Str for 64 bit.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint32_t Fnv1a32(std::string_view s) noexcept {
   uint32_t h = kFnv1a32Offset;
   for (char c : s)
@@ -39,6 +54,11 @@ constexpr uint32_t Fnv1a32(std::string_view s) noexcept {
   return h;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint64_t Fnv1a64(std::string_view s) noexcept {
   uint64_t h = kFnv1a64Offset;
   for (char c : s)
@@ -48,10 +68,20 @@ constexpr uint64_t Fnv1a64(std::string_view s) noexcept {
 
 // Case-insensitive FNV-1a: ASCII A-Z folds to a-z, other bytes pass through,
 // so "Lion" and "lion" share one id. Non-ASCII bytes are NOT normalized.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr char FoldHashChar(char c) noexcept {
   return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint32_t Fnv1a32Nocase(std::string_view s) noexcept {
   uint32_t h = kFnv1a32Offset;
   for (char c : s)
@@ -59,6 +89,11 @@ constexpr uint32_t Fnv1a32Nocase(std::string_view s) noexcept {
   return h;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint64_t Fnv1a64Nocase(std::string_view s) noexcept {
   uint64_t h = kFnv1a64Offset;
   for (char c : s)
@@ -68,6 +103,11 @@ constexpr uint64_t Fnv1a64Nocase(std::string_view s) noexcept {
 
 // FNV-1a over raw object bytes. Runtime only: byte reinterpretation is
 // not permitted in constant evaluation.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint64_t HashBytes(const void *data, size_t size) noexcept {
   uint64_t h = kFnv1a64Offset;
   const auto *bytes = static_cast<const uint8_t *>(data);
@@ -80,6 +120,11 @@ inline uint64_t HashBytes(const void *data, size_t size) noexcept {
 
 // Hash of a key value: integral/enum keys use a 64-bit mix over the value,
 // other trivially copyable keys fall back to FNV-1a over object bytes.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T> inline uint64_t HashValue(const T &v) noexcept {
   uint64_t x = 0;
   if constexpr (std::is_enum_v<T>) {
@@ -98,6 +143,11 @@ template <typename T> inline uint64_t HashValue(const T &v) noexcept {
 }
 
 // 64-bit integer avalanche (splitmix64 / murmur finalizer family).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint64_t Mix64(uint64_t x) noexcept {
   x ^= x >> 30;
   x *= 0xbf58476d1ce4e5b9ULL;
@@ -112,12 +162,22 @@ constexpr uint64_t Mix64(uint64_t x) noexcept {
 // Single integer overload: narrower lanes widen to uint64_t. (A separate
 // uint32_t overload made HashCombine(0ULL, 0ULL) ambiguous on LP64, where
 // uint64_t is unsigned long but 0ULL is unsigned long long.)
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint64_t HashCombine(uint64_t seed, uint64_t lane) noexcept {
   return seed ^
          (Mix64(lane + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2)) +
           0x9e3779b97f4a7c15ULL);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint64_t HashCombine(uint64_t seed, std::string_view lane) noexcept {
   return HashCombine(seed, Fnv1a64(lane));
 }
@@ -135,6 +195,11 @@ constexpr uint32_t CrcStep(uint32_t crc, uint8_t byte) noexcept {
 }
 } // namespace detail_crc
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr uint32_t Crc32(std::string_view s) noexcept {
   uint32_t crc = 0xFFFFFFFFu;
   for (char c : s)
@@ -142,6 +207,11 @@ constexpr uint32_t Crc32(std::string_view s) noexcept {
   return crc ^ 0xFFFFFFFFu;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint32_t Crc32Bytes(const void *data, size_t size) noexcept {
   uint32_t crc = 0xFFFFFFFFu;
   const auto *bytes = static_cast<const uint8_t *>(data);
@@ -155,6 +225,11 @@ constexpr char kHexDigits[] = "0123456789abcdef";
 
 // Encodes src bytes as lowercase hex into out[]. Returns chars that WOULD
 // be written (2 per byte); compare with out.size() for truncation check.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t HexEncode(std::span<const uint8_t> src,
                         std::span<char> out) noexcept {
   size_t need = 0;
@@ -169,6 +244,11 @@ inline size_t HexEncode(std::span<const uint8_t> src,
   return need;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr int HexVal(char c) noexcept {
   if (c >= '0' && c <= '9')
     return c - '0';
@@ -181,6 +261,11 @@ constexpr int HexVal(char c) noexcept {
 
 // Decodes even-length hex view into out[]. Returns bytes written, or 0 on
 // malformed input (odd length, non-hex char) or empty out[].
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t HexDecode(std::string_view hex,
                         std::span<uint8_t> out) noexcept {
   if ((hex.size() & 1u) != 0u || out.empty())

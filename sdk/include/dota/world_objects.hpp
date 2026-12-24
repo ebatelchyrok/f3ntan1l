@@ -89,36 +89,101 @@ public:
   constexpr bool operator==(const CTree &o) const noexcept {
     return raw_.id == o.raw_.id && raw_.tree_id == o.raw_.tree_id;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsValid() const noexcept {
     return raw_.id.IsValid() || raw_.tree_id != 0u;
   }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Handle Id() const noexcept { return raw_.id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint32_t TreeId() const noexcept { return raw_.tree_id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector Pos() const noexcept { return raw_.pos; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsStanding() const noexcept { return raw_.is_alive; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsActive() const noexcept { return IsStanding(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsTemporary() const noexcept { return raw_.is_temp; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const TreeInfoAbi &Abi() const noexcept { return raw_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsMangoTree (server)
   bool IsMangoTree() const noexcept {
     if (!raw_.is_temp || !raw_.id.IsValid())
       return false;
     return Entity().ReadField<bool>(schema::FieldId::m_bIsMangoTree, false);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_fExpireTime (server)
   float ExpireTime() const noexcept {
     if (!raw_.is_temp || !raw_.id.IsValid())
       return 0.0f;
     return Entity().ReadField<float>(schema::FieldId::m_fExpireTime, 0.0f);
   }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(CEntity other) const noexcept {
     return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
                  : Distance{0.0f};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
   }
@@ -162,30 +227,90 @@ public:
   constexpr bool operator==(const CRune &o) const noexcept {
     return raw_.id == o.raw_.id && raw_.type == o.raw_.type;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsValid() const noexcept {
     return raw_.id.IsValid() || raw_.type != Enum::RuneType::Invalid;
   }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Handle Id() const noexcept { return raw_.id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Enum::RuneType Type() const noexcept { return raw_.type; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsBounty() const noexcept {
     return raw_.type == Enum::RuneType::Bounty;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsWater() const noexcept {
     return raw_.type == Enum::RuneType::Water;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsWisdom() const noexcept {
     return raw_.type == Enum::RuneType::Wisdom;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsShield() const noexcept {
     return raw_.type == Enum::RuneType::Shield;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector Pos() const noexcept { return raw_.pos; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr float SpawnTime() const noexcept { return raw_.spawn_time; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const RuneInfoAbi &Abi() const noexcept { return raw_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsPowerup() const noexcept {
     switch (raw_.type) {
     case Enum::RuneType::DoubleDamage:
@@ -201,14 +326,29 @@ public:
     }
   }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(CEntity other) const noexcept {
     return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
                  : Distance{0.0f};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PickUp(CNPC unit, bool queue = false) const noexcept {
     if (unit && raw_.id.IsValid())
       unit.PickUpRune(Entity(), queue);
@@ -226,15 +366,50 @@ public:
   constexpr bool operator==(const CPhysicalItem &o) const noexcept {
     return raw_.id == o.raw_.id;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsValid() const noexcept { return raw_.id.IsValid(); }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Handle Id() const noexcept { return raw_.id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector Pos() const noexcept { return raw_.pos; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr float DropTime() const noexcept { return raw_.spawn_time; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const PhysicalItemInfoAbi &Abi() const noexcept { return raw_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hItem (server)
   CItem ContainedItem() const noexcept {
     if (raw_.item_handle.IsValid())
       return CItem(raw_.item_handle);
@@ -244,6 +419,11 @@ public:
         Entity().ReadField<Handle>(schema::FieldId::m_hItem, Handle{}));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   ItemId ItemType() const noexcept {
     if (raw_.item_id_hash != 0u)
       return static_cast<ItemId>(raw_.item_id_hash);
@@ -252,14 +432,29 @@ public:
     return ItemId{};
   }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(CEntity other) const noexcept {
     return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
                  : Distance{0.0f};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void PickUp(CNPC unit, bool queue = false) const noexcept {
     if (unit && raw_.id.IsValid())
       unit.PickUpItem(Entity(), queue);
@@ -276,23 +471,78 @@ public:
   constexpr bool operator==(const CThinker &o) const noexcept {
     return raw_.id == o.raw_.id && raw_.modifier_hash == o.raw_.modifier_hash;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsValid() const noexcept {
     return raw_.id.IsValid() || raw_.modifier_hash != 0u;
   }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Handle Id() const noexcept { return raw_.id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CNPC Caster() const noexcept { return CNPC(raw_.caster); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CAbility Ability() const noexcept { return CAbility(raw_.ability); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr BuffId ModifierId() const noexcept {
     return static_cast<BuffId>(raw_.modifier_hash);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector Pos() const noexcept { return raw_.pos; }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Distance Radius() const noexcept { return Distance{raw_.radius}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr float CreateTime() const noexcept { return raw_.create_time; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const ThinkerInfoAbi &Abi() const noexcept { return raw_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Enum::TeamNum Team() const noexcept {
     if (CNPC c = Caster(); c) {
       Enum::TeamNum t = c.Team();
@@ -302,15 +552,30 @@ public:
     return raw_.id.IsValid() ? Entity().Team() : Enum::TeamNum::None;
   }
 
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Duration Remaining() const noexcept {
     return detail_world::RemainingFromGameTime(raw_.expire_time);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Contains(WorldPos pos) const noexcept {
     return raw_.radius > 0.0f &&
            raw_.pos.IsInRange2D(Vec3{pos.x, pos.y, pos.z}, raw_.radius);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsHostileTo(CEntity unit) const noexcept {
     if (!unit)
       return false;
@@ -320,10 +585,20 @@ public:
            other_team != Enum::TeamNum::None && my_team != other_team;
   }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(CEntity other) const noexcept {
     return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
                  : Distance{0.0f};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
   }
@@ -359,33 +634,103 @@ public:
   constexpr bool operator==(const CWard &o) const noexcept {
     return raw_.id == o.raw_.id;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsValid() const noexcept { return raw_.id.IsValid(); }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Handle Id() const noexcept { return raw_.id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CEntity Entity() const noexcept { return CEntity(raw_.id); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CNPC Owner() const noexcept { return CNPC(raw_.owner); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Enum::TeamNum Team() const noexcept { return raw_.team; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector Pos() const noexcept { return raw_.pos; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsObserver() const noexcept { return !raw_.is_sentry; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsSentry() const noexcept { return raw_.is_sentry; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr float SpawnTime() const noexcept { return raw_.spawn_time; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr const WardInfoAbi &Abi() const noexcept { return raw_; }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Distance VisionRadius() const noexcept {
     if (raw_.vision_range > 0.0f)
       return Distance{raw_.vision_range};
     return Distance{raw_.is_sentry ? 0.0f : kDefaultObserverVision};
   }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Distance TrueSightRadius() const noexcept {
     return Distance{raw_.is_sentry ? kSentryTrueSight : 0.0f};
   }
 
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Duration Remaining() const noexcept {
     return detail_world::RemainingFromGameTime(raw_.expire_time);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsEnemyOf(CEntity unit) const noexcept {
     if (!unit)
       return false;
@@ -394,10 +739,20 @@ public:
            raw_.team != other;
   }
 
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(CEntity other) const noexcept {
     return other ? DistanceTo(other.Pos().ValueOr(Vector{}))
                  : Distance{0.0f};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Distance DistanceTo(Vector pt) const noexcept {
     return Distance{raw_.pos.Dist2D(pt)};
   }
@@ -464,6 +819,11 @@ public:
   static constexpr UnitClassId kClassId = UnitClassId::LotusPool;
   using CNPC::CNPC;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nLotusCount (server); offline FieldId::m_nLotusesAvailable (server)
   int32_t LotusCount() const noexcept {
     int32_t c =
         ReadField<int32_t>(schema::FieldId::m_nLotusCount, -1);
@@ -476,14 +836,34 @@ public:
     return 0;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nLotusMax (server)
   int32_t MaxLotuses() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nLotusMax, 6);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool HasLotuses() const noexcept { return LotusCount() > 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bInVision (server)
   bool InVision() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bInVision, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nIntervals (server)
   int32_t Intervals() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nIntervals, 0);
   }
@@ -494,12 +874,27 @@ public:
   static constexpr UnitClassId kClassId = UnitClassId::XPFountain;
   using CNPC::CNPC;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bActive (server)
   bool IsActive() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bActive, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsBeingGranted (server)
   bool IsBeingGranted() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bIsBeingGranted, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nIntervals (server)
   int32_t Intervals() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nIntervals, 0);
   }
@@ -510,6 +905,11 @@ public:
   static constexpr UnitClassId kClassId = UnitClassId::Miniboss;
   using CNPC::CNPC;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nVisualTeam (server)
   Enum::TeamNum VisualTeam() const noexcept {
     int32_t t =
         ReadField<int32_t>(schema::FieldId::m_nVisualTeam, -1);
@@ -518,25 +918,50 @@ public:
       return static_cast<Enum::TeamNum>(t);
     return Team();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool HasShield() const noexcept {
     return HasModifierById(
         static_cast<Hash32>(BuffId::Modifier_MinibossUnyieldingShield));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool HasReflect() const noexcept {
     return HasModifierById(
         static_cast<Hash32>(BuffId::Modifier_MinibossReflect));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   int32_t ReflectStacks() const noexcept {
     CModifier m =
         GetModifierById(static_cast<Hash32>(BuffId::Modifier_MinibossReflect));
     return m ? m.GetStackCount() : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flDamageAbsorbed (server)
   float ShieldAbsorbed() const noexcept {
     CModifier m = GetModifierById(
         static_cast<Hash32>(BuffId::Modifier_MinibossUnyieldingShield));
     return m ? m.ReadField<float>(schema::FieldId::m_flDamageAbsorbed, 0.0f)
              : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   float BarrierAmount() const noexcept {
     return GetBarrier(Enum::DamageType::Physical);
   }
@@ -547,6 +972,11 @@ public:
   static constexpr UnitClassId kClassId = UnitClassId::Lantern;
   using CNPC::CNPC;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nCurrentOwningTeam (server); offline FieldId::m_nOwningTeamNumber (server)
   Enum::TeamNum OwningTeam() const noexcept {
     int32_t t = ReadField<int32_t>(schema::FieldId::m_nCurrentOwningTeam, -1);
     if (t >= 0)
@@ -561,18 +991,38 @@ public:
     return Team();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsCaptured() const noexcept {
     Enum::TeamNum t = OwningTeam();
     return t == Enum::TeamNum::Radiant || t == Enum::TeamNum::Dire;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsCapturedBy(Enum::TeamNum team) const noexcept {
     return team != Enum::TeamNum::None && OwningTeam() == team;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bCanBeCaptured (server)
   bool CanBeCaptured() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bCanBeCaptured, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nCurrentActivity (server)
   int32_t CurrentActivity() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nCurrentActivity, 0);
   }
@@ -583,15 +1033,30 @@ public:
   static constexpr UnitClassId kClassId = UnitClassId::TwinGate;
   using CNPC::CNPC;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hOtherPortal (server)
   CTwinGate OtherPortal() const noexcept {
     return CTwinGate(
         ReadField<Handle>(schema::FieldId::m_hOtherPortal, Handle{}));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool CanWarp() const noexcept {
     return IsAlive() && OtherPortal().Id().IsValid();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Warp(CNPC unit, bool queue = false) const noexcept {
     if (!unit || !h_.IsValid() || !detail::g_Api ||
         !detail::g_Api->Order_Submit)
@@ -621,26 +1086,81 @@ public:
       : data_(abi) {}
 
   constexpr uint32_t Id() const noexcept { return data_.id; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Enum::CampTier Tier() const noexcept {
     return static_cast<Enum::CampTier>(data_.tier);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector Center() const noexcept { return data_.center; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector BoxMin() const noexcept { return data_.box_min; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr Vector BoxMax() const noexcept { return data_.box_max; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr int32_t KnownStacks() const noexcept { return data_.known_stacks; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsKnownClear() const noexcept { return data_.is_known_clear; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsEmpty() const noexcept {
     return data_.is_known_clear || data_.known_stacks == 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool IsStacked() const noexcept { return data_.known_stacks > 1; }
   constexpr explicit operator bool() const noexcept { return data_.id != 0u; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Contains(Vector pos) const noexcept {
     return pos.x >= data_.box_min.x && pos.x <= data_.box_max.x &&
            pos.y >= data_.box_min.y && pos.y <= data_.box_max.y;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   float DistTo(Vector pos) const noexcept { return data_.center.Dist2D(pos); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   float DistTo(CEntity ent) const noexcept {
     return ent.IsValid() ? data_.center.Dist2D(ent.Pos().ValueOr(Vector{}))
                          : 1e9f;
@@ -650,6 +1170,11 @@ public:
 namespace Camps {
 
 // COFF-safe core: writes into caller-provided storage, returns count.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t AllInto(std::span<CCampBox> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->Camp_GetBoxes || out.empty())
     return 0;
@@ -665,6 +1190,11 @@ inline size_t AllInto(std::span<CCampBox> out) noexcept {
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<CCampBox, 32> AllStream() noexcept {
   fn::Vec<CCampBox, 32> s;
   CCampBox buf[32]{};
@@ -674,6 +1204,11 @@ inline fn::Vec<CCampBox, 32> AllStream() noexcept {
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use Camps::AllInto(out) or Camps::AllStream(): shared static "
              "buffer is racy under fn::par")]]
 inline std::span<const CCampBox> All() noexcept {
@@ -684,6 +1219,11 @@ inline std::span<const CCampBox> All() noexcept {
 }
 
 // COFF-safe core: writes into caller-provided storage, returns count.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t InRadiusInto(Vector center, Distance radius,
                            std::span<CCampBox> out) noexcept {
   if (out.empty())
@@ -700,6 +1240,11 @@ inline size_t InRadiusInto(Vector center, Distance radius,
 }
 
 // Value variant: fully caller-owned, no aliasing across calls.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<CCampBox, 32> InRadiusStream(Vector center,
                                             Distance radius) noexcept {
   fn::Vec<CCampBox, 32> s;
@@ -710,6 +1255,11 @@ inline fn::Vec<CCampBox, 32> InRadiusStream(Vector center,
   return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Use Camps::InRadiusInto(center, radius, out) or "
              "Camps::InRadiusStream(center, radius): shared static buffer is "
              "racy under fn::par")]]
@@ -722,6 +1272,11 @@ inline std::span<const CCampBox> InRadius(Vector center,
   return {s_filtered.data(), n};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<CCampBox> NearestUnclear(Vector from) noexcept {
   fn::Option<CCampBox> best{};
   float best_dist = 1e9f;

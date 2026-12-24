@@ -750,6 +750,11 @@ constexpr auto Tie(T& obj) {
     return detail::TieAsTuple<FieldCount<Raw>>::Get(obj);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <class T>
 constexpr auto Tie(const T& obj) {
     using Raw = std::remove_cvref_t<T>;
@@ -813,6 +818,11 @@ constexpr void ForEachField(T& obj, F&& f) {
                         std::make_index_sequence<FieldCount<Raw>>{});
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <class T, class F>
 constexpr void ForEachField(const T& obj, F&& f) {
     using Raw = std::remove_cvref_t<T>;

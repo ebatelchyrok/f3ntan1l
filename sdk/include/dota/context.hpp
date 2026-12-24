@@ -54,6 +54,11 @@ namespace Game      = ::dota::GameRules;
 
 // SAM-183: фасад отдаёт только поколенческие ручки Live<T>; тиковый вид —
 // через live.Now(g). Старые CHero/Option<CHero> возвраты удалены (Q-02).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Live<CHero> Me() noexcept {
     return Live<CHero>(::dota::Heroes::GetLocal());
 }
@@ -981,44 +986,94 @@ template <> struct detail::CtxFor<fn::Init> {
     using type = InitCtx;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Live<CHero> TempestDouble() noexcept {
     return Live<CHero>(::dota::Heroes::GetTempestDouble());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CPlayer Player() noexcept {
     return ::dota::Players::Local();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Live<CCourier> Courier() noexcept {
     return Live<CCourier>(::dota::Couriers::Local());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool InGame() noexcept {
     return ::dota::Engine::IsInGame();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float Time() noexcept {
     return ::dota::GameRules::GetGameTime();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float DotaTime(bool pregame = false, bool negative = false) noexcept {
     return ::dota::GameRules::GetDOTATime(pregame, negative);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float Ping() noexcept {
     return ::dota::GameRules::GetPing();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float HalfPing() noexcept {
     float p = Ping();
     return p > 0.0f ? p * 0.5f : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsDaytime() noexcept {
     return ::dota::GameRules::IsDaytime();
 }
 
 // SAM-183: запросы отдают только Live<T> (Q-02). Вид — через live.Now(g).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> Enemies() noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e : ::dota::Entities::Heroes()
@@ -1030,6 +1085,11 @@ inline fn::Vec<Live<CHero>, 32> Enemies() noexcept {
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> EnemiesAll() noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e :
@@ -1038,6 +1098,11 @@ inline fn::Vec<Live<CHero>, 32> EnemiesAll() noexcept {
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius, Vector center) noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e : ::dota::Entities::Heroes()
@@ -1050,11 +1115,21 @@ inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius, Vector center) 
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius) noexcept {
     const Vector c = ::dota::Heroes::GetLocal().Pos().ValueOr(Vector{});
     return EnemiesInRadius(radius, c);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> Allies() noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e :
@@ -1063,6 +1138,11 @@ inline fn::Vec<Live<CHero>, 32> Allies() noexcept {
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius, Vector center) noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e : ::dota::Entities::Heroes()
@@ -1074,11 +1154,21 @@ inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius, Vector center) n
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius) noexcept {
     const Vector c = ::dota::Heroes::GetLocal().Pos().ValueOr(Vector{});
     return AlliesInRadius(radius, c);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius, Vector center) noexcept {
     fn::Vec<Live<CNPC>, 64> out;
     for (CNPC e : ::dota::Entities::Creeps().Alive().InRadius(center, radius))
@@ -1086,11 +1176,21 @@ inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius, Vector center) no
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius) noexcept {
     const Vector c = ::dota::Heroes::GetLocal().Pos().ValueOr(Vector{});
     return CreepsInRadius(radius, c);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CNPC>, 64> EnemyCreepsInRadius(Distance radius) noexcept {
     fn::Vec<Live<CNPC>, 64> out;
     for (CNPC e : ::dota::Entities::Creeps()
@@ -1101,6 +1201,11 @@ inline fn::Vec<Live<CNPC>, 64> EnemyCreepsInRadius(Distance radius) noexcept {
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Vec<Live<CNPC>, 64> AllyCreepsInRadius(Distance radius) noexcept {
     fn::Vec<Live<CNPC>, 64> out;
     for (CNPC e : ::dota::Entities::Creeps()
@@ -1130,6 +1235,11 @@ inline fn::Vec<Live<CProjectile>, 64> IncomingProjectiles(CEntity target) noexce
     return out;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Live<CHero> SelectTarget(
     Distance range,
     combat::TargetPriority prio = combat::TargetPriority::LowestEffectiveHp) noexcept {
@@ -1169,6 +1279,11 @@ inline bool Submit(
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool MoveTo(
     Vector pos,
     Enum::OrderPriority prio = Enum::OrderPriority::Move,
@@ -1179,6 +1294,11 @@ inline bool MoveTo(
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool AttackMove(Vector pos, bool queue = false) noexcept {
     CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive()) return false;
@@ -1186,6 +1306,11 @@ inline bool AttackMove(Vector pos, bool queue = false) noexcept {
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Attack(
     const CNPC& target,
     Enum::OrderPriority prio = Enum::OrderPriority::Patrol,
@@ -1196,6 +1321,11 @@ inline bool Attack(
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) noexcept {
     CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive()) return false;
@@ -1203,6 +1333,11 @@ inline bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queu
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool CastNoTarget(
     const CAbility& ab,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
@@ -1212,6 +1347,11 @@ inline bool CastNoTarget(
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool CastPosition(
     const CAbility& ab,
     Vector pos,
@@ -1222,6 +1362,11 @@ inline bool CastPosition(
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool CastTarget(
     const CAbility& ab,
     const CNPC& target,
@@ -1232,6 +1377,11 @@ inline bool CastTarget(
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool CastSmart(
     const CAbility& ab,
     const CNPC& target,

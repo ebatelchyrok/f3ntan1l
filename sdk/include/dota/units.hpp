@@ -30,9 +30,24 @@ struct Distance {
     constexpr Distance& operator*=(float k) noexcept { units *= k; return *this; }
     constexpr Distance& operator/=(float k) noexcept { units = (k != 0.0f) ? (units / k) : 0.0f; return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float Sqr() const noexcept { return units * units; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return units > 0.0f; }
     constexpr explicit operator bool() const noexcept { return IsPositive(); }
+    // Unit: Distance (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr Distance Clamp(Distance lo, Distance hi) const noexcept {
         return units < lo.units ? lo : (units > hi.units ? hi : *this);
     }
@@ -65,8 +80,18 @@ struct Duration {
     constexpr Duration& operator/=(float k) noexcept { seconds = (k != 0.0f) ? (seconds / k) : 0.0f; return *this; }
     constexpr operator GameDur() const noexcept { return GameDur{seconds}; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return seconds > 0.0f; }
     constexpr explicit operator bool() const noexcept { return IsPositive(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr int32_t ToTicks(float tick_dt = 1.0f / 30.0f) const noexcept {
         if (tick_dt <= 0.0f) return 0;
         float t = seconds / tick_dt;
@@ -97,6 +122,11 @@ struct Speed {
     constexpr Speed& operator*=(float k) noexcept { ups *= k; return *this; }
     constexpr Speed& operator/=(float k) noexcept { ups = (k != 0.0f) ? (ups / k) : 0.0f; return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return ups > 0.0f; }
     constexpr explicit operator bool() const noexcept { return IsPositive(); }
 
@@ -136,6 +166,11 @@ struct AngleDeg {
     constexpr AngleDeg& operator*=(float k) noexcept { degrees *= k; return *this; }
     constexpr AngleDeg& operator/=(float k) noexcept { degrees = (k != 0.0f) ? (degrees / k) : 0.0f; return *this; }
 
+    // Unit: AngleDeg (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr AngleDeg Normalized() const noexcept {
         float d = degrees;
         if (!(d >= -1e9f && d <= 1e9f)) return AngleDeg{};
@@ -149,6 +184,11 @@ struct AngleDeg {
         return AngleDeg{res};
     }
 
+    // Unit: AngleDeg (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr AngleDeg DeltaTo(AngleDeg target) const noexcept {
         return (target - *this).Normalized();
     }
@@ -174,8 +214,23 @@ struct Mana {
     constexpr Mana& operator*=(float k) noexcept { value *= k; return *this; }
     constexpr Mana& operator/=(float k) noexcept { value = (k != 0.0f) ? (value / k) : 0.0f; return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return value > 0.0f; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float RatioTo(Mana max_val) const noexcept { return max_val.value > 0.0f ? (value / max_val.value) : 0.0f; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float PctOf(Mana max_val) const noexcept { return RatioTo(max_val) * 100.0f; }
 
     constexpr bool operator==(const Mana&) const = default;
@@ -199,10 +254,25 @@ struct Health {
     constexpr Health& operator*=(float k) noexcept { value = static_cast<int32_t>(static_cast<float>(value) * k); return *this; }
     constexpr Health& operator/=(float k) noexcept { value = (k != 0.0f) ? static_cast<int32_t>(static_cast<float>(value) / k) : 0; return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return value > 0; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float RatioTo(Health max_val) const noexcept {
         return max_val.value > 0 ? (static_cast<float>(value) / static_cast<float>(max_val.value)) : 0.0f;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float PctOf(Health max_val) const noexcept { return RatioTo(max_val) * 100.0f; }
 
     constexpr bool operator==(const Health&) const = default;
@@ -226,8 +296,23 @@ struct Damage {
     constexpr Damage& operator*=(float k) noexcept { value *= k; return *this; }
     constexpr Damage& operator/=(float k) noexcept { value = (k != 0.0f) ? (value / k) : 0.0f; return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return value > 0.0f; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float RatioTo(Damage max_val) const noexcept { return max_val.value > 0.0f ? (value / max_val.value) : 0.0f; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr float PctOf(Damage max_val) const noexcept { return RatioTo(max_val) * 100.0f; }
 
     constexpr bool operator==(const Damage&) const = default;
@@ -246,6 +331,11 @@ struct Percent {
     constexpr explicit Percent(float v) noexcept : value(v) {}
 
     constexpr float ToRatio() const noexcept { return value / 100.0f; }
+    // Unit: Percent (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr Percent FromRatio(float r) noexcept { return Percent{r * 100.0f}; }
 
     constexpr Percent operator+(Percent o) const noexcept { return Percent{value + o.value}; }
@@ -257,6 +347,11 @@ struct Percent {
     constexpr Percent& operator*=(float k) noexcept { value *= k; return *this; }
     constexpr Percent& operator/=(float k) noexcept { value = (k != 0.0f) ? (value / k) : 0.0f; return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return value > 0.0f; }
     constexpr explicit operator bool() const noexcept { return IsPositive(); }
 
@@ -291,6 +386,11 @@ struct Gold {
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return amount > 0; }
     constexpr explicit operator bool() const noexcept { return IsPositive(); }
 
@@ -323,6 +423,11 @@ struct Stacks {
     constexpr Stacks operator+(Stacks o) const noexcept { return Stacks{count + o.count}; }
     constexpr Stacks operator-(Stacks o) const noexcept { return Stacks{count - o.count}; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsPositive() const noexcept { return count > 0; }
     constexpr explicit operator bool() const noexcept { return IsPositive(); }
 
@@ -384,60 +489,110 @@ static_assert((2_s * 300_ups) == 600_u);
 // 900_u) prints "900.0u". One generic overload per unit covers every
 // FmtSink (fn::StrBuf, fn::SmallString). '{:.N}' overrides the default
 // precision; integer units (Health/Gold/Stacks) ignore it.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const Distance &d) {
   sb.AppendFloatFmt(d.units, prec < 0 ? 1 : prec);
   sb.Append("u");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const Duration &d) {
   sb.AppendFloatFmt(d.seconds, prec < 0 ? 2 : prec);
   sb.Append("s");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const Speed &d) {
   sb.AppendFloatFmt(d.ups, prec < 0 ? 0 : prec);
   sb.Append("u/s");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const AngleDeg &d) {
   sb.AppendFloatFmt(d.degrees, prec < 0 ? 1 : prec);
   sb.Append("deg");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const Mana &d) {
   sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
   sb.Append("mp");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const Health &d) {
   sb.AppendInt(d.value);
   sb.Append("hp");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const Damage &d) {
   sb.AppendFloatFmt(d.value, prec < 0 ? 0 : prec);
   sb.Append("dmg");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int prec, const Percent &d) {
   sb.AppendFloatFmt(d.value, prec < 0 ? 1 : prec);
   sb.Append("%");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const Gold &d) {
   sb.AppendInt(d.amount);
   sb.Append("gold");
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const Stacks &d) {

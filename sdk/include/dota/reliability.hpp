@@ -54,6 +54,11 @@ inline const void* ServiceQueryVersionedRaw(Hash64 id, SemVer min_version,
 
 namespace SDK {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
     return detail::g_Api && detail::g_Api->Service_RegisterVersioned
@@ -61,6 +66,11 @@ inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
                : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullptr) noexcept {
     SemVer actual{};
@@ -95,6 +105,11 @@ inline void SetBudgetUs(uint32_t max_microseconds) noexcept {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint32_t LastElapsedUs() noexcept {
     return detail::g_Api && detail::g_Api->Watchdog_GetLastElapsedUs
                ? detail::g_Api->Watchdog_GetLastElapsedUs()
@@ -172,12 +187,22 @@ public:
         return OpenChain(std::string_view(Name.data(), Name.size()), actor);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void Record(const FlightRecordEntry& entry) noexcept {
         if (detail::g_Api && detail::g_Api->Recorder_Log) {
             detail::g_Api->Recorder_Log(entry);
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void RecordDecision(
         std::string_view tag,
         const CNPC& actor,
@@ -315,6 +340,11 @@ public:
     }
 
     // COFF-safe core: writes into caller-provided storage, returns count.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static size_t RecentEntriesInto(std::span<FlightRecordEntry> out) noexcept {
         if (!detail::g_Api || !detail::g_Api->Recorder_GetRecent || out.empty()) return 0;
         size_t n = detail::g_Api->Recorder_GetRecent(out.data(), out.size());
@@ -323,6 +353,11 @@ public:
     }
 
     // Value variant: fully caller-owned, no aliasing across calls.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static fn::Vec<FlightRecordEntry, 128> RecentEntriesStream() noexcept {
         fn::Vec<FlightRecordEntry, 128> s;
         FlightRecordEntry buf[128]{};
@@ -331,6 +366,11 @@ public:
         return s;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     [[deprecated("Use RecentEntriesInto(out) or RecentEntriesStream(): "
                  "shared static buffer is racy under fn::par")]]
     static std::span<const FlightRecordEntry> RecentEntries() noexcept {
@@ -342,6 +382,11 @@ public:
         return {s_entries.data(), n};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static bool DumpToFile(std::string_view file_path) noexcept {
         return detail::g_Api && detail::g_Api->Recorder_DumpToFile
                    ? detail::g_Api->Recorder_DumpToFile(file_path)

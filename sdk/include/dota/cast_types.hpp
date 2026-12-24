@@ -37,6 +37,11 @@ enum class CastFail : uint8_t {
 struct CastReport {
   CastFail fail = CastFail::NoAbility;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool Ok() const noexcept { return fail == CastFail::Ready; }
   constexpr explicit operator bool() const noexcept { return Ok(); }
   constexpr bool operator==(const CastReport &) const noexcept = default;
@@ -97,13 +102,28 @@ constexpr const char *Describe(CastError e) noexcept {
 
 namespace fn {
 template <> struct ErrorTraits<::dota::CastError> {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr ::dota::CastError EmptyOption() noexcept { return ::dota::CastError::EmptyOption; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr ::dota::CastError OutOfMemory() noexcept { return ::dota::CastError::Internal; }
 };
 } // namespace fn
 
 namespace dota {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr CastError ToCastError(CastFail fail) noexcept {
   switch (fail) {
   case CastFail::Ready:
@@ -196,6 +216,11 @@ struct SpellShield {
   bool counterspell = false;
   bool blade_mail = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr bool BlocksSingleTarget() const noexcept {
     return linken || lotus || mirror || counterspell;
   }

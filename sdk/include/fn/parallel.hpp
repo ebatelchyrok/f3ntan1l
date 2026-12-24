@@ -213,6 +213,11 @@ struct ForEachElemCtx {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename BodyFn>
 requires std::invocable<BodyFn&, size_t>
 inline void ForIndex(size_t count, size_t min_batch, BodyFn&& body) noexcept {
@@ -264,6 +269,11 @@ inline void ForIndex(size_t count, BodyFn&& body) noexcept {
     ForIndex(count, kDefaultMinBatch, std::forward<BodyFn>(body));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, size_t Extent, typename BodyFn>
 requires std::invocable<BodyFn&, T&>
 inline void ForEach(std::span<T, Extent> items, BodyFn&& body, size_t min_batch = kDefaultMinBatch) noexcept {
@@ -367,6 +377,11 @@ inline IdentityT MapReduce(
                      std::forward<ReduceFn>(reduce_fn), min_batch);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename ScoreFn>
 requires std::invocable<ScoreFn&, const T&>
 inline Option<T> BestBy(
@@ -482,18 +497,33 @@ inline auto Join(FnA&& a, FnB&& b) noexcept {
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename BodyFn>
 requires std::invocable<BodyFn&, size_t>
 inline void par_for(size_t count, BodyFn&& body) noexcept {
     ForIndex(count, std::forward<BodyFn>(body));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename BodyFn>
 requires std::invocable<BodyFn&, size_t>
 inline void par_for(size_t count, size_t min_batch, BodyFn&& body) noexcept {
     ForIndex(count, min_batch, std::forward<BodyFn>(body));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, size_t Extent, typename BodyFn>
 requires std::invocable<BodyFn&, T&>
 inline void par_for(std::span<T, Extent> items, BodyFn&& body,
@@ -501,6 +531,11 @@ inline void par_for(std::span<T, Extent> items, BodyFn&& body,
     ForEach(items, std::forward<BodyFn>(body), min_batch);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename U, typename MapFn>
 requires std::invocable<MapFn&, const T&>
 inline void par_map(std::span<const T> in, std::span<U> out, MapFn&& map_fn,
@@ -571,6 +606,11 @@ struct ParFindCtx {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline Option<size_t> par_find(std::span<const T> items, PredFn&& pred_fn,
@@ -605,6 +645,11 @@ inline Option<size_t> par_find(std::span<const T> items, PredFn&& pred_fn,
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline bool par_any(std::span<const T> items, PredFn&& pred_fn,
@@ -648,6 +693,11 @@ inline void par_sort(std::span<T> items, Cmp cmp = Cmp{},
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline size_t par_partition(std::span<const T> in, std::span<T> out,
@@ -821,6 +871,11 @@ inline Option<MinMaxIndex> par_minmax(std::span<const T> items, Cmp cmp = Cmp{},
     return Option<MinMaxIndex>(overall);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, typename PredFn>
 requires std::invocable<PredFn&, const T&>
 inline size_t par_count_if(std::span<const T> items, PredFn&& pred_fn,
@@ -831,6 +886,11 @@ inline size_t par_count_if(std::span<const T> items, PredFn&& pred_fn,
         [](size_t a, size_t b) noexcept { return a + b; }, min_batch);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float reduce_unordered_f32(std::span<const float> items, float init = 0.0f,
                                   size_t min_batch = kDefaultMinBatch) noexcept {
     return MapReduce(

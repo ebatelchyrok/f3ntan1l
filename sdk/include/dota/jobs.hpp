@@ -22,6 +22,11 @@ namespace dota::jobs::ll {
 
 // Игровой поток? Без верба (старый хост, тесты без привязки) — true:
 // задач без пула не существует, всё уже на игровом потоке.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool is_main_thread() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_IsMainThread)
         return true;
@@ -30,6 +35,11 @@ inline bool is_main_thread() noexcept {
 
 // Диагностика правила SAM-84: сущности читаются только из игрового потока.
 // Нарушение с воркера — FN_ASSERT хоста; без верба — no-op.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void assert_main_thread(const char* op) noexcept {
     if (!is_main_thread())
         FN_ASSERT(false, op);
@@ -69,18 +79,33 @@ inline bool pool_stats(JobsPoolStats* out) noexcept {
     return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_Spawn)
         return kInvalidJob;
     return detail::g_Api->Jobs_Spawn(&desc);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void join2(JobHandle a, JobHandle b) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_Join2)
         return;
     detail::g_Api->Jobs_Join2(a, b);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline ScopeId scope_enter(uint64_t owner_token) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_ScopeEnter)
         return kInvalidScope;
@@ -91,6 +116,11 @@ inline ScopeId scope_enter(uint64_t owner_token) noexcept {
 // память плагина освобождать и выгружать модуль нельзя, добьёт CancelByOwner.
 // Пула/верба нет → true: дренировать нечего (задач без пула не существует),
 // карантин возможен только когда верб есть и вернул false.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool scope_exit(ScopeId scope) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_ScopeExit)
         return true;
@@ -100,6 +130,11 @@ inline bool scope_exit(ScopeId scope) noexcept {
 // Сырой ParallelFor с min_batch-подсказкой (п.5): вор хоста не делит интервал
 // мельче min_batch; 0 = эвристика хоста. Без верба Ex — честный fallback на
 // старый Jobs_ParallelFor (подсказка игнорируется, семантика та же).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void parallel_for_ex(uint32_t count, void (*fn)(void* ctx, uint32_t idx),
                             void* ctx, uint32_t min_batch) noexcept {
     if (!detail::g_Api)
@@ -112,30 +147,55 @@ inline void parallel_for_ex(uint32_t count, void (*fn)(void* ctx, uint32_t idx),
         detail::g_Api->Jobs_ParallelFor(count, fn, ctx);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool yield_now() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_YieldNow)
         return false;
     return detail::g_Api->Jobs_YieldNow();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint64_t now_ns() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_NowNs)
         return 0;
     return detail::g_Api->Jobs_NowNs();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint64_t tick_remaining_ns() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_TickRemainingNs)
         return 0;
     return detail::g_Api->Jobs_TickRemainingNs();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_SnapshotAcquire)
         return kInvalidSnap;
     return detail::g_Api->Jobs_SnapshotAcquire(tick);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void snapshot_release(SnapHandle snap) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_SnapshotRelease)
         return;
@@ -144,6 +204,11 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 
 // LaneSubmit: полоса — явный параметр (единственный источник правды),
 // desc.lane игнорируется хостом. Spawn, наоборот, читает desc.lane.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_LaneSubmit)
         return kInvalidJob;
@@ -154,6 +219,11 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
 // (None/Busy/Expired/NoPool/BadDesc). Без верба (старый хост) — None,
 // плагин работает без изменений. Low-level эквивалент: прямое чтение
 // CoreApiTable->Jobs_LastRejectReason с проверкой на nullptr.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline RejectReason last_reject_reason() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_LastRejectReason)
         return RejectReason::None;
@@ -321,6 +391,11 @@ struct TaskDesc : JobsTaskDesc {
 };
 
 // Core-ожидание пары (видно: прямой Jobs_Join2; 0 = пустой handle).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void wait(JobHandle a, JobHandle b) noexcept {
     ll::join2(a, b);
 }
@@ -332,11 +407,21 @@ struct Scope {
     ScopeId id = kInvalidScope;
 
     // [[nodiscard]]: забытый Exit() оставляет host-запись до CancelByOwner.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     [[nodiscard]] static Scope Enter(uint64_t owner) noexcept {
         Scope s{};
         s.id = ll::scope_enter(owner);
         return s;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Exit() noexcept {
         if (id == kInvalidScope)
             return true;
@@ -391,43 +476,88 @@ inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
     return ll::spawn(desc);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool yield_now() noexcept {
     return ll::yield_now();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint64_t now_ns() noexcept {
     return ll::now_ns();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline uint64_t tick_remaining_ns() noexcept {
     return ll::tick_remaining_ns();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
     return ll::snapshot_acquire(tick);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void snapshot_release(SnapHandle snap) noexcept {
     ll::snapshot_release(snap);
 }
 
 // Полоса — явный параметр (единственный источник правды), как ll.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     return ll::lane_submit(lane, desc);
 }
 
 // Core-обёртка над ll (критерий слоёв (б) поправки владельца): развёртка —
 // прямой вызов одноимённого ll-верба, ноль скрытого состояния.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline RejectReason last_reject_reason() noexcept {
     return ll::last_reject_reason();
 }
 
 // Правило SAM-84: доступ к сущностям только из игрового потока.
 // Core-обёртки: развёртка — прямой вызов одноимённого ll-хелпера.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool is_main_thread() noexcept {
     return ll::is_main_thread();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void assert_main_thread(const char* op) noexcept {
     ll::assert_main_thread(op);
 }
@@ -440,6 +570,11 @@ namespace dota::jobs::opt {
 
 // Критичная задача (результат нужен в этом тике).
 // Эквивалент: TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Critical) + ll::spawn.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline JobHandle critical(void (*fn)(void*), void* ctx,
                           uint64_t owner) noexcept {
     TaskDesc d = TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Critical);
@@ -448,6 +583,11 @@ inline JobHandle critical(void (*fn)(void*), void* ctx,
 
 // Фоновая задача (идёт при пустых остальных, первая жертва отмены).
 // Эквивалент: TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Background) + ll::spawn.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline JobHandle background(void (*fn)(void*), void* ctx,
                             uint64_t owner) noexcept {
     TaskDesc d = TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Background);
@@ -456,6 +596,11 @@ inline JobHandle background(void (*fn)(void*), void* ctx,
 
 // Уступка внутри длинной задачи: выполнить чужое + проверить stop/дедлайн.
 // Эквивалент: if (ll::yield_now()) return; // сворачиваемся
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool yield_if_needed() noexcept {
     return ll::yield_now();
 }
@@ -463,6 +608,11 @@ inline bool yield_if_needed() noexcept {
 // Structured scope вокруг f: вход, работа, дренированный выход.
 // Эквивалент: auto s = Scope::Enter(owner); f(s); s.Exit();
 // Возвращает false при карантине (задачи живы, unload запрещён).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Fn>
 inline bool with_scope(uint64_t owner, Fn& f) noexcept {
     Scope s = Scope::Enter(owner);

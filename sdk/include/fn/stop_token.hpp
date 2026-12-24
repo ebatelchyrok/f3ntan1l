@@ -23,6 +23,11 @@ public:
       : flag_(flag) {}
 
   constexpr bool stop_possible() const noexcept { return flag_ != nullptr; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool stop_requested() const noexcept {
     return flag_ != nullptr && flag_->load(std::memory_order_acquire);
   }
@@ -62,14 +67,34 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void request_stop() noexcept {
     flag_.store(true, std::memory_order_release);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void reset() noexcept { flag_.store(false, std::memory_order_release); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool stop_requested() const noexcept {
     return flag_.load(std::memory_order_acquire);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   StopToken token() const noexcept { return StopToken{&flag_}; }
 };
 

@@ -37,10 +37,25 @@ constexpr const char* Describe(ScratchError e) noexcept {
 }
 
 template <> struct ErrorTraits<ScratchError> {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr ScratchError EmptyOption() noexcept { return ScratchError::Unavailable; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr ScratchError OutOfMemory() noexcept { return ScratchError::OutOfMemory; }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t count) noexcept {
   static_assert(!std::is_void_v<T>,
@@ -76,6 +91,11 @@ template <typename T> class ScratchVec {
   size_t mark_ = 0;
   bool active_ = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void DestroyAll() noexcept {
     for (size_t i = 0; i < size_; ++i)
       data_[i].~T();
@@ -117,6 +137,11 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Reset() noexcept {
     DestroyAll();
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
@@ -128,8 +153,18 @@ public:
     active_ = false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Clear() noexcept { DestroyAll(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Reserve(size_t want) noexcept {
     if (want <= cap_)
       return true;
@@ -164,6 +199,11 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Push(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
     if (size_ >= cap_ && !Reserve(size_ + 1))
       return false;
@@ -172,6 +212,11 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Push(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (size_ >= cap_ && !Reserve(size_ + 1))
       return false;
@@ -180,6 +225,11 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename... Args>
   T *Emplace(Args &&...args) noexcept(
       std::is_nothrow_constructible_v<T, Args &&...>) {
@@ -190,6 +240,11 @@ public:
     return slot;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Pop() noexcept {
     if (size_ == 0)
       return false;
@@ -201,15 +256,55 @@ public:
   T &operator[](size_t i) noexcept { return data_[i]; }
   const T &operator[](size_t i) const noexcept { return data_[i]; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   T *Data() noexcept { return data_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   const T *Data() const noexcept { return data_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<T> AsSpan() noexcept { return {data_, size_}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   std::span<const T> AsSpan() const noexcept { return {data_, size_}; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t Size() const noexcept { return size_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   size_t Capacity() const noexcept { return cap_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Empty() const noexcept { return size_ == 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsActive() const noexcept { return active_; }
 };
 

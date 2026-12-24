@@ -11,6 +11,11 @@ class EnumFlags {
     using U = std::underlying_type_t<E>;
     U mask_ = 0;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr U BitOf(E flag) noexcept { return static_cast<U>(flag); }
 
 public:
@@ -19,11 +24,41 @@ public:
     constexpr explicit EnumFlags(U raw) noexcept : mask_(raw) {}
 
     constexpr bool Has(E flag) const noexcept { return (mask_ & BitOf(flag)) == BitOf(flag); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool HasAny(EnumFlags o) const noexcept { return (mask_ & o.mask_) != 0; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr void Set(E flag) noexcept { mask_ |= BitOf(flag); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr void Remove(E flag) noexcept { mask_ &= ~BitOf(flag); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr void Toggle(E flag) noexcept { mask_ ^= BitOf(flag); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr void Clear() noexcept { mask_ = 0; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr U    Raw() const noexcept { return mask_; }
     constexpr explicit operator bool() const noexcept { return mask_ != 0; }
 

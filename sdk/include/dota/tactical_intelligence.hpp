@@ -41,11 +41,21 @@ class SmoothedVelocity {
         uint8_t                                  head  = 0;
         uint8_t                                  count = 0;
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         void Clear() noexcept {
             head = 0;
             count = 0;
         }
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         void Push(float t, Vec3 pos) noexcept {
             if (count < kHistoryCapacity) {
                 uint8_t idx = static_cast<uint8_t>((head + count) % kHistoryCapacity);
@@ -57,7 +67,17 @@ class SmoothedVelocity {
             }
         }
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         const Sample& Oldest() const noexcept { return samples[head]; }
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         const Sample& Newest() const noexcept {
             uint8_t idx = static_cast<uint8_t>((head + count - 1) % kHistoryCapacity);
             return samples[idx];
@@ -66,6 +86,11 @@ class SmoothedVelocity {
 
     std::array<TrackSlot, kMaxTrackedUnits> slots_{};
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     TrackSlot* FindSlot(uint64_t unit_raw) noexcept {
         for (auto& s : slots_) {
             if (s.unit_raw == unit_raw) return &s;
@@ -73,6 +98,11 @@ class SmoothedVelocity {
         return nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const TrackSlot* FindSlot(uint64_t unit_raw) const noexcept {
         for (const auto& s : slots_) {
             if (s.unit_raw == unit_raw) return &s;
@@ -80,6 +110,11 @@ class SmoothedVelocity {
         return nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     TrackSlot* FindOrAllocSlot(uint64_t unit_raw) noexcept {
         TrackSlot* free_slot = nullptr;
         for (auto& s : slots_) {
@@ -97,6 +132,11 @@ class SmoothedVelocity {
 public:
     constexpr SmoothedVelocity() noexcept = default;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Reset() noexcept {
         for (auto& s : slots_) {
             s.unit_raw = 0ULL;
@@ -104,6 +144,11 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void SampleUnit(const CNPC& unit, float now_time) noexcept {
         if (!unit || !unit.IsAlive() || unit.IsDormant()) return;
         TrackSlot* slot = FindOrAllocSlot(unit.HandleRaw());
@@ -136,6 +181,11 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
         if (!target) return {};
         Vector tpos = target.Pos().ValueOr(Vector{});
@@ -192,6 +242,11 @@ namespace aim {
 
 using prediction::SmoothedVelocity;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
     // intentional singleton: long-lived velocity history, not per-call
     // scratch. fn::par workers must use a thread-local SmoothedVelocity.
@@ -203,6 +258,11 @@ inline void SampleVelocities(const CNPC& origin, Distance radius = Distance{1600
     GlobalVelocityTracker().SampleHeroesInRadius(origin, radius);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
     return GlobalVelocityTracker().PredictPos(target, lead);
 }
@@ -461,6 +521,11 @@ inline LinePlacement BestLineAim(
     return best;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Vector target) noexcept {
     float dx = target.x - disc_center.x;
     float dy = target.y - disc_center.y;
@@ -598,20 +663,40 @@ namespace defense {
 
 // SAM-136: tables live in the host image; these read through the Data_*
 // verbs, so they are runtime (not constexpr) lookups.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
     return dota::host_data::ItemSaveKinds(id);
 }
 
+// Unit: Distance (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Distance ItemPushDistance(ItemId id) noexcept {
     return dota::host_data::ItemPushDistance(id);
 }
 
+// Unit: Distance (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
     return dota::host_data::TetherBreakRange(tether_buff);
 }
 
 // NOTE: runtime, not constexpr: the ranges above come from host verbs, so no
 // constant expression can evaluate this (SAM-136 data-in-host).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
     Distance break_r = TetherBreakRange(tether_buff);
     Distance push = ItemPushDistance(save_item);
@@ -619,6 +704,11 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
     return (current_dist.units + push.units) > break_r.units;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
     if (const auto* spec = dota::host_data::FindThreat(threat_buff)) {
         if (spec->counter_mask != Enum::SaveKind::None) {
@@ -632,6 +722,11 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 }
 
 // NOTE: runtime, not constexpr: both masks come from host verbs (SAM-136).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
     return (ItemSaveKinds(save_item) & ThreatCounterMask(threat_buff)) != Enum::SaveKind::None;
 }
@@ -643,6 +738,11 @@ enum class CycloneDecision : uint8_t {
     Skip    = 3,
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr CycloneDecision EvaluateCycloneLaunch(
     fn::Option<float> cast_point_rem,
     bool has_threat_marker) noexcept {
@@ -657,11 +757,21 @@ struct SaveFireWindow {
     float min_rem_sec = 0.0f;
     float max_rem_sec = 0.10f;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool Contains(float rem_sec) const noexcept {
         return rem_sec >= min_rem_sec && rem_sec <= max_rem_sec;
     }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr SaveFireWindow ComputeSaveFireWindow(
     float prep_time_sec,
     float catch_radius = 0.0f,
@@ -693,6 +803,11 @@ class PerThreatLockTable {
 
     std::array<LockSlot, kMaxLocks> slots_{};
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr float ClampTtl(float ttl_sec) noexcept {
         if (ttl_sec < kMinTtlSec) return kMinTtlSec;
         if (ttl_sec > kMaxTtlSec) return kMaxTtlSec;
@@ -702,6 +817,11 @@ class PerThreatLockTable {
 public:
     constexpr PerThreatLockTable() noexcept = default;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Clear() noexcept {
         for (auto& s : slots_) s.active = false;
     }
@@ -763,6 +883,11 @@ public:
 
 namespace saves {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<Vector> PickSafeEscapeDest(
     const CNPC& me,
     Vector threat_origin,
@@ -902,6 +1027,11 @@ inline bool ExecuteItemSave(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_origin) noexcept {
     if (!me || !me.IsAlive() || !push_item || !push_item.IsReady()) {
         co_return false;
@@ -944,6 +1074,11 @@ struct InvulnPrediction {
     ItemId       triggering_item{};
     float        readiness       = 0.0f;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool WillEvade() const noexcept { return status != InvulnStatus::Safe; }
 };
 
@@ -968,6 +1103,11 @@ inline constexpr std::array<EscapeItemSpec, 7> kEscapeItems = {{
 
 } // namespace detail_timing
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
     if (!target || !target.IsAlive()) return 0.0f;
     if (target.IsInvulnerable() || target.IsMagicImmune()) return 1.0f;
@@ -996,6 +1136,11 @@ inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
     return best;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline InvulnPrediction WillBeInvulnIn(const CNPC& target, Duration window) noexcept {
     if (!target || !target.IsAlive()) return {};
     if (target.IsInvulnerable() || target.IsMagicImmune()) {
@@ -1045,6 +1190,11 @@ struct WatchdogResult {
     float           overdue_sec = 0.0f;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr WatchdogResult EvaluateArrivalWatchdog(
     float now_time,
     float initial_promise_time,

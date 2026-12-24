@@ -52,11 +52,36 @@ class Result {
     std::source_location err_loc_{};
 #endif
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T*       ValPtr() noexcept { return reinterpret_cast<T*>(storage_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T* ValPtr() const noexcept { return reinterpret_cast<const T*>(storage_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     E*       ErrPtr() noexcept { return reinterpret_cast<E*>(storage_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const E* ErrPtr() const noexcept { return reinterpret_cast<const E*>(storage_); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void DestroyActive() noexcept {
         if constexpr (!(std::is_trivially_destructible_v<T> && std::is_trivially_destructible_v<E>)) {
             if (ok_) ValPtr()->~T();
@@ -75,30 +100,60 @@ public:
     using value_type = T;
     using error_type = E;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result Ok(T val) noexcept(std::is_nothrow_move_constructible_v<T>) {
         return Result(OkTag{}, std::move(val));
     }
 #if !defined(NDEBUG)
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result Err(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         Result r(ErrTag{}, std::move(err));
         r.err_loc_ = loc;
         return r;
     }
 #else
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result Err(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
 #endif
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result MakeOk(T val) noexcept(std::is_nothrow_move_constructible_v<T>) {
         return Result(OkTag{}, std::move(val));
     }
 #if !defined(NDEBUG)
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result MakeErr(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         Result r(ErrTag{}, std::move(err));
         r.err_loc_ = loc;
         return r;
     }
 #else
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result MakeErr(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
@@ -208,16 +263,51 @@ public:
     OptionBridgeMutAwaiter   operator co_await() & noexcept;
     OptionBridgeMoveAwaiter  operator co_await() && noexcept;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsOk() const noexcept { return ok_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsErr() const noexcept { return !ok_; }
     constexpr explicit operator bool() const noexcept { return ok_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T&       Value() noexcept { FN_ASSERT(ok_, "Unwrapping Result::Err"); return *ValPtr(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& Value() const noexcept { FN_ASSERT(ok_, "Unwrapping Result::Err"); return *ValPtr(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     E&       Error() noexcept { FN_ASSERT(!ok_, "Reading Error from Result::Ok"); return *ErrPtr(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const E& Error() const noexcept { FN_ASSERT(!ok_, "Reading Error from Result::Ok"); return *ErrPtr(); }
     // SAM-125: место создания ошибки (фабрики Err/MakeErr, fn::Err).
     // Dev: файл/строка вызова; release: пустой source_location, размер тот же.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     std::source_location where() const noexcept {
 #if !defined(NDEBUG)
         return err_loc_;
@@ -232,10 +322,20 @@ public:
     T*       operator->() noexcept { return &Value(); }
     const T* operator->() const noexcept { return &Value(); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T ValueOr(T fallback) const& noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         return ok_ ? *ValPtr() : std::move(fallback);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T ValueOr(T fallback) && noexcept(std::is_nothrow_move_constructible_v<T>) {
         return ok_ ? std::move(*ValPtr()) : std::move(fallback);
     }
@@ -260,20 +360,40 @@ public:
         return !ok_ && (*ErrPtr() == e.error);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Option<T> OkOption() const& noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         if (ok_) return Option<T>(*ValPtr());
         return {};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Option<T> OkOption() && noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (ok_) return Option<T>(std::move(*ValPtr()));
         return {};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Option<E> ErrOption() const& noexcept(std::is_nothrow_copy_constructible_v<E>)
         requires std::is_copy_constructible_v<E> {
         if (!ok_) return Option<E>(*ErrPtr());
         return {};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Option<E> ErrOption() && noexcept(std::is_nothrow_move_constructible_v<E>) {
         if (!ok_) return Option<E>(std::move(*ErrPtr()));
         return {};
@@ -281,33 +401,93 @@ public:
 
     // Monadic combinators (defined in fn/result_ops.hpp; include it or
     // dota/omni.hpp to use them).
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto Map(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto Map(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto MapErr(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto MapErr(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto AndThen(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto AndThen(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto OrElse(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto OrElse(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     const Result& Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     Result&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     const Result& TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>);
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>);
 
@@ -468,9 +648,24 @@ class Result<void, E> {
     std::source_location err_loc_{};
 #endif
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     E*       ErrPtr() noexcept { return reinterpret_cast<E*>(storage_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const E* ErrPtr() const noexcept { return reinterpret_cast<const E*>(storage_); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void DestroyActive() noexcept {
         if constexpr (!std::is_trivially_destructible_v<E>) {
             if (!ok_) ErrPtr()->~E();
@@ -487,26 +682,56 @@ public:
     using value_type = void;
     using error_type = E;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr Result Ok() noexcept { return Result(OkTag{}); }
 #if !defined(NDEBUG)
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result Err(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         Result r(ErrTag{}, std::move(err));
         r.err_loc_ = loc;
         return r;
     }
 #else
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result Err(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
 #endif
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr Result MakeOk() noexcept { return Result(OkTag{}); }
 #if !defined(NDEBUG)
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result MakeErr(E err, std::source_location loc = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         Result r(ErrTag{}, std::move(err));
         r.err_loc_ = loc;
         return r;
     }
 #else
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Result MakeErr(E err, std::source_location = std::source_location::current()) noexcept(std::is_nothrow_move_constructible_v<E>) {
         return Result(ErrTag{}, std::move(err));
     }
@@ -579,6 +804,11 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     std::source_location where() const noexcept {
 #if !defined(NDEBUG)
         return err_loc_;
@@ -606,12 +836,37 @@ public:
     struct OptionBridgeAwaiter;
     OptionBridgeAwaiter operator co_await() const noexcept;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsOk() const noexcept { return ok_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr bool IsErr() const noexcept { return !ok_; }
     constexpr explicit operator bool() const noexcept { return ok_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void     Value() const noexcept { FN_ASSERT(ok_, "Unwrapping Result::Err"); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     E&       Error() noexcept { FN_ASSERT(!ok_, "Reading Error from Result::Ok"); return *ErrPtr(); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const E& Error() const noexcept { FN_ASSERT(!ok_, "Reading Error from Result::Ok"); return *ErrPtr(); }
 
     bool operator==(const Result& o) const noexcept(noexcept(*ErrPtr() == *o.ErrPtr()))
@@ -626,43 +881,113 @@ public:
         return !ok_ && (*ErrPtr() == e.error);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Option<E> ErrOption() const& noexcept(std::is_nothrow_copy_constructible_v<E>)
         requires std::is_copy_constructible_v<E> {
         if (!ok_) return Option<E>(*ErrPtr());
         return {};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Option<E> ErrOption() && noexcept(std::is_nothrow_move_constructible_v<E>) {
         if (!ok_) return Option<E>(std::move(*ErrPtr()));
         return {};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto Map(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto Map(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto MapErr(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto MapErr(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto AndThen(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto AndThen(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto OrElse(FnT&& fn) const&;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto OrElse(FnT&& fn) &&;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     const Result& Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>);
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     Result&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>);
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     const Result& TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>);
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>);
 

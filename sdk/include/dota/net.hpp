@@ -137,23 +137,43 @@ inline void CleanupPluginNetInterceptors() noexcept {
 
 } // namespace detail_net
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename ProtoMsg>
 inline void SendToServer(const ProtoMsg& msg, bool reliable = true) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_SendPacket) return;
     detail::g_Api->Net_SendPacket(detail_net::MsgIdOf<ProtoMsg>(), &msg, sizeof(ProtoMsg), reliable);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename ProtoMsg>
 inline void SpoofClientRecv(const ProtoMsg& fake_server_msg) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_SpoofRecvPacket) return;
     detail::g_Api->Net_SpoofRecvPacket(detail_net::MsgIdOf<ProtoMsg>(), &fake_server_msg, sizeof(ProtoMsg));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename ProtoMsg, typename HandlerFn>
 inline uint64_t InterceptSend(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterInterceptor<ProtoMsg>(false, std::forward<HandlerFn>(handler), priority);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename ProtoMsg, typename HandlerFn>
 inline uint64_t InterceptRecv(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterInterceptor<ProtoMsg>(true, std::forward<HandlerFn>(handler), priority);
@@ -162,16 +182,31 @@ inline uint64_t InterceptRecv(HandlerFn&& handler, int32_t priority = 100) noexc
 // Wire-aware interceptors (SAM-94): the handler receives a zero-copy
 // proto::ProtoView over the packet bytes and returns Pass / Mutated / Drop.
 // The message type only pins the L0 route id; no struct cast happens.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Msg, typename HandlerFn>
 inline uint64_t InterceptSendView(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterViewInterceptor<Msg>(false, std::forward<HandlerFn>(handler), priority);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Msg, typename HandlerFn>
 inline uint64_t InterceptRecvView(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterViewInterceptor<Msg>(true, std::forward<HandlerFn>(handler), priority);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void Unintercept(uint64_t id) noexcept {
     if (id == 0ULL) return;
     detail_net::NetInterceptNode** cur = &detail_net::g_NetInterceptors;
@@ -192,6 +227,11 @@ inline void Unintercept(uint64_t id) noexcept {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename ReqProto, typename RespProto>
 inline Task<std::optional<RespProto>> RequestGC(uint32_t emsg_id, const ReqProto& req) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_RequestGC) {
@@ -206,6 +246,11 @@ inline Task<std::optional<RespProto>> RequestGC(uint32_t emsg_id, const ReqProto
     co_return std::nullopt;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CUserCmd* GetCurrentUserCmd() noexcept {
     return detail::g_Api && detail::g_Api->Net_GetCurrentUserCmd
                ? detail::g_Api->Net_GetCurrentUserCmd()
@@ -216,6 +261,11 @@ inline CUserCmd* GetCurrentUserCmd() noexcept {
 // `valid == false` means the host has no callable channel source: every other
 // field is zero and must not be read as a measurement. MockWorld returns a
 // deterministic synthetic snapshot with `valid == true`.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline NetChannelStatsAbi GetChannelStats() noexcept {
     NetChannelStatsAbi out{};
     if (detail::g_Api && detail::g_Api->Net_GetChannelStats) {
@@ -488,6 +538,11 @@ struct StructuredOrder {
     bool                  bypass_humanizer = false;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void Issue(const StructuredOrder& ord, int32_t priority = 100) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_IssueStructuredOrder) return;
     StructuredOrderAbi abi{};

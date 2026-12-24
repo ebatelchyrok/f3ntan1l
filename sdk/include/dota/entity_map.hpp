@@ -24,7 +24,17 @@ class EntityMap {
         SlotState state      = SlotState::Empty;
         alignas(V) uint8_t val_buf[sizeof(V)]{};
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         V*       ValPtr() noexcept { return reinterpret_cast<V*>(val_buf); }
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
         const V* ValPtr() const noexcept { return reinterpret_cast<const V*>(val_buf); }
     };
 
@@ -33,16 +43,31 @@ class EntityMap {
     uint32_t count_      = 0;
     uint32_t used_slots_ = 0;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr uint32_t NextPow2(size_t n) noexcept {
         size_t p = 16;
         while (p < n && p < (size_t{1} << 30)) p <<= 1;
         return static_cast<uint32_t>(p);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr uint32_t InitialCap() noexcept {
         return NextPow2(InlineCapacity >= 16 ? InlineCapacity : 16);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr uint32_t HashIndex(uint32_t idx) noexcept {
         uint32_t x = idx;
         x = ((x >> 16) ^ x) * 0x45d9f3bu;
@@ -51,6 +76,11 @@ class EntityMap {
         return x;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static void AssignVal(V& dst, V&& src) noexcept(
         std::is_move_assignable_v<V> ? std::is_nothrow_move_assignable_v<V>
                                      : std::is_nothrow_move_constructible_v<V>) {
@@ -62,6 +92,11 @@ class EntityMap {
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Rehash(uint32_t new_cap) {
         Slot* next = static_cast<Slot*>(MemPolicy::Alloc(static_cast<size_t>(new_cap) * sizeof(Slot), alignof(Slot)));
         for (uint32_t i = 0; i < new_cap; ++i) {
@@ -98,6 +133,11 @@ class EntityMap {
         used_slots_ = next_count;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Slot* FindSlot(Handle h) const noexcept {
         if (!h.IsValid() || cap_ == 0 || !slots_) return nullptr;
         const uint32_t target_idx = h.Index();
@@ -117,6 +157,11 @@ class EntityMap {
         return nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint32_t ProbeSlot(Handle h, bool& out_same_index, bool& out_same_handle) {
         if (cap_ == 0 || static_cast<uint64_t>(used_slots_ + 1) * 10ULL >= static_cast<uint64_t>(cap_) * 7ULL) {
             uint32_t next_cap = (cap_ == 0) ? InitialCap() : (count_ * 2 >= cap_ ? cap_ * 2 : cap_);
@@ -146,6 +191,11 @@ class EntityMap {
         return (first_tomb != UINT32_MAX) ? first_tomb : pos;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename... VArgs>
     V& EmplaceNewSlot(uint32_t pos, Handle h, VArgs&&... args) {
         if (slots_[pos].state == SlotState::Empty) {
@@ -205,6 +255,11 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Reserve(size_t min_entries) {
         if (min_entries == 0) return;
         size_t want = (min_entries * 10 + 6) / 7;
@@ -214,6 +269,11 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Insert(CEntity ent, V val) {
         const Handle h = ent.Id();
         if (!h.IsValid()) return false;
@@ -233,6 +293,11 @@ public:
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     V& InsertOrAssign(CEntity ent, V val) {
         const Handle h = ent.Id();
         FN_ASSERT(h.IsValid(), "EntityMap::InsertOrAssign with invalid entity");
@@ -253,16 +318,31 @@ public:
         return EmplaceNewSlot(pos, h, std::move(val));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     V* Find(CEntity ent) noexcept {
         Slot* s = FindSlot(ent.Id());
         return s ? s->ValPtr() : nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const V* Find(CEntity ent) const noexcept {
         const Slot* s = FindSlot(ent.Id());
         return s ? s->ValPtr() : nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     fn::Option<V> Get(CEntity ent) const noexcept(std::is_nothrow_copy_constructible_v<V>)
         requires std::is_copy_constructible_v<V> {
         const V* p = Find(ent);
@@ -289,10 +369,20 @@ public:
         return EmplaceNewSlot(pos, h);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Contains(CEntity ent) const noexcept {
         return Find(ent) != nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Remove(CEntity ent) noexcept {
         Slot* s = FindSlot(ent.Id());
         if (!s) return false;
@@ -305,6 +395,11 @@ public:
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Clear() noexcept {
         if (!slots_) return;
         for (uint32_t i = 0; i < cap_; ++i) {
@@ -320,10 +415,30 @@ public:
         used_slots_ = 0;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint32_t Size() const noexcept { return count_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     uint32_t Capacity() const noexcept { return cap_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool     Empty() const noexcept { return count_ == 0; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     EntityMap& ForEach(FnT&& fn) {
         if (!slots_) return *this;
@@ -340,6 +455,11 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     const EntityMap& ForEach(FnT&& fn) const {
         if (!slots_) return *this;

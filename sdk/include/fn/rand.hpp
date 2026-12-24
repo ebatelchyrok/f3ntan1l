@@ -21,6 +21,11 @@ public:
     Seed(seed, seq);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr void Seed(uint64_t seed, uint64_t seq = 1ULL) noexcept {
     state_ = 0ULL;
     inc_ = (seq << 1) | 1ULL;
@@ -29,6 +34,11 @@ public:
     NextU32();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint32_t NextU32() noexcept {
     const uint64_t old = state_;
     state_ = old * 6364136223846793005ULL + inc_;
@@ -38,20 +48,40 @@ public:
     return (xorshifted >> rot) | (xorshifted << ((rot == 0) ? 0 : (32 - rot)));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint64_t NextU64() noexcept {
     const uint64_t hi = static_cast<uint64_t>(NextU32());
     const uint64_t lo = static_cast<uint64_t>(NextU32());
     return (hi << 32) | lo;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr float NextFloat01() noexcept {
     return static_cast<float>(NextU32() >> 8) * (1.0f / 16777216.0f);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr float NextFloat(float lo, float hi) noexcept {
     return lo + (hi - lo) * NextFloat01();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint32_t Range(uint32_t lo, uint32_t hi) noexcept {
     if (lo >= hi)
       return lo;
@@ -60,6 +90,11 @@ public:
            static_cast<uint32_t>((static_cast<uint64_t>(NextU32()) * n) >> 32);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr size_t RangeN(size_t n) noexcept {
     if (n == 0)
       return 0;
@@ -70,6 +105,11 @@ public:
     return static_cast<size_t>(NextU64() % static_cast<uint64_t>(n));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename T>
   constexpr void
   Shuffle(std::span<T> s) noexcept(std::is_nothrow_move_constructible_v<T> &&
@@ -82,7 +122,17 @@ public:
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint64_t Stream() const noexcept { return inc_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   constexpr uint64_t State() const noexcept { return state_; }
 };
 

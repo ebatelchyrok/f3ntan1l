@@ -38,11 +38,26 @@ constexpr const char* Describe(ParseError e) noexcept {
 }
 
 template <> struct ErrorTraits<ParseError> {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr ParseError EmptyOption() noexcept { return ParseError::Empty; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   static constexpr ParseError OutOfMemory() noexcept { return ParseError::Overflow; }
 };
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr std::string_view
 TrimLeft(std::string_view s, std::string_view chars = " \t\r\n") noexcept {
   size_t i = 0;
@@ -51,6 +66,11 @@ TrimLeft(std::string_view s, std::string_view chars = " \t\r\n") noexcept {
   return s.substr(i);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr std::string_view
 TrimRight(std::string_view s, std::string_view chars = " \t\r\n") noexcept {
   size_t n = s.size();
@@ -59,11 +79,21 @@ TrimRight(std::string_view s, std::string_view chars = " \t\r\n") noexcept {
   return s.substr(0, n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr std::string_view Trim(std::string_view s,
                                 std::string_view chars = " \t\r\n") noexcept {
   return TrimRight(TrimLeft(s, chars), chars);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr bool StartsWith(std::string_view s,
                           std::string_view prefix) noexcept {
   if (prefix.size() > s.size())
@@ -75,6 +105,11 @@ constexpr bool StartsWith(std::string_view s,
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr bool EndsWith(std::string_view s, std::string_view suffix) noexcept {
   if (suffix.size() > s.size())
     return false;
@@ -87,6 +122,11 @@ constexpr bool EndsWith(std::string_view s, std::string_view suffix) noexcept {
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename Visit>
 inline void Split(std::string_view s, char delim, Visit &&visit,
                   bool keep_empty = false) {
@@ -599,6 +639,11 @@ constexpr RawFloat ScanFloat(std::string_view s) noexcept {
 
 } // namespace detail_str
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr bool ParseIntRawOk(std::string_view s, int32_t &out) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok)
@@ -621,6 +666,11 @@ constexpr bool ParseIntRawOk(std::string_view s, int32_t &out) noexcept {
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr bool ParseUIntRawOk(std::string_view s, uint32_t &out) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok || r.neg)
@@ -631,6 +681,11 @@ constexpr bool ParseUIntRawOk(std::string_view s, uint32_t &out) noexcept {
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr bool ParseFloatRawOk(std::string_view s, float &out) noexcept {
   detail_str::RawFloat r = detail_str::ScanFloat(s);
   if (!r.ok)
@@ -644,6 +699,11 @@ constexpr bool ParseFloatRawOk(std::string_view s, float &out) noexcept {
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Result<int32_t, ParseError> ParseInt(std::string_view s) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok)
@@ -669,6 +729,11 @@ inline Result<int32_t, ParseError> ParseInt(std::string_view s) noexcept {
   return Result<int32_t, ParseError>::MakeOk(static_cast<int32_t>(v));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Result<uint32_t, ParseError> ParseUInt(std::string_view s) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok)
@@ -681,6 +746,11 @@ inline Result<uint32_t, ParseError> ParseUInt(std::string_view s) noexcept {
   return Result<uint32_t, ParseError>::MakeOk(static_cast<uint32_t>(r.mag));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Result<int64_t, ParseError> ParseInt64(std::string_view s) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok)
@@ -704,6 +774,11 @@ inline Result<int64_t, ParseError> ParseInt64(std::string_view s) noexcept {
   return Result<int64_t, ParseError>::MakeOk(v);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Result<uint64_t, ParseError> ParseUInt64(std::string_view s) noexcept {
   detail_str::RawInt r = detail_str::ScanMagnitude(s);
   if (!r.ok)
@@ -714,6 +789,11 @@ inline Result<uint64_t, ParseError> ParseUInt64(std::string_view s) noexcept {
   return Result<uint64_t, ParseError>::MakeOk(r.mag);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Result<float, ParseError> ParseFloat(std::string_view s) noexcept {
   detail_str::RawFloat r = detail_str::ScanFloat(s);
   if (!r.ok)
@@ -725,6 +805,11 @@ inline Result<float, ParseError> ParseFloat(std::string_view s) noexcept {
   return Result<float, ParseError>::MakeOk(static_cast<float>(r.value));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Result<double, ParseError> ParseDouble(std::string_view s) noexcept {
   detail_str::RawFloat r = detail_str::ScanFloat(s);
   if (!r.ok)
@@ -733,24 +818,49 @@ inline Result<double, ParseError> ParseDouble(std::string_view s) noexcept {
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr char ToLowerChar(char c) noexcept {
   return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 constexpr char ToUpperChar(char c) noexcept {
   return (c >= 'a' && c <= 'z') ? static_cast<char>(c - ('a' - 'A')) : c;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void ToLower(std::span<char> s) noexcept {
   for (char &c : s)
     c = ToLowerChar(c);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void ToUpper(std::span<char> s) noexcept {
   for (char &c : s)
     c = ToUpperChar(c);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t ToLowerCopy(std::string_view src, std::span<char> dst) noexcept {
   const size_t n = src.size() < dst.size() ? src.size() : dst.size();
   for (size_t i = 0; i < n; ++i)
@@ -758,6 +868,11 @@ inline size_t ToLowerCopy(std::string_view src, std::span<char> dst) noexcept {
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t ToUpperCopy(std::string_view src, std::span<char> dst) noexcept {
   const size_t n = src.size() < dst.size() ? src.size() : dst.size();
   for (size_t i = 0; i < n; ++i)
@@ -766,6 +881,11 @@ inline size_t ToUpperCopy(std::string_view src, std::span<char> dst) noexcept {
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t SplitTo(std::string_view s, char delim,
                       std::span<std::string_view> out,
                       bool keep_empty = false) noexcept {
@@ -786,6 +906,11 @@ inline size_t SplitTo(std::string_view s, char delim,
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t Join(std::span<const std::string_view> parts, char delim,
                    std::span<char> out) noexcept {
   size_t need = 0;
@@ -820,6 +945,11 @@ struct JsonWriter {
   JsonWriter() noexcept = default;
   explicit JsonWriter(Buf& b) noexcept { reset(b); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_value_ = false; overflow_ = false; clipped_ = 0; }
 
   // What: было ли отсечение слишком глубокого поддерева (см. класс).
@@ -834,6 +964,11 @@ struct JsonWriter {
   // Source: —
   bool Overflowed() const noexcept { return overflow_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void preValue() noexcept {
     if (b_ == nullptr) return;
     if (expect_value_) { expect_value_ = false; return; }
@@ -841,6 +976,11 @@ struct JsonWriter {
     first_[depth_] = false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void key(std::string_view k) noexcept {
     if (b_ == nullptr || clipped_ != 0) return;
     preValue();
@@ -848,19 +988,89 @@ struct JsonWriter {
     b_->Append(":");
     expect_value_ = true;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void beginObject() noexcept { beginComposite("{"); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void endObject() noexcept { endComposite("}"); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void beginArray() noexcept { beginComposite("["); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void endArray() noexcept { endComposite("]"); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(std::string_view v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); appendQuoted(v); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(int64_t v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendInt(v); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(uint64_t v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendUInt(v); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(int32_t v) noexcept { value(static_cast<int64_t>(v)); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(uint32_t v) noexcept { value(static_cast<uint64_t>(v)); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(float v, int prec = 2) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->AppendFloatFmt(v, prec); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(double v, int prec = 2) noexcept { value(static_cast<float>(v), prec); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void value(bool v) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append(v ? "true" : "false"); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void null() noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append("null"); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void raw(std::string_view already_json) noexcept { if (b_ == nullptr || clipped_ != 0) return; preValue(); b_->Append(already_json); }
 
   // What: открыть контейнер или null-заглушку за лимитом глубины.
@@ -910,6 +1120,11 @@ struct JsonWriter {
     b_->Append(close);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void appendQuoted(std::string_view s) noexcept {
     static constexpr char kH[] = "0123456789abcdef";
     b_->Append("\"");

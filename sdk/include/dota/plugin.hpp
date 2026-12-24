@@ -58,9 +58,29 @@ namespace dota {
 // World::Heroes() и т.д.), поэтому параметр §3.1 `World&` здесь — тонкий
 // value-тип без состояния: те же запросы, ноль цены, ноль нового состояния.
 struct WorldView {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   CHero LocalHero() const noexcept { return ::dota::Heroes::GetLocal(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   auto Creeps() const noexcept { return ::dota::Entities::Creeps(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   float Time() const noexcept { return GameRules::GetDOTATime(false, true); }
 };
 
@@ -97,6 +117,11 @@ template <TickPhase P> struct Tick {
   // ордера копятся через PhaseGate::SubmitPhased и уходят во FlushPhased
   // из Orders-колбэка (см. эталон plugins/sam126_lion_combo.cpp).
   struct OrderEmitter {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool Submit(const OrderEvent &ev, int32_t priority = 0,
                 uint32_t ttl_ms = 500) const noexcept {
       // Пояс поверх типа: Tick<Orders>, собранный вручную вне фазы Orders,
@@ -115,6 +140,11 @@ template <TickPhase P> struct Tick {
     }
   };
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   OrderEmitter Orders() const noexcept
     requires(P == TickPhase::Orders)
   {
@@ -127,6 +157,11 @@ template <TickPhase P> struct Tick {
   // дроп через FN_ASSERT, как PhaseScheduler<P>::Enqueue; молча не теряем.
   // Корутина §3.1 — перегрузкой ниже: t.Spawn(Combo(me, target)), кадр
   // шагается на игровом тике до готовности, отмена при выгрузке.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   template <typename Fn>
   void Spawn(Fn &&fn) const noexcept
     requires(P != TickPhase::Draw &&
@@ -135,6 +170,11 @@ template <TickPhase P> struct Tick {
     detail_plugin::EnqueueOwned(static_cast<Fn &&>(fn));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   void Spawn(Task<void> &&task) const noexcept
     requires(P != TickPhase::Draw)
   {
@@ -661,12 +701,22 @@ template <typename T> struct Plugin {
   // именем; потребляется хостом, когда DRR-кванты станут настраиваемыми.
   int lane_weight = 1;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool Register(const detail::CoreApiTable *api,
                 PluginCallbacks *out_cb) const noexcept {
     return RegisterPlugin(api, out_cb, *this);
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                     const Plugin<T> &desc) noexcept {
@@ -746,6 +796,11 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
 //   }
 //
 // Low-level путь — ручной DotaPluginEntry — остаётся первоклассным.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 bool PluginEntry(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                  const Plugin<T> &desc) noexcept {

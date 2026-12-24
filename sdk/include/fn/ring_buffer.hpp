@@ -38,27 +38,57 @@ class RingBuffer {
     // Source: —
     void Bump() noexcept { ++mut_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T* SlotAt(size_t phys) noexcept {
         return reinterpret_cast<T*>(slots_[phys].mem);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T* SlotAt(size_t phys) const noexcept {
         return reinterpret_cast<const T*>(slots_[phys].mem);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t PhysAt(size_t idx) const noexcept {
         size_t start = (count_ == Capacity) ? head_ : 0;
         return (start + idx) % Capacity;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     T& ElemAt(size_t idx) noexcept {
         FN_ASSERT(idx < count_, "RingBuffer index out of bounds");
         return *SlotAt(PhysAt(idx));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& ElemAt(size_t idx) const noexcept {
         FN_ASSERT(idx < count_, "RingBuffer index out of bounds");
         return *SlotAt(PhysAt(idx));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void DestroyAll() noexcept {
         for (size_t i = 0; i < count_; ++i)
             SlotAt(PhysAt(i))->~T();
@@ -128,6 +158,11 @@ public:
     RingBuffer(const RingBuffer&) = delete;
     RingBuffer& operator=(const RingBuffer&) = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Push(const T& val) noexcept(std::is_nothrow_copy_constructible_v<T>) {
         if (count_ == Capacity)
             SlotAt(head_)->~T();
@@ -138,6 +173,11 @@ public:
         Bump();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Push(T&& val) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ == Capacity)
             SlotAt(head_)->~T();
@@ -148,6 +188,11 @@ public:
         Bump();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename... Args>
     T& Emplace(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (count_ == Capacity)
@@ -160,6 +205,11 @@ public:
         return *p;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t CopyTo(std::span<T> dst) const noexcept(std::is_nothrow_copy_assignable_v<T>) {
         const size_t n = count_ < dst.size() ? count_ : dst.size();
         for (size_t i = 0; i < n; ++i)
@@ -167,6 +217,11 @@ public:
         return n;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Size() const noexcept { return count_; }
 
     // What: live element count, fn spelling.
@@ -219,8 +274,23 @@ public:
     // Source: —
     uint32_t Mutation() const noexcept { return mut_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static constexpr size_t MaxCapacity() noexcept { return Capacity; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool   Empty() const noexcept { return count_ == 0; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool   Full() const noexcept { return count_ == Capacity; }
     // What: destroy all elements, keep capacity.
     // Low-level: T dtors only, no host verbs.
@@ -238,11 +308,21 @@ public:
         count_ = 0;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& Latest() const {
         FN_ASSERT(count_ > 0, "RingBuffer::Latest on empty buffer");
         return *SlotAt((head_ + Capacity - 1) % Capacity);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& Oldest() const {
         FN_ASSERT(count_ > 0, "RingBuffer::Oldest on empty buffer");
         size_t idx = (count_ == Capacity) ? head_ : 0;
@@ -253,13 +333,48 @@ public:
         return ElemAt(idx);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Iterator      begin() noexcept { return Iterator(this, 0); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Iterator      end() noexcept { return Iterator(this, count_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ConstIterator end() const noexcept { return ConstIterator(this, count_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ConstIterator cbegin() const noexcept { return ConstIterator(this, 0); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     ConstIterator cend() const noexcept { return ConstIterator(this, count_); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Pred>
     Option<T> FindLastIf(Pred&& pred) const noexcept(
         std::is_nothrow_invocable_v<Pred, const T&> && std::is_nothrow_copy_constructible_v<T>) {
@@ -270,6 +385,11 @@ public:
         return {};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename ScoreFn>
     float AverageBy(ScoreFn&& fn) const noexcept(std::is_nothrow_invocable_v<ScoreFn, const T&>) {
         if (count_ == 0) return 0.0f;

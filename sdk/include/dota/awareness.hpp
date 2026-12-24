@@ -24,13 +24,33 @@ struct LastSeenInfo {
     bool     is_in_fow        = false;
     bool     is_valid         = false;
 
+    // Unit: Duration (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr Duration TimeSinceSeen() const noexcept { return Duration{fow_duration}; }
+    // Unit: Distance (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr Distance MaxPossibleRadius() const noexcept { return Distance{max_reach_radius}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr CHero Hero() const noexcept { return CHero(hero); }
     constexpr explicit operator bool() const noexcept { return is_valid; }
     constexpr bool operator==(const LastSeenInfo&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<LastSeenInfo> LastSeen(CEntity hero) noexcept {
     if (!hero || !detail::g_Api || !detail::g_Api->Awareness_GetLastSeen) return {};
     LastSeenInfoAbi abi{};
@@ -49,6 +69,11 @@ inline fn::Option<LastSeenInfo> LastSeen(CEntity hero) noexcept {
     };
 }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Duration EstimatedCooldown(CAbility abil) noexcept {
     if (!abil || !detail::g_Api || !detail::g_Api->Awareness_GetEstimatedCooldown) {
         return Duration{0.0f};
@@ -57,11 +82,21 @@ inline Duration EstimatedCooldown(CAbility abil) noexcept {
     return Duration{cd > 0.0f ? cd : 0.0f};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsConfirmedRealHero(CEntity hero) noexcept {
     if (!hero || !detail::g_Api || !detail::g_Api->Awareness_IsConfirmedRealHero) return false;
     return detail::g_Api->Awareness_IsConfirmedRealHero(hero.Id());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsSuspectedIllusion(CEntity hero) noexcept {
     if (!hero) return false;
     if (detail::g_Api && detail::g_Api->NPC_IsIllusion && detail::g_Api->NPC_IsIllusion(hero.Id())) {
@@ -124,6 +159,11 @@ class HotState {
     mutable bool bound_     = false;
     mutable bool destroyed_ = false;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void EnsureBound() const noexcept {
         if (destroyed_ || bound_) return;
         if (!detail::g_Api || !detail::g_Api->HotState_GetOrCreate) return;
@@ -145,6 +185,11 @@ class HotState {
         }
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
     HotState(Hash64 key_hash, const T& default_val = T{}) noexcept
         : key_hash_(key_hash), default_val_(default_val), fallback_(default_val) {
@@ -159,6 +204,11 @@ public:
         return ptr_ ? *ptr_ : fallback_;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     const T& Get() const noexcept {
         EnsureBound();
         return ptr_ ? *ptr_ : fallback_;
@@ -169,6 +219,11 @@ public:
     T&       operator*() noexcept { return Get(); }
     const T& operator*() const noexcept { return Get(); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool RestoredFromHotReload() const noexcept {
         EnsureBound();
         return restored_;
@@ -186,6 +241,11 @@ public:
         restored_ = false;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void DestroyPersistent() noexcept {
         if (detail::g_Api && detail::g_Api->HotState_Remove) {
             detail::g_Api->HotState_Remove(key_hash_);
@@ -197,6 +257,11 @@ public:
         fallback_  = default_val_;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr Hash64 KeyHash() const noexcept { return key_hash_; }
 };
 

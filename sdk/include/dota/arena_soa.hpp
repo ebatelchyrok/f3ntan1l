@@ -15,6 +15,11 @@ namespace dota {
 // do not remove it here.
 // Linear per-frame arena allocator: O(1) pointer bump, zero free() calls
 class FrameArena {
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 public:
     // NOTE (SAM-198 fix 4): [[deprecated]] after the template-head — MSVC
     // 19.44 rejects the attribute before `template <...>` (C2059).
@@ -33,6 +38,11 @@ public:
         return {ptr, count};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
                  "removal in V3-24, see docs/api_migration.md")]]
     static void Reset() noexcept {
@@ -41,6 +51,11 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
                  "removal in V3-24, see docs/api_migration.md")]]
     static size_t UsedBytes() noexcept {
@@ -74,11 +89,21 @@ public:
     ScratchScope(ScratchScope&&) = delete;
     ScratchScope& operator=(ScratchScope&&) = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename T>
     T* Alloc(size_t count = 1) noexcept {
         return AllocSpan<T>(count).data();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename T>
     std::span<T> AllocSpan(size_t count) noexcept {
         // Same bump as FrameArena::AllocSpan, inlined so the recommended
@@ -94,7 +119,17 @@ public:
         return {ptr, count};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     size_t Mark() const noexcept { return mark_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool   IsActive() const noexcept { return active_; }
 };
 
@@ -103,6 +138,11 @@ public:
 // do not remove it here.
 namespace World {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy static entry (SAM-198): use dota::q::Heroes()/g.Heroes(); "
              "removal in V3-24, see docs/api_migration.md")]]
 inline SoAEntityView SoA() noexcept {
@@ -111,6 +151,11 @@ inline SoAEntityView SoA() noexcept {
                : SoAEntityView{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 [[deprecated("Legacy static entry (SAM-198): use g.Heroes()/dota::q; removal "
              "in V3-24, see docs/api_migration.md")]]
 inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
@@ -133,12 +178,32 @@ inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
 
 namespace query {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
     return !h.IsIllusion() && !h.IsClone();
 });
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline auto Within(WorldPos center, float radius) {
     const float r2 = radius * radius;
     return std::views::filter([center, r2](const auto& u) {

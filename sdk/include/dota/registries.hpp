@@ -44,10 +44,20 @@ namespace dota::registries {
 using GlobalKind = globals::GlobalKind;
 using GlobalSpec = globals::GlobalSpec;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
   return host_data::FindGlobal(static_cast<std::uint32_t>(name_hash));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline std::size_t GlobalCount() noexcept {
   return host_data::GlobalCount();
 }
@@ -62,15 +72,30 @@ using EntityKind = entities::EntityKind;
 using EntityRole = entities::EntityRole;
 using EntityClassSpec = entities::EntityClassSpec;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr const EntityClassSpec*
 FindEntityClass(Hash32 name_hash) noexcept {
   return entities::FindEntityClass(static_cast<std::uint32_t>(name_hash));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t EntityClassCount() noexcept {
   return entities::kEntityClassCount;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr bool EntityRoleAllowsKind(EntityRole role,
                                            EntityKind kind) noexcept {
   return entities::EntityRoleAllowsKind(role, kind);
@@ -86,22 +111,42 @@ using PlayerTeamFieldSpec = players::PlayerTeamFieldSpec;
 using PlayerTeamClassSpec = players::PlayerTeamClassSpec;
 using WireShape = players::WireShape;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr const PlayerTeamFieldSpec*
 FindPlayerTeamField(Hash32 class_hash, Hash32 field_hash) noexcept {
   return players::FindPlayerTeamField(static_cast<std::uint32_t>(class_hash),
                                       static_cast<std::uint32_t>(field_hash));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr const PlayerTeamFieldSpec*
 FindPlayerTeamFieldByPath(Hash32 path_hash) noexcept {
   return players::FindPlayerTeamFieldByPath(
       static_cast<std::uint32_t>(path_hash));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t PlayerTeamFieldCount() noexcept {
   return players::kPlayerTeamFieldCount;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t PlayerTeamClassCount() noexcept {
   return players::kPlayerTeamClassCount;
 }
@@ -116,18 +161,38 @@ using ScriptRoleSpec = script::ScriptRoleSpec;
 using ScriptParamCodeSpec = script::ScriptParamCodeSpec;
 using ScriptApiSpec = script::ScriptApiSpec;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t ScriptVmCount() noexcept {
   return script::kScriptVmIdentityCount;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t ScriptBindingRoleCount() noexcept {
   return script::kScriptBindingRoleCount;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t ScriptParamCodeCount() noexcept {
   return script::kScriptParamCodeCount;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline constexpr std::size_t ScriptApiNameCount() noexcept {
   return script::kScriptApiNameCount;
 }

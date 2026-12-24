@@ -81,6 +81,11 @@ inline float ScoreCandidate(
 
 } // namespace detail_combat
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<CHero> SelectTarget(
     CHero self,
     Distance range,
@@ -112,6 +117,11 @@ inline fn::Option<CHero> SelectTarget(
     return best ? fn::Option<CHero>(best) : fn::Option<CHero>{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool TryPopLinkens(
     CHero self,
     const CNPC& target,
@@ -139,6 +149,11 @@ public:
         Approach = 3,
     };
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     Action Step(CHero hero, CNPC target, WorldPos kite_pos) noexcept {
         if (!hero || !hero.CanAct() || !target || !target.IsAlive() || target.IsInvulnerable()) {
             return Action::None;
@@ -182,10 +197,20 @@ public:
         return Action::None;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool CanMoveNow() const noexcept {
         return detail_combat::NowTime() >= attack_windup_until_;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool CanAttackNow(const CHero& hero) const noexcept {
         if (!hero || !hero.CanAttack()) return false;
         const float now = detail_combat::NowTime();
@@ -197,6 +222,11 @@ public:
         return now >= last_attack_order_time_ + interval - latency;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void Reset() noexcept {
         last_attack_order_time_ = kUnsetTimeSec;
         last_move_order_time_   = kUnsetTimeSec;

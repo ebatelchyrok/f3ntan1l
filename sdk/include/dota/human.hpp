@@ -53,6 +53,11 @@ namespace dota::human {
 
 // ---- 2. Explicit-caster cast readiness (no hidden GetOwnerNPC) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename SpellT>
 inline CastError ReadyOrWhy(const SpellT &spell, const CNPC &caster,
                             const CNPC &target) noexcept {
@@ -65,6 +70,11 @@ inline CastError ReadyOrWhy(const SpellT &spell, const CNPC &caster,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename SpellT>
 inline fn::Result<bool, CastError>
 CanCastOn(const SpellT &spell, const CNPC &caster,
@@ -77,6 +87,11 @@ CanCastOn(const SpellT &spell, const CNPC &caster,
 
 // ---- 3. fn::Option selection (no std::optional in scripts) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, size_t Cap, typename ScoreFn>
 inline fn::Option<T> BestByOption(const UnitStream<T, Cap> &stream,
                                   ScoreFn &&score) noexcept {
@@ -98,6 +113,11 @@ inline fn::Option<T> BestByOption(const UnitStream<T, Cap> &stream,
   return stream[best_i];
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T, size_t Cap, typename ScoreFn>
 inline fn::Option<T> BestByOption(const ObjectStream<T, Cap> &stream,
                                   ScoreFn &&score) noexcept {
@@ -172,12 +192,22 @@ inline fn::Option<CNPC> DenyableBy(CNPC attacker,
 
 // ---- 4. Distance canon helpers ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool InRangeOf(const CNPC &me, Vector pos, Distance range) noexcept {
   if (!me || range.units < 0.0f)
     return false;
   return me.IsInRange(pos, range);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool InRangeOf(const CNPC &me, const CEntity &other,
                       Distance range) noexcept {
   if (!me || !other || range.units < 0.0f)
@@ -187,6 +217,11 @@ inline bool InRangeOf(const CNPC &me, const CEntity &other,
 
 // ---- 5. Fail-closed team score (never sums KDA, never fakes 0) ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t>
 ExactScoreOf(Enum::TeamNum team) noexcept {
   Teams::TeamStats st = Teams::Stats(team);
@@ -195,12 +230,22 @@ ExactScoreOf(Enum::TeamNum team) noexcept {
   return st.ScoreValue();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t> ExactScoreOf(const Team &team) noexcept {
   if (!team.IsValid())
     return {};
   return ExactScoreOf(team.Id());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t>
 ExactHeroKillsOf(Enum::TeamNum team) noexcept {
   Teams::TeamStats st = Teams::Stats(team);
@@ -209,6 +254,11 @@ ExactHeroKillsOf(Enum::TeamNum team) noexcept {
   return st.HeroKillsValue();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t>
 ExactTowerKillsOf(Enum::TeamNum team) noexcept {
   Teams::TeamStats st = Teams::Stats(team);
@@ -217,6 +267,11 @@ ExactTowerKillsOf(Enum::TeamNum team) noexcept {
   return st.TowerKillsValue();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<int32_t>
 ExactBarracksKillsOf(Enum::TeamNum team) noexcept {
   Teams::TeamStats st = Teams::Stats(team);
@@ -227,6 +282,11 @@ ExactBarracksKillsOf(Enum::TeamNum team) noexcept {
 
 // ---- 6. Single Linken entry point ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline play::CastStep
 BreakShield(CHero me, const CNPC &target,
             Enum::OrderPriority prio =
@@ -256,6 +316,11 @@ BreakShield(CHero me, const CNPC &target,
 
 using OrbwalkerState = combat::Orbwalker;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline combat::Orbwalker::Action
 OrbwalkTick(OrbwalkerState &walker, CHero hero, CNPC target,
             WorldPos kite_pos) noexcept {
@@ -268,6 +333,11 @@ template <typename T> using Tune = UI::Var<T>;
 
 // ---- 9. Orders canon: direct for the combo hero, arbitrated shared ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void DirectAttack(CNPC me, const CNPC &target,
                          Enum::OrderPriority prio =
                              Enum::OrderPriority::StandardCast) noexcept {
@@ -276,6 +346,11 @@ inline void DirectAttack(CNPC me, const CNPC &target,
   me.AttackTarget(target, prio, false, false);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void DirectMove(CNPC me, Vector pos,
                        Enum::OrderPriority prio =
                            Enum::OrderPriority::Move) noexcept {
@@ -284,6 +359,11 @@ inline void DirectMove(CNPC me, Vector pos,
   me.MoveTo(pos, prio);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool ArbitratedAttack(CEntity issuer, CEntity target,
                              Hash32 tag = 0) noexcept {
   if (!issuer.IsValid() || !target.IsValid())
@@ -291,6 +371,11 @@ inline bool ArbitratedAttack(CEntity issuer, CEntity target,
   return orders::AttackTarget(issuer, target, orders::OrderOpts{.tag_hash = tag});
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool ArbitratedMove(CEntity issuer, Vector pos,
                            Hash32 tag = 0) noexcept {
   if (!issuer.IsValid())
@@ -300,21 +385,41 @@ inline bool ArbitratedMove(CEntity issuer, Vector pos,
 
 // ---- 10. Draw canon: Render world, Draw text, MiniMap minimap ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void WorldCircle(Vector center, Distance radius, Color col,
                         float thickness = 1.5f) noexcept {
   Render::Circle3D(Vec3{center.x, center.y, center.z}, radius, col, thickness);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void WorldLine(Vector a, Vector b, Color col,
                       float thickness = 1.5f) noexcept {
   Render::Line3D(Vec3{a.x, a.y, a.z}, Vec3{b.x, b.y, b.z}, col, thickness);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void ScreenText(Vec2 pos, std::string_view text, Color col,
                        float size = 14.0f) noexcept {
   Draw::Text(pos, text, col, size);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline fn::Option<Vec2> ScreenPosOf(Vector world) noexcept {
   ScreenPoint sp = Render::WorldToScreen(world);
   if (!sp.visible)
@@ -322,25 +427,50 @@ inline fn::Option<Vec2> ScreenPosOf(Vector world) noexcept {
   return sp.pos;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void MinimapLine(Vector from, Vector to, Color col,
                         float thickness = 2.0f) noexcept {
   MiniMap::Line(from, to, col, thickness);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline void MinimapDot(Vector at, Color col, float size = 6.0f) noexcept {
   MiniMap::DrawCircle(at, col, size);
 }
 
 // ---- Caller-buffer list core (Into) + caller-owned Value ----
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t HeroesInto(std::span<CHero> out) noexcept {
   return Heroes::GetAllInto(out);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline UnitStream<CHero, 32> HeroesValue() noexcept {
   return Heroes::All();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline size_t EnemiesInto(CNPC me, std::span<CNPC> out,
                           Distance radius) noexcept {
   if (!me || out.empty() || radius.units < 0.0f)
@@ -360,24 +490,44 @@ inline size_t EnemiesInto(CNPC me, std::span<CNPC> out,
 namespace dota {
 namespace Humanizer {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsInServerCameraBounds(Vector pos) noexcept {
   return (detail::g_Api && detail::g_Api->Humanizer_IsInServerCameraBounds)
              ? detail::g_Api->Humanizer_IsInServerCameraBounds(pos)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vector GetServerCameraPos() noexcept {
   return (detail::g_Api && detail::g_Api->Humanizer_GetServerCameraPos)
              ? detail::g_Api->Humanizer_GetServerCameraPos()
              : Vector{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline Vector GetServerCursorPos() noexcept {
   return (detail::g_Api && detail::g_Api->Humanizer_GetServerCursorPos)
              ? detail::g_Api->Humanizer_GetServerCursorPos()
              : Vector{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsSafeTarget(CEntity ent) noexcept {
   return (ent.IsValid() && detail::g_Api &&
           detail::g_Api->Humanizer_IsSafeTarget)
@@ -385,12 +535,22 @@ inline bool IsSafeTarget(CEntity ent) noexcept {
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline bool IsSafeToCastOrder() noexcept {
   return (detail::g_Api && detail::g_Api->Humanizer_IsSafeToCastOrder)
              ? detail::g_Api->Humanizer_IsSafeToCastOrder()
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline int32_t OrdersCanBeCastedThisTick() noexcept {
   return (detail::g_Api && detail::g_Api->Humanizer_OrdersCanBeCastedThisTick)
              ? detail::g_Api->Humanizer_OrdersCanBeCastedThisTick()

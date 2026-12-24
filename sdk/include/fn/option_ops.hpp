@@ -31,25 +31,65 @@ struct Option<T>::promise_type {
     static void operator delete(void* p, std::size_t sz, std::align_val_t al) noexcept {
         detail::CoroFrameFree(p, sz, static_cast<size_t>(al));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Option get_return_object_on_allocation_failure() noexcept {
         return {};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     CoroCarrier get_return_object() noexcept {
         return CoroCarrier{std::coroutine_handle<promise_type>::from_promise(*this)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     std::suspend_always initial_suspend() noexcept { return {}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     std::suspend_always final_suspend() noexcept { return {}; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void return_value(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         result = Option(std::move(v));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void return_value(Option o) noexcept(std::is_nothrow_move_constructible_v<T>) {
         result = std::move(o);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void return_value(std::nullopt_t) noexcept {
         result.Reset();
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void unhandled_exception() noexcept {}
 };
 
@@ -74,7 +114,17 @@ FN_NOINLINE Option<T> Option<T>::FromCoro(std::coroutine_handle<promise_type> h)
 template <typename T>
 struct Option<T>::ConstAwaiter {
     const Option& opt;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool await_ready() const noexcept { return opt.has_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     const T& await_resume() const noexcept { return *opt.Ptr(); }
 };
@@ -82,7 +132,17 @@ struct Option<T>::ConstAwaiter {
 template <typename T>
 struct Option<T>::MutAwaiter {
     Option& opt;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool await_ready() const noexcept { return opt.has_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     T& await_resume() noexcept { return *opt.Ptr(); }
 };
@@ -90,7 +150,17 @@ struct Option<T>::MutAwaiter {
 template <typename T>
 struct Option<T>::MoveAwaiter {
     Option&& opt;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool await_ready() const noexcept { return opt.has_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     T await_resume() noexcept(std::is_nothrow_move_constructible_v<T>) {
         return std::move(*opt.Ptr());
@@ -112,6 +182,11 @@ auto Option<T>::operator co_await() && noexcept -> MoveAwaiter {
     return MoveAwaiter{std::move(*this)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename Pred>
 Option<T> Option<T>::Filter(Pred&& pred) const& {
@@ -119,6 +194,11 @@ Option<T> Option<T>::Filter(Pred&& pred) const& {
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename Pred>
 Option<T> Option<T>::Filter(Pred&& pred) && {
@@ -126,6 +206,11 @@ Option<T> Option<T>::Filter(Pred&& pred) && {
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T>::Map(FnT&& fn) const& -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>> {
@@ -133,6 +218,11 @@ auto Option<T>::Map(FnT&& fn) const& -> Option<std::remove_cvref_t<std::invoke_r
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T>::Map(FnT&& fn) && -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, T&&>>> {
@@ -140,6 +230,11 @@ auto Option<T>::Map(FnT&& fn) && -> Option<std::remove_cvref_t<std::invoke_resul
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T>::AndThen(FnT&& fn) const& noexcept(
@@ -158,6 +253,11 @@ auto Option<T>::AndThen(FnT&& fn) const& noexcept(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T>::AndThen(FnT&& fn) && noexcept(
@@ -176,6 +276,11 @@ auto Option<T>::AndThen(FnT&& fn) && noexcept(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 Option<T> Option<T>::OrElse(FnT&& fn) const& noexcept(
@@ -193,6 +298,11 @@ Option<T> Option<T>::OrElse(FnT&& fn) const& noexcept(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 Option<T> Option<T>::OrElse(FnT&& fn) && noexcept(
@@ -210,6 +320,11 @@ Option<T> Option<T>::OrElse(FnT&& fn) && noexcept(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 const Option<T>& Option<T>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
@@ -217,6 +332,11 @@ const Option<T>& Option<T>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invoca
     return *this;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 Option<T>&& Option<T>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
@@ -341,6 +461,11 @@ public:
     struct MutAwaiter;
     struct MoveAwaiter;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     ConstAwaiter operator co_await() const& noexcept;
@@ -431,20 +556,60 @@ public:
         return p_ != nullptr && (*p_ == v);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename Pred>
     Option Filter(Pred&& pred) const;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto Map(FnT&& fn) const -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>>;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto Map(FnT&& fn) -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, T&>>>;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto AndThen(FnT&& fn) const;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     auto AndThen(FnT&& fn);
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     Option OrElse(FnT&& fn) const;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     const Option& Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     template <typename FnT>
     Option&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
     // What: observe the borrowed value without changing it (Tap alias).
@@ -534,25 +699,65 @@ struct Option<T&>::promise_type {
     static void operator delete(void* p, std::size_t sz, std::align_val_t al) noexcept {
         detail::CoroFrameFree(p, sz, static_cast<size_t>(al));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     static Option get_return_object_on_allocation_failure() noexcept {
         return {};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     CoroCarrier get_return_object() noexcept {
         return CoroCarrier{std::coroutine_handle<promise_type>::from_promise(*this)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     std::suspend_always initial_suspend() noexcept { return {}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     std::suspend_always final_suspend() noexcept { return {}; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void return_value(T& v) noexcept {
         result = Option(v);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void return_value(Option o) noexcept {
         result = o;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void return_value(std::nullopt_t) noexcept {
         result = Option{};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void unhandled_exception() noexcept {}
 };
 
@@ -577,7 +782,17 @@ FN_NOINLINE Option<T&> Option<T&>::FromCoro(std::coroutine_handle<promise_type> 
 template <typename T>
 struct Option<T&>::ConstAwaiter {
     const Option& opt;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool await_ready() const noexcept { return opt.p_ != nullptr; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     const T& await_resume() const noexcept { return *opt.p_; }
 };
@@ -585,7 +800,17 @@ struct Option<T&>::ConstAwaiter {
 template <typename T>
 struct Option<T&>::MutAwaiter {
     Option& opt;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool await_ready() const noexcept { return opt.p_ != nullptr; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     T& await_resume() noexcept { return *opt.p_; }
 };
@@ -593,7 +818,17 @@ struct Option<T&>::MutAwaiter {
 template <typename T>
 struct Option<T&>::MoveAwaiter {
     Option&& opt;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     bool await_ready() const noexcept { return opt.p_ != nullptr; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     T& await_resume() noexcept { return *opt.p_; }
 };
@@ -613,6 +848,11 @@ typename Option<T&>::MoveAwaiter Option<T&>::operator co_await() && noexcept {
     return MoveAwaiter{std::move(*this)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename Pred>
 Option<T&> Option<T&>::Filter(Pred&& pred) const {
@@ -620,6 +860,11 @@ Option<T&> Option<T&>::Filter(Pred&& pred) const {
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T&>::Map(FnT&& fn) const -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>> {
@@ -627,6 +872,11 @@ auto Option<T&>::Map(FnT&& fn) const -> Option<std::remove_cvref_t<std::invoke_r
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T&>::Map(FnT&& fn) -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, T&>>> {
@@ -634,6 +884,11 @@ auto Option<T&>::Map(FnT&& fn) -> Option<std::remove_cvref_t<std::invoke_result_
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T&>::AndThen(FnT&& fn) const {
@@ -650,6 +905,11 @@ auto Option<T&>::AndThen(FnT&& fn) const {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 auto Option<T&>::AndThen(FnT&& fn) {
@@ -666,6 +926,11 @@ auto Option<T&>::AndThen(FnT&& fn) {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 Option<T&> Option<T&>::OrElse(FnT&& fn) const {
@@ -679,6 +944,11 @@ Option<T&> Option<T&>::OrElse(FnT&& fn) const {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 const Option<T&>& Option<T&>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
@@ -686,6 +956,11 @@ const Option<T&>& Option<T&>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invo
     return *this;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename T>
 template <typename FnT>
 Option<T&>&& Option<T&>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
@@ -698,6 +973,11 @@ Option<T&>&& Option<T&>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<F
 template <typename... Ts>
 struct Tuple;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 template <typename... Ts>
 Tuple(Ts...) -> Tuple<Ts...>;
 
@@ -705,7 +985,17 @@ template <typename T0>
 struct Tuple<T0> {
     T0 _0;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0> ToStdTuple() const& requires std::is_copy_constructible_v<T0> { return {_0}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0> ToStdTuple() && { return {std::move(_0)}; }
     constexpr operator std::tuple<T0>() const& requires std::is_copy_constructible_v<T0> { return ToStdTuple(); }
     constexpr operator std::tuple<T0>() && { return std::move(*this).ToStdTuple(); }
@@ -715,8 +1005,18 @@ template <typename T0, typename T1>
 struct Tuple<T0, T1> {
     T0 _0; T1 _1;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1>) { return {_0, _1}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1> ToStdTuple() && { return {std::move(_0), std::move(_1)}; }
     constexpr operator std::tuple<T0, T1>() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1>) { return ToStdTuple(); }
@@ -727,9 +1027,19 @@ template <typename T0, typename T1, typename T2>
 struct Tuple<T0, T1, T2> {
     T0 _0; T1 _1; T2 _2;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
                   std::is_copy_constructible_v<T2>) { return {_0, _1, _2}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2> ToStdTuple() && { return {std::move(_0), std::move(_1), std::move(_2)}; }
     constexpr operator std::tuple<T0, T1, T2>() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
@@ -741,11 +1051,21 @@ template <typename T0, typename T1, typename T2, typename T3>
 struct Tuple<T0, T1, T2, T3> {
     T0 _0; T1 _1; T2 _2; T3 _3;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
                   std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3>) {
         return {_0, _1, _2, _3};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3> ToStdTuple() && {
         return {std::move(_0), std::move(_1), std::move(_2), std::move(_3)};
     }
@@ -761,12 +1081,22 @@ template <typename T0, typename T1, typename T2, typename T3, typename T4>
 struct Tuple<T0, T1, T2, T3, T4> {
     T0 _0; T1 _1; T2 _2; T3 _3; T4 _4;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
                   std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
                   std::is_copy_constructible_v<T4>) {
         return {_0, _1, _2, _3, _4};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4> ToStdTuple() && {
         return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4)};
     }
@@ -783,12 +1113,22 @@ template <typename T0, typename T1, typename T2, typename T3, typename T4, typen
 struct Tuple<T0, T1, T2, T3, T4, T5> {
     T0 _0; T1 _1; T2 _2; T3 _3; T4 _4; T5 _5;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4, T5> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
                   std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
                   std::is_copy_constructible_v<T4> && std::is_copy_constructible_v<T5>) {
         return {_0, _1, _2, _3, _4, _5};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4, T5> ToStdTuple() && {
         return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4), std::move(_5)};
     }
@@ -805,6 +1145,11 @@ template <typename T0, typename T1, typename T2, typename T3, typename T4, typen
 struct Tuple<T0, T1, T2, T3, T4, T5, T6> {
     T0 _0; T1 _1; T2 _2; T3 _3; T4 _4; T5 _5; T6 _6;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
                   std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
@@ -812,6 +1157,11 @@ struct Tuple<T0, T1, T2, T3, T4, T5, T6> {
                   std::is_copy_constructible_v<T6>) {
         return {_0, _1, _2, _3, _4, _5, _6};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6> ToStdTuple() && {
         return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4), std::move(_5),
                 std::move(_6)};
@@ -830,6 +1180,11 @@ template <typename T0, typename T1, typename T2, typename T3, typename T4, typen
 struct Tuple<T0, T1, T2, T3, T4, T5, T6, T7> {
     T0 _0; T1 _1; T2 _2; T3 _3; T4 _4; T5 _5; T6 _6; T7 _7;
     constexpr bool operator==(const Tuple&) const = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6, T7> ToStdTuple() const&
         requires (std::is_copy_constructible_v<T0> && std::is_copy_constructible_v<T1> &&
                   std::is_copy_constructible_v<T2> && std::is_copy_constructible_v<T3> &&
@@ -837,6 +1192,11 @@ struct Tuple<T0, T1, T2, T3, T4, T5, T6, T7> {
                   std::is_copy_constructible_v<T6> && std::is_copy_constructible_v<T7>) {
         return {_0, _1, _2, _3, _4, _5, _6, _7};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
     constexpr std::tuple<T0, T1, T2, T3, T4, T5, T6, T7> ToStdTuple() && {
         return {std::move(_0), std::move(_1), std::move(_2), std::move(_3), std::move(_4), std::move(_5),
                 std::move(_6), std::move(_7)};
