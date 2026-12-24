@@ -14,6 +14,7 @@
 #include <dota/utility.hpp>
 #include <dota/voigame.hpp>
 #include <dota/detail/api_verbs_gen.hpp>
+#include <dota/detail/patch_disabled_gen.hpp>
 #include <dota/detail/raw.hpp>
 #include <dota/dota.hpp>
 #include <dota/jobs.hpp>
@@ -46168,6 +46169,45 @@ bool RunSuiteSam239(const HostBindings &host) {
   return true;
 }
 
+bool RunSuiteSam236() {
+  std::printf("[Suite SAM-236] patch-day: disabled-verb table vs X-table...\n");
+  using dota::abi::FindPatchDisabledReason;
+  using dota::abi::FindVerbDesc;
+  using dota::abi::kPatchDisabledVerbs;
+
+  // 1. Lookup mechanism: unknown/null verbs are never disabled.
+  CHECK(FindPatchDisabledReason(nullptr) == nullptr);
+  CHECK(FindPatchDisabledReason("NoSuchVerb") == nullptr);
+  CHECK(FindPatchDisabledReason("") == nullptr);
+
+  // 2. Every disabled entry names a real X-table verb with a short reason
+  // pointing at the patch-day report (the host deny message channel fits
+  // ~192 bytes; reasons stay well under it).
+  for (unsigned i = 0; i < dota::abi::kPatchDisabledVerbCount; ++i) {
+    const auto &d = kPatchDisabledVerbs[i];
+    CHECK(d.name != nullptr && d.name[0] != '\0');
+    CHECK(FindVerbDesc(d.name) != nullptr);
+    CHECK(d.reason != nullptr && d.reason[0] != '\0');
+    CHECK(std::strlen(d.reason) <= 110);
+    CHECK(std::strstr(d.reason, "patch-day-report") != nullptr);
+  }
+
+  // 3. The verbs tools/patch_day.py VERB_SCHEMA_DEPS references exist, so
+  // the disable list can never name a verb the host does not serve.
+  CHECK(FindVerbDesc("Entity_GetHealth") != nullptr);
+  CHECK(FindVerbDesc("Entity_GetMaxHealth") != nullptr);
+  CHECK(FindVerbDesc("Entity_IsAlive") != nullptr);
+  CHECK(FindVerbDesc("Entity_GetTeamNum") != nullptr);
+  CHECK(FindVerbDesc("Entity_GetAbsOrigin") != nullptr);
+  CHECK(FindVerbDesc("NPC_GetMana") != nullptr);
+  CHECK(FindVerbDesc("NPC_GetMaxMana") != nullptr);
+  CHECK(FindVerbDesc("NPC_GetManaRegen") != nullptr);
+  CHECK(FindVerbDesc("NPC_GetHealthRegen") != nullptr);
+
+  std::printf("[Suite SAM-236] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -46393,6 +46433,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam202(host, api);
+  ok = ok && RunSuiteSam236();
 // SAM-130 new-plugin scenarios: generated calls append below.
 
   host.ShutdownHost();

@@ -56,6 +56,7 @@ import f3n_keys  # noqa: E402
 import f3n_ps  # noqa: E402
 import f3n_watch  # noqa: E402
 import f3p  # noqa: E402
+import patch_day  # noqa: E402
 
 # Y-04 формы плагина: один манифест, одни права, один COFF-маппинг.
 FORMS = (
@@ -1891,6 +1892,35 @@ def cmd_watch(args: argparse.Namespace) -> int:
         return 0
 
 
+def cmd_patch_day(args: argparse.Namespace) -> int:
+    """f3n patch-day: IR diff, disabled verbs, codemod hints (SAM-236)."""
+    argv: list[str] = []
+    if args.check:
+        argv.append("--check")
+    else:
+        if not args.old or not args.new:
+            return _fail("F3N_USAGE", "patch-day needs <old> <new> or --check",
+                         args.json,
+                         "f3n patch-day old-ir.json new-ir.json [--report-out F]")
+        argv += [args.old, args.new]
+        if args.report_out:
+            argv += ["--report-out", args.report_out]
+        if args.verbs_out:
+            argv += ["--verbs-out", args.verbs_out]
+        if args.disable_header_out:
+            argv += ["--disable-header-out", args.disable_header_out]
+    if args.json:
+        argv.append("--json")
+    if args.check and (args.report_out or args.verbs_out or
+                       args.disable_header_out):
+        return _fail("F3N_USAGE", "--check takes no output files", args.json,
+                     "drop --report-out/--verbs-out/--disable-header-out")
+    try:
+        return patch_day.main(argv)
+    except SystemExit as e:
+        return int(e.code) if isinstance(e.code, int) else 2
+
+
 def _ns(**kw) -> argparse.Namespace:
     base = {"json": False, "form": "plugin", "style": "think", "caps": None,
             "dir": None, "plugin": None, "stub_ok": False, "src": None,
@@ -1900,7 +1930,9 @@ def _ns(**kw) -> argparse.Namespace:
             "keyring": None, "summary": "", "author": "", "location": None,
             "index": None, "game": "", "sdk": "", "pkg": None, "name": None,
             "version": None, "store": None, "allow_unsigned": False,
-            "edition": None, "dry_run": False}
+            "edition": None, "dry_run": False, "old": None, "new": None,
+            "check": False, "report_out": None, "verbs_out": None,
+            "disable_header_out": None}
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -2466,6 +2498,27 @@ def self_test() -> int:
     except ValueError as e:
         check("ps-roundtrip", False, str(e))
 
+    # patch-day (SAM-236): needs args or --check, diffs the fixtures.
+    old_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" /
+                 "old.json")
+    new_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" /
+                 "new.json")
+    check("patch-day-no-args-is-usage", main(["patch-day"]) == 2)
+    check("patch-day-missing-is-usage",
+          main(["patch-day", old_ir]) == 2)
+    check("patch-day-check", main(["patch-day", "--check"]) == 0)
+    _pbuf = _io.StringIO()
+    with _ctxlib.redirect_stdout(_pbuf):
+        _prc = main(["patch-day", old_ir, new_ir, "--json"])
+    try:
+        _pdoc = json.loads(_pbuf.getvalue())
+    except ValueError:
+        _pdoc = None
+    check("patch-day-json-disabled",
+          _prc == 0 and isinstance(_pdoc, dict) and
+          "Entity_GetHealth" in [e["verb"] for e in _pdoc.get("disabled", [])]
+          and "Entity_GetTeamNum" in _pdoc.get("enabled", []))
+
     print("f3n --self-test: " + ("OK" if failures == 0 else "FAILED"))
     return 1 if failures else 0
 
@@ -2584,6 +2637,17 @@ def build_parser() -> argparse.ArgumentParser:
                    help="rerun this shell-split command on every change (SAM-221)")
     p.add_argument("--cycle-out", default=None,
                    help="append one {seconds} JSON line per synced change")
+
+    p = sub.add_parser("patch-day", help="patch resilience: IR diff, "
+                                         "disabled verbs, codemod hints (V-05)")
+    _add_json(p)
+    p.add_argument("old", nargs="?", default=None)
+    p.add_argument("new", nargs="?", default=None)
+    p.add_argument("--check", action="store_true",
+                   help="hermetic gate: generated header fresh?")
+    p.add_argument("--report-out", default=None)
+    p.add_argument("--verbs-out", default=None)
+    p.add_argument("--disable-header-out", default=None)
     return ap
 
 
@@ -2627,6 +2691,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ps(args)
     if args.cmd == "watch":
         return cmd_watch(args)
+    if args.cmd == "patch-day":
+        return cmd_patch_day(args)
     ap.print_usage(sys.stderr)
     return 2
 
