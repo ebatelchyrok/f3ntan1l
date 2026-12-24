@@ -78,6 +78,8 @@ struct CoffEnvironment {
     abi_requires = o.abi_requires;
     manifest_modes = o.manifest_modes;
     manifest_name = std::move(o.manifest_name);
+    manifest_edition = o.manifest_edition;
+    manifest_edition_found = o.manifest_edition_found;
     restart_strategy = o.restart_strategy;
     manifest_order_links = std::move(o.manifest_order_links);
     quota_used.store(o.quota_used.load(std::memory_order_relaxed),
@@ -118,6 +120,10 @@ struct CoffEnvironment {
   // (DotaPluginDeps) читаются только до загрузки (порядок), копия не хранится.
   uint32_t manifest_modes = ::fn::kModeAny; // отсутствие экспорта = везде
   std::string manifest_name; // копия имени для `f3n ps` (образ может уйти)
+  // SAM-230: издание API (экспорт DotaPluginEdition, 0 = legacy без гейта).
+  // Читается в MapAndProtect, проверяется в LoadInto до выполнения кода.
+  uint32_t manifest_edition = 0;
+  bool manifest_edition_found = false;
   // SAM-191: стратегия супервизии (`const uint32_t DotaPluginRestart`,
   // сырое значение fn::RestartStrategy). Отсутствие = OneForOne.
   uint32_t restart_strategy = 0;

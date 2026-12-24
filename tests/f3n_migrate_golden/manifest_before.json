@@ -1,0 +1,13 @@
+{
+  "caps_optional": [],
+  "caps_required": [
+    "kCapOrders"
+  ],
+  "deps": [],
+  "edition": 1,
+  "form": "plugin",
+  "format_version": 1,
+  "name": "migrate_probe",
+  "style": "think",
+  "version": "0.1.0"
+}

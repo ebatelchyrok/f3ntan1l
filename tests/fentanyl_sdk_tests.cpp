@@ -140,6 +140,8 @@
 #include "../host/src/snapshot_ring.hpp"
 // SAM-214: кодек и проигрыватель записей — только std, без хоста и диска.
 #include "../host/include/replay.hpp"
+// SAM-230: гейт изданий хоста — только fn/manifest.hpp + std, без Windows.h.
+#include "../host/include/edition_gate.hpp"
 #include "dota/generated/names/vphysics2.gen.hpp" // Name(E): включается по требованию
 #include <memory> // make_unique для 2-МБ колец сьюта (не на стеке)
 #include <new> // placement new ветви sim::World в BranchHeap (SAM-228)
@@ -26663,6 +26665,62 @@ bool RunSuiteSam175(const HostBindings &host,
   CHECK(fn::ManifestErrorName(fn::ManifestError::Ok) == "ok");
   CHECK(!fn::ManifestErrorName(fn::ManifestError::UnknownCaps).empty());
   CHECK(!fn::ManifestErrorName(fn::ManifestError::OptionalNotSubset).empty());
+
+  // SAM-230 (plan_v3 V-03): издания API. Текущее — 2 (волна 3 удалила
+  // старые имена одним пакетом с кодмодом 1 -> 2); хост держит ровно одно
+  // издание (Q против параллельных), legacy без экспорта грузится как раньше.
+  static_assert(fn::kCurrentEdition == 2);
+  CHECK(fn::kCurrentEdition == 2);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, false, 0) ==
+                fn::EditionVerdict::Load);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, true,
+                                fn::kCurrentEdition) ==
+                fn::EditionVerdict::Load);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, true, 1) ==
+                fn::EditionVerdict::Migrate);
+  static_assert(fn::CheckEdition(fn::kCurrentEdition, true,
+                                fn::kCurrentEdition + 1) ==
+                fn::EditionVerdict::TooNew);
+  CHECK(fn::CheckEdition(fn::kCurrentEdition, false, 0) ==
+        fn::EditionVerdict::Load);
+  CHECK(fn::CheckEdition(fn::kCurrentEdition, true, 1) ==
+        fn::EditionVerdict::Migrate);
+  CHECK(fn::CheckEdition(fn::kCurrentEdition, true, fn::kCurrentEdition + 1) ==
+        fn::EditionVerdict::TooNew);
+  static_assert(fn::ManifestEditionMatch(2, 2));
+  static_assert(!fn::ManifestEditionMatch(1, 2));
+  CHECK(fn::ManifestEditionMatch(fn::kCurrentEdition, fn::kCurrentEdition));
+  constexpr fn::Manifest kEdCurrent{.name = "probe",
+                                    .version = {1, 0, 0},
+                                    .edition = 2};
+  static_assert(fn::CheckManifest(kEdCurrent) == fn::ManifestError::Ok);
+  CHECK(fn::CheckManifest(kEdCurrent) == fn::ManifestError::Ok);
+  constexpr fn::Manifest kEdOld{.name = "probe",
+                                .version = {1, 0, 0},
+                                .edition = 1};
+  static_assert(fn::CheckManifest(kEdOld) == fn::ManifestError::Ok);
+  constexpr fn::Manifest kEdFuture{.name = "probe",
+                                   .version = {1, 0, 0},
+                                   .edition = 3};
+  static_assert(fn::CheckManifest(kEdFuture) == fn::ManifestError::BadEdition);
+  CHECK(fn::CheckManifest(kEdFuture) == fn::ManifestError::BadEdition);
+  CHECK(!fn::ManifestErrorName(fn::ManifestError::BadEdition).empty());
+  // host::EditionGateCheck: маппинг вердиктов гейта хоста и тексты отказов
+  // закреплены (Migrate зовёт `f3n migrate`, TooNew требует новый хост).
+  CHECK(host::EditionGateCheck(false, 0).empty());
+  CHECK(host::EditionGateCheck(true, fn::kCurrentEdition).empty());
+  {
+    const std::string migrate_msg = host::EditionGateCheck(true, 1);
+    CHECK(migrate_msg.find("plugin edition 1") != std::string::npos);
+    CHECK(migrate_msg.find("host edition 2") != std::string::npos);
+    CHECK(migrate_msg.find("f3n migrate") != std::string::npos);
+  }
+  {
+    const std::string toonew_msg =
+        host::EditionGateCheck(true, fn::kCurrentEdition + 1);
+    CHECK(toonew_msg.find("newer host") != std::string::npos);
+    CHECK(toonew_msg.find("f3n migrate") == std::string::npos);
+  }
 
   // 3. Дескрипторы: каждое право гейтит свои глаголы (K-08: отказ в праве
   // закрывает импорт). Cleanup-парники (Unsubscribe/Release/Unintercept)

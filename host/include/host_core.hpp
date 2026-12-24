@@ -1,6 +1,7 @@
 #pragma once
 
 #include "coff_env.hpp"
+#include "edition_gate.hpp"
 #include "kernel_process.hpp"
 #include "dota/fentanyl.hpp"
 #include "dota/player_resource_abi.hpp"
@@ -591,6 +592,8 @@ inline std::string AbiGateCheck(uint32_t plugin_version, uint32_t plugin_pin,
          " pin " + std::to_string(plugin_pin) + ")";
 }
 
+// SAM-230 (plan_v3 V-03): the edition gate lives in edition_gate.hpp
+// (Windows-free, test-pinned); all three load paths call it from here.
 class ModuleManager {
   struct LoadedDll {
     HMODULE hmod = nullptr;

@@ -80,6 +80,11 @@ struct ManualMapModule {
   // ManualMapLoad из таблицы экспорта образа и проверяются ДО OnLoad.
   uint32_t manifest_modes = ::fn::kModeAny;
   std::string manifest_name; // копия имени для `f3n ps`
+  // SAM-230 (plan_v3 V-03): издание API (опциональный экспорт
+  // DotaPluginEdition, как в LoadLibrary-пути). Отсутствие = legacy (0),
+  // грузится как раньше; проверяется ДО OnLoad.
+  uint32_t manifest_edition = 0;
+  bool manifest_edition_found = false;
   // SAM-204: копия DotaPluginOrderLinks для `f3n ps` (поле order_links;
   // при загрузке — единый гейт CheckManifestLinks, как в COFF/DLL).
   std::string manifest_order_links;
