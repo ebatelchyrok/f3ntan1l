@@ -1166,9 +1166,9 @@ static void NullPatchDisabledVerbs(CoffEnvironment &env) noexcept {
     return;
   for (unsigned i = 0; i < dota::abi::kPatchDisabledVerbCount; ++i) {
     const auto &d = dota::abi::kPatchDisabledVerbs[i];
-#define DOTA_PATCH_NULL_ONE(ret, name, args)                                   \
-  if (std::strcmp(d.name, #name) == 0)                                         \
-    env.api->name = nullptr;
+#define DOTA_PATCH_NULL_ONE(ret_, verb_, args_)                                 \
+  if (std::strcmp(d.name, #verb_) == 0)                                       \
+    env.api->verb_ = nullptr;
     DOTA_SDK_API_TABLE(DOTA_PATCH_NULL_ONE)
 #undef DOTA_PATCH_NULL_ONE
   }
