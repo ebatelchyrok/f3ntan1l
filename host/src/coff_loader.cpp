@@ -1,5 +1,6 @@
 #include "coff_env.hpp"
 #include "dota/detail/api_verbs_gen.hpp"
+#include "dota/detail/patch_disabled_gen.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/order_pipeline.hpp"
 #include "dota/reload.hpp"
@@ -869,6 +870,9 @@ PluginDispatchGuard::~PluginDispatchGuard() {
   }
 }
 
+// SAM-236: defined below BuildModuleApiCopy, next to the other nulling pass.
+static void NullPatchDisabledVerbs(CoffEnvironment &env) noexcept;
+
 void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   using dota::coff::kCapConfig;
   using dota::coff::kCapCore;
@@ -1148,6 +1152,25 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   } while (0);
   DOTA_SDK_API_TABLE(DOTA_COFF_NULL_BY_DESC)
 #undef DOTA_COFF_NULL_BY_DESC
+  NullPatchDisabledVerbs(env);
+}
+
+// SAM-236 (plan_v3 V-05): patch-day schema gate. Verbs whose backing schema
+// field broke or shifted in the current game build (tools/patch_day.py output
+// in patch_disabled_gen.hpp) stay nulled: the plugin keeps running, the verb
+// reads as unavailable, and the deny message names the field (same channel
+// as the capability gate above). Rebuilds go through BuildModuleApiCopy, so
+// a regenerated header takes effect on the next load.
+static void NullPatchDisabledVerbs(CoffEnvironment &env) noexcept {
+  if (!env.api)
+    return;
+  for (const auto &d : dota::abi::kPatchDisabledVerbs) {
+#define DOTA_PATCH_NULL_ONE(ret, name, args)                                   \
+  if (std::strcmp(d.name, #name) == 0)                                         \
+    env.api->name = nullptr;
+    DOTA_SDK_API_TABLE(DOTA_PATCH_NULL_ONE)
+#undef DOTA_PATCH_NULL_ONE
+  }
 }
 
 // SAM-196 (plan_v3 K-10, trial): mute the order-issuing verbs of a freshly
@@ -1233,6 +1256,15 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
                              env.module_id, CapBitIndex(need));
         return nullptr;
       }
+    }
+    // SAM-236 (plan_v3 V-05): patch-day schema gate. A verb whose backing
+    // field broke or shifted is denied with the field in the message while
+    // the plugin keeps running on the remaining verbs (same Deny channel).
+    if (const char *why = dota::abi::FindPatchDisabledReason(proc_name)) {
+      NoteApiProcDeny(proc_name, why);
+      HostJournal().Record(CurrentTickCount(), CoreEvent::Deny, env.module_id,
+                           0);
+      return nullptr;
     }
   } else {
     // SAM-164 round-1: fail closed on descriptor drift. Every X-table name

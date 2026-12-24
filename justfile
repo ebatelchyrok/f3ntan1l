@@ -2282,6 +2282,27 @@ kv-schema-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-236 (plan_v3 V-05/V-14/O-23): patch-day, see tools/patch_day.py.
+# Hermetic gate: fixtures + generated header freshness.
+# just patch-day-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+patch-day-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/patch_day.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/patch_day.py --check --report-out build/patch-day-report.md
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# SAM-236 owner-run: diff two live IR dumps, regen disabled-verb header.
+# just patch-day <old-ir.json> <new-ir.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+patch-day old new:
+    $ErrorActionPreference = 'Stop'
+    python tools/f3n.py patch-day '{{old}}' '{{new}}' --report-out build/patch-day-report.md --verbs-out build/patch-day-verbs.json --disable-header-out sdk/include/dota/detail/patch_disabled_gen.hpp
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
 # рёбра fn->sdk, sdk->host, host<->plugins и raw вне experimental/unsafe.
