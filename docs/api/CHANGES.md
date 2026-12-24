@@ -18,20 +18,20 @@ none
 
 ## Commits
 
-- 2f74cf59c 2026-12-24 [SAM-222] CI fix 3: codegen + header gates (linux)
-- f9da20f6a 2026-12-23 [SAM-222] CI fix 2: codegen + header gates (linux)
-- 36f2ab63e 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- 5eb49492b 2026-12-23 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты
-- 87bbf6a8a 2026-12-23 [SAM-222] CI fix 3: build + tests (windows, msvc), codegen + header gates (linux
-- 2c0a26447 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- d5b210ac6 2026-12-23 [SAM-222] Review fix 3
-- 4f4abd01d 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- 341fcb831 2026-12-23 [SAM-222] CI fix 2: codegen + header gates (linux)
-- ee9fd37a0 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- 60e256abc 2026-12-23 [SAM-222] Review fix 2
-- 2e9c06aa3 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- a88c6f0bd 2026-12-23 [SAM-222] CI fix 1: codegen + header gates (linux)
-- 4e1793f78 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- 5f0b0205d 2026-12-23 [SAM-222] Review fix 1
-- 4a49d22fc 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
-- 218c47281 2026-12-23 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты
+- 2f74cf59c55d 2026-12-24 [SAM-222] CI fix 3: codegen + header gates (linux)
+- f9da20f6acf3 2026-12-23 [SAM-222] CI fix 2: codegen + header gates (linux)
+- 36f2ab63ef76 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- 5eb49492b7f7 2026-12-23 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты
+- 87bbf6a8aa30 2026-12-23 [SAM-222] CI fix 3: build + tests (windows, msvc), codegen + header gates (linux
+- 2c0a26447b51 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- d5b210ac6e42 2026-12-23 [SAM-222] Review fix 3
+- 4f4abd01d42a 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- 341fcb8314db 2026-12-23 [SAM-222] CI fix 2: codegen + header gates (linux)
+- ee9fd37a06a7 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- 60e256abc368 2026-12-23 [SAM-222] Review fix 2
+- 2e9c06aa3651 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- a88c6f0bdbfa 2026-12-23 [SAM-222] CI fix 1: codegen + header gates (linux)
+- 4e1793f78619 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- 5f0b0205d10d 2026-12-23 [SAM-222] Review fix 1
+- 4a49d22fc5af 2026-12-23 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
+- 218c47281cea 2026-12-23 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты

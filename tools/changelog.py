@@ -288,9 +288,14 @@ def collect() -> tuple[str | None, list[str], dict[str, str], dict[str, str]]:
     rev = base_rev()
     if rev is None:
         return None, [], parse_verbs(BRIDGE.read_text(encoding="utf-8")), {}
+    # Фиксированный abbrev: длина `%h` по умолчанию зависит от клона
+    # (число объектов/паков: свежий клон CI даёт 8 символов, инкрементальный
+    # 9), и копия, сгенерированная в одном окружении, всегда stale в другом.
+    # 12 — как `rev[:12]` в gen_api_verbs.py / api_diff.py.
     commits_out = git(["log", f"{rev}..HEAD",
                        "--format=COMMIT:%h%x00%ad%x00%s%x00%p",
-                       "--date=short", "--name-only"]) or ""
+                       "--date=short", "--name-only",
+                       "--abbrev=12"]) or ""
     # Без обрезки: тихий [:200] прятал историю при неверной базе.
     # Носители копии (только docs/api/CHANGES.md) отфильтровываются в
     # commit_lines, иначе check после коммита копии всегда stale.
@@ -427,6 +432,20 @@ def self_test() -> int:
     fake = lambda args: calls.append(args) or (None if args[-1] == "origin/dev" else "abc123\n")
     check(pick_base(fake) == "abc123", "pick-base-skips-missing-ref", str(calls))
     check(pick_base(lambda args: None) is None, "pick-base-none")
+    # Длина `%h` обязана быть зафиксирована: auto-abbrev зависит от клона
+    # (свежий клон CI vs инкрементальный), иначе гейт stale неустраним.
+    seen: list[list[str]] = []
+    def spy(args: list[str]):
+        seen.append(args)
+        return "abc123\n" if args[:1] == ["merge-base"] else ""
+    real_git = git
+    globals()["git"] = spy
+    try:
+        collect()
+    finally:
+        globals()["git"] = real_git
+    check(any("--abbrev=12" in args for args in seen),
+          "log-abbrev-pinned", str(seen))
 
     # Рукописный многострочный алиас вида из query.hpp/services.hpp:
     # сообщение с `::` и аргументами, декларация на следующих строках.
