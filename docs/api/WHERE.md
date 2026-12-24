@@ -1195,6 +1195,14 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::traits::TargetOf` | `sdk/include/dota/ability_traits.hpp` | map behavior flags to the targeting kind (mirrors the K6 generator rule). |
 | `dota::traits::TargetOfAbility` | `sdk/include/dota/ability_traits.hpp` | targeting kind of an ability; unknown ids read as Passive. |
 | `dota::traits::TargetOfItem` | `sdk/include/dota/ability_traits.hpp` | targeting kind of an item; unknown ids read as Passive. |
+| `dota::tree::InitMcts` | `sdk/include/dota/tree_search.hpp` | стартует MCTS на копии корня (I-12): руки — первые комбинации |
+| `dota::tree::InitMinimax` | `sdk/include/dota/tree_search.hpp` | стартует minimax на копии корня (I-12): копии входов, комбинации |
+| `dota::tree::MctsBest` | `sdk/include/dota/tree_search.hpp` | лучший ответ MCTS в любой момент (I-19 anytime): валиден после первой |
+| `dota::tree::MctsNextTick` | `sdk/include/dota/tree_search.hpp` | продолжение между тиками (I-21): корень заменяется свежим, кэш |
+| `dota::tree::MctsStep` | `sdk/include/dota/tree_search.hpp` | порция прокруток MCTS (I-12/I-19): выбор руки по UCT (невиданные — |
+| `dota::tree::MinimaxBest` | `sdk/include/dota/tree_search.hpp` | лучший ответ minimax в любой момент (I-19 anytime): валиден после |
+| `dota::tree::MinimaxNextTick` | `sdk/include/dota/tree_search.hpp` | продолжение между тиками (I-21): корень заменяется свежим, таблица |
+| `dota::tree::MinimaxStep` | `sdk/include/dota/tree_search.hpp` | кусок minimax до budget_nodes промахов листьев (I-12/I-19): промах — |
 | `dota::ui::Bar` | `sdk/include/dota/ui_canvas.hpp` | horizontal fraction bar with background (golden component 2). |
 | `dota::ui::Body` | `sdk/include/dota/ui_canvas.hpp` | load-once Body handle (definition; declared in ui::Font above). |
 | `dota::ui::CanvasCircle` | `sdk/include/dota/ui_canvas.hpp` | circle of game radius (all surfaces, thickness in dp). |

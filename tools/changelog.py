@@ -230,6 +230,14 @@ def render(base: str | None, commits: list[str], added: list[str],
 # её, changelog-сигнала не несёт.
 COPY_PATHS = ("docs/api/CHANGES.md",)
 
+# Тестовый мерж GitHub (`refs/pull/*/merge`, предмет вида
+# `Merge <sha> into <sha>`): существует только в CI-обвязке, в ветке его
+# быть не может, поэтому его строка в списке коммитов делает
+# regenerate→merge→check невыполнимым — свежая копия на мерже всегда stale.
+# Человеческие мержи (`Merge pull request #…`, `Merge branch …`) не подходят
+# под шаблон и остаются в журнале.
+EPHEMERAL_MERGE_RE = re.compile(r"^Merge [0-9a-f]{7,40} into [0-9a-f]{7,40}$")
+
 
 def commit_lines(out: str) -> list[str]:
     """Entries of `git log --format=COMMIT:… --name-only` minus copy carriers.
@@ -240,13 +248,19 @@ def commit_lines(out: str) -> list[str]:
     always names its own carrier commit. Merges (several parents) and
     entries with no file list (empty commits, merges without -m) are kept:
     exclusion applies only where the log proves the carrier is copy-only.
+    The single exception is an ephemeral GitHub test-merge (`Merge <sha>
+    into <sha>`): it never lands in the branch, so listing it would make
+    regenerate→merge→check unsatisfiable on every PR.
     """
     commits: list[str] = []
     cur: str | None = None
+    cur_subj = ""
     cur_merge = False
     cur_files: list[str] = []
     def flush() -> None:
         if cur is None:
+            return
+        if cur_merge and EPHEMERAL_MERGE_RE.fullmatch(cur_subj):
             return
         if cur_merge or not cur_files or any(
                 f not in COPY_PATHS for f in cur_files):
@@ -260,6 +274,7 @@ def commit_lines(out: str) -> list[str]:
             subj = parts[2] if len(parts) > 2 else ""
             parents = parts[3].split() if len(parts) > 3 else []
             cur = f"{head} {date} {subj}".rstrip()
+            cur_subj = subj
             cur_merge = len(parents) > 1
             cur_files = []
         elif line.strip():
@@ -471,6 +486,8 @@ def self_test() -> int:
               "all-covered")
         # Носитель копии (только docs/api/CHANGES.md) исключается, обычное
         # изменение и мерж — нет: иначе regenerate→commit→check невыполним.
+        # Эфемерный тестовый мерж GitHub (`Merge <sha> into <sha>`) тоже
+        # исключается — его нет в ветке; настоящий PR-мерж остаётся.
         log = ("COMMIT:aaa1111\x002026-12-23\x00real work\x00\n"
                "sdk/include/dota/x.hpp\n"
                "COMMIT:bbb2222\x002026-12-23\x00regen copy\x00\n"
@@ -478,10 +495,13 @@ def self_test() -> int:
                "COMMIT:ccc3333\x002026-12-23\x00merge dev\x00p1 p2\n"
                "COMMIT:ddd4444\x002026-12-23\x00mixed\x00\n"
                "docs/api/CHANGES.md\n"
-               "sdk/include/dota/y.hpp\n")
+               "sdk/include/dota/y.hpp\n"
+               "COMMIT:eee5555\x002026-12-23\x00Merge 8a1ebefdbd5efa03acddd0bbcbe7c7ebec69558f into fee74f2313e5238f13a24c2f1399714c215c1422\x00p1 p2\n"
+               "COMMIT:fff6666\x002026-12-23\x00Merge pull request #205 from agent/SAM-222\x00p1 p2\n")
         check(commit_lines(log) == ["aaa1111 2026-12-23 real work",
                                     "ccc3333 2026-12-23 merge dev",
-                                    "ddd4444 2026-12-23 mixed"],
+                                    "ddd4444 2026-12-23 mixed",
+                                    "fff6666 2026-12-23 Merge pull request #205 from agent/SAM-222"],
               "log-carrier-excluded", str(commit_lines(log)))
         text = render("abc123", ["deadbee 2026-12-15 demo"], added,
                       removed, changed, {"Heroes_Gone": ren.name,

@@ -127,6 +127,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/threat.hpp` | 1 | 0 |
 | `sdk/include/dota/ticket.hpp` | 63 | 63 |
 | `sdk/include/dota/traits.hpp` | 15 | 0 |
+| `sdk/include/dota/tree_search.hpp` | 8 | 8 |
 | `sdk/include/dota/types.hpp` | 95 | 0 |
 | `sdk/include/dota/ui_canvas.hpp` | 41 | 41 |
 | `sdk/include/dota/ui_overlay.hpp` | 79 | 0 |
@@ -221,4 +222,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 5183 functions, 1982 documented.
+Total: 5191 functions, 1990 documented.
