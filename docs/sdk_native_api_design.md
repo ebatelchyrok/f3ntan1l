@@ -19,7 +19,7 @@
 
 ### 2.1 Целевой плагин (Lion)
 
-```cpp
+```c++
 #include <dota/script.hpp>
 #include <dota/schema/client/C_DOTA_BaseNPC.hpp>     // COV-12: шард на класс, а не schema_fields.gen.hpp на 4.8 МБ
 
@@ -105,7 +105,7 @@ for (auto h : s.m_vecAbilities()) ...                          // UtlVectorView<
 ```
 
 **(б) Ордер.** Было: хвост из bool. Стало: designated init и `Required<T>`.
-```cpp
+```c++
 // до
 march.CastPosition(pos, false, false, true);
 orders::CastTarget(me, voo, foe, tag, prio, 0.05f, true);     // orders_issue.gen.hpp:116, возвращает bool
@@ -115,7 +115,7 @@ orders::Submit(orders::CastTargetOrder{.issuer = me, .ability = voo, .target = f
 ```
 
 **(в) Лог.** Было: 3–4 строки на сообщение и unchecked printf. Стало: одна строка с проверкой формата.
-```cpp
+```c++
 // до
 fn::StrBuf<128> msg; msg << "near: " << static_cast<uint32_t>(n); Log::Info(msg.View());
 char b[64]; std::snprintf(b, 64, "TINKER [%s] | MP: %.0f", kStateNames[size_t(fsm_)], me.Mana());
@@ -218,7 +218,7 @@ globals          resolvable               live verbs     NoteLiveDrop: Net_*, Ca
 
 Один TU `tests/static_typing.cpp`, собирается в DIRECT и в COFF, в `just ci-light`. Пробы оформлены **через именованные концепты**: голое `requires` вне шаблона по стандарту ill-formed. Поэтому API ограничиваются requires-клаузами, а не static_assert в теле.
 
-```cpp
+```c++
 template<class A, class B> concept Addable    = requires(A a, B b) { a + b; };
 template<class Ab, class T> concept CastableOn = requires(Ab a, T t) { a.CastOn(t); };
 template<class Ab, class T> concept RawCastable = requires(Ab a, T t) { a.Cast(t); };

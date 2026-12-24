@@ -360,9 +360,11 @@ def check_docs_fresh() -> int:
     """Committed docs copy matches the generator modulo the date line."""
     want = _expected_docs_copy()
     if want is None:
-        print("changelog --check: no base revision readable, "
-              "docs-copy freshness skipped")
-        return 0
+        # Fail closed: свежесть нельзя подтвердить без базы (в CI базу
+        # гарантирует fetch-depth: 0, локально нужен полный клон).
+        print("changelog --check FAILED: no base revision readable, "
+              "docs-copy freshness unverifiable")
+        return 1
     path = API_DIR / "CHANGES.md"
     fix = ("run python tools/changelog.py --out build/CHANGES.md "
            "--docs-out docs/api/CHANGES.md and commit the copy (V-11)")
@@ -531,8 +533,8 @@ def self_test() -> int:
         check("codemod `renames-7005.json`" in text, "render-links-own-source", text)
 
     # Опубликованная копия: свежая проходит, протухшая/отсутствующая роняют
-    # гейт, другая дата — нет, без базы — пропуск (shallow-клон в CI невозможен,
-    # локально без origin/dev — тоже проверка).
+    # гейт, другая дата — нет; без базы гейт тоже роняет (fail closed:
+    # свежесть неподтверждаема, в CI базу даёт fetch-depth: 0).
     with tempfile.TemporaryDirectory() as tmp3:
         d3 = Path(tmp3)
         real_api2, real_collect2 = API_DIR, collect
@@ -560,7 +562,7 @@ def self_test() -> int:
     globals()["collect"] = lambda: (None, [], {}, {})
     try:
         check(_expected_docs_copy() is None, "docs-fresh-no-base-none")
-        check(check_docs_fresh() == 0, "docs-fresh-no-base-skips")
+        check(check_docs_fresh() == 1, "docs-fresh-no-base-fails-closed")
     finally:
         globals()["collect"] = real_collect
 

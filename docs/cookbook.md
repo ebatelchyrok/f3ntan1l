@@ -569,7 +569,7 @@ auto low = dx::EnemiesIf(me, 1200_u, [](const CHero &h) noexcept {
 // GetSpecialValueFor("damage") -> именованный типизированный акцессор,
 // талант/септэр/шард применяются хостом автоматически (лучше, чем в Lua,
 // где бонусы талантов дописывают вручную).
-auto laguna = me.GetAbility<abilities::LinaLagunaBlade>(); // контекст: способность Lion
+auto laguna = me.GetAbility<abilities::LionFingerOfDeath>(); // контекст: способность Lion
 Damage d = laguna.DamageValue();
 // Timers:CreateTimer -> poll-модель без колбэков и утечек.
 script::Every tick{0.25_s};

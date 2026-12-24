@@ -149,7 +149,7 @@ constexpr Speed    operator/(Distance d, Seconds t) noexcept;
 
 Эталон формы — Octarine: `axe_berserkers_call.GetBaseAOERadiusForLevel(level)`. Наш недостаток-преимущество: у Octarine этот метод пишет человек для каждой абилити, спешл внутри всё равно читается строкой (`GetSpecialValue("radius", level)`). У нас KV — источник IR, поэтому аксессор **генерируется целиком**: имя метода, имя спешла и тип значения известны на этапе генерации:
 
-```cpp
+```c++
 // ГЕНЕРИРУЕТСЯ из KV: axe_berserkers_call { radius: float по уровням, call_duration: float, ... }
 namespace dota::abilities {
 struct AxeBerserkersCall {
@@ -174,7 +174,7 @@ if (call) {
 
 У всех трёх референсов это самое слабое место: Umbrella — `Event.GetInt(event, field)`, Melonity — `FireEventObject.GetInt(key)`, `OnSendNetMessage(ProtobufLiteObject)`, Octarine — бинарные блобы. У нас оба источника формализованы (gameevents + protobuf), значит генерируются полноценные структуры:
 
-```cpp
+```c++
 // ГЕНЕРИРУЕТСЯ из gameevents: dota_player_killed { userid, heroid, ... }
 namespace dota::events {
 struct PlayerKilled {
@@ -193,7 +193,7 @@ events.on<PlayerKilled>([](const events::PlayerKilled& e) { ... });
 
 Лучший паттерн Umbrella — `identifier`: метка ордера, которая возвращается в колбэках перехвата и позволяет отличить свой ордер и наложить вето. У Umbrella это строка. У нас:
 
-```cpp
+```c++
 namespace dota {
 struct OrderTag { uint32_t module; uint32_t seq; };   // module — id плагина, seq — его счётчик
 enum class OrderStage { Prepared, Added, Executed }; // три стадии Umbrella, типизированные
@@ -309,7 +309,7 @@ Boolean-trap хвосты Umbrella/Melonity (`queue, push, execute_fast, identif
 
 **Состав (добавить к существующему):**
 
-```cpp
+```c++
 namespace fn::exec {
 // фабрики
 just(T...), just_error(E), just_stopped(), schedule(Scheduler),
@@ -364,7 +364,7 @@ Rayon-синтаксис — не второй движок, а адаптеры
 
 **par_iter-цепочки для query** — слияние нынешних `UnitStream` и `par_*` в один API. Query остаётся ленивым (убираем фиксированные капы 64/128 как семантику: кап становится размером внутреннего батча, а не лимитом результата):
 
-```cpp
+```c++
 // Последовательно (как сейчас, но без капа-семантики):
 auto heroes = World::Heroes().enemies_of(me).alive().in_radius_of(me, 1200_u).collect();
 // Параллельно — тот же запрос, одна точка .par():
@@ -402,7 +402,7 @@ scope.spawn(s | continues_on(GameTick()) | then(use_results));
 **М1. Tick-phased schedulers — фазы тика как планировщики.**
 Тик Dota — не однородная точка: есть фаза чтения состояния, фаза решений, фаза выдачи ордеров (ордер, выданный после сетевого фрейма, уедет следующим), фаза отрисовки. Сейчас автор всё это держит в голове внутри одного `OnUpdate`. Платформа делает фазы типами:
 
-```cpp
+```c++
 enum class TickPhase { PreUpdate, Think, Orders, PostOrders, Draw };
 PhaseScheduler<TickPhase::Think>  think_sched;
 PhaseScheduler<TickPhase::Orders> orders_sched;
@@ -426,7 +426,7 @@ auto s = snap.Heroes().par().map(score).collect_sender();   // безопасн�
 **М3. Speculative order evaluation — параллельный просчёт вариантов с отменой проигравших.**
 Типовая задача плагина: из 3–5 вариантов действия (каст по A, каст по B, отступить, добить) выбрать лучший по симуляции (§8). Платформа даёт примитив: варианты считаются параллельно на снапшоте, каждый — сендер со своим stop-token; как только вариант достигает порога уверенности или первый завершается с результатом выше cutoff, остальные отменяются:
 
-```cpp
+```c++
 auto best = exec::speculate(
     eval_variant(A), eval_variant(B), eval_variant(C),
     exec::first_above(/*cutoff=*/0.85f)          // политика выбора — параметр
@@ -441,7 +441,7 @@ auto best = exec::speculate(
 **М5. Event backpressure — подписки с политикой переполнения.**
 Событий в тике может быть сотни (партиклы, звуки, модификаторы); синхронные колбэки заставляют автора либо тормозить тик, либо терять события. Подписка объявляет политику:
 
-```cpp
+```c++
 events.on<ModifierGained>()
     .on(GameTick())                       // доставка — сендер на игровом потоке
     .buffer(64, Overflow::DropOldest)     // или CoalesceBy<Entity>, или Fail
@@ -462,7 +462,7 @@ events.on<ProjectileLaunched>()
 
 ### 7.1. Geometry kit
 
-```cpp
+```c++
 namespace dota::math {
 struct Segment2 { Vec2 a, b; };
 struct Circle   { Vec2 center; Distance radius; };
@@ -496,7 +496,7 @@ Vec2          projectile_intercept(Vec2 shooter, Speed proj_speed,
 
 Сейчас пространственный индекс существует фактически внутри радиус-запросов. Поднимаем в публичный слой, потому что он нужен и query, и симуляции, и авторским алгоритмам (контроль зоны, кластеры):
 
-```cpp
+```c++
 class SpatialGrid {                       // строится из снапшота (§6.7 М2), живёт тик
 public:
     void insert(CEntity e, Vec2 pos) noexcept;
@@ -517,7 +517,7 @@ Query (§6.5) переезжает на грид: `in_radius_of` переста�
 
 Нынешние `simd_soa` (`CountInRadius2D` и т.п.) расширяются до общего принципа: снапшот мира (§6.7 М2) хранится колонками, и пакетные операции над колонками — публичный примитив для тяжёлых просчётов:
 
-```cpp
+```c++
 auto& cols = snap.Columns();   // pos_x[], pos_y[], hp[], team[], alive[] — SoA
 math::batch::for_each_in_radius(cols, center, r, [&](uint32_t idx){ ... });  // SIMD внутри
 math::batch::transform(cols.hp, cols.max_hp, out_percent_span);              // векторизовано
@@ -546,7 +546,7 @@ math::batch::transform(cols.hp, cols.max_hp, out_percent_span);              // 
 
 Симуляция не строит свой снапшот: вход — тот же `SnapshotView` (§6.7 М2), из которого конструктор `sim::World` копирует **рабочее подмножество** (юниты в радиусе интереса + их абилити/модификаторы белого списка) в SoA-арены симуляции. Живой мир симуляция не читает и не пишет никогда.
 
-```cpp
+```c++
 namespace dota::sim {
 class World {
 public:
@@ -573,7 +573,7 @@ public:
 
 Главный сценарий — оценка действия **до** выдачи ордера, на игровом потоке или в пуле (по снапшоту):
 
-```cpp
+```c++
 // «Убьёт ли Finger этого героя, если дать сейчас?»
 auto w = sim::World::from_snapshot(snap, Circle{enemy.Position(), 900_u}, SimLevel::Combat);
 if (w) {
@@ -622,7 +622,7 @@ if (w) {
 
 Комбо-скрипт в итоговом стиле: следит за врагами, параллельно считает угрозы по снапшоту, симулирует убийство, выдаёт ордер в правильной фазе. Ни одной строки-имени, ни одного сырого verb'а, ни одного блокирующего ожидания.
 
-```cpp
+```c++
 #include <dota/script.hpp>
 #include <dota/query.hpp>
 #include <dota/sim.hpp>

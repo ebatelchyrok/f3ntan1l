@@ -314,7 +314,7 @@ f3ntan1l это операционная система для плагинов 
 
 Плагин узнаёт о переходах через хуки жизненного цикла. Хук находится концептом, а не виртуальной функцией: нет хука, нет вызова.
 
-```cpp
+```c++
 struct LionKill : dota::Plugin<LionKill> {
     void OnLoad(dota::InitCtx& i);                       // регистрация, настройки, сервисы
     void OnMatchStart(dota::GameCtx& g);                  // мир доступен
@@ -419,7 +419,7 @@ struct LionKill : dota::Plugin<LionKill> {
 
 До:
 
-```cpp
+```c++
 static TimerId g_scan;                                   // глобальный статик
 void OnLoad() { g_scan = Host()->Timers()->Add(250, &Scan, nullptr); }
 void OnUnload() { Host()->Timers()->Remove(g_scan); }     // забыли, и таймер стреляет в выгруженный код
@@ -536,7 +536,7 @@ dota::Task<> Think(dota::GameCtx& g) {
 
 Миграция состояния версионируется специализацией шаблона, без макросов:
 
-```cpp
+```c++
 struct State { Live<dota::Hero> target; Duration cooldown; };        // версия 3
 
 template <> struct fn::Migrator<LionKill::State, 2, 3> {
@@ -558,7 +558,7 @@ template <> struct fn::Migrator<LionKill::State, 2, 3> {
 
 **Сервис.** Плагин экспортирует типизированный интерфейс с версией. Другой открывает его по имени и получает handle. Вызов прямой, без копирования, на уровне вызывающего. Если поставщик выгружен или упал, handle пустеет, и вызов возвращает `fn::Result` с причиной, а не падает.
 
-```cpp
+```c++
 // поставщик
 struct Evade { struct v2 { fn::Result<Dodge> Plan(dota::WorkerCtx&, Snap<dota::Hero>); }; };
 constexpr fn::Manifest kManifest{.id = "evade", .exports = fn::Export<Evade::v2>(), .caps = kCapServices};
@@ -585,7 +585,7 @@ struct LionKill : dota::Plugin<LionKill> {
 
 **Решение.** Плагин не трогает файловую систему напрямую. Ядро даёт асинхронные запросы: прочитать свой файл, записать настройки в settings.json, дописать лог, загрузить таблицу коэффициентов, прочитать запись матча. Запрос это объект ядра, результат приходит на нужный уровень как `fn::Task`. Пути ограничены папкой плагина и его пакетом. Ядро объединяет мелкие записи и никогда не пишет на диск в игровом потоке.
 
-```cpp
+```c++
 auto table = co_await fn::io::Load<fn::Json>("tables/threat.json");   // Idle или Worker
 co_await fn::io::Append("logs/kills.jsonl", fn::json::Write(kill));        // дописывается пачками
 ```
@@ -706,7 +706,7 @@ struct Settings {
 | Разделяй и властвуй | Два независимых расчёта | `fn::par::Join(a, b)`, `fn::par::Scope` |
 | Async | Долгая логика с ожиданиями | `fn::Task<T>`, `co_await`, `g.Spawn(...)` |
 
-```cpp
+```c++
 // параллельный итератор: оценка всех вражеских крипов за тик
 fn::par::ForEach(g.Creeps().Enemy(), [](dota::Now<dota::Creep> c, auto& out) {
     out.Push(Score(c));
@@ -737,7 +737,7 @@ auto h = g.Spawn(LongPlan(state));          // fn::JoinHandle<Plan>
 | Strategy | Решение на минуты | Маршрут фарма, план пушей | Идёт, когда нет Reflex и Tactic |
 | Background | То, что может подождать тик | Статистика, запись матча (если она включена) | Может переноситься на следующий тик, ставится на E-ядра с EcoQoS |
 
-```cpp
+```c++
 g.Spawn(Dodge(g)).Priority(fn::Reflex);
 g.Spawn(Telemetry()).Priority(fn::Background);
 ```
@@ -773,7 +773,7 @@ EDF из `job_scheduler.hpp` получает срок от задачи: Reflex
 
 **Шаг 3, эпохи.** Игровой поток пишет новую версию, затем публикует её одним атомарным обменом с Release. Читатель закрепляет эпоху с Acquire и держит её, пока задача не закончит. Кусок освобождается, когда на него не ссылается ни одна закреплённая версия. Закрепление стоит одной атомарной операции.
 
-```cpp
+```c++
 // под капотом, в хосте
 struct SnapVersion { u64 tick; ChunkRef cols[kColumns][kMaxChunks]; };
 struct SnapshotRing {
@@ -820,7 +820,7 @@ V2 спорил сам с собой: `Live`, `FrameBound`, сырые ручк�
 
 **До и после.**
 
-```cpp
+```c++
 // до (v2): сырой указатель в поле, падение через десять тиков
 CHero* target_;
 void Think(GameCtx g) { if (target_->Health() < 300) Kill(target_); }
@@ -843,7 +843,7 @@ void Think(dota::GameCtx g) {
 
 Переход между уровнями внутри корутины возвращает новый контекст, а старый становится недоступным:
 
-```cpp
+```c++
 fn::Task<> Plan(dota::GameCtx g) {
     auto s  = g.Snap();
     auto w  = co_await g.On<fn::Worker>();       // g дальше недоступен
@@ -876,7 +876,7 @@ fn::Task<> Plan(dota::GameCtx g) {
 
 Система плагина объявляет, что читает и пишет, типами:
 
-```cpp
+```c++
 void Threats(fn::Read<dota::Hero, dota::Enemy> heroes, fn::Write<ThreatMap> out);
 void Decide (fn::Read<ThreatMap> m, dota::Orders<Self> o);   // Orders только на игровом потоке
 
@@ -921,7 +921,7 @@ constexpr auto kSystems = fn::Systems{
 | `branch.Scope()` | Ветвь отброшена | Расчёт внутри ветви |
 | `component.Scope()` | Перезапуск компонента (K-09) | Работа одного компонента |
 
-```cpp
+```c++
 // до
 handle_ = Spawn(Chase(target));
 cancelled_ = false;
@@ -935,7 +935,7 @@ target.Scope().Spawn(Chase(g, target));
 
 Каждая задача принадлежит области и не может пережить её. Ожидание группы задач это тоже область:
 
-```cpp
+```c++
 fn::Task<Plan> Think(dota::GameCtx g) {
     co_return co_await fn::Nursery([&](fn::Nursery& n) {
         auto a = n.Spawn(ScoreLane(g));
@@ -951,7 +951,7 @@ fn::Task<Plan> Think(dota::GameCtx g) {
 
 Все ожидания строятся поверх TimerWheel и тиков изменений, без опроса каждый тик там, где входы известны:
 
-```cpp
+```c++
 co_await fn::Wait(300_ms);
 co_await fn::Ticks(3_ticks);
 auto r = co_await fn::Until([&] { return me.Mana() >= 200_mana; }).Within(2_s);   // Ok или Timeout
@@ -988,7 +988,7 @@ if (!e) co_return;                    // отмена или конец пото
 
 `fn::Result` работает с `co_await` и с оператором раннего выхода без макросов:
 
-```cpp
+```c++
 fn::Result<dota::Ticket, dota::CastError> Combo(dota::GameCtx g, dota::Now<dota::Hero> t) {
     auto lion = g.Me<dota::heroes::Lion>();
     auto a = lion.Voodoo().On(t);          // Result<Ticket, CastError>
@@ -1026,7 +1026,7 @@ E2104 Timeout after 2.0 s in Until(me.Mana() >= 200)
 | `Merge(f)` | Сливает события тика функцией | Суммарный урон по цели |
 | `Batch` | Пакет событий тика одним вызовом | Системы |
 
-```cpp
+```c++
 constexpr auto kSubs = dota::Subs{
     dota::On<ev::Damage, &Self::OnDamage>{}.Merge(SumByTarget),
     dota::On<ev::CursorMoved, &Self::OnCursor>{}.Latest(),
@@ -1063,7 +1063,7 @@ constexpr auto kSubs = dota::Subs{
 - **Учёт без лимитов.** Счётчики классов видны в оверлее и профиле. Аллокация класса `Frame`, пережившая кадр, ошибка в dev.
 - **Интерфейс аллокатора (новое в v3).** Контейнеры `fn::` принимают аллокатор как параметр, а не только глобальный: `fn::Vec<T, fn::TickArena>`. Арены, пулы и куча реализуют один концепт `fn::Allocator`. Так тяжёлый расчёт в ветви мира не трогает кучу вообще.
 
-```cpp
+```c++
 // до: 200 аллокаций в куче за тик в расчёте угроз
 std_like::vector<Threat> threats;
 
@@ -1236,7 +1236,7 @@ template <> struct dota::AbilityTraits<dota::abilities::lion::Voodoo> {
 
 По SAM-118 сигнал изменения сетевых полей плагинам недоступен. Поэтому, как `Changed<T>` в Bevy, у каждой колонки снимка есть номер тика последнего изменения на строку. Хост при сборке снимка сравнивает новое значение со старым и обновляет номер. Запрос или подписка с `Changed(...)` видят только строки, изменённые после их прошлого запуска.
 
-```cpp
+```c++
 for (auto [u, hp] : s.Units().Enemy().Changed(&dota::Unit::Hp).Columns(&dota::Unit::Hp))
     ...
 constexpr auto kSubs = dota::Subs{ dota::OnChange<&dota::Hero::Level, &Self::LevelUp>{}.Enemy() };
@@ -1321,7 +1321,7 @@ Now-обёртки на игровом потоке возвращают зна�
 
 `g.Me<dota::heroes::Lion>()` возвращает героя, у которого есть его способности по именам (Q-41: так заменён `me()` из v2):
 
-```cpp
+```c++
 auto lion = g.Me<dota::heroes::Lion>();
 lion.Voodoo().On(t);
 lion.Impale().At(t.Pos());
@@ -1346,7 +1346,7 @@ auto [impale, voodoo, drain, finger] = lion.Abilities();   // structured binding
 
 `dota::modifiers::lion::Voodoo` знает свою длительность, источник, стаки и категории. Категории (дизейбл, неуязвимость, невидимость, сайленс, рут, иммунитет к магии) генерируются как маски для запросов:
 
-```cpp
+```c++
 auto stunned = g.Heroes().Enemy().With(dota::modifiers::Disable);
 if (t.Has<dota::modifiers::BottleRegeneration>()) ...   // схема CDOTA_Modifier_BottleRegeneration
 ```
@@ -1432,7 +1432,7 @@ CI собирает пустой плагин с каждым заголовко
 - **`fn::Scratch`** временный буфер на стеке задачи с откатом в `TickArena`, для форматирования и временных массивов.
 - **Отчёт об утечках** при выгрузке и при `f3n test`: сколько байт, в какой арене, какая строка создала.
 
-```cpp
+```c++
 // Было: голые new/delete нельзя, пишут свой пул в каждом плагине
 struct Cache { Entry* items; int count; /* свой realloc, свои ошибки */ };
 
@@ -1481,7 +1481,7 @@ if (auto* p = pool.Get(h)) p->Advance(dt);     // устаревший handle в
 | `Grid<T>` | Нет | Двумерная сетка с мировыми координатами (`grid.At(pos)`), для своих карт опасности поверх GridNav | T1 |
 | `TinyMap<K, V, N>` | Нет | Линейный поиск до 8 ключей без кучи, для кулдаунов и флагов | T0 |
 
-```cpp
+```c++
 // Было
 CUnit* buf[64]; int n = 0;
 for (int i = 0; i < count; ++i) if (IsEnemy(all[i]) && n < 64) buf[n++] = all[i];
@@ -1532,7 +1532,7 @@ if (mod.Name() == "modifier_bottle_regeneration"_mod) { ... }
 - `fn::FormatTo(buf, ...)` в `Scratch`, `fn::Format(...)` в `TickArena` по умолчанию, ноль аллокаций в куче.
 - `{:?}` отладочная форма со всеми полями, `{}` короткая.
 
-```cpp
+```c++
 fn::log::Info("{} кастует {} в {}, урон {:.0f}", me, lion::Voodoo{}, target, dmg);
 // Lion(slot 3) кастует lion_voodoo в Sniper(slot 7), урон 0
 ```
@@ -1568,7 +1568,7 @@ fn::log::Info("{} кастует {} в {}, урон {:.0f}", me, lion::Voodoo{},
 - `[[nodiscard]]` на всех `Result`, игнор ошибки это предупреждение компилятора, в CI ошибка.
 - `Option<T&>` для ссылок без указателей.
 
-```cpp
+```c++
 // Было
 auto cfg = ParseConfig(text);
 if (!cfg.ok) { Log("bad config"); return; }
@@ -1601,7 +1601,7 @@ auto min_hp = ParseConfig(text)
 
 **Правила.** Каждый алгоритм принимает и диапазон, и пару итераторов. Результат складывается в контейнер, который выбирает вызывающий (`.Into<>()`), по умолчанию `TickArena`. Сравнения и проекции принимают указатель на член (`&Hero::Hp`).
 
-```cpp
+```c++
 // Было
 CHero* best = nullptr; float bestHp = 1e9f;
 for (auto* h : heroes) if (h->IsEnemy() && h->IsAlive() && h->GetHealth() < bestHp) { best = h; bestHp = h->GetHealth(); }
@@ -1631,7 +1631,7 @@ auto best = g.Heroes().Enemy().Alive().MinBy(&dota::Hero::Hp);
 
 `fn::Quantity<Dim, Rep>` с размерностями длины, времени, угла, массы игры (здоровье, мана, золото, опыт, заряды как отдельные «валюты», которые нельзя складывать между собой), скорости и процента. `Distance / Speed` даёт `Duration`, `Speed * Duration` даёт `Distance`, сложение разных размерностей не компилируется. Литералы: `600_u`, `2_s`, `150_ms`, `3_ticks`, `40_deg`, `25_pct`, `300_hp`, `120_mana`, `500_gold`. Переход к голому числу только явно: `.Raw()`. Печать с единицей (F-05). Весь код `constexpr`, в объектный файл ничего не попадает.
 
-```cpp
+```c++
 // Было
 float t = dist / speed;          // в тиках? в секундах? в юнитах в тик?
 if (t < 0.3f) Cast();
@@ -1656,7 +1656,7 @@ if (t < 300_ms) co_await me.Cast<lion::Impale>(target);
 - **Детерминированная математика (R-18).** Свои `Sin/Cos/Atan2/Sqrt` с одинаковым результатом на всех процессорах, флаги сборки без FMA-контракции для кода, который идёт в replay и ветвления мира. Обычные быстрые версии для отрисовки.
 - **Константы.** `fn::math::kPi`, перевод градусов, размеры карты из D-25.
 
-```cpp
+```c++
 // Было: своя формула упреждения в каждом плагине, каждая с ошибкой в знаке
 Vector lead = target->GetOrigin() + target->GetVelocity() * (dist / speed);
 
@@ -1692,7 +1692,7 @@ if (hit && hit->time < 600_ms) co_await me.Cast<mirana::Arrow>(hit->point);
 - **Монте-Карло.** `fn::stats::Estimate(n, fn)` возвращает среднее с интервалом и останавливается раньше, когда интервал уже достаточно узкий. Используется в `fn::ai::Choose` и ветвлениях мира.
 - **Тяжёлое в хосте.** Большие выборки и параллельные оценки идут через `fn::par`.
 
-```cpp
+```c++
 fn::stats::Beta jungle{1, 1};
 for (auto seen : observations) jungle.Update(seen);
 if (jungle.Mean() > 60_pct && jungle.Interval(90_pct).lo > 40_pct) PlanGank();
@@ -1731,7 +1731,7 @@ if (jungle.Mean() > 60_pct && jungle.Interval(90_pct).lo > 40_pct) PlanGank();
 - Комбинаторы: `fn::WhenAll`, `fn::WhenAny`, `fn::Race`, `fn::Timeout(task, 2_s)`, `fn::Retry(task, n, backoff)`.
 - Ожидания мира (R-13): `co_await g.Until([&]{ ... })`, `co_await unit.Ready<lion::Voodoo>()`.
 
-```cpp
+```c++
 fn::Generator<dota::Hero> Threats(dota::GameCtx g) {
     for (auto h : g.Heroes().Enemy().Alive()) if (Dangerous(h)) co_yield h;
 }
@@ -1755,7 +1755,7 @@ while (auto e = co_await dmg.Next()) total += e->amount;
 - Всё, что построено на рефлексии: печать (F-05), json (F-18), настройки, миграции состояния при перезагрузке (K-10), сравнение снимков в тестах.
 - Когда P2996 появится в целевом компиляторе, переключение за тем же интерфейсом, проверка по линии GCC 16.
 
-```cpp
+```c++
 struct Config {
     fn::Setting<fn::Distance> blink_range{1150_u};
     fn::Setting<fn::Percent, fn::Range<0, 100>> min_hp{25_pct};
@@ -1854,7 +1854,7 @@ struct Config {
 
 До (как на dev сейчас, `plugins/sam98_industrial_typed.cpp`):
 
-```cpp
+```c++
 Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
     while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
         if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
@@ -1883,7 +1883,7 @@ Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
 
 После (v3):
 
-```cpp
+```c++
 struct Industrial : dota::Plugin<Industrial> {
     static constexpr fn::Manifest kManifest{.id = "industrial", .caps = fn::kCapOrders};
     dota::Script<&Industrial::Orbwalk> orbwalk;          // хост качает и гасит
@@ -1909,7 +1909,7 @@ struct Industrial : dota::Plugin<Industrial> {
 
 **Предлагаю.** Поля плагина, которые хост находит через `fn::reflect` и которыми владеет сам:
 
-```cpp
+```c++
 dota::Script<&Self::Combo>            combo;     // одна корутина: EnsureRunning, Restart, Stop(reason)
 dota::Scripts<&Self::Chase, 8>        chase;     // до 8 экземпляров, ключ = юнит
 dota::Every<250_ms, &Self::Scan>      scan;      // период на колесе таймеров хоста
@@ -1972,7 +1972,7 @@ void Think(dota::GameCtx g) {
 | `Sim<Hero>` | Сущность в ветке мира | Как `Live`, но в ветке | Симулированные приказы ветки | Внутри `g.Branch()` |
 | `Ghost<Hero>` | Последнее известное состояние из тумана | `Last()`, `Since()`, `Confidence()` | Нет | Где угодно |
 
-```cpp
+```c++
 for (dota::Live<dota::Hero> e : g.Heroes().Enemy().Alive().Visible())
     total += e.Hp();                         // fn::Hp, не Option<int>
 
@@ -1991,7 +1991,7 @@ for (auto ghost : g.Heroes().Enemy().Missing())   // ушли в туман
 
 **Глаголы на `Live<T>`.** Сгенерированы из трейтов способностей (D-06), тип цели проверяется при компиляции:
 
-```cpp
+```c++
 auto me = g.Me<heroes::Lion>();
 me.MoveTo(pos);
 me.Attack(target);
@@ -2004,7 +2004,7 @@ me.Stop(); me.Hold();
 
 **`dota::Ticket`.** Каждый глагол возвращает `Ticket`. Его можно выбросить (приказ уйдёт без ожидания), можно настроить до отправки и можно ждать:
 
-```cpp
+```c++
 me.Cast<lion::FingerOfDeath>(t).Priority(Priority::Combo).Key("kill");   // настройка
 auto r = co_await me.Cast<lion::FingerOfDeath>(t);    // ждём подтверждения игрой
 if (!r) fn::log::Warn("finger отклонён: {}", r.Err());  // NoMana, OnCooldown, OutOfRange, Overridden…
@@ -2037,7 +2037,7 @@ auto r2 = co_await me.Cast<lion::Voodoo>(t).Until(dota::Ack::Started);  // до 
 
 Генерация описана в D-13, D-16, D-17, D-18. API:
 
-```cpp
+```c++
 auto me = g.Me<heroes::Lion>();                   // Option<Live<heroes::Lion>>
 auto [voodoo, impale, drain, finger] = me->Kit(); // structured bindings
 fn::Duration hex = voodoo.Value<&lion::Voodoo::duration>();   // уровень, таланты, Aghanim
@@ -2056,7 +2056,7 @@ auto cd = finger.Cooldown().With<items::OctarineCore>();     // что буде�
 
 ### A-07. Модификаторы, теги и статусы
 
-```cpp
+```c++
 if (auto hex = t.Mod<modifiers::lion::Voodoo>()) remaining = hex->Remaining();
 if (t.Has(dota::Status::Stunned | dota::Status::Hexed)) ...
 for (auto m : t.Mods().Dispellable(dota::Dispel::Basic)) ...
@@ -2072,7 +2072,7 @@ bool magic_immune = t.Has(dota::Status::DebuffImmune);
 
 Политики доставки и порядок описаны в R-17. API:
 
-```cpp
+```c++
 dota::On<ev::Killed, &Self::OnKill> kills{dota::Filter::Enemy};
 dota::On<ev::Damage, &Self::OnDamage, dota::Policy::Merge> dmg;      // одна сумма за тик
 dota::On<ev::AbilityCast, &Self::OnCast, dota::Policy::Latest> casts;
@@ -2114,7 +2114,7 @@ co_await g.Until([&]{ return me.Mana() > 200_mana; }).Timeout(5_s);
 
 Типы в F-10 и F-11. API различает точку и вектор:
 
-```cpp
+```c++
 WorldPos p = me.Pos();
 WorldVec v = t.Pos() - p;
 fn::Distance d = v.Length();
@@ -2131,7 +2131,7 @@ for (auto e : g.Heroes().Enemy().In(line)) ...
 
 Предсказание это не шестой вид значения, а обычное значение с уверенностью и моделью:
 
-```cpp
+```c++
 fn::Estimate<WorldPos> where = t.PosIn(300_ms);        // модель выбирается по ситуации
 auto hit = dota::predict::Intercept(me, t, impale);     // скорость, задержка, ширина из трейтов
 if (hit && hit->Confidence() > 70_pct) me.Cast<lion::Impale>(hit->Point());
@@ -2141,7 +2141,7 @@ if (hit && hit->Confidence() > 70_pct) me.Cast<lion::Impale>(hit->Point());
 
 ### A-12. Урон, лечение и формулы
 
-```cpp
+```c++
 dota::Damage<dota::Magical> raw = finger.Damage();
 fn::Hp dealt = dota::dmg::Apply(raw, target);                 // резисты, усилители, барьеры, блок
 bool kills   = finger.Kills(target);                           // с регеном до попадания
@@ -2153,7 +2153,7 @@ fn::Duration ttk = dota::dmg::TimeToKill(me, target);          // атаками
 
 ### A-13. Карта, навигация, обзор
 
-```cpp
+```c++
 bool  walk = g.Map().Walkable(pos);
 fn::Distance z = g.Map().Height(pos);
 bool  seen = g.Map().VisibleTo(dota::Team::Enemy, pos);     // туман войны
@@ -2167,7 +2167,7 @@ auto  trees  = g.Map().Trees().Near(pos, 300_u);            // живые и с�
 
 ### A-14. Отрисовка и UI
 
-```cpp
+```c++
 void Draw(dota::DrawCtx d) {
     auto panel = d.Panel("Lion", ui::Anchor::TopRight).Style(ui::Tokens::Compact);
     panel.Row([&] { panel.Icon(finger); panel.Bar(me.Mana(), ui::Color::Mana); });
@@ -2185,7 +2185,7 @@ void Draw(dota::DrawCtx d) {
 
 ### A-15. Ввод и горячие клавиши
 
-```cpp
+```c++
 dota::Hotkey<"combo",  dota::Key::Space, dota::Mode::Hold>   combo_key;
 dota::Hotkey<"toggle", dota::Key::F5,    dota::Mode::Toggle> enabled;
 if (combo_key.Held()) ...
@@ -2197,7 +2197,7 @@ auto cursor = g.Input().CursorWorld();      // точка под курсоро�
 
 ### A-16. Конфиг и настройки
 
-```cpp
+```c++
 struct Config {
     fn::Setting<bool>                           auto_finger{true};
     fn::Setting<fn::Percent, fn::Range<0, 100>> min_hp{25_pct};
@@ -2214,7 +2214,7 @@ dota::Config<Config> cfg;   // меню, файл, валидация, мигр�
 
 ### A-17. Сервисы между плагинами и зависимости
 
-```cpp
+```c++
 struct Prediction : fn::Service<"f3n.Prediction", fn::SemVer{2, 1, 0}> {
     virtual fn::Estimate<WorldPos> PosIn(dota::Now<dota::Unit>, fn::Duration) = 0;
 };
@@ -2232,7 +2232,7 @@ if (auto t = tel.Get()) t->Push(sample);
 
 Новое в v3. Сервис это вызовы. Но часто плагинам нужно делиться данными: один считает угрозы, другие читают. Для этого контракт данных:
 
-```cpp
+```c++
 struct Threats : fn::DataContract<"f3n.Threats", fn::SemVer{1, 0, 0}> {
     fn::InplaceVec<ThreatEntry, 32> entries;
     fn::GameTime computed_at;
@@ -2248,7 +2248,7 @@ if (auto t = in.Read(g)) for (auto& e : t->entries) ...
 
 ### A-19. Рекордер, логи, графики
 
-```cpp
+```c++
 g.Rec().Decision<"finger_kill">(me, target, {"hp", target.Hp()}, {"dmg", dmg});
 fn::log::Info("hex {} -> {}", me, target);
 g.Plot<"mana">(me.Mana());                 // график в профайлере
@@ -2273,7 +2273,7 @@ g.Rec().Mark<"combo_start">();             // метка на таймлайне
 
 ### A-20. Частицы, звуки, камера, чат
 
-```cpp
+```c++
 for (auto p : g.Particles().Of<particles::mirana::Arrow>()) Dodge(p.Pos(), p.Velocity());
 if (g.Sounds().Heard<sounds::items::Blink>().Near(me, 1200_u)) ...
 g.Camera().Look(t.Pos());          // только с разрешения пользователя (U)
@@ -2284,7 +2284,7 @@ g.Chat().Local("combo ready");     // видно только пользоват
 
 ### A-21. Состояние на юнита, на тик, на матч
 
-```cpp
+```c++
 dota::PerUnit<LastSeen> last_seen;    // чистится, когда юнит исчез
 last_seen[t].pos = t.Pos();
 dota::PerTick<Cache>  cache;           // сбрасывается в начале тика
@@ -2300,7 +2300,7 @@ fn::Subsystem<dota::Match> economy;    // объект с жизнью матч�
 
 **Предлагаю один движок запросов** с несколькими формами записи.
 
-```cpp
+```c++
 auto q = g.Heroes().Enemy().Alive().Visible().Real().InRange(me, finger.Range());
 
 auto weakest = q.MinBy(&dota::Hero::Hp);                 // Option<Live<Hero>>
@@ -2330,7 +2330,7 @@ auto ids     = q.Into<fn::InplaceVec<dota::Now<dota::Hero>, 10>>();
 
 Для всего, что не покрыто сгенерированными типами, и для исследования новых патчей:
 
-```cpp
+```c++
 auto mana = dota::raw::Field<float>(unit, "m_flMana"_field);      // поле по схеме, Option
 auto cls  = dota::raw::ClassOf(unit);                              // имя класса из схемы
 for (auto f : dota::raw::Fields(cls)) fn::log::Debug("{} {}", f.name, f.type);
@@ -2421,7 +2421,7 @@ auto col  = snap.Raw().Span<&dota::Hero::Hp>();                     // fn::Span<
 
 У каждого Task и Node один и тот же статус: `Idle`, `Running`, `Success`, `Failure`, `Cancelled`. Отмена структурная (R-05): выход из состояния автомата, прерывание узла дерева, смерть актора или выгрузка плагина отменяют всё вложенное, а ордера вложенных задач получают статус `Overridden` (M). Поэтому вложение никогда не оставляет висящих корутин и забытых ордеров.
 
-```cpp
+```c++
 // До: флаги и ручная очистка
 bool comboRunning = false; int step = 0; float started = 0;
 void OnTick() { if (comboRunning && Now() - started > 2.f) { comboRunning = false; step = 0; } /* ... */ }
@@ -2439,7 +2439,7 @@ fn::Task<> Combo(GameCtx g, dota::Hero t) {
 
 **Think: одна функция на тик.** Для маленьких плагинов и первых шагов.
 
-```cpp
+```c++
 void Think(GameCtx g) {
     auto t = g.Heroes().Enemy().Visible().InRange(g.Me(), 600_u).Not(dota::tag::MagicImmune).Closest();
     if (!t) return;
@@ -2451,7 +2451,7 @@ void Think(GameCtx g) {
 
 **Script: корутина, которая читается как сценарий.**
 
-```cpp
+```c++
 fn::Task<> Combo(GameCtx g, dota::Hero t) {
     co_await g.Me().Cast<lion::Voodoo>(t).Started();
     co_await g.Me().Cast<lion::Impale>(t.Pos()).Started();
@@ -2461,21 +2461,21 @@ fn::Task<> Combo(GameCtx g, dota::Hero t) {
 
 **On: реакции на события.** `dota::On<ev::X, &Self::H>` как поле, политики доставки All, Latest, Up\<N>, Merge, Batch (A-08).
 
-```cpp
+```c++
 dota::On<ev::AbilityPhase, &Lion::OnPhase, dota::Latest> onPhase;
 void OnPhase(HookCtx h, const ev::AbilityPhase& e) { if (e.Is<pudge::Hook>() && e.Target() == h.Me()) h.Me().Cast<lion::Voodoo>(e.Caster()); }
 ```
 
 **Rx: потоки и сигналы.** `Computed`, `Effect`, `Debounce`, `Throttle`, `Window`, `Edge`.
 
-```cpp
+```c++
 auto killable = fn::Computed([&] { return dota::dmg::Kills<lion::FingerOfDeath>(me, target()); });
 fn::Effect([&] { if (killable()) me.Cast<lion::FingerOfDeath>(target()); });
 ```
 
 **Systems: ECS-системы над столбцами.** Объявленный доступ, фильтры `Changed<T>`, `Added<T>`, `RunIf`, `Observe`.
 
-```cpp
+```c++
 void PickTargets(fn::Query<dota::Hero, fn::Changed<dota::Pos>, fn::With<dota::tag::Enemy>> q, fn::Res<Targets> out) { /* ... */ }
 ```
 
@@ -2518,7 +2518,7 @@ void PickTargets(fn::Query<dota::Hero, fn::Changed<dota::Pos>, fn::With<dota::ta
 
 В одном плагине можно смешивать формы: класс с фичами, у одной фичи мозг, у другой системы.
 
-```cpp
+```c++
 struct Lion : fn::Plugin<Lion> {
     static constexpr fn::Manifest kManifest{ .name = "lion", .caps = kCapOrders | kCapDraw, .heroes = {dota::hero::Lion} };
     fn::Features<Combo, AntiFail, FarmRoute> features;
@@ -2541,7 +2541,7 @@ struct Lion : fn::Plugin<Lion> {
 
 Вложенные состояния, параллельные регионы, история, защитные условия, таймауты, действия на вход и выход, переходы по событию, сигналу или завершению задачи. Проверка на этапе компиляции: недостижимое состояние и переход без события дают ошибку.
 
-```cpp
+```c++
 struct Laning : fn::State<Laning> { fn::Task<> Enter(GameCtx g); };
 struct Combat : fn::Parallel<Movement, ItemUse> {};
 using HeroChart = fn::Chart<Laning, Combat, Retreat>
@@ -2563,7 +2563,7 @@ using HeroChart = fn::Chart<Laning, Combat, Retreat>
 
 Факты и правила с инкрементальным пересчётом (Rete): правило срабатывает, когда условия впервые стали истинны. Приоритеты, взаимное исключение, группы и объяснение «почему сработало» в инспекторе. Только прямой вывод с гарантированным временем, без перебора с возвратом.
 
-```cpp
+```c++
 rules.When(fn::Fact<dota::Visible>(e) && fn::Fact<dota::tag::Stunned>(e) && me.Ready<lion::Voodoo>())
      .Then([](GameCtx g, dota::Hero e) { g.Me().Cast<lion::Voodoo>(e); })
      .Priority(10).Exclusive("disable");
@@ -2652,7 +2652,7 @@ rules.When(fn::Fact<dota::Visible>(e) && fn::Fact<dota::tag::Stunned>(e) && me.R
 
 До: один большой `OnTick` с флагами и таймерами, где автомат, условия и реакции перемешаны.
 
-```cpp
+```c++
 void OnTick() {
     if (fighting) { if (hp < 300) { fighting = false; retreating = true; retreatStart = Now(); } else if (step == 0 && CanHex()) { Hex(); step = 1; } /* ... */ }
     else if (retreating && Now() - retreatStart > 4) retreating = false;
@@ -2662,7 +2662,7 @@ void OnTick() {
 
 После:
 
-```cpp
+```c++
 using Brain = fn::Chart<Farm, Fight, Retreat>
     ::On<fn::Rise<&Danger>, Farm, Fight>
     ::On<fn::Rise<&Low::Hp>, fn::Any, Retreat>
@@ -2700,7 +2700,7 @@ struct Fight : fn::State<Fight> {
 
 Луковичная модель, как в Koa: код до `next()` идёт вниз, код после возвращается вверх, без `next()` цепочка обрывается. Контекст по ссылке, `fn::Next<Ctx>` весит 16 байт и вызывается не больше одного раза (второй вызов ловит отладочная сборка, F-23). Цепочка, известная статически, разворачивается компилятором без косвенных вызовов.
 
-```cpp
+```c++
 template <class Ctx>
 concept Middleware = requires(fn::Mw<Ctx>& m, Ctx& c, fn::Next<Ctx> n) {
     { m(c, n) } -> std::same_as<fn::Flow>;   // Continue | Stop | Replace
@@ -2709,7 +2709,7 @@ concept Middleware = requires(fn::Mw<Ctx>& m, Ctx& c, fn::Next<Ctx> n) {
 
 Звено объявляет себя в манифесте, а не регистрирует вызовом в рантайме: так порядок виден до загрузки и проверяется `f3n doctor`.
 
-```cpp
+```c++
 static constexpr fn::Manifest kManifest{
     .name = "no-spam-move",
     .middleware = { fn::Link<NoSpamMove>{ .pipe = fn::pipe::Orders, .stage = fn::stage::Dedupe, .prio = 10 } },
@@ -2729,7 +2729,7 @@ static constexpr fn::Manifest kManifest{
 | 7. Начало | анимация или фаза каста началась | `Started` |
 | 8. Итог | действие завершено, отклонено или перебито | `Done`, `Rejected` с причиной, `Overridden` с тем, кто перебил |
 
-```cpp
+```c++
 auto t = g.Me().Cast<lion::Voodoo>(enemy);
 co_await t.Started();                 // не «отправили», а «реально начали»
 if (t.Is(dota::Ticket::Rejected)) fn::log::Info("hex не прошёл: {}", t.Reason());
@@ -2748,7 +2748,7 @@ if (t.Is(dota::Ticket::Rejected)) fn::log::Info("hex не прошёл: {}", t.R
 - Игрок всегда может настоять: повторное нажатие той же команды за короткое окно (настройка) проходит мимо `UserGuard`.
 - Поле `origin` бывает `User`, `Plugin(id)`, `Intent(id)`, `Plan(id)`, `Host`. Мидлвари и подписчики фильтруют по нему.
 
-```cpp
+```c++
 struct NoBlinkIntoNothing {
     fn::Flow operator()(OrderCtx& o, fn::Next<OrderCtx> next) {
         if (o.origin.IsUser() && o.Is<dota::item::Blink>() && o.DistToTarget() < 200_u)
@@ -2785,7 +2785,7 @@ struct NoBlinkIntoNothing {
 
 Комбо из нескольких шагов можно объявить сагой: шаги и что делать, если шаг не прошёл. Например, если после хекса шип отклонён, отменить ульт и вернуться к фарму. Сага это `fn::Task` с явной таблицей компенсаций, исполняется через конвейер как обычные ордера, а её прогресс виден в инспекторе как один узел.
 
-```cpp
+```c++
 auto combo = dota::Saga()
     .Step([&] { return me.Cast<lion::Voodoo>(t); })
     .Step([&] { return me.Cast<lion::Impale>(t.Pos()); }).OnFail(dota::saga::Abort)
@@ -2805,7 +2805,7 @@ co_await combo.Run(g);
 
 Pre и post по образцу DHooks, только для типизированных глаголов X-table. Результат: `Ignore`, `Changed` (аргументы поправлены), `Override` (результат заменён), `Supercede` (оригинал не вызывается), `Observe` (только чтение). Без `kCapIntercept` доступен только `Observe`. Перехват чужого вызова требует `kCapOverride` и подчиняется арбитражу M-05.
 
-```cpp
+```c++
 fn::Intercept<&dota::Unit::Cast>(fn::Pre, [](CastArgs& a) -> fn::Hook {
     if (a.Is<dota::item::Blink>() && a.target.DistTo(a.caster) < 200_u) return fn::Hook::Supercede;
     return fn::Hook::Ignore;
@@ -2885,7 +2885,7 @@ Retry с backoff, timeout, circuit breaker, метрики и трасса во�
 
 Кодоген (D) выдаёт для каждого класса вид `Sim<T>`: те же поля и единицы, что у `Now<T>` и `Live<T>`, плюс сеттеры, работающие только внутри ветви. Ни один глагол X-table не принимает `Sim<T>`, это ошибка компиляции с понятным текстом (F-22). Поэтому код проверки выглядит как обычный код плагина, а ошибиться и «изменить реальный мир из ветви» нельзя по типу.
 
-```cpp
+```c++
 auto b = g.Branch();                       // от текущего снимка
 b.Apply(dota::sim::Cast<lion::Voodoo>{me, t});
 b.Advance(400_ms);
@@ -2973,7 +2973,7 @@ if (q.Ready() && w.Ready() && target.Health() < EstimateDamage(q, w)) { q.Cast(t
 
 Стало:
 
-```cpp
+```c++
 fn::Task<> Combo(GameCtx g, dota::Hero t) {
     auto plans = dota::combo::Permute(g.Me(), {lion::Voodoo{}, lion::Impale{}, lion::FingerOfDeath{}, dota::item::Dagon{}})
                      .Where(dota::combo::ManaFits).Where(dota::combo::InRange(t));
@@ -2986,7 +2986,7 @@ fn::Task<> Combo(GameCtx g, dota::Hero t) {
 
 Позиция в драке:
 
-```cpp
+```c++
 auto spots = fn::sim::Ring(me.Pos(), 300_u, 16).Where(dota::nav::Walkable);
 auto pos = co_await fn::ai::Search(g.Branch(), spots | fn::sim::MoveTo(me),
                -fn::sim::Score::Risk(me) + fn::sim::Score::Reach(me, t), {.horizon = 2_s, .enemy = fn::sim::Enemy::Worst});
@@ -2994,14 +2994,14 @@ auto pos = co_await fn::ai::Search(g.Branch(), spots | fn::sim::MoveTo(me),
 
 Уклонение:
 
-```cpp
+```c++
 auto threat = g.Branch().Threats().Incoming(me);
 auto step = co_await fn::ai::Search(g.Branch(), fn::sim::Dodges(me, threat), -fn::sim::Score::Hit(me), {.horizon = 1500_ms, .deadline = 2_ms});
 ```
 
 Маршрут фарма:
 
-```cpp
+```c++
 auto routes = fn::sim::Routes(me, g.Map().Camps().Near(me, 3000_u), 4);
 auto best = co_await fn::ai::Search(g.Branch(), routes,
                fn::sim::Score::Gold() + 0.5 * fn::sim::Score::Xp() - 2.0 * fn::sim::Score::Risk(me),
@@ -3130,7 +3130,7 @@ using GankPlan  = fn::ai::Key<"gank_plan",  fn::ai::Plan>;
 - **Подсказки из событий**: звук способности, урон по своим крипам, смерть нейтралов, исчезновение крипов на линии, использование TP, взятие руны сужают области.
 - **Ответы**: карта плотности, `Estimate()` с точкой и уверенностью, `P(в зоне)`, `Sample()` для поиска.
 
-```cpp
+```c++
 auto where = g.Belief(enemy).Position();              // fn::Estimate<Vec3>
 if (where.Confidence() > 0.6 && where.Value().Dist(me) < 1200_u)
     co_await brain.Raise<Threat::Gank>(enemy);
@@ -3178,7 +3178,7 @@ auto p = g.Belief(enemy).Chance(dota::map::Zone::OurJungle);  // вероятн�
 | `Lexicographic` | Сначала одно, при равенстве другое | «Сначала выжить, потом убить» |
 | `Pareto` | Не хуже ни по одному критерию | Многоцелевые решения, вместе с W |
 
-```cpp
+```c++
 auto pick = fn::ai::Choose(options, [&](const fn::ai::Plan& p) {
         return g.Branch().Simulate(p, 64_samples);   // Distribution<Outcome>
     })
@@ -3241,7 +3241,7 @@ Dota частично наблюдаема, и строгая рамка для 
 - **CFR** для небольших повторяющихся ситуаций: стратегия считается офлайн и кладётся как данные (пакет D).
 - **Expectiminimax** в I-12 получает явный переключатель: враг идеальный, случайный или по модели.
 
-```cpp
+```c++
 auto dodge = fn::ai::MatrixGame<Side, Side>{
         .rows = {Side::Left, Side::Right}, .cols = {Side::Left, Side::Right},
         .payoff = [&](Side me, Side aim) { return me == aim ? -1.0 : 1.0; } }
@@ -3397,7 +3397,7 @@ co_await g.Order(dota::Move(me.Side(dodge.Sample(g.Rng()))));
 
 Было: решения цепочкой условий в одном обработчике тика, без догадок и без риска.
 
-```cpp
+```c++
 void OnTick() {
     if (me.Health() < 0.3f * me.MaxHealth()) { Retreat(); return; }
     auto t = FindWeakestEnemyInRange(900);
@@ -3408,7 +3408,7 @@ void OnTick() {
 
 Стало: мозг из слоёв, где каждый слой в своём стиле, а выбор с учётом риска.
 
-```cpp
+```c++
 struct LionBrain : fn::ai::Brain<LionBrain> {
     // рефлексы: каждый тик
     fn::ai::Layer<fn::Reflex> reflex = fn::bt::Selector{
@@ -3511,7 +3511,7 @@ fn::Task<> Fight::Run(fn::ai::Ctx& c) {
 - заряды и их восстановление, перезарядка и стоимость маной или здоровьем по уровням;
 - радиус и дальность с учётом бонусов, связь с аганимом, шардом, талантами и аспектами (facets).
 
-```cpp
+```c++
 auto voodoo = me.Ability<lion::Voodoo>();
 if (voodoo.Ready() && voodoo.CanTarget(enemy)
     && (!enemy.Has(dota::State::MagicImmune) || voodoo.PiercesImmunity()))
@@ -3559,7 +3559,7 @@ auto cd    = voodoo.Cooldown();      // fn::Seconds из KV, с талантам
 
 Антифейл в v3 не отдельная подсистема, а набор правил в стадии политики цепочки приказов (M). У каждого правила есть триггер (какой приказ), условие, исключения, вердикт (заблокировать, заменить, отложить, предупредить), объяснение для пользователя и окно настойчивости: повторное нажатие в течение окна проходит, через тот же механизм, что UserGuard.
 
-```cpp
+```c++
 dota::rules::Rule("bottle.no_overlap")
     .On<dota::UseItem<dota::items::Bottle>>()
     .Block([](auto& w){ return w.Me().Has<dota::mods::BottleRegeneration>(); })
@@ -3622,7 +3622,7 @@ dota::rules::Rule("bottle.no_overlap")
 
 ### O-16. Поиск пути с рёбрами способностей
 
-```cpp
+```c++
 auto path = dota::nav::Route(me, goal)
     .Using(dota::nav::Walk, dota::nav::Blink, dota::nav::Tp)
     .Avoid(g.Danger(), 3.0)
@@ -3649,7 +3649,7 @@ co_await g.Follow(path);
 
 Значения способностей и предметов читаются из KV-файлов игры через типизированный доступ:
 
-```cpp
+```c++
 auto d = dota::kv::Ability<lion::Voodoo>::Duration(level);
 ```
 
@@ -4038,13 +4038,13 @@ auto d = dota::kv::Ability<lion::Voodoo>::Duration(level);
 
 Было в v2:
 
-```cpp
+```c++
 fn::on<fn::ev::StackWindowOpened>([](auto& e){ /* ... */ });
 ```
 
 Стало в v3:
 
-```cpp
+```c++
 struct StackTrainer : fn::Plugin<StackTrainer> {
     static constexpr fn::Manifest kManifest{ .name = "stack-trainer", .caps = fn::kCapDraw };
 
@@ -4136,7 +4136,7 @@ error[E1203]: глагол Cast нельзя вызвать из WorkerCtx
 - **свойства**: случайные миры с инвариантами (никогда не тратить ульт на иллюзию);
 - **производительность**: `f3n bench` с сравнением с прошлой версией.
 
-```cpp
+```c++
 F3N_TEST("Voodoo не тратится на иллюзию") {
     auto w = fn::test::MockWorld::Scene("lion_vs_pl_illusions");
     auto plugin = w.Load<LionCombo>();

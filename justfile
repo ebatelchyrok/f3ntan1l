@@ -2515,6 +2515,7 @@ docs-check:
     python tools/api_docs.py --self-test
     python tools/api_docs.py --check
     python tools/f3n.py docs --check
+    python tools/changelog.py --check
 # SAM-223 (plan_v3 U-24/B4-7): locale completeness gate. locale/en.json must
 # cover every user.*/a11y.*/telemetry.* key in sdk/include/dota (CI red on
 # gaps); other languages may lag (warning + English fallback at runtime).

@@ -470,6 +470,7 @@ Live DXGI Present/WndProc путь в репозитории не проверя
 
 ```cpp
 std::array<float, 64> scores{};
+auto Evaluate = [](const CNPC &e) { return e.CurrentHealth(); };
 fn::par::par_for(enemies.Size(), [&](size_t i) {
   scores[i] = Evaluate(enemies[i]); // только чтение, disjoint slots
 });
