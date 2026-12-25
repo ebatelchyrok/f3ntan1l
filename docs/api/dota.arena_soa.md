@@ -1,56 +1,5 @@
 # API: `sdk/include/dota/arena_soa.hpp`
 
-## `dota::FrameArena::AllocSpan`
-
-```cpp
-public: template <typename T> [[deprecated( )]] static std::span<T> AllocSpan(size_t count) noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::FrameArena::Reset`
-
-```cpp
-[[deprecated( )]] static void Reset() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::FrameArena::UsedBytes`
-
-```cpp
-[[deprecated( )]] static size_t UsedBytes() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::ScratchScope::Alloc`
 
 ```cpp
@@ -119,54 +68,20 @@ bool IsActive() const noexcept { return active_; }
 - **Source:** —
 - **Since:** —
 
-## `dota::World::SoA`
-
-```cpp
-[[deprecated( )]] inline SoAEntityView SoA() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::World::EnemyHeroes`
-
-```cpp
-[[deprecated( )]] inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::query::filter`
 
 ```cpp
 inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor keeping only alive units (u.IsAlive()).
+- **Low-level:** Low-level: std::views::filter over unit ranges; no verbs.
+- **Cost:** O(1) to compose, O(1) per element; no allocation.
+- **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — O(1) to compose, O(1) per element; no allocation.
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +91,14 @@ inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.Is
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor keeping only non-dormant units (!u.IsDormant()).
+- **Low-level:** Low-level: std::views::filter over unit ranges; no verbs.
+- **Cost:** O(1) to compose, O(1) per element; no allocation.
+- **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — O(1) to compose, O(1) per element; no allocation.
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +108,14 @@ inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor keeping only real heroes (not an illusion, not a clone).
+- **Low-level:** Low-level: std::views::filter over hero ranges; no verbs.
+- **Cost:** O(1) to compose, O(1) per element; no allocation.
+- **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — O(1) to compose, O(1) per element; no allocation.
 - **Source:** —
 - **Since:** —
 
@@ -210,10 +125,10 @@ inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 inline auto Within(WorldPos center, float radius) {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: range adaptor factory keeping units within a 2D radius of center.
+- **Low-level:** Low-level: std::views::filter over unit ranges; position via u.Pos().ValueOr.
+- **Cost:** O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
+- **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
 - **Thread level:** —
 - **Phase:** —

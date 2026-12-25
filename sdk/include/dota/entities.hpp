@@ -710,15 +710,19 @@ public:
     return detail::g_Api ? detail::g_Api->Entity_IsDormant(h_) : true;
   }
 
-  // Канон чтения состояния — существительное (SAM-63 §4.2).
-  // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0:
-  // канон возвращает Option при отсутствии данных, единственное имя.
+  // What: канон чтения хитпоинтов — существительное (SAM-63 §4.2, V3-24:
+  // Health() удалён, единственное имя — Hp()).
+  // Low-level: 1:1 over the same Entity_GetHealth verb that low::UnitHealth
+  // reads; invalid handle, missing API, or missing verb is "no data" (empty).
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
+  // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
   // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
-  fn::Option<int32_t> Health() const noexcept {
+  fn::Option<int32_t> Hp() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
       return fn::Option<int32_t>{p->m_iHealth()};
@@ -733,17 +737,23 @@ public:
     return fn::Option<int32_t>{detail::g_Api->Entity_GetHealth(h_)};
   }
 
+  // What: канон чтения максимального запаса хитпоинтов (V3-24:
+  // MaxHealth() удалён, единственное имя — MaxHp()).
+  // Low-level: 1:1 over the Entity_GetMaxHealth verb paired with Entity_GetHealth;
+  // invalid handle, missing API, or missing verb is "no data" (empty).
+  // Cost: no allocation, no extra verbs, no locks.
+  // Thread: game thread, tick phase that may read entities.
   // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
-  fn::Option<int32_t> MaxHealth() const noexcept {
+  fn::Option<int32_t> MaxHp() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
       return fn::Option<int32_t>{p->m_iMaxHealth()};
 #endif
-    // Same 1:1 contract as Health() above.
+    // Same 1:1 contract as Hp() above.
     if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetMaxHealth)
       return {};
     if (!IsLive())
@@ -756,10 +766,10 @@ public:
   // Price: —
   // Source: —
   float HealthPct() const noexcept {
-    int32_t max_hp = MaxHealth().ValueOr(0);
+    int32_t max_hp = MaxHp().ValueOr(0);
     if (max_hp <= 0)
       return 0.0f;
-    float pct = static_cast<float>(Health().ValueOr(0)) /
+    float pct = static_cast<float>(Hp().ValueOr(0)) /
                 static_cast<float>(max_hp);
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
@@ -769,7 +779,7 @@ public:
   // Price: —
   // Source: —
   int32_t MissingHealth() const noexcept {
-    int32_t diff = MaxHealth().ValueOr(0) - Health().ValueOr(0);
+    int32_t diff = MaxHp().ValueOr(0) - Hp().ValueOr(0);
     return diff > 0 ? diff : 0;
   }
   // Unit: Health (тип возврата)
@@ -778,7 +788,7 @@ public:
   // Price: —
   // Source: —
   ::dota::Health CurrentHealth() const noexcept {
-    return ::dota::Health{Health().ValueOr(0)};
+    return ::dota::Health{Hp().ValueOr(0)};
   }
   // Unit: Health (тип возврата)
   // Thread level: —
@@ -789,33 +799,6 @@ public:
     return ::dota::Health{MissingHealth()};
   }
 
-  // What: canonical short spellings of Health()/MaxHealth() (D-14: one name
-  // per notion: Hp, MaxHp, Mana, Pos, Team, Facing, MoveSpeed, AttackRange).
-  // Low-level: same verbs as Health()/MaxHealth(); no extra cost.
-  // Cost: no allocation, no extra verbs, no locks.
-  // Thread: game thread, tick phase that may read entities.
-  // Unit: —
-  // Thread level: Game
-  // Phase: game thread, tick phase that may read entities.
-  // Price: Costly — no allocation, no extra verbs, no locks.
-  // Source: —
-  fn::Option<int32_t> Hp() const noexcept { return Health(); }
-  // What: canonical short spelling of MaxHealth() (see Hp()).
-  // Low-level: same verb as MaxHealth(); no extra cost.
-  // Cost: no allocation, no extra verbs, no locks.
-  // Thread: game thread, tick phase that may read entities.
-  // Unit: —
-  // Thread level: Game
-  // Phase: game thread, tick phase that may read entities.
-  // Price: Costly — no allocation, no extra verbs, no locks.
-  // Source: —
-  fn::Option<int32_t> MaxHp() const noexcept { return MaxHealth(); }
-
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -896,17 +879,9 @@ public:
     return IsInRange(other, r.units);
   }
 
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
-  CEntity GetOwner() const noexcept {
-    return detail::g_Api ? CEntity(detail::g_Api->Entity_GetOwner(h_))
-                         : CEntity{};
-  }
-  // What: canonical short spelling of GetOwner() (A-25: getters without Get).
-  // Low-level: same Entity_GetOwner verb; no extra cost.
+  // What: владелец сущности (A-25: одно имя — Owner; V3-24: GetOwner удалён).
+  // Low-level: 1:1 over the Entity_GetOwner verb; invalid handle, missing
+  // API, or missing verb yields an invalid entity.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
   // Unit: —
@@ -914,7 +889,10 @@ public:
   // Phase: game thread, tick phase that may read entities.
   // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
-  CEntity Owner() const noexcept { return GetOwner(); }
+  CEntity Owner() const noexcept {
+    return detail::g_Api ? CEntity(detail::g_Api->Entity_GetOwner(h_))
+                         : CEntity{};
+  }
 
   // Unit: —
   // Thread level: —
@@ -1105,16 +1083,7 @@ public:
     return ReadField<T>(Id, T{});
   }
 
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
-  std::string_view GetName() const noexcept {
-    return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
-                         : std::string_view{};
-  }
-  // What: canonical short spelling of GetName() (A-25: getters without Get).
+  // What: имя модификатора (A-25: одно имя — Name; V3-24: GetName удалён).
   // Low-level: same Modifier_GetName verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
@@ -1123,12 +1092,10 @@ public:
   // Phase: game thread, tick phase that may read entities.
   // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
-  std::string_view Name() const noexcept { return GetName(); }
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
+  std::string_view Name() const noexcept {
+    return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
+                         : std::string_view{};
+  }
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_GetRuntimeNameHash)
@@ -1254,25 +1221,7 @@ public:
   // Price: —
   // Source: —
   bool IsThreat() const noexcept { return Threat() != nullptr; }
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
-  inline CAbility GetAbility() const noexcept;
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
-  inline CNPC GetCaster() const noexcept;
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
-  inline CNPC GetParent() const noexcept;
-  // What: canonical short spelling of GetAbility() (A-25: getters without Get).
+  // What: способность-источник модификатора (A-25: одно имя — Ability).
   // Low-level: same Entity_GetAbility verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
@@ -1282,7 +1231,7 @@ public:
   // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
   inline CAbility Ability() const noexcept;
-  // What: canonical short spelling of GetCaster() (A-25: getters without Get).
+  // What: кастер модификатора (A-25: одно имя — Caster).
   // Low-level: same Entity_GetCaster verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
@@ -1292,7 +1241,7 @@ public:
   // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
   inline CNPC Caster() const noexcept;
-  // What: canonical short spelling of GetParent() (A-25: getters without Get).
+  // What: родитель модификатора (A-25: одно имя — Parent).
   // Low-level: same Entity_GetParent verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
@@ -1672,18 +1621,12 @@ public:
   // Source: —
   bool IsLearned() const noexcept { return Level() > 0; }
 
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
-  bool IsReady() const noexcept {
-    return detail::g_Api ? detail::g_Api->Ability_IsReady(h_) : false;
-  }
-  // What: canonical A-25 spelling of IsReady() (adjective, not Is-prefix).
-  // Low-level: State() == Ready by construction, never diverges from State()
-  // (the raw Ability_IsReady host flag may stay true while silenced,
-  // chargeless or short on mana, so Ready() does not read it).
+  // What: канон готовности способности (A-25: одно имя — Ready; V3-24:
+  // IsReady удалён). State() == Ready по построению и никогда не расходится
+  // с State() (сырой хостовый флаг Ability_IsReady может стоять, пока цель
+  // замолчана, без зарядов или без маны, поэтому Ready() его не читает).
+  // Для сырого флага готовности без вердикта каста — IsCastable().
+  // Low-level: same verbs as State() (compare to AbilityState::Ready, no raw-flag read).
   // Cost: same verbs as State(), no allocation, no locks.
   // Thread: game thread, tick phase that may read entities.
   // Unit: —
@@ -2889,7 +2832,7 @@ public:
   // Source: —
   float EffectiveHP(
       Enum::DamageType dmg_type = Enum::DamageType::Physical) const noexcept {
-    float hp = static_cast<float>(Health().ValueOr(0));
+    float hp = static_cast<float>(Hp().ValueOr(0));
     if (hp <= 0.0f)
       return 0.0f;
     float barrier = GetBarrier(dmg_type);
@@ -3531,7 +3474,7 @@ public:
     CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
     if (!m)
       return {};
-    CNPC caster = m.GetCaster();
+    CNPC caster = m.Caster();
     if (!caster)
       return {};
     return fn::Option<CNPC>{caster};
@@ -4465,7 +4408,7 @@ private:
       CItem it = GetItemById(static_cast<Hash32>(id), true);
       if (!it)
         continue;
-      if (it.IsReady())
+      if (it.IsCastable())
         return it;
       if (!fallback)
         fallback = it;
@@ -5073,7 +5016,9 @@ public:
     if (HasModifierById(static_cast<Hash32>(BuffId::Modifier_ItemSphereTarget)))
       return true;
     CItem sphere = GetItemById(static_cast<Hash32>(ItemId::Sphere), true);
-    return sphere && sphere.InActiveSlot() && sphere.IsReady();
+    // Passive sphere is never cast-Ready: protection is the raw host
+    // usability flag (IsCastable), not the State() cast verdict.
+    return sphere && sphere.InActiveSlot() && sphere.IsCastable();
   }
   // Unit: —
   // Thread level: —
@@ -5327,7 +5272,7 @@ public:
     }
     float eff_dmg =
         (EstimatedAttackDamageTo(target, true) - safety_margin).value;
-    return static_cast<float>(target.Health().ValueOr(0)) <= eff_dmg;
+    return static_cast<float>(target.Hp().ValueOr(0)) <= eff_dmg;
   }
   // Unit: —
   // Thread level: —
@@ -5692,7 +5637,7 @@ inline fn::Option<StateWhy> CNPC::Why(State s) const noexcept {
   if (best != nullptr) {
     out.modifier = *best;
     out.id = static_cast<BuffId>(best->NameHash());
-    out.caster = best->GetCaster();
+    out.caster = best->Caster();
     out.remaining = Duration{best_remaining >= 0.0f ? best_remaining : 0.0f};
     out.stacks = best->GetStackCount();
     if (const state_sources_detail::StateSourceRow *row =
@@ -5966,7 +5911,7 @@ public:
     const float mana = Mana().ValueOr(0.0f);
     for (ItemId id : host_data::LinkensPoppers()) {
       CItem it = GetItemById(static_cast<Hash32>(id), true);
-      if (!it || !it.InActiveSlot() || !it.IsReady())
+      if (!it || !it.InActiveSlot() || !it.IsCastable())
         continue;
       if (it.ManaCost() > mana)
         continue;
@@ -6106,66 +6051,43 @@ public:
   }
 };
 
+// What: способность-источник модификатора (определение CModifier::Ability).
+// Low-level: same Entity_GetAbility verb; no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
 // Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation, no extra verbs, no locks.
 // Source: —
-inline CAbility CModifier::GetAbility() const noexcept {
+inline CAbility CModifier::Ability() const noexcept {
   return detail::g_Api ? CAbility(detail::g_Api->Modifier_GetAbility(h_))
                        : CAbility{};
 }
+// What: кастер модификатора (определение CModifier::Caster).
+// Low-level: same Entity_GetCaster verb; no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
 // Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation, no extra verbs, no locks.
 // Source: —
-inline CNPC CModifier::GetCaster() const noexcept {
+inline CNPC CModifier::Caster() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetCaster(h_)) : CNPC{};
 }
+// What: родитель модификатора (определение CModifier::Parent).
+// Low-level: same Entity_GetParent verb; no extra cost.
+// Cost: no allocation, no extra verbs, no locks.
+// Thread: game thread, tick phase that may read entities.
 // Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation, no extra verbs, no locks.
 // Source: —
-inline CNPC CModifier::GetParent() const noexcept {
+inline CNPC CModifier::Parent() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
 }
-// What: short-spelling body, see CModifier::Ability() declaration.
-// Low-level: same verb as GetAbility(); no extra cost.
-// Cost: no allocation, no extra verbs, no locks.
-// Thread: game thread, tick phase that may read entities.
-// Unit: —
-// Thread level: Game
-// Phase: game thread, tick phase that may read entities.
-// Price: Costly — no allocation, no extra verbs, no locks.
-// Source: —
-inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
-// What: short-spelling body, see CModifier::Caster() declaration.
-// Low-level: same verb as GetCaster(); no extra cost.
-// Cost: no allocation, no extra verbs, no locks.
-// Thread: game thread, tick phase that may read entities.
-// Unit: —
-// Thread level: Game
-// Phase: game thread, tick phase that may read entities.
-// Price: Costly — no allocation, no extra verbs, no locks.
-// Source: —
-inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
-// What: short-spelling body, see CModifier::Parent() declaration.
-// Low-level: same verb as GetParent(); no extra cost.
-// Cost: no allocation, no extra verbs, no locks.
-// Thread: game thread, tick phase that may read entities.
-// Unit: —
-// Thread level: Game
-// Phase: game thread, tick phase that may read entities.
-// Price: Costly — no allocation, no extra verbs, no locks.
-// Source: —
-inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
 inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
              ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))
@@ -6216,7 +6138,7 @@ inline AbilityState CAbility::State() const noexcept {
   if (ManaCost() > caster.Mana().ValueOr(0.0f) + 0.01f)
     return AbilityState::NoMana;
   if (HealthCost() > 0.0f &&
-      HealthCost() >= static_cast<float>(caster.Health().ValueOr(0)))
+      HealthCost() >= static_cast<float>(caster.Hp().ValueOr(0)))
     return AbilityState::NoHealth;
   if (caster.IsChannellingAbility() && !IsChannelling())
     return AbilityState::Channeling;
@@ -6556,7 +6478,7 @@ inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {
     return CastReport{CastFail::NoMana};
   float hp_cost = HealthCost();
   if (hp_cost > 0.0f &&
-      hp_cost >= static_cast<float>(caster.Health().ValueOr(0)))
+      hp_cost >= static_cast<float>(caster.Hp().ValueOr(0)))
     return CastReport{CastFail::NoHealth};
   if (caster.IsChannellingAbility() && !IsChannelling())
     return CastReport{CastFail::Channeling};
@@ -6618,7 +6540,7 @@ inline bool CAbility::WillKill(const CNPC &caster,
   if (!target.IsAlive() || target.IsUnkillable() || target.IsInvulnerable())
     return false;
   return DealtTo(caster, target).dealt.value + 0.5f >=
-         static_cast<float>(target.Health().ValueOr(0));
+         static_cast<float>(target.Hp().ValueOr(0));
 }
 
 // Unit: —

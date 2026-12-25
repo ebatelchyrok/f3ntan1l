@@ -180,7 +180,7 @@ namespace dota::push {
 // Price: Cheap — скан героев + фильтры; без аллокаций.
 // Source: —
 inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
-  const CHero me = World::LocalHero();
+  const CHero me = ::dota::Heroes::GetLocal();
   if (!me) {
     return 0;
   }

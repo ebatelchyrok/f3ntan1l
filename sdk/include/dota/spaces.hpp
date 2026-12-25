@@ -9,61 +9,15 @@
 #include <optional>
 #include <span>
 
-// WAVE3-REMOVE (plan_v3 B2-1): static clock surface stays for this wave;
-// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
-// do not remove it here. Use is deprecated: new code takes a context.
-namespace dota::Clocks {
-
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-[[deprecated("Legacy static clock (SAM-198): use GameRules::GetGameTime() "
-             "or ctx time instead; removal in V3-24, see docs/api_migration.md")]]
-inline GameTime Game() noexcept {
-    return GameTime(detail::g_Api && detail::g_Api->GameRules_GetGameTime
-                        ? detail::g_Api->GameRules_GetGameTime()
-                        : 0.0f);
-}
-
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-[[deprecated("Legacy static clock (SAM-198): use pool clock verbs "
-             "(Clock_GetEngineTime) instead; removal in V3-24, see "
-             "docs/api_migration.md")]]
-inline EngineTime Engine() noexcept {
-    return EngineTime(detail::g_Api && detail::g_Api->Clock_GetEngineTime
-                          ? detail::g_Api->Clock_GetEngineTime()
-                          : 0.0f);
-}
-
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-[[deprecated("Legacy static clock (SAM-198): use pool clock verbs "
-             "(Clock_GetRealTime) instead; removal in V3-24, see "
-             "docs/api_migration.md")]]
-inline RealTime Real() noexcept {
-    return RealTime(detail::g_Api && detail::g_Api->Clock_GetRealTime
-                        ? detail::g_Api->Clock_GetRealTime()
-                        : 0.0f);
-}
-
-} // namespace dota::Clocks
-
+// WAVE3-REMOVED (plan_v3 B2-1, удалено в В3-24/SAM-216): статическая
+// поверхность часов dota::Clocks::Game/Engine/Real удалена; время — через
+// GameRules::GetGameTime()/GetEngineTime() и вербы часов пула.
 namespace dota::Project {
 
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
+// What: проецирует мировую точку на экран (пусто, когда точка не видима).
+// Low-level: один Render_WorldToScreen verb; без API или верба — пусто.
+// Cost: один верб, без аллокаций и блокировок.
+// Thread: draw thread.
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Render_WorldToScreen) return std::nullopt;
     ScreenPoint sp = detail::g_Api->Render_WorldToScreen(Vec3{wp.x, wp.y, wp.z});
@@ -71,22 +25,20 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     return ScreenPos{sp.pos.x, sp.pos.y};
 }
 
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
+// What: переводит точку миникарты в мировые координаты.
+// Low-level: один Gui_MinimapToWorld verb; без API или верба — нулевая точка.
+// Cost: один верб, без аллокаций и блокировок.
+// Thread: draw thread.
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_MinimapToWorld) return {};
     Vec3 w = detail::g_Api->Gui_MinimapToWorld(Vec2{mp.x, mp.y});
     return WorldPos{w.x, w.y, w.z};
 }
 
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
+// What: переводит мировую точку в координаты миникарты.
+// Low-level: один Gui_WorldToMinimap verb; без API или верба — нулевая точка.
+// Cost: один верб, без аллокаций и блокировок.
+// Thread: draw thread.
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap) return {};
     Vec2 m = detail::g_Api->Gui_WorldToMinimap(Vec3{wp.x, wp.y, wp.z});
@@ -308,7 +260,10 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
     return best;
 }
 
-// Checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+// What: checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+// Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+// Cost: без аллокаций; только форматирование чисел.
+// Thread: any.
 // Unit: —
 // Thread level: —
 // Phase: —
@@ -325,6 +280,10 @@ void FnFormat(S &sb, int, const WorldPos &p) {
     sb.AppendFloatFmt(p.z, 1);
     sb.Append(")");
 }
+// What: checked-format output вектора (тот же вид "(x, y, z)", что у WorldPos).
+// Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+// Cost: без аллокаций; только форматирование чисел.
+// Thread: any.
 // Unit: —
 // Thread level: —
 // Phase: —

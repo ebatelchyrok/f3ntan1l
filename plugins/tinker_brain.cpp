@@ -152,11 +152,11 @@ public:
 
     void OnUpdate(float /*dt*/) {
         if (!srv_ || !orders_) return;
-        auto me_opt = World::LocalHero().As<heroes::Tinker>();
+        auto me_opt = ::dota::Heroes::GetLocal().As<heroes::Tinker>();
         if (!me_opt) return;
         heroes::Tinker me = *me_opt;
 
-        float now_t = Clocks::Game().value;
+        float now_t = GameRules::GetGameTime();
         if (!ui_enable_.IsActive() || !me.IsAlive()) {
             fsm_ = FSMState::Return;
             has_spot_ = false;
@@ -220,8 +220,8 @@ private:
             m += (gain > 0.0f) ? gain : TinkerBrainPolicy::kArcaneManaFallback.value;
         }
         if (auto sr = me.Item<items::SoulRing>(); sr && CanUseItem(me, *sr)) {
-            int32_t max_hp = (fn::Max)(1, me.MaxHealth().ValueOr(0));
-            if (static_cast<float>(me.Health().ValueOr(0)) >= static_cast<float>(max_hp) * TinkerBrainPolicy::kSoulRingMinHpFrac) {
+            int32_t max_hp = (fn::Max)(1, me.MaxHp().ValueOr(0));
+            if (static_cast<float>(me.Hp().ValueOr(0)) >= static_cast<float>(max_hp) * TinkerBrainPolicy::kSoulRingMinHpFrac) {
                 m += TinkerBrainPolicy::kSoulRingMana.value;
             }
         }
@@ -442,12 +442,12 @@ private:
         if (!bottle || !CanUseItem(me, *bottle) || bottle->Charges() <= 0) return;
 
         bool at_fountain = me.Pos().ValueOr(Vector{}).Dist2D(srv_->FriendlyFountainPos()) < TinkerBrainPolicy::kFountainOuterRadius.units;
-        float max_hp     = static_cast<float>((fn::Max)(1, me.MaxHealth().ValueOr(0)));
+        float max_hp     = static_cast<float>((fn::Max)(1, me.MaxHp().ValueOr(0)));
         float max_mana   = (fn::Max)(1.0f, me.MaxMana().ValueOr(0.0f));
 
         if (at_fountain) {
             if (me.Mana().ValueOr(0.0f) < max_mana - TinkerBrainPolicy::kFountainRefillEps ||
-                static_cast<float>(me.Health().ValueOr(0)) < max_hp - TinkerBrainPolicy::kFountainRefillEps) {
+                static_cast<float>(me.Hp().ValueOr(0)) < max_hp - TinkerBrainPolicy::kFountainRefillEps) {
                 orders_->SubmitNoTarget(me, bottle->Id(), Enum::OrderPriority::Refill);
             }
             return;
@@ -456,7 +456,7 @@ private:
         if (srv_->EnemyRiskAt(me.Pos().ValueOr(Vector{}), 0.0f) >= kShoveSafeRisk) return;
 
         bool low_m = me.Mana().ValueOr(0.0f) < TinkerBrainPolicy::kBottleLowMana;
-        bool low_h = static_cast<float>(me.Health().ValueOr(0)) < max_hp * TinkerBrainPolicy::kSoulRingMinHpFrac;
+        bool low_h = static_cast<float>(me.Hp().ValueOr(0)) < max_hp * TinkerBrainPolicy::kSoulRingMinHpFrac;
         bool want_rearm = (now_t - rearm_nofund_t_ < TinkerBrainPolicy::kNofundRecentWindow.seconds) && rearm_nofund_gap_ > 0.0f;
         bool want_keen  = (now_t - keen_nofund_t_  < TinkerBrainPolicy::kNofundRecentWindow.seconds) && keen_nofund_gap_  > 0.0f;
 
@@ -477,10 +477,10 @@ private:
                 return;
             }
         }
-        float max_hp = static_cast<float>((fn::Max)(1, me.MaxHealth().ValueOr(0)));
+        float max_hp = static_cast<float>((fn::Max)(1, me.MaxHp().ValueOr(0)));
         if (fsm_ == FSMState::Engage &&
             deficit >= TinkerBrainPolicy::kSoulRingMana.value &&
-            static_cast<float>(me.Health().ValueOr(0)) >= max_hp * TinkerBrainPolicy::kSoulRingMinHpFrac) {
+            static_cast<float>(me.Hp().ValueOr(0)) >= max_hp * TinkerBrainPolicy::kSoulRingMinHpFrac) {
             if (auto sr = me.Item<items::SoulRing>(); sr && CanUseItem(me, *sr)) {
                 orders_->SubmitNoTarget(me, sr->Id(), Enum::OrderPriority::StandardCast);
             }
@@ -488,8 +488,8 @@ private:
     }
 
     bool HandlePanic(heroes::Tinker me, float now_t) {
-        float max_hp = static_cast<float>((fn::Max)(1, me.MaxHealth().ValueOr(0)));
-        float frac = static_cast<float>(me.Health().ValueOr(0)) / max_hp;
+        float max_hp = static_cast<float>((fn::Max)(1, me.MaxHp().ValueOr(0)));
+        float frac = static_cast<float>(me.Hp().ValueOr(0)) / max_hp;
 
         if (frac < kPanicHp) {
             if (low_hp_since_ <= 0.0f) low_hp_since_ = now_t;
@@ -867,7 +867,7 @@ private:
         float dist_fountain = me.Pos().ValueOr(Vector{}).Dist2D(fpos);
         bool in_fountain = dist_fountain < TinkerBrainPolicy::kFountainInnerRadius.units;
 
-        float max_hp   = static_cast<float>((fn::Max)(1, me.MaxHealth().ValueOr(0)));
+        float max_hp   = static_cast<float>((fn::Max)(1, me.MaxHp().ValueOr(0)));
         float max_mana = (fn::Max)(1.0f, me.MaxMana().ValueOr(0.0f));
 
         if (in_fountain) {
@@ -878,7 +878,7 @@ private:
                 }
             }
             float mthresh = (fn::Min)(max_mana, (fn::Max)(max_mana * kRefillFrac, ui_escape_mana_.Get()));
-            if (static_cast<float>(me.Health().ValueOr(0)) >= max_hp * kRefillFrac && me.Mana().ValueOr(0.0f) >= mthresh) {
+            if (static_cast<float>(me.Hp().ValueOr(0)) >= max_hp * kRefillFrac && me.Mana().ValueOr(0.0f) >= mthresh) {
                 fountain_rearms_ = 0;
                 fsm_ = FSMState::Decide;
             }
@@ -888,7 +888,7 @@ private:
         fountain_rearms_ = 0;
 
         if (me.Mana().ValueOr(0.0f) >= max_mana * kRefillFrac &&
-            static_cast<float>(me.Health().ValueOr(0)) >= max_hp * kRefillFrac &&
+            static_cast<float>(me.Hp().ValueOr(0)) >= max_hp * kRefillFrac &&
             srv_->EnemyRiskAt(me.Pos().ValueOr(Vector{}), 0.0f) < kFarmSafeRisk) {
             fsm_ = FSMState::Decide;
             return;

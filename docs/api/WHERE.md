@@ -6,8 +6,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 
 | symbol | header | what |
 |---|---|---|
-| `dota::Ability` | `sdk/include/dota/entities.hpp` | short-spelling body, see CModifier::Ability() declaration. |
+| `dota::Ability` | `sdk/include/dota/entities.hpp` | способность-источник модификатора (определение CModifier::Ability). |
 | `dota::Added::Rows` | `sdk/include/dota/forms.hpp` | строки cur, чьих handle нет в prev (появились/сдвинулись внутрь). |
+| `dota::AssertSnapshotReadable` | `sdk/include/dota/snapshot.hpp` | запрет чтения мира с воркера вне снапшота. |
 | `dota::Attack` | `sdk/include/dota/ticket.hpp` | глагол атаки (реализация; см. объявление в Live). |
 | `dota::Attack` | `sdk/include/dota/ticket.hpp` | приказ атаки цели (реализация корня билдера). |
 | `dota::AttackRecord::AttackPoint` | `sdk/include/dota/prediction.hpp` | длительность точки атаки до урона/вылета снаряда. |
@@ -30,22 +31,23 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Branch::Token` | `sdk/include/dota/value_kinds.hpp` | токен ветви для сверки внутри Sim<T> (только friend-доступ). |
 | `dota::BuffOf::DispelLevel` | `sdk/include/dota/entities.hpp` | dispel level from the generated kDispel fact for this buff. |
 | `dota::BuffOf::States` | `sdk/include/dota/entities.hpp` | category mask from the generated kStates fact for this buff. |
-| `dota::CAbility::Ready` | `sdk/include/dota/entities.hpp` | canonical A-25 spelling of IsReady() (adjective, not Is-prefix). |
+| `dota::CAbility::Ready` | `sdk/include/dota/entities.hpp` | канон готовности способности (A-25: одно имя — Ready; V3-24: |
 | `dota::CAbility::State` | `sdk/include/dota/entities.hpp` | one-call cast verdict for this ability (plan_v3 A-06). |
 | `dota::CAbilityBase::Is` | `sdk/include/dota/core_entities.hpp` | identity check for generated ability wrappers |
 | `dota::CAbilityBase::IsItem` | `sdk/include/dota/core_entities.hpp` | identity check for generated item wrappers (items::Blink etc. |
+| `dota::CAbilityBase::Ready` | `sdk/include/dota/core_entities.hpp` | канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён). |
 | `dota::CAbilityBase::Upgraded` | `sdk/include/dota/core_entities.hpp` | whether the owner currently carries this ability's scepter/shard upgrade. |
 | `dota::CAbilityBase::WithScepter` | `sdk/include/dota/core_entities.hpp` | upgrade view with the scepter gain applied to this ability handle. |
 | `dota::CAbilityBase::WithShard` | `sdk/include/dota/core_entities.hpp` | upgrade view with the shard gain applied to this ability handle. |
-| `dota::CEntity::Hp` | `sdk/include/dota/entities.hpp` | canonical short spellings of Health()/MaxHealth() (D-14: one name |
-| `dota::CEntity::MaxHp` | `sdk/include/dota/entities.hpp` | canonical short spelling of MaxHealth() (see Hp()). |
-| `dota::CEntity::Owner` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetOwner() (A-25: getters without Get). |
+| `dota::CEntity::Hp` | `sdk/include/dota/entities.hpp` | канон чтения хитпоинтов — существительное (SAM-63 §4.2, V3-24: |
+| `dota::CEntity::MaxHp` | `sdk/include/dota/entities.hpp` | канон чтения максимального запаса хитпоинтов (V3-24: |
+| `dota::CEntity::Owner` | `sdk/include/dota/entities.hpp` | владелец сущности (A-25: одно имя — Owner; V3-24: GetOwner удалён). |
 | `dota::CInventory::Active` | `sdk/include/dota/core_objects.hpp` | Returns the items sitting in the six active inventory slots. |
 | `dota::CMenuWidget::Set` | `sdk/include/dota/menu_and_callbacks.hpp` | writes the widget value into the host (switch/slider/picker). |
-| `dota::CModifier::Ability` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetAbility() (A-25: getters without Get). |
-| `dota::CModifier::Caster` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetCaster() (A-25: getters without Get). |
-| `dota::CModifier::Name` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetName() (A-25: getters without Get). |
-| `dota::CModifier::Parent` | `sdk/include/dota/entities.hpp` | canonical short spelling of GetParent() (A-25: getters without Get). |
+| `dota::CModifier::Ability` | `sdk/include/dota/entities.hpp` | способность-источник модификатора (A-25: одно имя — Ability). |
+| `dota::CModifier::Caster` | `sdk/include/dota/entities.hpp` | кастер модификатора (A-25: одно имя — Caster). |
+| `dota::CModifier::Name` | `sdk/include/dota/entities.hpp` | имя модификатора (A-25: одно имя — Name; V3-24: GetName удалён). |
+| `dota::CModifier::Parent` | `sdk/include/dota/entities.hpp` | родитель модификатора (A-25: одно имя — Parent). |
 | `dota::CNPC::Disables` | `sdk/include/dota/entities.hpp` | disable mask aggregated from the live state verbs. |
 | `dota::CNPC::Facing` | `sdk/include/dota/entities.hpp` | canonical short spelling of Yaw() (D-14: Facing, not Yaw/Rotation). |
 | `dota::CNPC::Has` | `sdk/include/dota/entities.hpp` | true when any state in the tag holds on this unit (plan_v3 A-07: |
@@ -83,7 +85,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::CastDraft::Queue` | `sdk/include/dota/ticket.hpp` | поставить в очередь игры вместо замены ордера. |
 | `dota::CastDraft::Submit` | `sdk/include/dota/ticket.hpp` | отправить черновик (немедленно, без ленивого тикета). |
 | `dota::CastDraft::Target` | `sdk/include/dota/ticket.hpp` | точка назначения (только для видов с точкой). |
-| `dota::Caster` | `sdk/include/dota/entities.hpp` | short-spelling body, see CModifier::Caster() declaration. |
+| `dota::Caster` | `sdk/include/dota/entities.hpp` | кастер модификатора (определение CModifier::Caster). |
 | `dota::Changed::Any` | `sdk/include/dota/forms.hpp` | true, когда хотя бы одна строка колонки изменилась после since_tick. |
 | `dota::Changed::Rows` | `sdk/include/dota/forms.hpp` | строки колонки, изменившиеся после since_tick, по возрастанию. |
 | `dota::ChangedRows` | `sdk/include/dota/columns.hpp` | rows of one column changed after since_tick, in ascending order. |
@@ -187,7 +189,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::ItemOf::InBackpack` | `sdk/include/dota/item_base.hpp` | True when the item sits in one of the three backpack slots. |
 | `dota::ItemOf::InStash` | `sdk/include/dota/item_base.hpp` | True when the item sits in one of the six stash slots. |
 | `dota::ItemOf::NeutralTierOf` | `sdk/include/dota/item_base.hpp` | Neutral-item tier of this item type (0 when not a neutral item). |
-| `dota::ItemOf::Ready` | `sdk/include/dota/item_base.hpp` | Typed readiness (cooldown elapsed, no post-damage block). |
+| `dota::ItemOf::Ready` | `sdk/include/dota/item_base.hpp` | Typed usability (cooldown elapsed, no post-damage block). |
 | `dota::ItemOf::Slot` | `sdk/include/dota/item_base.hpp` | Returns the inventory slot index holding this item. |
 | `dota::Label` | `sdk/include/dota/ui_canvas.hpp` | screen-space text label (golden component 3). |
 | `dota::Live::Attack` | `sdk/include/dota/live.hpp` | приказ атаки цели (одна строка поверх OrderDraft, см. ticket.hpp). |
@@ -241,9 +243,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::OrderRoot::MoveTo` | `sdk/include/dota/ticket.hpp` | приказ движения (простой ордер: спека + тикет, без тип-состояния). |
 | `dota::OrderRoot::Stop` | `sdk/include/dota/ticket.hpp` | приказ остановки (простой ордер: спека + тикет). |
 | `dota::OrderRoot::TargetOfItem` | `sdk/include/dota/ticket.hpp` | черновик применения предмета I (вид цели — из трейтов). |
-| `dota::OrderSpec::ToBuilder` | `sdk/include/dota/ticket.hpp` | проверка спеки и сборка orders::OrderBuilder для отправки. |
+| `dota::OrderSpec::ToBuilder` | `sdk/include/dota/ticket.hpp` | проверка спеки и сборка orders::detail_orders::Order для отправки. |
 | `dota::Panel` | `sdk/include/dota/ui_canvas.hpp` | titled panel: background fill plus a title line (golden component 1). |
-| `dota::Parent` | `sdk/include/dota/entities.hpp` | short-spelling body, see CModifier::Parent() declaration. |
+| `dota::Parent` | `sdk/include/dota/entities.hpp` | родитель модификатора (определение CModifier::Parent). |
 | `dota::ParseParticleId` | `sdk/include/dota/enum_strings.hpp` | particle script name to its id (hash only; no dump table committed). |
 | `dota::ParseSoundId` | `sdk/include/dota/enum_strings.hpp` | sound script name to its id (hash only; no dump table committed). |
 | `dota::PerMatch::BeginMatch` | `sdk/include/dota/scopes.hpp` | сброс в начале матча (вызывает хост). |
@@ -267,6 +269,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::PluginTag::Now` | `sdk/include/dota/tags.hpp` | game clock for expiry (single call site for the whole table). |
 | `dota::PluginTag::Size` | `sdk/include/dota/tags.hpp` | number of live (unexpired, unreclaimed) slots. |
 | `dota::PluginTag::Sweep` | `sdk/include/dota/tags.hpp` | reclaim every expired slot (sweep path for idle ticks). |
+| `dota::Project::ToMinimap` | `sdk/include/dota/spaces.hpp` | переводит мировую точку в координаты миникарты. |
+| `dota::Project::ToScreen` | `sdk/include/dota/spaces.hpp` | проецирует мировую точку на экран (пусто, когда точка не видима). |
+| `dota::Project::ToWorld` | `sdk/include/dota/spaces.hpp` | переводит точку миникарты в мировые координаты. |
 | `dota::RecRef::Decision` | `sdk/include/dota/reliability.hpp` | решение с compile-time именем в цепочке. |
 | `dota::RecRef::Event` | `sdk/include/dota/reliability.hpp` | событие-наблюдение в цепочке. |
 | `dota::RecRef::Mark` | `sdk/include/dota/reliability.hpp` | метка на таймлайне replay. |
@@ -337,7 +342,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Snap::PinSnapRow` | `sdk/include/dota/value_kinds.hpp` | pins with an already-frozen row (see the PinSnapRow factory below). |
 | `dota::Snap::Value` | `sdk/include/dota/value_kinds.hpp` | запрет пина вне GameCtx (см. RequireSnapIn): воркер/кадр читают |
 | `dota::Snap::Value` | `sdk/include/dota/value_kinds.hpp` | пин идентификатора из GameCtx (геттеры через T читают живой мир, |
+| `dota::SnapshotAcquire` | `sdk/include/dota/snapshot.hpp` | захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён). |
 | `dota::SnapshotChangeReport::changed_fraction` | `sdk/include/dota/snapshot.hpp` | доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов. |
+| `dota::SnapshotRelease` | `sdk/include/dota/snapshot.hpp` | SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид. |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | domain-вариант предиката слышимости (декодированное событие + позиция). |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции). |
 | `dota::Start` | `sdk/include/dota/ticket.hpp` | отправить тикет при нужде и встать на GameTick (реализация Op). |
@@ -450,10 +457,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::Watch::Resume` | `sdk/include/dota/scopes.hpp` | снять приостановку/остановку. |
 | `dota::Watch::Stop` | `sdk/include/dota/scopes.hpp` | остановить с причиной (пауза + запись причины): StopFields из |
 | `dota::Watch::Tick` | `sdk/include/dota/scopes.hpp` | шаг хоста: фронт условия, однократный вызов действия. |
-| `dota::Watchdog::SetBudgetUs` | `sdk/include/dota/reliability.hpp` | legacy персональных бюджетов времени (Q-30: бюджетов нет). |
 | `dota::Why` | `sdk/include/dota/entities.hpp` | Why() body, see the CNPC::Why declaration above for the contract. |
-| `dota::World::Me` | `sdk/include/dota/query.hpp` | Local hero as an untyped handle (short sugar over LocalHero()). |
-| `dota::World::Me` | `sdk/include/dota/query.hpp` | Local hero narrowed to a generated hero type (heroes::Lion, ...); |
 | `dota::WorldRange` | `sdk/include/dota/ui_canvas.hpp` | range ring around a world point (golden component 4). |
 | `dota::WorldVec::Dot` | `sdk/include/dota/spaces.hpp` | скалярное произведение в плоскости карты (2D: Dot(v,v) == |
 | `dota::WorldVec::Dot3D` | `sdk/include/dota/spaces.hpp` | полное 3D скалярное произведение (с учётом высоты). |
@@ -1015,8 +1019,6 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::order_pipe::UserGuardRepeat::ShouldBypass` | `sdk/include/dota/order_pipeline.hpp` | та же команда в окне — пропустить мимо UserGuard (true); чужая |
 | `dota::order_pipe::ValidateOrder` | `sdk/include/dota/order_pipeline.hpp` | проверка присутствия полей спеки (M-02 validate): тот же |
 | `dota::orders::Describe` | `sdk/include/dota/orders.hpp` | human-readable text for the error value (static string, never null). |
-| `dota::orders::SubmitAsync` | `sdk/include/dota/orders.hpp` | fire-and-forget sender over Submit (receipt следующим тиком). |
-| `dota::orders::draft::Draft::SubmitAsync` | `sdk/include/dota/orders.hpp` | B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no |
 | `dota::pack::ComboSeed` | `sdk/include/dota/hero_pack.hpp` | Fills out with the hero's combo-ready abilities (caller storage), disables first and ultimate last. |
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a hero id (invalid view when the hero is unknown). |
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId). |
@@ -1042,6 +1044,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::q::LaneRange::Active` | `sdk/include/dota/q.hpp` | true when the range constrains the lane (any bound set). |
 | `dota::q::LaneRange::Intersect` | `sdk/include/dota/q.hpp` | intersects one comparison into the range (Eq collapses to a point, |
 | `dota::q::LaneRange::Matches` | `sdk/include/dota/q.hpp` | tests one lane value (NaN lane never matches: every lane compare |
+| `dota::q::LotusPools` | `sdk/include/dota/q.hpp` | lotus pools (SAM-216 replacement for the deleted |
 | `dota::q::Mana` | `sdk/include/dota/q.hpp` | column tag for Mana() expressions. |
 | `dota::q::MaxHp` | `sdk/include/dota/q.hpp` | column tag for MaxHp() expressions. |
 | `dota::q::Query::Alive` | `sdk/include/dota/q.hpp` | fused alive filter; stays fused while pending. |
@@ -1104,6 +1107,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::q::Query::Where` | `sdk/include/dota/q.hpp` | column-expression filter (Where(Hp() < 200_hp)). While the query is |
 | `dota::q::Query::begin` | `sdk/include/dota/q.hpp` | range-for begin (materializes the pending fused pass first). |
 | `dota::q::Query::end` | `sdk/include/dota/q.hpp` | range-for end (materializes the pending fused pass first). |
+| `dota::q::RuneValues` | `sdk/include/dota/q.hpp` | runes as values (SAM-216 replacement for the deleted World::Runes()). |
 | `dota::q::Runes` | `sdk/include/dota/q.hpp` | runes as Live<CRune> (verb-fetched handle list, scalar filters only: |
 | `dota::q::SimCreeps` | `sdk/include/dota/q.hpp` | branch creeps as Sim<CNPC> (the snapshot carries no creep lane: the |
 | `dota::q::SimHeroes` | `sdk/include/dota/q.hpp` | heroes of a branch as Sim<CHero> (pins at build). |
@@ -1113,7 +1117,18 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::q::SnapItems` | `sdk/include/dota/q.hpp` | dropped items as values (the snapshot carries no item lanes: this is |
 | `dota::q::SnapRunes` | `sdk/include/dota/q.hpp` | snapshot runes as Snap<CRune> (the snapshot carries no rune lanes: |
 | `dota::q::SnapUnits` | `sdk/include/dota/q.hpp` | every snapshot row as Snap<CNPC> (pins at build, no live verbs). |
+| `dota::q::Thinkers` | `sdk/include/dota/q.hpp` | thinker projectiles as values (SAM-216 replacement for the deleted |
+| `dota::q::Tormentors` | `sdk/include/dota/q.hpp` | tormentors (SAM-216 replacement for the deleted |
+| `dota::q::Trees` | `sdk/include/dota/q.hpp` | trees as values (SAM-216 replacement for the deleted World::Trees()). |
+| `dota::q::TwinGates` | `sdk/include/dota/q.hpp` | twin gates (SAM-216 replacement for the deleted World::TwinGates()). |
 | `dota::q::Units` | `sdk/include/dota/q.hpp` | every SoA row as Live<CNPC> (heroes, creeps and other NPCs: the |
+| `dota::q::Wards` | `sdk/include/dota/q.hpp` | wards as values (SAM-216 replacement for the deleted World::Wards()). |
+| `dota::q::Watchers` | `sdk/include/dota/q.hpp` | watcher units (SAM-216 replacement for the deleted World::Watchers()). |
+| `dota::q::WisdomShrines` | `sdk/include/dota/q.hpp` | wisdom shrines (SAM-216 replacement for the deleted |
+| `dota::query::Within` | `sdk/include/dota/arena_soa.hpp` | range adaptor factory keeping units within a 2D radius of center. |
+| `dota::query::filter` | `sdk/include/dota/arena_soa.hpp` | range adaptor keeping only alive units (u.IsAlive()). |
+| `dota::query::filter` | `sdk/include/dota/arena_soa.hpp` | range adaptor keeping only non-dormant units (!u.IsDormant()). |
+| `dota::query::filter` | `sdk/include/dota/arena_soa.hpp` | range adaptor keeping only real heroes (not an illusion, not a clone). |
 | `dota::raw::Cancel` | `sdk/include/dota/raw.hpp` | ручная отмена задачи с размоткой Defer-цепочки. |
 | `dota::raw::Field` | `sdk/include/dota/raw.hpp` | сырое поле схемы по типизированному id — то же, что хост и так наблюдает. |
 | `dota::raw::Step` | `sdk/include/dota/raw.hpp` | ручной шаг задачи — продвинуть фрейм до следующего ожидания. |
@@ -1514,6 +1529,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::AsyncLine` | `sdk/include/fn/coro.hpp` | строка co_await, создавшего кадр. |
 | `fn::Channel::CurrentTask` | `sdk/include/fn/sync_send.hpp` | handle текущей задачи пула (0 вне пула/без верба) для producer_task_. |
 | `fn::Channel::RecvOp::Undonate` | `sdk/include/fn/sync_send.hpp` | снять одну донацию с продюсера (один эпизод ожидания). |
+| `fn::CheckEdition` | `sdk/include/fn/manifest.hpp` | сверить издание плагина с изданием хоста до выполнения кода. |
 | `fn::CheckManifest` | `sdk/include/fn/manifest.hpp` | проверить манифест плагина (имя, версия, биты прав, зависимости). |
 | `fn::ClosestPointOnSegment` | `sdk/include/fn/geom.hpp` | ближайшая к точке точка отрезка (вырожденный отрезок даёт a). |
 | `fn::Contains` | `sdk/include/fn/geom.hpp` | точка внутри 3D-конуса (ось обязана быть единичной). |
@@ -1695,6 +1711,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::JsonWriter::beginComposite` | `sdk/include/fn/str.hpp` | открыть контейнер или null-заглушку за лимитом глубины. |
 | `fn::JsonWriter::endComposite` | `sdk/include/fn/str.hpp` | закрыть контейнер (за лимитом — проглотить до баланса). |
 | `fn::Log` | `sdk/include/fn/math.hpp` | natural log; Log(0) is -inf, negatives and NaN give quiet NaN. |
+| `fn::ManifestEditionMatch` | `sdk/include/fn/manifest.hpp` | экспорт DotaPluginEdition обязан повторять kManifest.edition. |
 | `fn::ManifestErrorName` | `sdk/include/fn/manifest.hpp` | текст кода проверки манифеста для ошибок и журнала. |
 | `fn::ManifestExportsMatch` | `sdk/include/fn/manifest.hpp` | tie the raw pre-load exports (DotaPluginName/DotaPluginDeps, read by |
 | `fn::ManifestOrderLinksMatch` | `sdk/include/fn/manifest.hpp` | tie the raw pre-load export (DotaPluginOrderLinks, read by the host |

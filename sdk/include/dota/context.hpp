@@ -74,7 +74,7 @@ inline Live<CHero> Me() noexcept {
 // Price: Cheap — one verb per call; no allocation, no locks.
 // Source: —
 template <typename HeroT> inline Live<HeroT> Me() noexcept {
-    if (auto o = ::dota::World::Me<HeroT>())
+    if (auto o = ::dota::Heroes::GetLocal().As<HeroT>())
         return Live<HeroT>(*o);
     return Live<HeroT>{};
 }
@@ -89,8 +89,9 @@ template <typename HeroT> inline Live<HeroT> Me() noexcept {
 // [SAM187-B21] via PanicReport and drops the verb); ctx.Post<fn::Game>(fn)
 // enqueues fn on the game tick, ctx.Defer<fn::Worker>(fn) on the pool (both
 // return an fn::JoinHandle, APC/DPC-style). The static
-// World::/Clocks::/FrameArena:: surface stays for this wave and is marked for
-// wave-3 removal in its own headers; new code takes a context instead.
+// World::/Clocks::/FrameArena:: surface was cut down in wave 3 (SAM-216):
+// the deleted names are gone, the remainder is marked in its own headers;
+// new code takes a context instead.
 namespace detail {
 
 // 0 means moved-from/dead; every fresh context starts live.
@@ -284,7 +285,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
 
     // What: local hero narrowed to a generated hero type (heroes::Lion, ...);
     // empty Live when there is no local hero or you are on another hero.
-    // Low-level: World::Me<HeroT> (Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>()).
+    // Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
     // Cost: one verb per call; no allocation, no locks.
     // Thread: game thread, any tick phase that may read entities.
     // Unit: —
@@ -294,7 +295,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Source: —
     template <typename HeroT> Live<HeroT> Me() const noexcept {
         if (!CheckLive()) return Live<HeroT>{};
-        if (auto o = World::Me<HeroT>())
+        if (auto o = ::dota::Heroes::GetLocal().As<HeroT>())
             return Live<HeroT>(*o);
         return Live<HeroT>{};
     }
@@ -309,7 +310,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Source: —
     Live<CHero> Me() const noexcept {
         if (!CheckLive()) return Live<CHero>{};
-        return Live<CHero>(World::Me());
+        return Live<CHero>(::dota::Heroes::GetLocal());
     }
     // What: игровое время кадра (стоит на паузе; не смешивать с wall-часами).
     // Low-level: GameRules_GetGameTime.
@@ -1342,7 +1343,7 @@ inline bool CastNoTarget(
     const CAbility& ab,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady()) return false;
+    if (!ab || !ab.Ready()) return false;
     ab.CastNoTarget(prio, queue);
     return true;
 }
@@ -1357,7 +1358,7 @@ inline bool CastPosition(
     Vector pos,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady()) return false;
+    if (!ab || !ab.Ready()) return false;
     ab.CastPosition(pos, prio, queue);
     return true;
 }
@@ -1372,7 +1373,7 @@ inline bool CastTarget(
     const CNPC& target,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady() || !target) return false;
+    if (!ab || !ab.Ready() || !target) return false;
     ab.CastTarget(target, prio, queue);
     return true;
 }
@@ -1387,7 +1388,7 @@ inline bool CastSmart(
     const CNPC& target,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
     bool queue = false) noexcept {
-    if (!ab || !ab.IsReady()) return false;
+    if (!ab || !ab.Ready()) return false;
     Enum::AbilityBehavior beh = ab.Behavior();
     if (beh == Enum::AbilityBehavior::None) {
         if (const auto* spec = host_data::FindAbility(static_cast<AbilityId>(ab.NameHash()))) {

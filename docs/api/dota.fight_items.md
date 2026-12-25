@@ -109,7 +109,7 @@ inline bool IsControlledBy(CNPC unit, CHero owner) noexcept {
 ```
 
 - **What:** What: подконтролен ли юнит владельцу (иллюзии/призывы, план §24.15).
-- **Low-level:** Low-level: CEntity::GetOwner (Entity_GetOwner), сравнение handle.
+- **Low-level:** Low-level: CEntity::Owner (Entity_GetOwner), сравнение handle.
 - **Cost:** один верб; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —

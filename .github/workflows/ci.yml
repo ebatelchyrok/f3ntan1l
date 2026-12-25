@@ -178,6 +178,11 @@ jobs:
       - name: api naming rules (A-25)
         if: ${{ !cancelled() }}
         run: just api-names-check
+      # SAM-216 (plan_v3 B3-24): кодмод удаления старого API — ни одного
+      # старого имени (World::Heroes/LocalHero, Clocks::, GetOwner-семья).
+      - name: codemod-216 deletion gate (no legacy names)
+        if: ${{ !cancelled() }}
+        run: just codemod-216-check
       # SAM-160 (plan_v3 V-01): слои и правила зависимостей, секунды на linux.
       - name: layer dependency gate
         if: ${{ !cancelled() }}
@@ -228,6 +233,20 @@ jobs:
         with:
           name: kv-schema-${{ github.run_id }}-${{ github.sha }}
           path: build/kv-schema-report.md
+          retention-days: 14
+      # SAM-236 (plan_v3 V-05/V-14/O-23): patch-day resilience gate.
+      # Hermetic: fixture self-test + generated header freshness; the
+      # report is uploaded. Live-game dump comparison is owner-run
+      # ([owner-check], docs/post-patch-runbook.md).
+      - name: patch-day gate (IR diff + disabled verbs)
+        if: ${{ !cancelled() }}
+        run: just patch-day-check
+      - name: Upload patch-day report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: patch-day-${{ github.run_id }}-${{ github.sha }}
+          path: build/patch-day-report.md
           retention-days: 14
       # SAM-165: конвейер дампера/кодогена: кэш, детерминизм, fail-closed.
       # Stdlib-only self-test, секунды, без cue/игры.

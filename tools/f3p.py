@@ -245,6 +245,16 @@ def _check_manifest_shape(man: dict, req: list, opt: list) -> None:
         raise F3PError(
             "F3P_05", "invalid manifest: caps_optional outside caps_required"
         )
+    # SAM-230 (plan_v3 V-03): optional edition pin (fn::kCurrentEdition at
+    # pack time). Absent = legacy card; present must be an integer >= 1
+    # (a bool is not an edition, even though bool is an int in Python).
+    if "edition" in man:
+        ed = man["edition"]
+        if not isinstance(ed, int) or isinstance(ed, bool) or ed < 1:
+            raise F3PError(
+                "F3P_05",
+                f"invalid manifest: bad 'edition' ({ed!r}, want integer >= 1)",
+            )
     deps = man.get("deps", [])
     if not isinstance(deps, list):
         raise F3PError("F3P_05", "invalid manifest: 'deps' must be a string list")

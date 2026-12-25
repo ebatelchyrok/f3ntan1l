@@ -3,7 +3,7 @@
 ## `dota::dx::MyHero`
 
 ```cpp
-inline CHero MyHero() noexcept { return World::LocalHero(); }
+inline CHero MyHero() noexcept { return ::dota::Heroes::GetLocal(); }
 ```
 
 - **What:** TODO
@@ -71,7 +71,7 @@ inline bool Ready(const CNPC &me) noexcept {
 ## `dota::dx::Hp`
 
 ```cpp
-inline int Hp(const CEntity &u) noexcept { return u.Health().ValueOr(0); }
+inline int Hp(const CEntity &u) noexcept { return u.Hp().ValueOr(0); }
 ```
 
 - **What:** TODO
@@ -88,7 +88,7 @@ inline int Hp(const CEntity &u) noexcept { return u.Health().ValueOr(0); }
 ## `dota::dx::MaxHp`
 
 ```cpp
-inline int MaxHp(const CEntity &u) noexcept { return u.MaxHealth().ValueOr(0); }
+inline int MaxHp(const CEntity &u) noexcept { return u.MaxHp().ValueOr(0); }
 ```
 
 - **What:** TODO

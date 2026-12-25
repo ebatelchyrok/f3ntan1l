@@ -159,7 +159,7 @@ inline float Score(const CNPC &actor, const CNPC &unit, TargetStyle style) noexc
     return dx * dx + dy * dy;
   }
   case TargetStyle::LowestHp:
-    return static_cast<float>(unit.Health().ValueOr(0));
+    return static_cast<float>(unit.Hp().ValueOr(0));
   case TargetStyle::FastestKill:
     return play::Fight(actor, unit).time_to_kill.seconds;
   case TargetStyle::Locked:

@@ -38,36 +38,17 @@ inline std::atomic<int>& ActiveSnapshots() noexcept {
 
 } // namespace detail_snapshot
 
-struct SnapshotView; // defined below; World::Snapshot family names it first
-
-namespace World {
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-inline SnapshotView Snapshot() noexcept;
-} // namespace World
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-inline SnapshotView SnapshotAcquire() noexcept;
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-inline SnapshotView World_SnapshotAcquire() noexcept;
+struct SnapshotView; // defined below; SnapshotAcquire captures it
 
 // Имутабельный снапшот читаемой проекции мира на начало тика.
 // Памятью колонок владеет хост; SDK только заимствует. Живёт тик + 1 grace:
 // тик хоста (GameRules_GetTick) обязан быть <= tick + 1, иначе вид просрочен.
-// Взятие через World::Snapshot()/SnapshotAcquire() регистрируется в счётчике
+// Взятие через SnapshotAcquire() регистрируется в счётчике
 // живых снапшотов (SDK-эмуляция Jobs_SnapshotAcquire); Release() снимает
 // регистрацию (эмуляция Jobs_SnapshotRelease) и инвалидирует вид.
 struct SnapshotView {
+    friend SnapshotView SnapshotAcquire() noexcept;
+
     uint32_t tick = 0;
     SoAEntityView cols{};
     bool has_tick = false;
@@ -136,25 +117,21 @@ struct SnapshotView {
 // Price: —
 // Source: —
 private:
-    friend SnapshotView World::Snapshot() noexcept;
-    friend SnapshotView SnapshotAcquire() noexcept;
-    friend SnapshotView World_SnapshotAcquire() noexcept;
     bool owns_ = false;
 };
 
-namespace World {
-
-// Захват снапшота в начале тика. Только читаемые SoA-колонки, не весь мир.
-// Регистрирует снапшот как живой (см. SnapshotAcquire); пара — Release().
-// SAM-57: при наличии верба дополнительно берётся host-ручка
-// Jobs_SnapshotAcquire (интерфейс; наполнение — задача [5/8]); SDK-счётчик
-// живых снапшотов движется в обоих случаях (на нём стоят тесты).
+// What: захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён).
+// Low-level: тик из GameRules_GetTick + читаемые SoA-колонки из World_GetSoAView;
+// при наличии верба дополнительно host-ручка Jobs_SnapshotAcquire (SAM-57: интерфейс,
+// наполнение — задача [5/8]); SDK-счётчик живых снапшотов движется в обоих случаях.
+// Cost: один верб чтения колонок + инкремент счётчика; без аллокаций.
+// Thread: игровой поток (воркеры читают готовый вид через Snap-запросы).
 // Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
+// Thread level: Game
+// Phase: игровой поток (воркеры читают готовый вид через Snap-запросы).
+// Price: Cheap — один верб чтения колонок + инкремент счётчика; без аллокаций.
 // Source: —
-inline SnapshotView Snapshot() noexcept {
+inline SnapshotView SnapshotAcquire() noexcept {
     SnapshotView snap;
     if (!detail::g_Api)
         return snap;
@@ -174,44 +151,31 @@ inline SnapshotView Snapshot() noexcept {
     return snap;
 }
 
-} // namespace World
+// SAM-216 (волна 3): переходный спеллинг World_SnapshotAcquire удалён —
+// канон SnapshotAcquire() (то же тело).
 
+// What: SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
+// Low-level: тонкая обёртка над SnapshotView::Release (та же семантика 1:1).
+// Cost: один декремент счётчика; без аллокаций.
+// Thread: любой (обычно игровой поток, парой к SnapshotAcquire).
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
-// Source: —
-inline SnapshotView World_SnapshotAcquire() noexcept {
-    return World::Snapshot();
-}
-
-// SDK-точка Jobs_SnapshotAcquire: тот же захват, имя — для будущего верба.
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-inline SnapshotView SnapshotAcquire() noexcept {
-    return World::Snapshot();
-}
-
-// SDK-точка Jobs_SnapshotRelease: снимает регистрацию, инвалидирует вид.
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
+// Price: Cheap — один декремент счётчика; без аллокаций.
 // Source: —
 inline void SnapshotRelease(SnapshotView& snap) noexcept {
     snap.Release();
 }
 
-// Запрет чтения мира с воркера вне снапшота: вызывать из воркерного кода
-// перед любым чтением колонок/грида. На игровом потоке — no-op.
-// Ловит нарушение debug-assert'ом хоста (FN_ASSERT).
+// What: запрет чтения мира с воркера вне снапшота.
+// Low-level: вызывать из воркерного кода перед любым чтением колонок/грида;
+// нарушение ловит debug-assert хоста (FN_ASSERT).
+// Cost: один atomic-load счётчика; без аллокаций.
+// Thread: любой (на игровом потоке — no-op).
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — один atomic-load счётчика; без аллокаций.
 // Source: —
 inline void AssertSnapshotReadable(const char* op) noexcept {
     if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread &&

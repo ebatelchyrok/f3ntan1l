@@ -20,7 +20,7 @@ inline bool Playing() noexcept { return Engine::IsInGame(); }
 ## `dota::script::Me`
 
 ```cpp
-inline CHero Me() noexcept { return World::LocalHero(); }
+inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 ```
 
 - **What:** TODO

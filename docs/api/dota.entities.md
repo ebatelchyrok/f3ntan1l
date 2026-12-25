@@ -629,16 +629,16 @@ bool IsDormant() const noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::CEntity::Health`
+## `dota::CEntity::Hp`
 
 ```cpp
-fn::Option<int32_t> Health() const noexcept {
+fn::Option<int32_t> Hp() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: канон чтения хитпоинтов — существительное (SAM-63 §4.2, V3-24:
+- **Low-level:** Low-level: 1:1 over the same Entity_GetHealth verb that low::UnitHealth
+- **Cost:** no allocation, no extra verbs, no locks.
+- **Thread:** game thread, tick phase that may read entities. §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
 - **Unit:** —
 - **Thread level:** —
 - **Phase:** —
@@ -646,16 +646,16 @@ fn::Option<int32_t> Health() const noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::CEntity::MaxHealth`
+## `dota::CEntity::MaxHp`
 
 ```cpp
-fn::Option<int32_t> MaxHealth() const noexcept {
+fn::Option<int32_t> MaxHp() const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: канон чтения максимального запаса хитпоинтов (V3-24:
+- **Low-level:** Low-level: 1:1 over the Entity_GetMaxHealth verb paired with Entity_GetHealth;
+- **Cost:** no allocation, no extra verbs, no locks.
+- **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** —
 - **Phase:** —
@@ -728,40 +728,6 @@ int32_t MissingHealth() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::CEntity::Hp`
-
-```cpp
-fn::Option<int32_t> Hp() const noexcept { return Health(); }
-```
-
-- **What:** What: canonical short spellings of Health()/MaxHealth() (D-14: one name
-- **Low-level:** Low-level: same verbs as Health()/MaxHealth(); no extra cost.
-- **Cost:** no allocation, no extra verbs, no locks.
-- **Thread:** game thread, tick phase that may read entities.
-- **Unit:** —
-- **Thread level:** Game
-- **Phase:** game thread, tick phase that may read entities.
-- **Price:** Costly — no allocation, no extra verbs, no locks.
-- **Source:** —
-- **Since:** —
-
-## `dota::CEntity::MaxHp`
-
-```cpp
-fn::Option<int32_t> MaxHp() const noexcept { return MaxHealth(); }
-```
-
-- **What:** What: canonical short spelling of MaxHealth() (see Hp()).
-- **Low-level:** Low-level: same verb as MaxHealth(); no extra cost.
-- **Cost:** no allocation, no extra verbs, no locks.
-- **Thread:** game thread, tick phase that may read entities.
-- **Unit:** —
-- **Thread level:** Game
-- **Phase:** game thread, tick phase that may read entities.
-- **Price:** Costly — no allocation, no extra verbs, no locks.
 - **Source:** —
 - **Since:** —
 
@@ -901,31 +867,14 @@ bool IsInRange(CEntity other, Distance r) const noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::CEntity::GetOwner`
-
-```cpp
-CEntity GetOwner() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::CEntity::Owner`
 
 ```cpp
-CEntity Owner() const noexcept { return GetOwner(); }
+CEntity Owner() const noexcept {
 ```
 
-- **What:** What: canonical short spelling of GetOwner() (A-25: getters without Get).
-- **Low-level:** Low-level: same Entity_GetOwner verb; no extra cost.
+- **What:** What: владелец сущности (A-25: одно имя — Owner; V3-24: GetOwner удалён).
+- **Low-level:** Low-level: 1:1 over the Entity_GetOwner verb; invalid handle, missing
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1173,30 +1122,13 @@ template <schema::FieldId Id> typename schema::FieldTrait<Id>::ValueType Field()
 - **Source:** —
 - **Since:** —
 
-## `dota::CModifier::GetName`
-
-```cpp
-std::string_view GetName() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::CModifier::Name`
 
 ```cpp
-std::string_view Name() const noexcept { return GetName(); }
+std::string_view Name() const noexcept {
 ```
 
-- **What:** What: canonical short spelling of GetName() (A-25: getters without Get).
+- **What:** What: имя модификатора (A-25: одно имя — Name; V3-24: GetName удалён).
 - **Low-level:** Low-level: same Modifier_GetName verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
@@ -1496,64 +1428,13 @@ bool IsThreat() const noexcept { return Threat() != nullptr; }
 - **Source:** —
 - **Since:** —
 
-## `dota::CModifier::GetAbility`
-
-```cpp
-inline CAbility GetAbility() const noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::CModifier::GetCaster`
-
-```cpp
-inline CNPC GetCaster() const noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::CModifier::GetParent`
-
-```cpp
-inline CNPC GetParent() const noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::CModifier::Ability`
 
 ```cpp
 inline CAbility Ability() const noexcept;
 ```
 
-- **What:** What: canonical short spelling of GetAbility() (A-25: getters without Get).
+- **What:** What: способность-источник модификатора (A-25: одно имя — Ability).
 - **Low-level:** Low-level: same Entity_GetAbility verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
@@ -1570,7 +1451,7 @@ inline CAbility Ability() const noexcept;
 inline CNPC Caster() const noexcept;
 ```
 
-- **What:** What: canonical short spelling of GetCaster() (A-25: getters without Get).
+- **What:** What: кастер модификатора (A-25: одно имя — Caster).
 - **Low-level:** Low-level: same Entity_GetCaster verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
@@ -1587,7 +1468,7 @@ inline CNPC Caster() const noexcept;
 inline CNPC Parent() const noexcept;
 ```
 
-- **What:** What: canonical short spelling of GetParent() (A-25: getters without Get).
+- **What:** What: родитель модификатора (A-25: одно имя — Parent).
 - **Low-level:** Low-level: same Entity_GetParent verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
@@ -1989,31 +1870,14 @@ bool IsLearned() const noexcept { return Level() > 0; }
 - **Source:** —
 - **Since:** —
 
-## `dota::CAbility::IsReady`
-
-```cpp
-bool IsReady() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::CAbility::Ready`
 
 ```cpp
 bool Ready() const noexcept { return State() == AbilityState::Ready; }
 ```
 
-- **What:** What: canonical A-25 spelling of IsReady() (adjective, not Is-prefix).
-- **Low-level:** Low-level: State() == Ready by construction, never diverges from State()
+- **What:** What: канон готовности способности (A-25: одно имя — Ready; V3-24:
+- **Low-level:** TODO
 - **Cost:** same verbs as State(), no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -9061,65 +8925,14 @@ CAbility Ultimate() const noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::GetAbility`
-
-```cpp
-inline CAbility CModifier::GetAbility() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::GetCaster`
-
-```cpp
-inline CNPC CModifier::GetCaster() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::GetParent`
-
-```cpp
-inline CNPC CModifier::GetParent() const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::Ability`
 
 ```cpp
-inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
+inline CAbility CModifier::Ability() const noexcept {
 ```
 
-- **What:** What: short-spelling body, see CModifier::Ability() declaration.
-- **Low-level:** Low-level: same verb as GetAbility(); no extra cost.
+- **What:** What: способность-источник модификатора (определение CModifier::Ability).
+- **Low-level:** Low-level: same Entity_GetAbility verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -9132,11 +8945,11 @@ inline CAbility CModifier::Ability() const noexcept { return GetAbility(); }
 ## `dota::Caster`
 
 ```cpp
-inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
+inline CNPC CModifier::Caster() const noexcept {
 ```
 
-- **What:** What: short-spelling body, see CModifier::Caster() declaration.
-- **Low-level:** Low-level: same verb as GetCaster(); no extra cost.
+- **What:** What: кастер модификатора (определение CModifier::Caster).
+- **Low-level:** Low-level: same Entity_GetCaster verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -9149,11 +8962,11 @@ inline CNPC CModifier::Caster() const noexcept { return GetCaster(); }
 ## `dota::Parent`
 
 ```cpp
-inline CNPC CModifier::Parent() const noexcept { return GetParent(); }
+inline CNPC CModifier::Parent() const noexcept {
 ```
 
-- **What:** What: short-spelling body, see CModifier::Parent() declaration.
-- **Low-level:** Low-level: same verb as GetParent(); no extra cost.
+- **What:** What: родитель модификатора (определение CModifier::Parent).
+- **Low-level:** Low-level: same Entity_GetParent verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —

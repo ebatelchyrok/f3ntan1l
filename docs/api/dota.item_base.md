@@ -156,11 +156,11 @@ bool InStash() const noexcept { return CItem(this->h_).InStash(); }
 ## `dota::ItemOf::Ready`
 
 ```cpp
-bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
+bool Ready() const noexcept { return CItem(this->h_).IsCastable(); }
 ```
 
-- **What:** What: Typed readiness (cooldown elapsed, no post-damage block).
-- **Low-level:** Low-level: CItem::IsReady.
+- **What:** What: Typed usability (cooldown elapsed, no post-damage block).
+- **Low-level:** Low-level: CItem::IsCastable (raw host usability: off-cooldown,
 - **Cost:** no allocation; one verb read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —

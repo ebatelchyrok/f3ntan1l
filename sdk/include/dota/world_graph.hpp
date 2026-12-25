@@ -22,6 +22,7 @@
 #include "dota/generated/buffs.gen.hpp"
 #include "dota/generated/game_database.gen.hpp"
 #include "dota/generated/game_database_heroes.gen.hpp"
+#include "dota/tags.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -196,7 +197,7 @@ inline size_t ModifiersOf(CNPC unit, std::span<Node> out) noexcept {
 // Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node CasterOf(CModifier mod) noexcept {
-  const CNPC caster = mod.GetCaster();
+  const CNPC caster = mod.Caster();
   if (!caster)
     return Node{};
   return MakeUnitNode(caster);
@@ -213,7 +214,7 @@ inline Node CasterOf(CModifier mod) noexcept {
 // Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node AbilityOf(CModifier mod) noexcept {
-  const CAbility ability = mod.GetAbility();
+  const CAbility ability = mod.Ability();
   if (!ability)
     return Node{};
   return MakeAbilityNode(ability);
@@ -229,7 +230,7 @@ inline Node AbilityOf(CModifier mod) noexcept {
 // Price: Cheap — one verb plus the type-hash verb; no allocation, no locks.
 // Source: —
 inline Node ParentOf(CModifier mod) noexcept {
-  const CNPC parent = mod.GetParent();
+  const CNPC parent = mod.Parent();
   if (!parent)
     return Node{};
   return MakeUnitNode(parent);
@@ -305,10 +306,10 @@ inline bool CatalogHas(NodeKind kind, Hash32 type) noexcept {
 // codegen drift breaks the build instead of silently changing Why().
 static_assert(state_sources_detail::SourceStates(
                   BuffId::Modifier_SheepstickDebuff) ==
-              buffs::SheepstickHex::kStates);
-static_assert(buffs::SheepstickHex::kDispel == Dispel::Strong);
+              modifiers::SheepstickHex::kStates);
+static_assert(modifiers::SheepstickHex::kDispel == Dispel::Strong);
 static_assert(state_sources_detail::SourceStates(
-                  BuffId::Modifier_LionVoodoo) == buffs::LionVoodoo::kStates);
-static_assert(buffs::LionVoodoo::kDispel == Dispel::Strong);
+                  BuffId::Modifier_LionVoodoo) == modifiers::LionVoodoo::kStates);
+static_assert(modifiers::LionVoodoo::kDispel == Dispel::Strong);
 
 } // namespace dota::graph

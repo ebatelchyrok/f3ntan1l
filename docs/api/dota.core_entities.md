@@ -221,16 +221,16 @@ bool IsLearned() const noexcept { return Level() > 0; }
 - **Source:** —
 - **Since:** —
 
-## `dota::CAbilityBase::IsReady`
+## `dota::CAbilityBase::Ready`
 
 ```cpp
-bool IsReady() const noexcept {
+bool Ready() const noexcept { return RawAbility().Ready(); }
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён).
+- **Low-level:** Low-level: same verdict as CAbility::Ready() (State() == Ready).
+- **Cost:** same verbs as State(), no allocation, no locks.
+- **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
 - **Thread level:** —
 - **Phase:** —

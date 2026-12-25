@@ -1224,6 +1224,159 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
 - **Source:** —
 - **Since:** —
 
+## `dota::q::RuneValues`
+
+```cpp
+inline Query<CRune, 32> RuneValues() noexcept {
+```
+
+- **What:** What: runes as values (SAM-216 replacement for the deleted World::Runes()).
+- **Low-level:** Low-level: World_GetRunes into the caller-side array.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::Trees`
+
+```cpp
+inline Query<CTree, 128> Trees() noexcept {
+```
+
+- **What:** What: trees as values (SAM-216 replacement for the deleted World::Trees()).
+- **Low-level:** Low-level: World_GetTrees into the caller-side array.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::Wards`
+
+```cpp
+inline Query<CWard, 64> Wards() noexcept {
+```
+
+- **What:** What: wards as values (SAM-216 replacement for the deleted World::Wards()).
+- **Low-level:** Low-level: World_GetWards into the caller-side array.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::Thinkers`
+
+```cpp
+inline Query<CThinker, 64> Thinkers() noexcept {
+```
+
+- **What:** What: thinker projectiles as values (SAM-216 replacement for the deleted
+- **Low-level:** Low-level: World_GetThinkers into the caller-side array.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::Watchers`
+
+```cpp
+inline Query<CWatcher, 32> Watchers() noexcept {
+```
+
+- **What:** What: watcher units (SAM-216 replacement for the deleted World::Watchers()).
+- **Low-level:** Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::LotusPools`
+
+```cpp
+inline Query<CLotusPool, 16> LotusPools() noexcept {
+```
+
+- **What:** What: lotus pools (SAM-216 replacement for the deleted
+- **Low-level:** Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::WisdomShrines`
+
+```cpp
+inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
+```
+
+- **What:** What: wisdom shrines (SAM-216 replacement for the deleted
+- **Low-level:** Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::TwinGates`
+
+```cpp
+inline Query<CTwinGate, 16> TwinGates() noexcept {
+```
+
+- **What:** What: twin gates (SAM-216 replacement for the deleted World::TwinGates()).
+- **Low-level:** Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
+## `dota::q::Tormentors`
+
+```cpp
+inline Query<CTormentor, 16> Tormentors() noexcept {
+```
+
+- **What:** What: tormentors (SAM-216 replacement for the deleted
+- **Low-level:** Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
+- **Cost:** one verb + one pass; no allocation.
+- **Thread:** game thread.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — one verb + one pass; no allocation.
+- **Source:** —
+- **Since:** —
+
 ## `dota::q::SnapHeroes`
 
 ```cpp

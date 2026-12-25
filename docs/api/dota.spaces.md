@@ -1,70 +1,19 @@
 # API: `sdk/include/dota/spaces.hpp`
 
-## `dota::Clocks::Game`
-
-```cpp
-[[deprecated( )]] inline GameTime Game() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::Clocks::Engine`
-
-```cpp
-[[deprecated( )]] inline EngineTime Engine() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::Clocks::Real`
-
-```cpp
-[[deprecated( )]] inline RealTime Real() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::Project::ToScreen`
 
 ```cpp
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: проецирует мировую точку на экран (пусто, когда точка не видима).
+- **Low-level:** Low-level: один Render_WorldToScreen verb; без API или верба — пусто.
+- **Cost:** один верб, без аллокаций и блокировок.
+- **Thread:** draw thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Draw
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — один верб, без аллокаций и блокировок.
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +23,14 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: переводит точку миникарты в мировые координаты.
+- **Low-level:** Low-level: один Gui_MinimapToWorld verb; без API или верба — нулевая точка.
+- **Cost:** один верб, без аллокаций и блокировок.
+- **Thread:** draw thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Draw
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — один верб, без аллокаций и блокировок.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +40,14 @@ inline WorldPos ToWorld(MinimapPos mp) noexcept {
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: переводит мировую точку в координаты миникарты.
+- **Low-level:** Low-level: один Gui_WorldToMinimap verb; без API или верба — нулевая точка.
+- **Cost:** один верб, без аллокаций и блокировок.
+- **Thread:** draw thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Draw
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — один верб, без аллокаций и блокировок.
 - **Source:** —
 - **Since:** —
 

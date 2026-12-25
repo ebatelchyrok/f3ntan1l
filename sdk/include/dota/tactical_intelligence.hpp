@@ -242,10 +242,14 @@ namespace aim {
 
 using prediction::SmoothedVelocity;
 
+// What: долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch).
+// Low-level: TLS-экземпляр SmoothedVelocity; воркеры fn::par берут свой локальный.
+// Cost: без аллокаций; возврат ссылки.
+// Thread: game thread (выборка позиций сущностей — только игровой поток).
 // Unit: —
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; возврат ссылки.
 // Source: —
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
     // intentional singleton: long-lived velocity history, not per-call
@@ -258,10 +262,14 @@ inline void SampleVelocities(const CNPC& origin, Distance radius = Distance{1600
     GlobalVelocityTracker().SampleHeroesInRadius(origin, radius);
 }
 
+// What: прогноз позиции цели с лидом по сглаженной скорости трекера.
+// Low-level: чтение GlobalVelocityTracker; без вербов.
+// Cost: без аллокаций; чтение истории скоростей.
+// Thread: game thread.
 // Unit: —
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; чтение истории скоростей.
 // Source: —
 inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
     return GlobalVelocityTracker().PredictPos(target, lead);
@@ -307,7 +315,7 @@ inline AoEPlacement BestCircleCenter(
     for (const CNPC& u : units) {
         if (!u || !u.IsAlive() || n >= kMaxUnits) continue;
         preds[n] = PredictPos(u, lead);
-        hps[n]   = static_cast<float>(u.Health().ValueOr(0));
+        hps[n]   = static_cast<float>(u.Hp().ValueOr(0));
         ++n;
     }
     if (n == 0) return best;
@@ -402,7 +410,7 @@ inline LinePlacement BestLineAim(
     for (const CNPC& u : primary_units) {
         if (!u || !u.IsAlive() || pn >= kMaxUnits) continue;
         p_preds[pn] = PredictPos(u, lead);
-        p_hps[pn]   = static_cast<float>(u.Health().ValueOr(0));
+        p_hps[pn]   = static_cast<float>(u.Hp().ValueOr(0));
         ++pn;
     }
     if (pn == 0) return best;
@@ -521,10 +529,14 @@ inline LinePlacement BestLineAim(
     return best;
 }
 
+// What: точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0).
+// Low-level: чистая 2D-геометрия; без вербов.
+// Cost: без аллокаций; один корень.
+// Thread: any.
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; один корень.
 // Source: —
 inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Vector target) noexcept {
     float dx = target.x - disc_center.x;
@@ -663,28 +675,40 @@ namespace defense {
 
 // SAM-136: tables live in the host image; these read through the Data_*
 // verbs, so they are runtime (not constexpr) lookups.
+// What: маска сейв-видов предмета из хостовой таблицы.
+// Low-level: верб host_data::ItemSaveKinds; таблица живёт в образе хоста.
+// Cost: чтение таблицы, без аллокаций.
+// Thread: game thread.
 // Unit: —
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — чтение таблицы, без аллокаций.
 // Source: —
 inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
     return dota::host_data::ItemSaveKinds(id);
 }
 
+// What: дальность отброса/вытеснения сейв-предмета из хостовой таблицы.
+// Low-level: верб host_data::ItemPushDistance; таблица живёт в образе хоста.
+// Cost: чтение таблицы, без аллокаций.
+// Thread: game thread.
 // Unit: Distance (тип возврата)
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — чтение таблицы, без аллокаций.
 // Source: —
 inline Distance ItemPushDistance(ItemId id) noexcept {
     return dota::host_data::ItemPushDistance(id);
 }
 
+// What: дистанция разрыва тетер-баффа из хостовой таблицы.
+// Low-level: верб host_data::TetherBreakRange; таблица живёт в образе хоста.
+// Cost: чтение таблицы, без аллокаций.
+// Thread: game thread.
 // Unit: Distance (тип возврата)
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — чтение таблицы, без аллокаций.
 // Source: —
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
     return dota::host_data::TetherBreakRange(tether_buff);
@@ -692,10 +716,14 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 
 // NOTE: runtime, not constexpr: the ranges above come from host verbs, so no
 // constant expression can evaluate this (SAM-136 data-in-host).
+// What: разорвёт ли пуш сейва тетер (текущая дистанция + пуш за гранью разрыва).
+// Low-level: два хостовых верба (TetherBreakRange, ItemPushDistance); чистая арифметика.
+// Cost: два чтения таблицы, без аллокаций.
+// Thread: game thread.
 // Unit: —
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — два чтения таблицы, без аллокаций.
 // Source: —
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
     Distance break_r = TetherBreakRange(tether_buff);
@@ -704,10 +732,14 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
     return (current_dist.units + push.units) > break_r.units;
 }
 
+// What: маска контров угрозы (дефолтный широкий набор без строки в таблице).
+// Low-level: поиск FindThreat в хостовой таблице + дефолт; без вербов движка.
+// Cost: чтение таблицы, без аллокаций.
+// Thread: game thread.
 // Unit: —
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — чтение таблицы, без аллокаций.
 // Source: —
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
     if (const auto* spec = dota::host_data::FindThreat(threat_buff)) {
@@ -722,10 +754,14 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 }
 
 // NOTE: runtime, not constexpr: both masks come from host verbs (SAM-136).
+// What: контрит ли сейв угрозу (пересечение масок видов непусто).
+// Low-level: два хостовых верба масок + побитовое И.
+// Cost: два чтения таблицы, без аллокаций.
+// Thread: game thread.
 // Unit: —
-// Thread level: —
+// Thread level: Game
 // Phase: —
-// Price: —
+// Price: Cheap — два чтения таблицы, без аллокаций.
 // Source: —
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
     return (ItemSaveKinds(save_item) & ThreatCounterMask(threat_buff)) != Enum::SaveKind::None;
@@ -738,10 +774,14 @@ enum class CycloneDecision : uint8_t {
     Skip    = 3,
 };
 
+// What: вердикт запуска циклона по остатку каст-поинта и маркеру угрозы.
+// Low-level: чистое сравнение опциона и флага; без вербов.
+// Cost: без аллокаций; сравнения.
+// Thread: any.
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; сравнения.
 // Source: —
 constexpr CycloneDecision EvaluateCycloneLaunch(
     fn::Option<float> cast_point_rem,
@@ -757,20 +797,28 @@ struct SaveFireWindow {
     float min_rem_sec = 0.0f;
     float max_rem_sec = 0.10f;
 
+    // What: попадает ли остаток секунд в окно выстрела сейва.
+    // Low-level: сравнение двух границ; без вербов.
+    // Cost: без аллокаций; сравнения.
+    // Thread: any.
     // Unit: —
-    // Thread level: —
+    // Thread level: Any
     // Phase: —
-    // Price: —
+    // Price: Cheap — без аллокаций; сравнения.
     // Source: —
     constexpr bool Contains(float rem_sec) const noexcept {
         return rem_sec >= min_rem_sec && rem_sec <= max_rem_sec;
     }
 };
 
+// What: окно выстрела сейва из времени подготовки и догона снаряда.
+// Low-level: чистая арифметика окна; без вербов.
+// Cost: без аллокаций; арифметика.
+// Thread: any.
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; арифметика.
 // Source: —
 constexpr SaveFireWindow ComputeSaveFireWindow(
     float prep_time_sec,
@@ -803,10 +851,14 @@ class PerThreatLockTable {
 
     std::array<LockSlot, kMaxLocks> slots_{};
 
+    // What: кламп TTL лока в рабочий диапазон [0.40, 6.00] c.
+    // Low-level: два сравнения; без вербов.
+    // Cost: без аллокаций; сравнения.
+    // Thread: any.
     // Unit: —
-    // Thread level: —
+    // Thread level: Any
     // Phase: —
-    // Price: —
+    // Price: Cheap — без аллокаций; сравнения.
     // Source: —
     static constexpr float ClampTtl(float ttl_sec) noexcept {
         if (ttl_sec < kMinTtlSec) return kMinTtlSec;
@@ -817,10 +869,14 @@ class PerThreatLockTable {
 public:
     constexpr PerThreatLockTable() noexcept = default;
 
+    // What: сброс таблицы локов (все слоты неактивны).
+    // Low-level: проход по фиксированному массиву слотов; без вербов.
+    // Cost: без аллокаций; до 32 записей.
+    // Thread: game thread.
     // Unit: —
-    // Thread level: —
+    // Thread level: Game
     // Phase: —
-    // Price: —
+    // Price: Cheap — без аллокаций; до 32 записей.
     // Source: —
     void Clear() noexcept {
         for (auto& s : slots_) s.active = false;
@@ -937,7 +993,7 @@ inline bool ExecuteItemSave(
     (void)threat_buff;
     if (!me || !me.IsAlive() || !me.CanUseItems()) return false;
     CItem it = me.GetItemById(static_cast<Hash32>(item_id), true);
-    if (!it || !it.InActiveSlot() || !it.IsReady() ||
+    if (!it || !it.InActiveSlot() || !it.IsCastable() ||
         it.ManaCost() > me.Mana().ValueOr(0.0f)) {
         return false;
     }
@@ -1033,7 +1089,7 @@ inline bool ExecuteItemSave(
 // Price: —
 // Source: —
 inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_origin) noexcept {
-    if (!me || !me.IsAlive() || !push_item || !push_item.IsReady()) {
+    if (!me || !me.IsAlive() || !push_item || !push_item.IsCastable()) {
         co_return false;
     }
     auto safe = PickSafeEscapeDest(me, threat_origin, Distance{600.0f});
@@ -1049,7 +1105,7 @@ inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_orig
             },
             Duration{0.22f});
     }
-    if (!me || !me.IsAlive() || !me.CanUseItems() || !push_item || !push_item.IsReady()) {
+    if (!me || !me.IsAlive() || !me.CanUseItems() || !push_item || !push_item.IsCastable()) {
         co_return false;
     }
     push_item.CastTarget(me, Enum::OrderPriority::EscapeMove);

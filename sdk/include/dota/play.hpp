@@ -187,7 +187,7 @@ inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
 
   Damage hit = self.TrueDamage(target, false);
   float per_hit = hit.value > 1.0f ? hit.value : 1.0f;
-  float pool = static_cast<float>(target.Health().ValueOr(0)) +
+  float pool = static_cast<float>(target.Hp().ValueOr(0)) +
                target.GetBarrier(Enum::DamageType::Physical);
   int32_t hits = static_cast<int32_t>((pool + per_hit - 0.01f) / per_hit);
   if (hits < 1)
@@ -199,7 +199,7 @@ inline Engagement Fight(const CNPC &self, const CNPC &target) noexcept {
 
   Damage back = target.TrueDamage(self, false);
   float per_back = back.value > 1.0f ? back.value : 1.0f;
-  float my_pool = static_cast<float>(self.Health().ValueOr(0)) +
+  float my_pool = static_cast<float>(self.Hp().ValueOr(0)) +
                   self.GetBarrier(Enum::DamageType::Physical);
   int32_t back_hits =
       static_cast<int32_t>((my_pool + per_back - 0.01f) / per_back);

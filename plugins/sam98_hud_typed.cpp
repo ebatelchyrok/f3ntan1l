@@ -62,7 +62,7 @@ class Sam98HudTyped {
 public:
     void OnDraw() {
         ::dota::profiler::ScopedZone profile_zone;
-        for (CHero enemy : World::Heroes().Enemies().ExcludeIllusions()) {
+        for (CHero enemy : ::dota::Entities::Heroes().Enemies().ExcludeIllusions()) {
             Rect slot = gui::TopBarHeroPortrait(enemy.PlayerID());
             gfx::BlurScreenRect(slot.BottomLeft(),
                                 slot.BottomRight() + Vec2(0.0f, CooldownBarLayout::kPanelSize.y),

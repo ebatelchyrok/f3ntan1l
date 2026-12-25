@@ -1,56 +1,5 @@
 # API: `sdk/include/dota/snapshot.hpp`
 
-## `dota::World::Snapshot`
-
-```cpp
-inline SnapshotView Snapshot() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::SnapshotAcquire`
-
-```cpp
-inline SnapshotView SnapshotAcquire() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::World_SnapshotAcquire`
-
-```cpp
-inline SnapshotView World_SnapshotAcquire() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::SnapshotView::IsValid`
 
 ```cpp
@@ -136,71 +85,20 @@ void Release() noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::SnapshotView::Snapshot`
-
-```cpp
-private: friend SnapshotView World::Snapshot() noexcept;
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::World::Snapshot`
-
-```cpp
-inline SnapshotView Snapshot() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::World_SnapshotAcquire`
-
-```cpp
-inline SnapshotView World_SnapshotAcquire() noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::SnapshotAcquire`
 
 ```cpp
 inline SnapshotView SnapshotAcquire() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён).
+- **Low-level:** Low-level: тик из GameRules_GetTick + читаемые SoA-колонки из World_GetSoAView;
+- **Cost:** один верб чтения колонок + инкремент счётчика; без аллокаций.
+- **Thread:** игровой поток (воркеры читают готовый вид через Snap-запросы).
 - **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
+- **Thread level:** Game
+- **Phase:** игровой поток (воркеры читают готовый вид через Snap-запросы).
+- **Price:** Cheap — один верб чтения колонок + инкремент счётчика; без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -210,10 +108,10 @@ inline SnapshotView SnapshotAcquire() noexcept {
 inline void SnapshotRelease(SnapshotView& snap) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
+- **Low-level:** Low-level: тонкая обёртка над SnapshotView::Release (та же семантика 1:1).
+- **Cost:** один декремент счётчика; без аллокаций.
+- **Thread:** любой (обычно игровой поток, парой к SnapshotAcquire).
 - **Unit:** —
 - **Thread level:** —
 - **Phase:** —
@@ -227,14 +125,14 @@ inline void SnapshotRelease(SnapshotView& snap) noexcept {
 inline void AssertSnapshotReadable(const char* op) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: запрет чтения мира с воркера вне снапшота.
+- **Low-level:** Low-level: вызывать из воркерного кода перед любым чтением колонок/грида;
+- **Cost:** один atomic-load счётчика; без аллокаций.
+- **Thread:** любой (на игровом потоке — no-op).
 - **Unit:** —
 - **Thread level:** —
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — один atomic-load счётчика; без аллокаций.
 - **Source:** —
 - **Since:** —
 

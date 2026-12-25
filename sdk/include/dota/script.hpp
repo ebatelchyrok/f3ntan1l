@@ -244,7 +244,7 @@ inline bool Playing() noexcept { return Engine::IsInGame(); }
 // Phase: —
 // Price: —
 // Source: —
-inline CHero Me() noexcept { return World::LocalHero(); }
+inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 
 // Unit: —
 // Thread level: —

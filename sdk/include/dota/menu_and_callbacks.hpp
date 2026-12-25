@@ -14,6 +14,7 @@
 #include "dota/scopes.hpp"
 #include "dota/services.hpp"
 #include "dota/value_kinds.hpp"
+#include "fn/manifest.hpp"
 #include "fn/strbuf.hpp"
 
 #include <initializer_list>
@@ -2689,7 +2690,10 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
 // SAM-160: every registration macro also exports the plugin's group needs
 // (DotaPluginAbiRequires, content = the SDK's own group versions). The host
 // reads it at load and gates per group via host::AbiGateCheck; a rebuilt
-// plugin on an older host is rejected as TooNew before OnLoad. Manual
+// plugin on an older host is rejected as TooNew before OnLoad. SAM-230:
+// the same macros export the API edition (DotaPluginEdition =
+// ::fn::kCurrentEdition); the host refuses a foreign edition before OnLoad
+// with the `f3n migrate` command. Manual
 // DotaPluginEntry authors (see plugins/sam126_lion_combo.cpp) export the
 // same symbol by hand: DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =
 // DOTA_ABI_REQUIRES_DEFAULT_LITERAL; (a literal: an array cannot initialize
@@ -2706,7 +2710,8 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
-      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;                                         \
+  DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = ::fn::kCurrentEdition;
 
 #define DOTA_DECLARE_PLUGIN(PluginClass, PluginNameStr, PriorityVal)           \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
@@ -2721,7 +2726,8 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
-      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;                                         \
+  DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = ::fn::kCurrentEdition;
 
 #define DOTA_HERO_SCRIPT(ScriptClass, HeroType)                                \
   DOTA_EXPORT_ATTR bool DotaPluginEntry(                                       \
@@ -2735,4 +2741,5 @@ bool RegisterPluginImpl(const CoreApiTable *api, PluginCallbacks *out_cb,
         });                                                                    \
   }                                                                            \
   DOTA_EXPORT_ATTR const char DotaPluginAbiRequires[] =                        \
-      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;
+      DOTA_ABI_REQUIRES_DEFAULT_LITERAL;                                         \
+  DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = ::fn::kCurrentEdition;

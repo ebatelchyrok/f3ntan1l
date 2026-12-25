@@ -514,7 +514,7 @@ public:
       CEntity c(buf[i]);
       if (!c)
         continue;
-      Handle owner_h = c.GetOwner().Id();
+      Handle owner_h = c.Owner().Id();
       if (econ_.hero.IsValid() && owner_h == econ_.hero) {
         return buf[i];
       }
@@ -1688,7 +1688,7 @@ inline CCourier Local() noexcept {
     CCourier buf[32]{};
     const size_t n = AllInto(std::span<CCourier>(buf, 32));
     for (size_t i = 0; i < n; ++i) {
-      if (buf[i] && buf[i].GetOwner().Id() == lh)
+      if (buf[i] && buf[i].Owner().Id() == lh)
         return buf[i];
     }
     Enum::TeamNum my_team = CEntity(lh).Team();

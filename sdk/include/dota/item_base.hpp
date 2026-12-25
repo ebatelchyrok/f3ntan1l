@@ -113,8 +113,11 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Price: Costly — no allocation; one schema read.
     // Source: —
     bool InStash() const noexcept { return CItem(this->h_).InStash(); }
-    // What: Typed readiness (cooldown elapsed, no post-damage block).
-    // Low-level: CItem::IsReady.
+    // What: Typed usability (cooldown elapsed, no post-damage block).
+    // Low-level: CItem::IsCastable (raw host usability: off-cooldown,
+    // learned, unhidden — not the strict CAbility::Ready cast verdict:
+    // a disabled owner still holds a usable item, and passive items are
+    // never cast-Ready).
     // Cost: no allocation; one verb read.
     // Thread: game thread, tick phase that may read entities.
     // Unit: —
@@ -122,7 +125,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Cheap — no allocation; one verb read.
     // Source: —
-    bool Ready() const noexcept { return CItem(this->h_).IsReady(); }
+    bool Ready() const noexcept { return CItem(this->h_).IsCastable(); }
     // What: Returns the gold cost of this item.
     // Low-level: CItem::GetCost schema/table read.
     // Cost: no allocation; one read.

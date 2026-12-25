@@ -34,23 +34,6 @@ template <typename T> inline const T* UseVersioned(SemVer min_version, SemVer* o
 - **Source:** —
 - **Since:** —
 
-## `dota::Watchdog::SetBudgetUs`
-
-```cpp
-[[deprecated()]] inline void SetBudgetUs(uint32_t max_microseconds) noexcept {
-```
-
-- **What:** What: legacy персональных бюджетов времени (Q-30: бюджетов нет).
-- **Low-level:** Low-level: верб Watchdog_SetBudgetUs (ABI-совместимость, хост игнорирует).
-- **Cost:** один верб, без аллокаций.
-- **Thread:** любой поток.
-- **Unit:** —
-- **Thread level:** Any
-- **Phase:** —
-- **Price:** Cheap — один верб, без аллокаций.
-- **Source:** —
-- **Since:** —
-
 ## `dota::Watchdog::LastElapsedUs`
 
 ```cpp

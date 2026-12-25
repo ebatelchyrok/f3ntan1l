@@ -117,7 +117,7 @@ class Sam68TinkerFarm {
     // Platform last-seen (П13): is an enemy hero recently seen near `pos`?
     // Zero manual tables — awareness::LastSeen is the only source.
     static bool ThreatNear(Vector pos, const heroes::Tinker &me) noexcept {
-        for (CHero e : World::Heroes().EnemiesOf(me).Alive()) {
+        for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive()) {
             auto seen = awareness::LastSeen(e);
             if (!seen || !seen->is_valid) continue;
             if (seen->TimeSinceSeen() > TinkerFarmTuning::kThreatMemory) continue;
@@ -144,12 +144,12 @@ class Sam68TinkerFarm {
     }
 
     bool TryMarchWave(heroes::Tinker me, abilities::TinkerMarch march) noexcept {
-        if (!march || !march.IsReady()) return false;
+        if (!march || !march.Ready()) return false;
         if (me.IsDisabled() || me.IsChanneling()) return false;
         const float cost = march.ManaCost().value;
         if (me.Mana().ValueOr(0.0f) < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
 
-        auto wave = World::LaneCreeps().EnemiesOf(me).Alive().NotDormant().InRadius(
+        auto wave = ::dota::Entities::LaneCreeps().EnemiesOf(me).Alive().NotDormant().InRadius(
             me.Pos().ValueOr(Vector{}), TinkerFarmTuning::kMarchScanRadius);
         if (wave.Empty()) return false;
 
@@ -191,7 +191,7 @@ class Sam68TinkerFarm {
                   abilities::TinkerMarch march) noexcept {
         if (!rearm || !rearm.CanTrigger()) return false;
         if (me.IsDisabled() || me.IsChanneling()) return false;
-        if (march && march.IsReady()) return false; // nothing to reset
+        if (march && march.Ready()) return false; // nothing to reset
         const float cost = rearm.ManaCost().value;
         if (me.Mana().ValueOr(0.0f) < cost + TinkerFarmTuning::kEscapeReserve.value) return false;
 
@@ -207,13 +207,13 @@ class Sam68TinkerFarm {
     void ConfirmLedger(heroes::Tinker me, float now) noexcept {
         auto march = me.March();
         auto rearm = me.Rearm();
-        if (march && !march.IsReady()) ledger_.Confirm(OrderLedger::kTagMarch);
+        if (march && !march.Ready()) ledger_.Confirm(OrderLedger::kTagMarch);
         if (rearm) {
-            if (!rearm.IsReady()) ledger_.Confirm(OrderLedger::kTagRearm);
-            else if (march && march.IsReady()) ledger_.Confirm(OrderLedger::kTagRearm);
+            if (!rearm.Ready()) ledger_.Confirm(OrderLedger::kTagRearm);
+            else if (march && march.Ready()) ledger_.Confirm(OrderLedger::kTagRearm);
         }
         auto laser = me.Laser();
-        if (laser && !laser.IsReady()) ledger_.Confirm(OrderLedger::kTagLaser);
+        if (laser && !laser.Ready()) ledger_.Confirm(OrderLedger::kTagLaser);
         ledger_.ExpireStale(now, TinkerFarmTuning::kConfirmWindow.seconds);
     }
 
@@ -225,7 +225,7 @@ class Sam68TinkerFarm {
         if (!laser || me.IsDisabled()) return false;
         const CAbility raw = laser.RawAbility();
         fn::Option<CHero> victim{};
-        for (CHero e : World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()) {
+        for (CHero e : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()) {
             if (me.Pos().ValueOr(Vector{}).Dist2D(e.Pos().ValueOr(Vector{})) > laser.CastRange().units) continue;
             if (!raw.JudgeOn(me, e)) continue;
             if (!raw.WillKill(me, e)) continue;

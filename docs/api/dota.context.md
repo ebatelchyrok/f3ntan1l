@@ -41,7 +41,7 @@ template <typename HeroT> Live<HeroT> Me() const noexcept {
 ```
 
 - **What:** What: local hero narrowed to a generated hero type (heroes::Lion, ...);
-- **Low-level:** Low-level: World::Me<HeroT> (Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>()).
+- **Low-level:** Low-level: Heroes::GetLocal plus the runtime-name-hash check of As<HeroT>().
 - **Cost:** one verb per call; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —

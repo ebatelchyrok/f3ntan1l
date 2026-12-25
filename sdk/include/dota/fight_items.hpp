@@ -159,7 +159,7 @@ inline bool WorthDodging(Damage estimate, Health max_hp, float frac) noexcept {
 namespace dota::micro {
 
 // What: подконтролен ли юнит владельцу (иллюзии/призывы, план §24.15).
-// Low-level: CEntity::GetOwner (Entity_GetOwner), сравнение handle.
+// Low-level: CEntity::Owner (Entity_GetOwner), сравнение handle.
 // Cost: один верб; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
 // Unit: —
@@ -170,7 +170,7 @@ namespace dota::micro {
 inline bool IsControlledBy(CNPC unit, CHero owner) noexcept {
   if (!unit || !owner)
     return false;
-  return unit.GetOwner().Id() == owner.Id();
+  return unit.Owner().Id() == owner.Id();
 }
 
 }; // namespace dota::micro

@@ -20,10 +20,10 @@ constexpr const char *Describe(TicketState s) noexcept {
 ## `dota::OrderSpec::ToBuilder`
 
 ```cpp
-fn::Result<orders::OrderBuilder, orders::OrderError> ToBuilder() const noexcept {
+fn::Result<orders::detail_orders::Order, orders::OrderError> ToBuilder() const noexcept {
 ```
 
-- **What:** What: проверка спеки и сборка orders::OrderBuilder для отправки.
+- **What:** What: проверка спеки и сборка orders::detail_orders::Order для отправки.
 - **Low-level:** Low-level: та же таблица RequiredArgs, что у orders::SubmitWithTag.
 - **Cost:** сканы дескрипторов, без аллокаций и локов.
 - **Thread:** any.

@@ -48,7 +48,7 @@ inline float ScoreCandidate(
             float per_hit = self.EstimatedAttackDamageTo(enemy, false).value;
             if (per_hit < 1.0f) per_hit = 1.0f;
             const float hp_pool =
-                static_cast<float>(enemy.Health().ValueOr(0)) +
+                static_cast<float>(enemy.Hp().ValueOr(0)) +
                 enemy.GetBarrier(Enum::DamageType::Physical);
             const float dist_beyond_range =
                 self.Pos().ValueOr(Vector{}).Dist2D(

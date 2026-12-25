@@ -91,7 +91,7 @@ constexpr int StateRank(TicketState s) noexcept {
 inline constexpr float kNoAckOverdueFactor = 3.0f;
 
 // Designated-init данные приказа (третий слой): те же поля, что у
-// orders::OrderBuilder, плюс ключ идемпотентности (key уходит в транспорт
+// orders::detail_orders::Order, плюс ключ идемпотентности (key уходит в транспорт
 // как tag_hash) и локальные метки origin/channel (M-02/M-04: в транспорт V1
 // не уходят, см. ToBuilder — только диагностика и подсказки планировщику).
 struct OrderSpec {
@@ -108,8 +108,8 @@ struct OrderSpec {
   Hash32 key = 0;
   Hash32 origin = 0;
 
-  // What: проверка спеки и сборка orders::OrderBuilder для отправки.
-  // Локальные метки origin/channel в билдер не переносятся (у транспорта V1
+  // What: проверка спеки и сборка orders::detail_orders::Order для отправки.
+  // Локальные метки origin/channel в заявку не переносятся (у транспорта V1
   // нет их полей) — молча, но задокументировано в Ticket::Origin/Channel.
   // Low-level: та же таблица RequiredArgs, что у orders::SubmitWithTag.
   // Cost: сканы дескрипторов, без аллокаций и локов.
@@ -119,23 +119,23 @@ struct OrderSpec {
   // Phase: —
   // Price: Cheap — сканы дескрипторов, без аллокаций и локов.
   // Source: —
-  fn::Result<orders::OrderBuilder, orders::OrderError> ToBuilder() const noexcept {
+  fn::Result<orders::detail_orders::Order, orders::OrderError> ToBuilder() const noexcept {
     using orders::OrderError;
     if (kind == Enum::UnitOrder::None)
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadOrder);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadOrder);
     if (!issuer.IsValid())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadIssuer);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadIssuer);
     const uint8_t args = orders::RequiredArgs(kind);
     if (args == 0xFFu)
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadOrder);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadOrder);
     if (orders::detail_orders::PublishesTarget(args) && !target.IsValid())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadTarget);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadTarget);
     if (orders::detail_orders::PublishesAbility(args) && !ability.IsValid())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadAbility);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadAbility);
     if (orders::detail_orders::PublishesPosition(args) && !pos.HasValue())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadPosition);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadPosition);
     if (orders::detail_orders::PublishesDirection(args) && !direction.HasValue())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadDirection);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadDirection);
     // Контекстно-свободный префикс нормализации (тот же fail-closed, что в
     // NormalizeOrder конвейера): нефинитные координаты — не спека, отказ до
     // транспорта. Поэтому EnsureSent/деструктор никогда не отправляют NaN/Inf
@@ -143,16 +143,16 @@ struct OrderSpec {
     // RunOrderPipeline с контекстом хоста).
     if (orders::detail_orders::PublishesPosition(args) && pos.HasValue()) {
       if (!orders::detail_orders::IsFinitePos(*pos))
-        return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(
+        return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(
             OrderError::BadPosition);
     }
     if (orders::detail_orders::PublishesDirection(args) &&
         direction.HasValue()) {
       if (!orders::detail_orders::IsFinitePos(*direction))
-        return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(
+        return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(
             OrderError::BadDirection);
     }
-    orders::OrderBuilder b{};
+    orders::detail_orders::Order b{};
     b.order = kind;
     b.issuer = issuer;
     b.target = target;
@@ -164,7 +164,7 @@ struct OrderSpec {
     b.priority = priority;
     b.dedup_window = dedup;
     b.queue = queue;
-    return fn::Result<orders::OrderBuilder, OrderError>::MakeOk(b);
+    return fn::Result<orders::detail_orders::Order, OrderError>::MakeOk(b);
   }
 };
 

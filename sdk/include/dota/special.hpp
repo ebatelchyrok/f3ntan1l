@@ -87,10 +87,14 @@ public:
 
     constexpr Handle Ability() const noexcept { return h_; }
     // Unit: —
-    // Thread level: —
+    // Thread level: Any
     // Phase: —
-    // Price: —
+    // Price: Cheap — без аллокаций; чтение поля.
     // Source: —
+    // What: сырой указатель на строку таблицы спешлов этого умения.
+    // Low-level: чтение поля, без вербов и разыменования.
+    // Cost: без аллокаций; чтение поля.
+    // Thread: any.
     constexpr const SpecialData* Data() const noexcept { return data_; }
 
     // Live final value (host verb: current level + talents + scepter/shard).
@@ -104,28 +108,37 @@ public:
             detail::g_Api->Data_EvalAbilitySpecial(h_, data_->key_hash, -1));
     }
 
-    // Base table value at level `n` (`0` clamps to 1).
+    // What: base table value at level `n` (`0` clamps to 1).
+    // Low-level: выборка constexpr-таблицы через sample(); без вербов.
+    // Cost: без аллокаций; чтение таблицы.
+    // Thread: any.
     // Unit: —
-    // Thread level: —
+    // Thread level: Any
     // Phase: —
-    // Price: —
+    // Price: Cheap — без аллокаций; чтение таблицы.
     // Source: —
     T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, n); }
 
-    // Base table value at the current ability level, no upgrades.
+    // What: base table value at the current ability level, no upgrades.
+    // Low-level: верб Ability_GetLevel через level() + выборка таблицы.
+    // Cost: один верб, без аллокаций.
+    // Thread: game thread.
     // Unit: —
-    // Thread level: —
+    // Thread level: Game
     // Phase: —
-    // Price: —
+    // Price: Cheap — один верб, без аллокаций.
     // Source: —
     T Base() const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, level()); }
 
-    // Base + scepter delta at the current level; empty when the data has
+    // What: base + scepter delta at the current level; empty when the data has
     // no scepter upgrade for this special.
+    // Low-level: верб Ability_GetLevel через level() + add() по двум таблицам.
+    // Cost: один верб, без аллокаций.
+    // Thread: game thread.
     // Unit: —
-    // Thread level: —
+    // Thread level: Game
     // Phase: —
-    // Price: —
+    // Price: Cheap — один верб, без аллокаций.
     // Source: —
     fn::Option<T> Scepter() const noexcept {
         if (!data_ || data_->scepter.count == 0 || data_->scepter.values == nullptr)
@@ -133,12 +146,15 @@ public:
         return fn::Option<T>{add(data_->base, data_->scepter, level())};
     }
 
-    // Base + shard delta at the current level; empty when the data has no
+    // What: base + shard delta at the current level; empty when the data has no
     // shard upgrade for this special.
+    // Low-level: верб Ability_GetLevel через level() + add() по двум таблицам.
+    // Cost: один верб, без аллокаций.
+    // Thread: game thread.
     // Unit: —
-    // Thread level: —
+    // Thread level: Game
     // Phase: —
-    // Price: —
+    // Price: Cheap — один верб, без аллокаций.
     // Source: —
     fn::Option<T> Shard() const noexcept {
         if (!data_ || data_->shard.count == 0 || data_->shard.values == nullptr)
@@ -146,12 +162,15 @@ public:
         return fn::Option<T>{add(data_->base, data_->shard, level())};
     }
 
-    // Base + linked-talent delta ("as if learned"); plain `Base()` when no
+    // What: base + linked-talent delta ("as if learned"); plain `Base()` when no
     // talent is linked in the data.
+    // Low-level: верб Ability_GetLevel через level() + add() по двум таблицам.
+    // Cost: один верб, без аллокаций.
+    // Thread: game thread.
     // Unit: —
-    // Thread level: —
+    // Thread level: Game
     // Phase: —
-    // Price: —
+    // Price: Cheap — один верб, без аллокаций.
     // Source: —
     T WithTalent() const noexcept {
         if (!data_ || data_->talent.count == 0 || data_->talent.values == nullptr)
@@ -159,6 +178,10 @@ public:
         return add(data_->base, data_->talent, level());
     }
 
+// What: выборка значения из спана таблицы с клампом индекса.
+// Low-level: чистая арифметика индексов; без вербов.
+// Cost: без аллокаций; чтение таблицы.
+// Thread: any.
 // Unit: —
 // Thread level: —
 // Phase: —
@@ -172,10 +195,14 @@ private:
         return detail::SpecialFromFloat<T>(s.values[i < s.count ? i : s.count - 1u]);
     }
 
+    // What: сумма base + delta спанов на уровне `lvl` с клампом индекса.
+    // Low-level: чистая арифметика; без вербов.
+    // Cost: без аллокаций; чтение таблиц.
+    // Thread: any.
     // Unit: —
-    // Thread level: —
+    // Thread level: Any
     // Phase: —
-    // Price: —
+    // Price: Cheap — без аллокаций; чтение таблиц.
     // Source: —
     static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
         const uint32_t i = lvl == 0 ? 0u : lvl - 1u;
@@ -188,10 +215,14 @@ private:
         return detail::SpecialFromFloat<T>(b + d);
     }
 
+    // What: текущий уровень способности (1 при невалидной ручке или без верба).
+    // Low-level: один верб Ability_GetLevel; 1u без API, верба или ручки.
+    // Cost: один верб, без аллокаций.
+    // Thread: game thread.
     // Unit: —
-    // Thread level: —
+    // Thread level: Game
     // Phase: —
-    // Price: —
+    // Price: Cheap — один верб, без аллокаций.
     // Source: —
     uint32_t level() const noexcept {
         if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Ability_GetLevel)

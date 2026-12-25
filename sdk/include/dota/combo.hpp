@@ -84,7 +84,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     return {};
   }
   plan.total = Duration{t};
-  const float pool_hp = static_cast<float>(target.Health().ValueOr(0)) +
+  const float pool_hp = static_cast<float>(target.Hp().ValueOr(0)) +
                         target.GetBarrier(Enum::DamageType::Magical) +
                         target.GetBarrier(Enum::DamageType::Physical);
   plan.kills = plan.total_dealt.value + 0.5f >= pool_hp;

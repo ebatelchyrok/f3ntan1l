@@ -64,13 +64,13 @@ inline fn::Option<LastHitPlan> BestLastHit(CNPC me) noexcept {
       }
       if (!have || wait.seconds < best.wait.seconds ||
           (wait.seconds == best.wait.seconds &&
-           creep.Health().ValueOr(0) < best.creep.Health().ValueOr(0))) {
+           creep.Hp().ValueOr(0) < best.creep.Hp().ValueOr(0))) {
         best = LastHitPlan{creep, wait, expected, false};
         have = true;
       }
     } else if (HealthPrediction::CanLastHitAfterTowerHit(me, creep)) {
-      if (!tower_have || creep.Health().ValueOr(0) <
-                                   tower_best.creep.Health().ValueOr(0)) {
+      if (!tower_have || creep.Hp().ValueOr(0) <
+                                   tower_best.creep.Hp().ValueOr(0)) {
         tower_best = LastHitPlan{creep, Duration{0.0f}, expected, true};
         tower_have = true;
       }

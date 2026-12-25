@@ -68,23 +68,6 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::orders::OrderBuilder::ToAbi`
-
-```cpp
-TaggedOrderAbi ToAbi(OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::orders::Describe`
 
 ```cpp
@@ -173,7 +156,7 @@ inline const Enum::OrderDescriptor * FindDescriptor(Enum::UnitOrder order) noexc
 ## `dota::orders::SubmitWithTag`
 
 ```cpp
-inline fn::Result<OrderReceipt, OrderError> SubmitWithTag(const OrderBuilder &b, OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+inline fn::Result<OrderReceipt, OrderError> SubmitWithTag(const detail_orders::Order &b, OrderTag tag, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
 ```
 
 - **What:** TODO
@@ -190,7 +173,7 @@ inline fn::Result<OrderReceipt, OrderError> SubmitWithTag(const OrderBuilder &b,
 ## `dota::orders::Submit`
 
 ```cpp
-inline fn::Result<OrderReceipt, OrderError> Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+inline fn::Result<OrderReceipt, OrderError> Submit(const detail_orders::Order &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
 ```
 
 - **What:** TODO
@@ -207,7 +190,7 @@ inline fn::Result<OrderReceipt, OrderError> Submit(const OrderBuilder &b, uint32
 ## `dota::orders::ReviewOrder`
 
 ```cpp
-inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal, bool under_manual_override, bool claimed_by_other) noexcept {
+inline OrderStageEvent ReviewOrder(const detail_orders::Order &proposal, bool under_manual_override, bool claimed_by_other) noexcept {
 ```
 
 - **What:** TODO
@@ -394,7 +377,7 @@ void Release() noexcept {
 ## `dota::orders::SubmitGated`
 
 ```cpp
-inline fn::Result<OrderReceipt, OrderError> SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy, bool under_manual_override, bool claimed_by_other, int32_t budget_left) noexcept {
+inline fn::Result<OrderReceipt, OrderError> SubmitGated(const detail_orders::Order &proposal, const OrderGatePolicy &policy, bool under_manual_override, bool claimed_by_other, int32_t budget_left) noexcept {
 ```
 
 - **What:** TODO
@@ -439,23 +422,6 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::orders::SubmitAsync`
-
-```cpp
-[[deprecated( )]] inline SubmitSender SubmitAsync(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-```
-
-- **What:** What: fire-and-forget sender over Submit (receipt следующим тиком).
-- **Low-level:** Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
-- **Cost:** один верб; no allocation, no locks.
-- **Thread:** game thread only. B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
-- **Unit:** —
-- **Thread level:** Game
-- **Phase:** game thread only. B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
-- **Price:** Cheap — один верб; no allocation, no locks.
 - **Source:** —
 - **Since:** —
 
@@ -663,23 +629,6 @@ Draft &Dir(WorldPos d) noexcept requires(draft_detail::HasDir<Kind>) {
 - **Source:** —
 - **Since:** —
 
-## `dota::orders::draft::Draft::Builder`
-
-```cpp
-const OrderBuilder &Builder() const noexcept { return builder; }
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
 ## `dota::orders::draft::Draft::Submit`
 
 ```cpp
@@ -694,23 +643,6 @@ fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::orders::draft::Draft::SubmitAsync`
-
-```cpp
-[[deprecated( )]] SubmitSender SubmitAsync() const noexcept {
-```
-
-- **What:** What: B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no
-- **Low-level:** Low-level: orders::SubmitAsync, тот же билдер и транспорт.
-- **Cost:** один верб; no allocation, no locks.
-- **Thread:** game thread only.
-- **Unit:** —
-- **Thread level:** Game
-- **Phase:** —
-- **Price:** Cheap — один верб; no allocation, no locks.
 - **Source:** —
 - **Since:** —
 

@@ -35,19 +35,20 @@
 #include "dota/match_objects.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/player_economy.hpp"
+#include "dota/q.hpp"
 #include "dota/query.hpp"
 
 namespace dota::dx {
 
 // ---------- presence ----------
 
-// Local hero, short alias for World::LocalHero() / script::Me().
+// Local hero, short alias for Heroes::GetLocal() / script::Me().
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
-inline CHero MyHero() noexcept { return World::LocalHero(); }
+inline CHero MyHero() noexcept { return ::dota::Heroes::GetLocal(); }
 
 // Typed local hero: dx::LocalAs<heroes::Tinker>() -> Option<Tinker>.
 // Empty when you are not on that hero (e.g. picked AM, asked Tinker).
@@ -89,13 +90,13 @@ inline bool Ready(const CNPC &me) noexcept {
 // Phase: —
 // Price: —
 // Source: —
-inline int Hp(const CEntity &u) noexcept { return u.Health().ValueOr(0); }
+inline int Hp(const CEntity &u) noexcept { return u.Hp().ValueOr(0); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
-inline int MaxHp(const CEntity &u) noexcept { return u.MaxHealth().ValueOr(0); }
+inline int MaxHp(const CEntity &u) noexcept { return u.MaxHp().ValueOr(0); }
 // Unit: —
 // Thread level: —
 // Phase: —
@@ -400,7 +401,7 @@ inline bool TryCastAt(const Spell &spell, WorldPos pos,
       spell.CastAt(pos);
     return true;
   } else {
-    if (!spell.IsReady())
+    if (!spell.Ready())
       return false;
     spell.Cast(Vector{pos.x, pos.y, pos.z}, queue);
     return true;
@@ -421,7 +422,7 @@ inline bool TryCastNoTarget(const Spell &spell, bool queue = false) noexcept {
     spell.Trigger(queue);
     return true;
   } else {
-    if (!spell.IsReady())
+    if (!spell.Ready())
       return false;
     spell.Cast(queue);
     return true;
@@ -454,7 +455,7 @@ inline bool TryCastAt(const CNPC &me, AbilityId id, Vector pos,
   if (!Ready(me))
     return false;
   CAbility ab = me.GetAbilityById(static_cast<Hash32>(id));
-  if (!ab || !ab.IsReady() || !ab.IsCastable(me.Mana().ValueOr(0.0f)))
+  if (!ab || !ab.Ready() || !ab.IsCastable(me.Mana().ValueOr(0.0f)))
     return false;
   ab.Cast(pos, queue);
   return true;
@@ -470,7 +471,7 @@ inline bool TryNuke(const CNPC &me, const CNPC &target,
   if (!Ready(me) || !target || !target.IsAlive())
     return false;
   if (auto nuke = me.FindAbility(
-          [](const CAbility &a) noexcept { return a.IsReady(); });
+          [](const CAbility &a) noexcept { return a.Ready(); });
       nuke.HasValue())
     return TryCastOn(*nuke, target, queue);
   return false;
@@ -658,7 +659,7 @@ inline fn::Option<CHero> NearestEnemy(const CEntity &me,
 // Price: —
 // Source: —
 inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
-  auto runes = ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr);
+  auto runes = ::dota::q::RuneValues();
   fn::Option<CRune> best{};
   float best_d = 1e9f;
   for (const CRune &r : runes) {

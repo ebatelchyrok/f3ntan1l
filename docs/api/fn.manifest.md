@@ -51,6 +51,40 @@ constexpr std::string_view ModeName(uint32_t mode) noexcept {
 - **Source:** —
 - **Since:** —
 
+## `fn::CheckEdition`
+
+```cpp
+constexpr EditionVerdict CheckEdition(uint32_t host_edition, bool plugin_has_edition, uint32_t plugin_edition) noexcept {
+```
+
+- **What:** What: сверить издание плагина с изданием хоста до выполнения кода.
+- **Low-level:** Low-level: чистое constexpr-сравнение, без вербов хоста.
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::ManifestEditionMatch`
+
+```cpp
+constexpr bool ManifestEditionMatch(uint32_t edition_export, uint32_t manifest_edition) noexcept {
+```
+
+- **What:** What: экспорт DotaPluginEdition обязан повторять kManifest.edition.
+- **Low-level:** Low-level: чистое constexpr-сравнение, без вербов хоста.
+- **Cost:** compile time only.
+- **Thread:** compile time.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — compile time only.
+- **Source:** —
+- **Since:** —
+
 ## `fn::RestartName`
 
 ```cpp

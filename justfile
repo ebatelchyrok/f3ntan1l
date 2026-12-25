@@ -1436,7 +1436,17 @@ fn-budget-check:
     # SAM-222 CI fix 2: all 1676398 -> 1676495 (+97): `private:`-prefix
     # fix in api_docs.py added a Unit/Thread-level/Phase/Price/Source doc
     # block on fn::AtomicCell::WideDst (fn/sync.hpp); re-pinned to fact.
-    $allmax = 1676495
+    # SAM-230 (this branch): all 1480517 -> 1483836 (+3319:
+    # manifest.hpp 24779 -> 28098, kCurrentEdition/CheckEdition/
+    # ManifestEditionMatch + Manifest::edition + BadEdition; T0 lean
+    # 88354 / T1 294371 unchanged, tier/dota edges unchanged;
+    # docs/fn_tiers.json regenerated - carries the same fact).
+    # Merge SAM-222 + dev (SAM-230/SAM-236/SAM-216, this merge, union):
+    # all 1676495 (SAM-222 pin) + 3319 (SAM-230 manifest.hpp 24779 ->
+    # 28098) = 1679814; T0 lean 109769 / T1 349003 both sides exact,
+    # tier/dota edges unchanged; docs/fn_tiers.json regenerated - carries
+    # the same fact; re-pinned to fact.
+    $allmax = 1679814
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
@@ -2299,6 +2309,27 @@ kv-schema-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-236 (plan_v3 V-05/V-14/O-23): patch-day, see tools/patch_day.py.
+# Hermetic gate: fixtures + generated header freshness.
+# just patch-day-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+patch-day-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/patch_day.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/patch_day.py --check --report-out build/patch-day-report.md
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# SAM-236 owner-run: diff two live IR dumps, regen disabled-verb header.
+# just patch-day <old-ir.json> <new-ir.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+patch-day old new:
+    $ErrorActionPreference = 'Stop'
+    python tools/f3n.py patch-day '{{old}}' '{{new}}' --report-out build/patch-day-report.md --verbs-out build/patch-day-verbs.json --disable-header-out sdk/include/dota/detail/patch_disabled_gen.hpp
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
 # рёбра fn->sdk, sdk->host, host<->plugins и raw вне experimental/unsafe.
@@ -2348,6 +2379,18 @@ migrate-pending-check:
 raw-report:
     $ErrorActionPreference = 'Stop'
     python tools/raw_report.py --check
+    exit $LASTEXITCODE
+
+# SAM-216 (plan_v3 B3-24): codemod deletion gate - no legacy names
+# (World::Heroes/LocalHero, Clocks::, GetOwner/GetAbility/...). Stdlib-only
+# python, seconds; self-test proves the gate is not blind.
+# just codemod-216-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+codemod-216-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codemod_sam216.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/codemod_sam216.py --check
     exit $LASTEXITCODE
 
 # SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw).
@@ -2588,7 +2631,7 @@ decay-gates:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/changelog.py --check
+    python tools/changelog.py --check --enforce
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --out build/CHANGES.md --docs-out docs/api/CHANGES.md
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

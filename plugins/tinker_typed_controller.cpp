@@ -29,7 +29,7 @@ static_assert(!std::is_convertible_v<Duration, Distance>);
 static_assert(!std::is_convertible_v<Distance, Duration>);
 
 class TinkerTypedController {
-    nx::Sleeper order_cooldown_{};
+    fn::Sleeper order_cooldown_{};
 
 public:
     void OnUpdate(heroes::Tinker me) {
@@ -44,15 +44,16 @@ public:
             }
         }
 
-        // 2. Strongly-typed physical literals (1200_u, 80_ms) + fluent TempVec pipeline
-        World::EnemyHeroes()
-            .Filter([&](CHero h) { return h.IsAlive() && !h.IsDormant() && me.Dist2D(h) <= 1200_u; })
-            .MinBy([](CHero h) { return h.EffectiveHP(Enum::DamageType::Magical); })
-            .Filter([&](CHero) { return order_cooldown_.TryAcquire(80_ms); })
-            .Map([&](CHero target) {
-                ExecuteStep(me, target);
-                return true;
-            });
+        // 2. Strongly-typed physical literals (1200_u, 80_ms) + fluent UnitStream pipeline
+        auto target_opt = ::dota::Entities::Heroes()
+            .EnemiesOf(me)
+            .Alive()
+            .NotDormant()
+            .Where([&](const CHero &h) { return me.Dist2D(h) <= 1200_u; })
+            .LowestEffectiveHP(Enum::DamageType::Magical);
+        if (!target_opt) return;
+        if (!order_cooldown_.TryAcquire(80_ms)) return;
+        ExecuteStep(me, *target_opt);
     }
 
 private:
@@ -76,7 +77,7 @@ private:
             return;
         }
 
-        if (auto rearm = me.Rearm(); !me.Laser().IsReady() && rearm.CanTrigger()) {
+        if (auto rearm = me.Rearm(); !me.Laser().Ready() && rearm.CanTrigger()) {
             rearm.Trigger();
         }
     }

@@ -26,12 +26,12 @@ class Sam63LionCombo {
 
 public:
   void OnUpdate() {
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive())
       return;
     if (auto lion = me.As<heroes::Lion>()) {
       auto enemies =
-          World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
+          ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions();
       auto target = enemies.ClosestTo(me);
       if (!target.HasValue())
         return;
@@ -58,9 +58,9 @@ DOTA_SCRIPT(Sam63LionCombo)
 
 Разбор:
 
-1. `World::LocalHero()` — локальный герой; `As<heroes::Lion>()` — пусто,
+1. `::dota::Heroes::GetLocal()` — локальный герой; `As<heroes::Lion>()` — пусто,
    если вы не на Lion (ноль строк-имён: `HeroId`/`AbilityId` из кодогена).
-2. `World::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()` —
+2. `::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant().ExcludeIllusions()` —
    выборка без ручных перечислений сущностей; `ClosestTo(me)` — цель.
 3. Пул — порядок автора; `combo::PlanCombo` внутри `Start` держит ману и
    `JudgeOn`, считает `t_land` по cast point; `Tick` валидирует шаг заново,
@@ -195,23 +195,23 @@ void OnKeyEvent(const KeyEvent&);
 CHero me = script::Me();
 if (!me) return;
 
-for (CHero enemy : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
   // ...
 }
 
-for (CNPC creep : World::LaneCreeps().InRadiusOf(me, 900_u)) {
+for (CNPC creep : ::dota::Entities::LaneCreeps().InRadiusOf(me, 900_u)) {
   // ...
 }
 
-auto towers  = World::Towers();
-auto runes   = World::Runes();
-auto wards   = World::Wards();
+auto towers  = ::dota::Entities::Towers();
+auto runes   = dota::ctx::g.Runes();
 auto camps   = Camps::AllStream();
 // Pos() возвращает fn::Option<Vector>: пусто, пока поля позиции нет (см. «Спавн» в §3).
-auto trees = World::TreesInRadius(me.Pos().ValueOr(Vector{}), 400_u);
+// Деревья/варды — ручной остаток волны: dota::q + Live<>/Snap<> с GameCtx,
+// трекер — docs/sam216_manual_remainder.md.
 ```
 
-Доступны `World::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers/Wards/Runes/DroppedItems/Thinkers/LotusPools/WisdomShrines/TwinGates/Tormentors/Watchers`.
+Доступны `::dota::Entities::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers`, `dota::ctx::g.Runes()/Items()`, `Camps::AllStream()`; объекты без контекстной выборки (варды и др.) — ручной остаток волны, трекер — `docs/sam216_manual_remainder.md`.
 
 `UnitStream` поддерживает range-for, `Size/Empty`, `EnemiesOf/Allies/Alive/NotDormant/ExcludeIllusions/InRadiusOf`.
 Для больших выборок используйте **caller-buffer** варианты (`*Into`, `*Stream`, `ArrayView`) — они не используют общий `static`-буфер.
@@ -743,9 +743,10 @@ CI. В скобках — раздел AGENTS.md.
 | Задача | API |
 |---|---|
 | локальный герой | `script::Me()` |
-| враги рядом | `World::Heroes().EnemiesOf(me).InRadiusOf(me, r)` |
-| крипы/башни | `World::LaneCreeps()`, `World::Towers()` |
-| руны/варды/деревья | `World::Runes()`, `World::Wards()`, `World::TreesInRadius()` |
+| враги рядом | `::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(me, r)` |
+| крипы/башни | `::dota::Entities::LaneCreeps()`, `::dota::Entities::Towers()` |
+| руны | `dota::ctx::g.Runes()` |
+| варды/деревья | ручной остаток волны (см. §4 выше) |
 | способность | `me.GetAbility<abilities::X>()`, `me.Ultimate()` |
 | предмет | `me.Item(ItemId::X)`, `CItem::Cost()` |
 | каст | `ability.CanCast(t)`, `ability.CastOn(t)` |
@@ -806,17 +807,18 @@ auto held = lock.Hold(pick, alive && visible); // держать, пока жи�
 Фабрики ордеров (`orders::draft::`, тот же `OrderBuilder` + `Submit`):
 
 ```cpp
-co_await orders::draft::CastNoTarget(me, phase)
+orders::draft::CastNoTarget(me, phase)
     .Priority<Enum::OrderPriority::InstantPhase>()
     .Tag(orders::OrderTag{.module = 7, .seq = 1}) // метка автора
     .Ttl(300_ms)
-    .SubmitAsync();
+    .Submit();
 orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 ```
 
 `Draft<Kind>` содержит только допустимые поля (`CastNoTarget(...).Target(x)`
-не компилируется); `Submit`/`SubmitAsync` — существующий транспорт
-`Orders_SubmitTagged`. Короткие имена `CastTarget/.../Stop` заняты
+не компилируется); `Submit` — существующий транспорт
+`Orders_SubmitTagged` (именованный async-терминал удалён в В3-24, см. A-26).
+Короткие имена `CastTarget/.../Stop` заняты
 сгенерированными хелперами, поэтому фабрики — в `orders::draft::`
 (прогон кодогена — отдельным шагом владельца).
 

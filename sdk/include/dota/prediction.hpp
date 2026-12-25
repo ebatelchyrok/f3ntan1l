@@ -1028,7 +1028,7 @@ inline float PredictHP(const CNPC &target, Duration ahead) noexcept {
     return detail::g_Api->HealthPred_PredictHP(target.Id(), ahead.seconds);
   }
   float dt = ahead.seconds > 0.0f ? ahead.seconds : 0.0f;
-  float hp = static_cast<float>(target.Health().ValueOr(0)) +
+  float hp = static_cast<float>(target.Hp().ValueOr(0)) +
              target.GetHealthRegen() * dt - IncomingDamage(target, ahead).value;
   return hp > 0.0f ? hp : 0.0f;
 }
@@ -1198,7 +1198,7 @@ inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
   if (tower_dmg <= 0.0f)
     return false;
   const float hp_after_tower =
-      static_cast<float>(creep.Health().ValueOr(0)) - tower_dmg;
+      static_cast<float>(creep.Hp().ValueOr(0)) - tower_dmg;
   const float my_dmg = attacker.EstimatedAttackDamageTo(creep, true).value;
   return hp_after_tower > 0.0f && hp_after_tower <= my_dmg;
 }

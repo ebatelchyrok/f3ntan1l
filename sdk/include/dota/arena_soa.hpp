@@ -10,62 +10,12 @@
 
 namespace dota {
 
-// WAVE3-REMOVE (plan_v3 B2-1): static per-frame surface stays for this wave;
-// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
-// do not remove it here.
-// Linear per-frame arena allocator: O(1) pointer bump, zero free() calls
-class FrameArena {
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-public:
-    // NOTE (SAM-198 fix 4): [[deprecated]] after the template-head — MSVC
-    // 19.44 rejects the attribute before `template <...>` (C2059).
-    template <typename T>
-    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
-                 "removal in V3-24, see docs/api_migration.md")]]
-    static std::span<T> AllocSpan(size_t count) noexcept {
-        if (count == 0) return {};
-        if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
-        void* raw = detail::g_Api->Arena_Alloc(sizeof(T) * count, alignof(T));
-        if (!raw) return {};
-        T* ptr = static_cast<T*>(raw);
-        for (size_t i = 0; i < count; ++i) {
-            ::new (static_cast<void*>(ptr + i)) T{};
-        }
-        return {ptr, count};
-    }
+// SAM-216 (plan_v3 B3-24, A-26): the static per-frame surface dota::FrameArena
+// (AllocSpan/Reset/UsedBytes) is deleted; per-tick scratch is the RAII
+// dota::ScratchScope below (same Arena_* verbs, watermark restored on scope
+// exit). The fn::FrameArena allocator primitive is untouched.
 
-    // Unit: —
-    // Thread level: —
-    // Phase: —
-    // Price: —
-    // Source: —
-    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
-                 "removal in V3-24, see docs/api_migration.md")]]
-    static void Reset() noexcept {
-        if (detail::g_Api && detail::g_Api->Arena_Reset) {
-            detail::g_Api->Arena_Reset();
-        }
-    }
-
-    // Unit: —
-    // Thread level: —
-    // Phase: —
-    // Price: —
-    // Source: —
-    [[deprecated("Legacy static surface (SAM-198): use dota::ScratchScope; "
-                 "removal in V3-24, see docs/api_migration.md")]]
-    static size_t UsedBytes() noexcept {
-        return detail::g_Api && detail::g_Api->Arena_GetUsedBytes
-                   ? detail::g_Api->Arena_GetUsedBytes()
-                   : 0;
-    }
-};
-
-// RAII watermark guard over FrameArena: automatically restores scratch offset on scope exit
+// RAII watermark guard over the frame arena: automatically restores scratch offset on scope exit
 class ScratchScope {
     size_t mark_   = 0;
     bool   active_ = false;
@@ -106,8 +56,8 @@ public:
     // Source: —
     template <typename T>
     std::span<T> AllocSpan(size_t count) noexcept {
-        // Same bump as FrameArena::AllocSpan, inlined so the recommended
-        // path does not call the deprecated static surface.
+        // O(1) pointer bump over the Arena_* verbs; the deleted static
+        // dota::FrameArena surface had the same body.
         if (count == 0) return {};
         if (!detail::g_Api || !detail::g_Api->Arena_Alloc) return {};
         void* raw = detail::g_Api->Arena_Alloc(sizeof(T) * count, alignof(T));
@@ -133,76 +83,38 @@ public:
     bool   IsActive() const noexcept { return active_; }
 };
 
-// WAVE3-REMOVE (plan_v3 B2-1): static world surface stays for this wave;
-// level contexts (dota::ctx::*) replace it in wave 3 — do not extend it,
-// do not remove it here.
-namespace World {
-
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-[[deprecated("Legacy static entry (SAM-198): use dota::q::Heroes()/g.Heroes(); "
-             "removal in V3-24, see docs/api_migration.md")]]
-inline SoAEntityView SoA() noexcept {
-    return detail::g_Api && detail::g_Api->World_GetSoAView
-               ? detail::g_Api->World_GetSoAView()
-               : SoAEntityView{};
-}
-
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-[[deprecated("Legacy static entry (SAM-198): use g.Heroes()/dota::q; removal "
-             "in V3-24, see docs/api_migration.md")]]
-inline fn::TempVec<CHero, 16> EnemyHeroes() noexcept {
-    fn::TempVec<CHero, 16> out;
-    CHero me = ::dota::Heroes::GetLocal();
-    auto my_team = me ? me.Team() : Enum::TeamNum::None;
-    const auto all = ::dota::Heroes::All();
-    if (all.Empty()) return out;
-
-    for (CHero h : all) {
-        auto t = h.Team();
-        if (t != Enum::TeamNum::None && t != my_team) {
-            out.Push(h);
-        }
-    }
-    return out;
-}
-
-} // namespace World
+// SAM-216 (волна 3): World::SoA/EnemyHeroes удалены — сырой вид заменён
+// SnapshotAcquire().cols (тот же верб World_GetSoAView), выборки юнитов —
+// dota::q::Heroes()/g.Heroes() (см. docs/api_migration.md).
 
 namespace query {
 
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
+// What: range adaptor keeping only alive units (u.IsAlive()).
+// Low-level: std::views::filter over unit ranges; no verbs.
+// Cost: O(1) to compose, O(1) per element; no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
+// What: range adaptor keeping only non-dormant units (!u.IsDormant()).
+// Low-level: std::views::filter over unit ranges; no verbs.
+// Cost: O(1) to compose, O(1) per element; no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
+// What: range adaptor keeping only real heroes (not an illusion, not a clone).
+// Low-level: std::views::filter over hero ranges; no verbs.
+// Cost: O(1) to compose, O(1) per element; no allocation.
+// Thread: any (evaluated where the range is iterated).
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
     return !h.IsIllusion() && !h.IsClone();
 });
 
+// What: range adaptor factory keeping units within a 2D radius of center.
+// Low-level: std::views::filter over unit ranges; position via u.Pos().ValueOr.
+// Cost: O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
+// Thread: any (evaluated where the range is iterated).
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
 // Source: —
 inline auto Within(WorldPos center, float radius) {
     const float r2 = radius * radius;

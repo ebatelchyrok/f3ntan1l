@@ -1,5 +1,6 @@
 #include "coff_env.hpp"
 #include "dota/detail/api_verbs_gen.hpp"
+#include "dota/detail/patch_disabled_gen.hpp"
 #include "dota/menu_and_callbacks.hpp"
 #include "dota/order_pipeline.hpp"
 #include "dota/reload.hpp"
@@ -869,6 +870,9 @@ PluginDispatchGuard::~PluginDispatchGuard() {
   }
 }
 
+// SAM-236: defined below BuildModuleApiCopy, next to the other nulling pass.
+static void NullPatchDisabledVerbs(CoffEnvironment &env) noexcept;
+
 void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   using dota::coff::kCapConfig;
   using dota::coff::kCapCore;
@@ -1120,7 +1124,6 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Trace_ZoneEnd = nullptr;
     api->DevTools_IsInspectorOpen = nullptr;
     api->DevTools_SetInspectorOpen = nullptr;
-    api->Watchdog_SetBudgetUs = nullptr;
     api->Watchdog_GetLastElapsedUs = nullptr;
     api->Recorder_Log = nullptr;
     api->Recorder_GetRecent = nullptr;
@@ -1149,6 +1152,26 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
   } while (0);
   DOTA_SDK_API_TABLE(DOTA_COFF_NULL_BY_DESC)
 #undef DOTA_COFF_NULL_BY_DESC
+  NullPatchDisabledVerbs(env);
+}
+
+// SAM-236 (plan_v3 V-05): patch-day schema gate. Verbs whose backing schema
+// field broke or shifted in the current game build (tools/patch_day.py output
+// in patch_disabled_gen.hpp) stay nulled: the plugin keeps running, the verb
+// reads as unavailable, and the deny message names the field (same channel
+// as the capability gate above). Rebuilds go through BuildModuleApiCopy, so
+// a regenerated header takes effect on the next load.
+static void NullPatchDisabledVerbs(CoffEnvironment &env) noexcept {
+  if (!env.api)
+    return;
+  for (unsigned i = 0; i < dota::abi::kPatchDisabledVerbCount; ++i) {
+    const auto &d = dota::abi::kPatchDisabledVerbs[i];
+#define DOTA_PATCH_NULL_ONE(ret_, verb_, args_)                                 \
+  if (std::strcmp(d.name, #verb_) == 0)                                       \
+    env.api->verb_ = nullptr;
+    DOTA_SDK_API_TABLE(DOTA_PATCH_NULL_ONE)
+#undef DOTA_PATCH_NULL_ONE
+  }
 }
 
 // SAM-196 (plan_v3 K-10, trial): mute the order-issuing verbs of a freshly
@@ -1234,6 +1257,15 @@ const void *ModuleApiProcByName(const CoffEnvironment &env,
                              env.module_id, CapBitIndex(need));
         return nullptr;
       }
+    }
+    // SAM-236 (plan_v3 V-05): patch-day schema gate. A verb whose backing
+    // field broke or shifted is denied with the field in the message while
+    // the plugin keeps running on the remaining verbs (same Deny channel).
+    if (const char *why = dota::abi::FindPatchDisabledReason(proc_name)) {
+      NoteApiProcDeny(proc_name, why);
+      HostJournal().Record(CurrentTickCount(), CoreEvent::Deny, env.module_id,
+                           0);
+      return nullptr;
     }
   } else {
     // SAM-164 round-1: fail closed on descriptor drift. Every X-table name
@@ -1890,6 +1922,34 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       env.restart_strategy = v;
     }
   }
+  // SAM-230: издание API (`const uint32_t DotaPluginEdition`, V-03).
+  // Отсутствие экспорта = legacy (0): грузится как раньше, без гейта.
+  // Значение читается здесь (образ ещё доступен), проверяется в LoadInto
+  // до выполнения кода (см. EditionGateCheck ниже).
+  env.manifest_edition = 0;
+  env.manifest_edition_found = false;
+  {
+    auto it_ed =
+        global_defined_syms.find(dota::coff::kManifestEditionSymbol);
+    if (it_ed != global_defined_syms.end()) {
+      // Crafted symbol near the image end must not read past it (same shape
+      // as DotaPluginModes/DotaPluginRestart above).
+      const uintptr_t eaddr = it_ed->second;
+      const uintptr_t ebase = reinterpret_cast<uintptr_t>(image);
+      if (eaddr < ebase ||
+          eaddr + sizeof(uint32_t) > ebase + alloc_size) {
+        HeapDestroy(heap);
+        VirtualFree(image, 0, MEM_RELEASE);
+        err = "plugin manifest edition symbol outside image (DotaPluginEdition)";
+        set_code(LoadError::BadManifest);
+        return false;
+      }
+      uint32_t v = 0;
+      std::memcpy(&v, reinterpret_cast<const void *>(eaddr), sizeof(v));
+      env.manifest_edition = v;
+      env.manifest_edition_found = true;
+    }
+  }
   // SAM-204: звенья конвейера приказов (`const char DotaPluginOrderLinks[]`,
   // грамматика fn::CheckManifest). Отсутствие/пусто = звеньев нет (legacy).
   // Читается и валидируется ДО OnLoad: код плагина с битым манифестом не
@@ -2196,6 +2256,18 @@ bool LoadInto(const std::vector<uint8_t> &raw, CoffEnvironment &env,
       if (cb.OnUnload)
         CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
       fail(LoadError::AbiMismatch, refuse);
+      FreeMappedImage(out);
+      env.api.reset();
+      return false;
+    }
+    // SAM-230: издание API (V-03): чужое издание — отказ до OnLoad
+    // с командой миграции; legacy без экспорта грузится как раньше.
+    const std::string edition_refuse = host::EditionGateCheck(
+        env.manifest_edition_found, env.manifest_edition);
+    if (!edition_refuse.empty()) {
+      if (cb.OnUnload)
+        CallOnUnloadSEH(cb.OnUnload, cb.instance, &env);
+      fail(LoadError::BadManifest, edition_refuse);
       FreeMappedImage(out);
       env.api.reset();
       return false;
@@ -2719,6 +2791,25 @@ bool ModuleManager::LoadPluginEx(const std::wstring &path, uint64_t caps,
             GetProcAddress(hmod, dota::coff::kManifestRestartSymbol))) {
       if (const char *bad = dota::coff::ValidateManifestRestart(*pr)) {
         host::SetLastErrorStr(bad);
+        FreeLibrary(hmod);
+        return false;
+      }
+    }
+    // SAM-230: издание API едино для COFF и DLL (V-03): отсутствие экспорта —
+    // legacy, грузится как раньше; чужое издание — отказ до OnLoad с командой
+    // миграции (как режимы выше).
+    {
+      uint32_t dll_edition = 0;
+      bool dll_edition_found = false;
+      if (const auto *pe = reinterpret_cast<const uint32_t *>(
+              GetProcAddress(hmod, dota::coff::kManifestEditionSymbol))) {
+        dll_edition = *pe;
+        dll_edition_found = true;
+      }
+      const std::string edition_refuse =
+          host::EditionGateCheck(dll_edition_found, dll_edition);
+      if (!edition_refuse.empty()) {
+        host::SetLastErrorStr(edition_refuse);
         FreeLibrary(hmod);
         return false;
       }

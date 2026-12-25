@@ -5901,7 +5901,6 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
 const void *Service_QueryVersioned(dota::Hash64 service_id,
                                    dota::SemVer min_ver,
                                    dota::SemVer *out_actual_ver); // L8842
-void Watchdog_SetBudgetUs(uint32_t max_microseconds);             // L8868
 uint32_t Watchdog_GetLastElapsedUs();                             // L8873
 bool Supervision_ReportComponentFault(uint32_t failed, uint32_t total,
                                       uint32_t *out_begin,
