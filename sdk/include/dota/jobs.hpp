@@ -27,6 +27,7 @@ namespace dota::jobs::ll {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool is_main_thread() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_IsMainThread)
         return true;
@@ -40,6 +41,7 @@ inline bool is_main_thread() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void assert_main_thread(const char* op) noexcept {
     if (!is_main_thread())
         FN_ASSERT(false, op);
@@ -55,6 +57,7 @@ inline void assert_main_thread(const char* op) noexcept {
 // Phase: —
 // Price: Cheap — один верб + старт пула при первом вызове; O(воркеры).
 // Source: —
+// Since: —
 inline bool pool_info(JobsPoolInfo* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolInfo || !out)
         return false;
@@ -70,8 +73,9 @@ inline bool pool_info(JobsPoolInfo* out) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Price: один верб; relaxed-счётчики + max глубины дек под мьютексом.
 // Source: —
+// Since: —
 inline bool pool_stats(JobsPoolStats* out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_PoolStats || !out)
         return false;
@@ -84,6 +88,7 @@ inline bool pool_stats(JobsPoolStats* out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_Spawn)
         return kInvalidJob;
@@ -95,6 +100,7 @@ inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void join2(JobHandle a, JobHandle b) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_Join2)
         return;
@@ -106,6 +112,7 @@ inline void join2(JobHandle a, JobHandle b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ScopeId scope_enter(uint64_t owner_token) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_ScopeEnter)
         return kInvalidScope;
@@ -121,6 +128,7 @@ inline ScopeId scope_enter(uint64_t owner_token) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool scope_exit(ScopeId scope) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_ScopeExit)
         return true;
@@ -135,6 +143,7 @@ inline bool scope_exit(ScopeId scope) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void parallel_for_ex(uint32_t count, void (*fn)(void* ctx, uint32_t idx),
                             void* ctx, uint32_t min_batch) noexcept {
     if (!detail::g_Api)
@@ -152,6 +161,7 @@ inline void parallel_for_ex(uint32_t count, void (*fn)(void* ctx, uint32_t idx),
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool yield_now() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_YieldNow)
         return false;
@@ -163,6 +173,7 @@ inline bool yield_now() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint64_t now_ns() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_NowNs)
         return 0;
@@ -174,6 +185,7 @@ inline uint64_t now_ns() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint64_t tick_remaining_ns() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_TickRemainingNs)
         return 0;
@@ -185,6 +197,7 @@ inline uint64_t tick_remaining_ns() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_SnapshotAcquire)
         return kInvalidSnap;
@@ -196,6 +209,7 @@ inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void snapshot_release(SnapHandle snap) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_SnapshotRelease)
         return;
@@ -209,6 +223,7 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_LaneSubmit)
         return kInvalidJob;
@@ -224,6 +239,7 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline RejectReason last_reject_reason() noexcept {
     if (!detail::g_Api || !detail::g_Api->Jobs_LastRejectReason)
         return RejectReason::None;
@@ -250,8 +266,9 @@ inline constexpr Lane kInherit = Lane::Inherit;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — constexpr, ноль на рантайме.
+// Price: constexpr, ноль на рантайме.
 // Source: —
+// Since: —
 inline constexpr Lane LaneOf(TaskPriority p) noexcept {
     switch (p) {
     case TaskPriority::Reflex:
@@ -276,8 +293,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль (заполнение struct).
+    // Price: ноль (заполнение struct).
     // Source: —
+    // Since: —
     static TaskDesc Single(void (*fn)(void*), void* ctx,
                            uint64_t owner) noexcept {
         TaskDesc d{};
@@ -294,8 +312,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль (копия до 64 байт на стеке вызывающего).
+    // Price: ноль (копия до 64 байт на стеке вызывающего).
     // Source: —
+    // Since: —
     static TaskDesc Inline(void (*fn)(void*), const void* bytes, uint8_t size,
                            uint64_t owner) noexcept {
         TaskDesc d{};
@@ -322,8 +341,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль.
+    // Price: ноль.
     // Source: —
+    // Since: —
     TaskDesc& OnLane(Lane lane) noexcept {
         this->lane = static_cast<uint8_t>(lane);
         return *this;
@@ -335,8 +355,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль.
+    // Price: ноль.
     // Source: —
+    // Since: —
     TaskDesc& WithDeadline(uint32_t tick) noexcept {
         this->deadline_tick = tick;
         return *this;
@@ -348,8 +369,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль.
+    // Price: ноль.
     // Source: —
+    // Since: —
     TaskDesc& WithPriority(TaskPriority p) noexcept {
         this->lane = static_cast<uint8_t>(LaneOf(p));
         return *this;
@@ -363,8 +385,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль.
+    // Price: ноль.
     // Source: —
+    // Since: —
     TaskDesc& WithPriority(TaskPriority p, uint32_t now_tick) noexcept {
         WithPriority(p);
         if (p == TaskPriority::Reflex)
@@ -382,8 +405,9 @@ struct TaskDesc : JobsTaskDesc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — ноль.
+    // Price: ноль.
     // Source: —
+    // Since: —
     TaskDesc& WithStop(const volatile uint32_t* flag) noexcept {
         this->stop_flag = flag;
         return *this;
@@ -396,6 +420,7 @@ struct TaskDesc : JobsTaskDesc {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void wait(JobHandle a, JobHandle b) noexcept {
     ll::join2(a, b);
 }
@@ -412,6 +437,7 @@ struct Scope {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     [[nodiscard]] static Scope Enter(uint64_t owner) noexcept {
         Scope s{};
         s.id = ll::scope_enter(owner);
@@ -422,6 +448,7 @@ struct Scope {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Exit() noexcept {
         if (id == kInvalidScope)
             return true;
@@ -445,6 +472,7 @@ struct Scope {
 // Phase: —
 // Price: Cheap — один верб + старт пула при первом вызове; O(воркеры).
 // Source: —
+// Since: —
 inline bool pool_info(JobsPoolInfo& out) noexcept {
     return ll::pool_info(&out);
 }
@@ -456,8 +484,9 @@ inline bool pool_info(JobsPoolInfo& out) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — один верб; relaxed-счётчики + max глубины дек под мьютексом.
+// Price: один верб; relaxed-счётчики + max глубины дек под мьютексом.
 // Source: —
+// Since: —
 inline bool pool_stats(JobsPoolStats& out) noexcept {
     return ll::pool_stats(&out);
 }
@@ -472,6 +501,7 @@ inline bool pool_stats(JobsPoolStats& out) noexcept {
 // Phase: —
 // Price: Cheap — lock-free быстрый путь (slab узлов, учёт в узле); inline при останове.
 // Source: —
+// Since: —
 inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
     return ll::spawn(desc);
 }
@@ -481,6 +511,7 @@ inline JobHandle spawn(const JobsTaskDesc& desc) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool yield_now() noexcept {
     return ll::yield_now();
 }
@@ -490,6 +521,7 @@ inline bool yield_now() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint64_t now_ns() noexcept {
     return ll::now_ns();
 }
@@ -499,6 +531,7 @@ inline uint64_t now_ns() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint64_t tick_remaining_ns() noexcept {
     return ll::tick_remaining_ns();
 }
@@ -508,6 +541,7 @@ inline uint64_t tick_remaining_ns() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
     return ll::snapshot_acquire(tick);
 }
@@ -517,6 +551,7 @@ inline SnapHandle snapshot_acquire(uint32_t tick) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void snapshot_release(SnapHandle snap) noexcept {
     ll::snapshot_release(snap);
 }
@@ -527,6 +562,7 @@ inline void snapshot_release(SnapHandle snap) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
     return ll::lane_submit(lane, desc);
 }
@@ -538,6 +574,7 @@ inline JobHandle lane_submit(Lane lane, const JobsTaskDesc& desc) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline RejectReason last_reject_reason() noexcept {
     return ll::last_reject_reason();
 }
@@ -549,6 +586,7 @@ inline RejectReason last_reject_reason() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool is_main_thread() noexcept {
     return ll::is_main_thread();
 }
@@ -558,6 +596,7 @@ inline bool is_main_thread() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void assert_main_thread(const char* op) noexcept {
     ll::assert_main_thread(op);
 }
@@ -575,6 +614,7 @@ namespace dota::jobs::opt {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline JobHandle critical(void (*fn)(void*), void* ctx,
                           uint64_t owner) noexcept {
     TaskDesc d = TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Critical);
@@ -588,6 +628,7 @@ inline JobHandle critical(void (*fn)(void*), void* ctx,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline JobHandle background(void (*fn)(void*), void* ctx,
                             uint64_t owner) noexcept {
     TaskDesc d = TaskDesc::Single(fn, ctx, owner).OnLane(Lane::Background);
@@ -601,6 +642,7 @@ inline JobHandle background(void (*fn)(void*), void* ctx,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool yield_if_needed() noexcept {
     return ll::yield_now();
 }
@@ -613,6 +655,7 @@ inline bool yield_if_needed() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 inline bool with_scope(uint64_t owner, Fn& f) noexcept {
     Scope s = Scope::Enter(owner);

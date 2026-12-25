@@ -76,6 +76,7 @@ public:
 // Phase: any thread, any tick phase.
 // Price: Cheap — no allocations, no locks.
 // Source: —
+// Since: —
 template <typename R, typename... Args>
 FnRef(R (*)(Args...)) -> FnRef<R(Args...)>;
 
@@ -109,6 +110,7 @@ class UniqueFunction<R(Args...), MemPolicy> {
     // Phase: —
     // Price: Cheap — no allocations, no locks.
     // Source: —
+    // Since: —
     template <typename D>
     static const VTable* GetVTable() noexcept {
         static constexpr VTable kVt{
@@ -200,6 +202,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1) plus one T destructor, no locks.
     // Source: —
+    // Since: —
     void Reset() noexcept {
         if (obj_ != nullptr) {
             vt_->destroy(obj_);

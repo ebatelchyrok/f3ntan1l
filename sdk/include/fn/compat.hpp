@@ -106,8 +106,9 @@ concept BitCastable = (sizeof(To) == sizeof(From)) &&
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль в рантайме; подсказка оптимизатору.
+// Price: ноль в рантайме; подсказка оптимизатору.
 // Source: —
+// Since: —
 [[noreturn]] inline void Unreachable() noexcept {
 #if defined(_MSC_VER)
   __assume(false);
@@ -127,8 +128,9 @@ concept BitCastable = (sizeof(To) == sizeof(From)) &&
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль; подсказка оптимизатору.
+// Price: ноль; подсказка оптимизатору.
 // Source: —
+// Since: —
 inline void Assume(bool cond) noexcept {
   if constexpr (kHasAssumeAttr) {
 #if defined(__cpp_assume_attribute)
@@ -158,8 +160,9 @@ inline void Assume(bool cond) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль; чистое чтение.
+// Price: ноль; чистое чтение.
 // Source: —
+// Since: —
 template <typename E>
 constexpr auto ToUnderlying(E e) noexcept {
   static_assert(std::is_enum_v<E>,
@@ -182,6 +185,7 @@ constexpr auto ToUnderlying(E e) noexcept {
 // Phase: —
 // Price: Cheap — копия sizeof(To) байт, без аллокаций.
 // Source: —
+// Since: —
 template <typename To, typename From>
 constexpr To BitCast(const From& src) noexcept {
   static_assert(BitCastable<To, From>,
@@ -205,8 +209,9 @@ constexpr To BitCast(const From& src) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr bool InConsteval() noexcept {
   if constexpr (kHasIfConsteval) {
 #if defined(__cpp_if_consteval) && (__cpp_if_consteval >= 202106L)
@@ -238,8 +243,9 @@ struct SelfValue {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   template <typename Self>
   constexpr int Get(this Self&& self) noexcept {
     return self.v;
@@ -252,8 +258,9 @@ struct SelfValue {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   constexpr int Get() const noexcept { return v; }
 #endif
 };

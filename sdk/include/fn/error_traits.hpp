@@ -24,12 +24,14 @@ struct ErrorTraits<std::string_view> {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr std::string_view EmptyOption() noexcept { return "empty option"; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr std::string_view OutOfMemory() noexcept { return "coroutine oom"; }
 };
 
@@ -40,12 +42,14 @@ struct ErrorTraits<const char*> {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr const char* EmptyOption() noexcept { return "empty option"; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr const char* OutOfMemory() noexcept { return "coroutine oom"; }
 };
 

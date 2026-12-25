@@ -125,8 +125,8 @@ bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
 bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
 ```
 
-- **What:** What: identity check for generated ability wrappers
-- **Low-level:** Low-level: same NameHash verb as CAbility::Is; no extra cost.
+- **What:** identity check for generated ability wrappers (abilities::LionFingerOfDeath etc. derive CAbilityBase, not CAbility, so they need the same spelling).
+- **Low-level:** 
 - **Cost:** no allocation, no locks.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -142,8 +142,8 @@ bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
 bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 ```
 
-- **What:** What: identity check for generated item wrappers (items::Blink etc.
-- **Low-level:** Low-level: same NameHash verb as CAbility::IsItem; no extra cost.
+- **What:** identity check for generated item wrappers (items::Blink etc. derive CAbilityBase through the C*Item bases, not CAbility).
+- **Low-level:** 
 - **Cost:** no allocation, no locks.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -227,8 +227,8 @@ bool IsLearned() const noexcept { return Level() > 0; }
 bool Ready() const noexcept { return RawAbility().Ready(); }
 ```
 
-- **What:** What: канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён).
-- **Low-level:** Low-level: same verdict as CAbility::Ready() (State() == Ready).
+- **What:** канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён).
+- **Low-level:** 
 - **Cost:** same verbs as State(), no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -397,8 +397,8 @@ Duration Cooldown() const noexcept {
 UpgradedAbility WithScepter() const noexcept {
 ```
 
-- **What:** What: upgrade view with the scepter gain applied to this ability handle.
-- **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
+- **What:** upgrade view with the scepter gain applied to this ability handle.
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -414,8 +414,8 @@ UpgradedAbility WithScepter() const noexcept {
 UpgradedAbility WithShard() const noexcept {
 ```
 
-- **What:** What: upgrade view with the shard gain applied to this ability handle.
-- **Low-level:** Low-level: constructs UpgradedAbility from NameHash; no verbs.
+- **What:** upgrade view with the shard gain applied to this ability handle.
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -431,8 +431,8 @@ UpgradedAbility WithShard() const noexcept {
 bool Upgraded() const noexcept {
 ```
 
-- **What:** What: whether the owner currently carries this ability's scepter/shard upgrade.
-- **Low-level:** Low-level: UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
+- **What:** whether the owner currently carries this ability's scepter/shard upgrade.
+- **Low-level:** 
 - **Cost:** up to three verbs, no allocation.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -796,7 +796,7 @@ float AoeRadius() const noexcept { return RawAbility().AoeRadius(); }
 - **Thread level:** Game
 - **Phase:** —
 - **Price:** —
-- **Source:** kv SpecialKey::AoeRadius (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::Radius; kv SpecialKey::Radius (scripts/npc/npc_abilities.txt + npc_items.txt)
+- **Source:** kv SpecialKey::Radius
 - **Since:** —
 
 ## `dota::CAbilityBase::DamageTypeOf`
@@ -1650,4 +1650,4 @@ inline CTower CNPC::AsTower() const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

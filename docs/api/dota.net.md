@@ -176,14 +176,14 @@ inline NetChannelStatsAbi GetChannelStats() noexcept {
 inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
 ```
 
-- **What:** What: общая таблица подтверждений Sent→Acked (M-03): хост и тесты
-- **Low-level:** Low-level: function-local статика с constexpr-конструктором (без динамики
+- **What:** общая таблица подтверждений Sent→Acked (M-03): хост и тесты складывают сюда каждый замер через NoteOrderAckSample, по-видовые оценки читаются через OrderLatencyFor. Владелец таблицы — вызывающий (как у LatencyTable).
+- **Low-level:** 
 - **Cost:** O(1) на доступ.
 - **Thread:** любой поток (синхронизирует владелец, как LatencyTable).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) на доступ.
+- **Price:** O(1) на доступ.
 - **Source:** —
 - **Since:** —
 
@@ -193,8 +193,8 @@ inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
 inline void NoteOrderAckSample(Enum::UnitOrder kind, dota::Duration rtt) noexcept {
 ```
 
-- **What:** What: записать замер Sent→Acked для вида ордера (M-03: сюда складывает
-- **Low-level:** Low-level: LatencyTable::Observe, без вербов хоста.
+- **What:** записать замер Sent→Acked для вида ордера (M-03: сюда складывает подтверждения хост; неположительный замер и пустой вид — игнор).
+- **Low-level:** 
 - **Cost:** O(Kinds), без аллокаций.
 - **Thread:** любой поток (синхронизирует владелец).
 - **Unit:** —
@@ -210,8 +210,8 @@ inline void NoteOrderAckSample(Enum::UnitOrder kind, dota::Duration rtt) noexcep
 inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) noexcept {
 ```
 
-- **What:** What: оценка задержки приказа как Estimate (M-03/O-22): фолбэк канала из
-- **Low-level:** Low-level: один верб Net_GetChannelStats, без аллокаций.
+- **What:** оценка задержки приказа как Estimate (M-03/O-22): фолбэк канала из Net_GetChannelStats, когда по-видовых замеров ещё нет. Значение — средняя задержка канала, квантованная вверх до целого тика (тот же идиом, что у
+- **Low-level:** 
 - **Cost:** O(1) на вызов.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
@@ -227,8 +227,8 @@ inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz)
 inline fn::Estimate<dota::Duration> OrderLatencyFor( Enum::UnitOrder kind, float tick_hz = kNominalTickHz) noexcept {
 ```
 
-- **What:** What: по-видовая оценка задержки Sent→Acked (M-03): медиана подтверждений
-- **Low-level:** Low-level: LatencyTable::EstimateFor + фолбэк выше, без аллокаций.
+- **What:** по-видовая оценка задержки Sent→Acked (M-03): медиана подтверждений вида из общей таблицы, квантованная до тика, с доверием по заполненности. Замеров по виду ещё нет — честный фолбэк канала OrderLatency(tick_hz).
+- **Low-level:** 
 - **Cost:** O(Kinds + Cap^2), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
@@ -244,8 +244,8 @@ inline fn::Estimate<dota::Duration> OrderLatencyFor( Enum::UnitOrder kind, float
 inline fn::Estimate<dota::Duration> Ping() noexcept {
 ```
 
-- **What:** What: пинг канала как Estimate (O-22/§24.36): сырое время сети из
-- **Low-level:** Low-level: один верб Net_GetChannelStats, без аллокаций.
+- **What:** пинг канала как Estimate (O-22/§24.36): сырое время сети из Net_GetChannelStats без квантования в тик (провод, не тики); доверие — из потерь канала (1 − avg_loss), как у OrderLatency. Без сигнала хоста — ноль с доверием 0. Живой GameRules_GetPing — мгновенный замер без доверия, сюда не входит.
+- **Low-level:** 
 - **Cost:** O(1) на вызов.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
@@ -261,8 +261,8 @@ inline fn::Estimate<dota::Duration> Ping() noexcept {
 inline fn::Estimate<float> Loss() noexcept {
 ```
 
-- **What:** What: доля потерь канала как Estimate [0, 1] (O-22/§24.36): то же окно
-- **Low-level:** Low-level: один верб Net_GetChannelStats, без аллокаций.
+- **What:** доля потерь канала как Estimate [0, 1] (O-22/§24.36): то же окно Net_GetChannelStats, что у Ping/OrderLatency. Валидный снимок — доверие 1 (замер, а не вывод); мусор/отсутствие сигнала — ноль с доверием 0.
+- **Low-level:** 
 - **Cost:** O(1) на вызов.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -278,14 +278,14 @@ inline fn::Estimate<float> Loss() noexcept {
 inline fn::Estimate<float> TickRate() noexcept {
 ```
 
-- **What:** What: тикрейт сервера как Estimate (Гц, O-22): номинал движка
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** тикрейт сервера как Estimate (Гц, O-22): номинал движка kNominalTickHz — живого измерения хост не отдаёт, поэтому модель помечена nominal; доверие 1 — значение фиксировано движком, а не измерено.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ inline fn::Estimate<float> TickRate() noexcept {
 inline fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) noexcept {
 ```
 
-- **What:** What: окно интерполяции клиента как Estimate (O-22/§24.36): живых
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** окно интерполяции клиента как Estimate (O-22/§24.36): живых cl_interp* в реестре ConVarId нет (добавление — через кодоген, не руками), поэтому окно выводится из номинала тикрейта — один тик (1 / tick_hz). Модель та же nominal, доверие 1: это константа движка, а не замер.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -312,8 +312,8 @@ inline fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz)
 fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) const noexcept {
 ```
 
-- **What:** What: оценка задержки приказа как Estimate (делегат net::OrderLatency).
-- **Low-level:** Low-level: делегат, без аллокаций.
+- **What:** оценка задержки приказа как Estimate (делегат net::OrderLatency).
+- **Low-level:** 
 - **Cost:** O(1) на вызов.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
@@ -329,8 +329,8 @@ fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) const 
 fn::Estimate<dota::Duration> OrderLatencyFor( Enum::UnitOrder kind, float tick_hz = kNominalTickHz) const noexcept {
 ```
 
-- **What:** What: по-видовая оценка задержки Sent→Acked (делегат
-- **Low-level:** Low-level: делегат, без аллокаций.
+- **What:** по-видовая оценка задержки Sent→Acked (делегат
+- **Low-level:** 
 - **Cost:** O(Kinds + Cap^2), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
@@ -346,8 +346,8 @@ fn::Estimate<dota::Duration> OrderLatencyFor( Enum::UnitOrder kind, float tick_h
 fn::Estimate<dota::Duration> Ping() const noexcept { return net::Ping(); }
 ```
 
-- **What:** What: пинг канала как Estimate (делегат net::Ping).
-- **Low-level:** Low-level: делегат, без аллокаций.
+- **What:** пинг канала как Estimate (делегат net::Ping).
+- **Low-level:** 
 - **Cost:** O(1) на вызов.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
@@ -363,8 +363,8 @@ fn::Estimate<dota::Duration> Ping() const noexcept { return net::Ping(); }
 fn::Estimate<float> Loss() const noexcept { return net::Loss(); }
 ```
 
-- **What:** What: доля потерь канала как Estimate [0, 1] (делегат net::Loss).
-- **Low-level:** Low-level: делегат, без аллокаций.
+- **What:** доля потерь канала как Estimate [0, 1] (делегат net::Loss).
+- **Low-level:** 
 - **Cost:** O(1) на вызов.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -380,14 +380,14 @@ fn::Estimate<float> Loss() const noexcept { return net::Loss(); }
 fn::Estimate<float> TickRate() const noexcept { return net::TickRate(); }
 ```
 
-- **What:** What: тикрейт сервера как Estimate, Гц (делегат net::TickRate).
-- **Low-level:** Low-level: делегат, без аллокаций.
+- **What:** тикрейт сервера как Estimate, Гц (делегат net::TickRate).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -397,14 +397,14 @@ fn::Estimate<float> TickRate() const noexcept { return net::TickRate(); }
 fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) const noexcept {
 ```
 
-- **What:** What: окно интерполяции клиента как Estimate (делегат
-- **Low-level:** Low-level: делегат, без аллокаций.
+- **What:** окно интерполяции клиента как Estimate (делегат
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** Duration (тип возврата)
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -426,4 +426,4 @@ inline void Issue(const StructuredOrder& ord, int32_t priority = 100) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

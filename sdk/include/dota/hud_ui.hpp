@@ -21,6 +21,7 @@ enum class HudAnchor : uint8_t {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float DpiScale() noexcept {
     Vec2 scr = Render::ScreenSize();
     return (scr.y > 0.0f ? scr.y : 1080.0f) / 1080.0f;
@@ -35,18 +36,21 @@ struct LayoutBox {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr float Width() const noexcept { return max.x - min.x; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr float Height() const noexcept { return max.y - min.y; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool  IsValid() const noexcept { return Width() > 0.0f && Height() > 0.0f; }
 
     // Unit: —
@@ -54,6 +58,7 @@ struct LayoutBox {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     LayoutBox Pad(float px_scaled) const noexcept {
         float p = px_scaled * DpiScale();
         return {ScreenPos{min.x + p, min.y + p}, ScreenPos{max.x - p, max.y - p}};
@@ -64,6 +69,7 @@ struct LayoutBox {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     std::pair<LayoutBox, LayoutBox> SplitHorizontal(float ratio_0_to_1) const noexcept {
         float split_x = min.x + Width() * ratio_0_to_1;
         return {
@@ -76,6 +82,7 @@ struct LayoutBox {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     std::pair<LayoutBox, LayoutBox> SplitVertical(float ratio_0_to_1) const noexcept {
         float split_y = min.y + Height() * ratio_0_to_1;
         return {
@@ -88,6 +95,7 @@ struct LayoutBox {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr Rect ToRect() const noexcept {
         return Rect(Vec2{min.x, min.y}, Vec2{max.x, max.y});
     }
@@ -98,6 +106,7 @@ struct LayoutBox {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline LayoutBox ResolveAnchor(HudAnchor anchor, int32_t index_or_handle = 0) noexcept {
     auto from_rect = [](Rect r) -> LayoutBox {
         return LayoutBox{ScreenPos{r.min.x, r.min.y}, ScreenPos{r.max.x, r.max.y}};

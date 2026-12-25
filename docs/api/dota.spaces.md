@@ -6,8 +6,8 @@
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 ```
 
-- **What:** What: проецирует мировую точку на экран (пусто, когда точка не видима).
-- **Low-level:** Low-level: один Render_WorldToScreen verb; без API или верба — пусто.
+- **What:** проецирует мировую точку на экран (пусто, когда точка не видима).
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций и блокировок.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -23,8 +23,8 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
 ```
 
-- **What:** What: переводит точку миникарты в мировые координаты.
-- **Low-level:** Low-level: один Gui_MinimapToWorld verb; без API или верба — нулевая точка.
+- **What:** переводит точку миникарты в мировые координаты.
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций и блокировок.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -40,8 +40,8 @@ inline WorldPos ToWorld(MinimapPos mp) noexcept {
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
 ```
 
-- **What:** What: переводит мировую точку в координаты миникарты.
-- **Low-level:** Low-level: один Gui_WorldToMinimap verb; без API или верба — нулевая точка.
+- **What:** переводит мировую точку в координаты миникарты.
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций и блокировок.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -57,8 +57,8 @@ inline MinimapPos ToMinimap(WorldPos wp) noexcept {
 constexpr float Dot(WorldVec o) const noexcept {
 ```
 
-- **What:** What: скалярное произведение в плоскости карты (2D: Dot(v,v) ==
-- **Low-level:** Low-level: чистое чтение полей, ни во что не lowers.
+- **What:** скалярное произведение в плоскости карты (2D: Dot(v,v) == LengthSqr(v); 3D — Dot3D).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any.
 - **Unit:** —
@@ -74,8 +74,8 @@ constexpr float Dot(WorldVec o) const noexcept {
 constexpr float Dot3D(WorldVec o) const noexcept {
 ```
 
-- **What:** What: полное 3D скалярное произведение (с учётом высоты).
-- **Low-level:** Low-level: чистое чтение полей, ни во что не lowers.
+- **What:** полное 3D скалярное произведение (с учётом высоты).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any.
 - **Unit:** —
@@ -91,8 +91,8 @@ constexpr float Dot3D(WorldVec o) const noexcept {
 constexpr float LengthSqr() const noexcept { return x * x + y * y; }
 ```
 
-- **What:** What: квадрат плоской 2D-длины (для сравнений без корня;
-- **Low-level:** Low-level: чистое чтение полей, ни во что не lowers.
+- **What:** квадрат плоской 2D-длины (для сравнений без корня; LengthSqr == Length()² при любом z; 3D-квадрат — LengthSqr3D).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any.
 - **Unit:** —
@@ -108,8 +108,8 @@ constexpr float LengthSqr() const noexcept { return x * x + y * y; }
 constexpr float LengthSqr3D() const noexcept {
 ```
 
-- **What:** What: квадрат полной 3D-длины (с учётом высоты; LengthSqr3D ==
-- **Low-level:** Low-level: чистое чтение полей, ни во что не lowers.
+- **What:** квадрат полной 3D-длины (с учётом высоты; LengthSqr3D == Length3D()²; для игровых дистанций используйте LengthSqr).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any.
 - **Unit:** —
@@ -125,8 +125,8 @@ constexpr float LengthSqr3D() const noexcept {
 Distance Length() const noexcept {
 ```
 
-- **What:** What: длина смещения в юнитах карты (плоская 2D: игровые дистанции
-- **Low-level:** Low-level: std::hypot, ни во что не lowers.
+- **What:** длина смещения в юнитах карты (плоская 2D: игровые дистанции плоские, как Dist; Delta(a, b).Length() == Dist(a, b) при любом z).
+- **Low-level:** 
 - **Cost:** без аллокаций; один корень.
 - **Thread:** any.
 - **Unit:** Distance (тип возврата)
@@ -142,8 +142,8 @@ Distance Length() const noexcept {
 Distance Length2D() const noexcept { return Length(); }
 ```
 
-- **What:** What: 2D-длина смещения в юнитах карты (игровые дистанции плоские).
-- **Low-level:** Low-level: std::hypot, ни во что не lowers.
+- **What:** 2D-длина смещения в юнитах карты (игровые дистанции плоские).
+- **Low-level:** 
 - **Cost:** без аллокаций; один корень.
 - **Thread:** any.
 - **Unit:** Distance (тип возврата)
@@ -159,8 +159,8 @@ Distance Length2D() const noexcept { return Length(); }
 Distance Length3D() const noexcept {
 ```
 
-- **What:** What: полная 3D-длина смещения (с учётом высоты; для игровых
-- **Low-level:** Low-level: std::hypot, ни во что не lowers.
+- **What:** полная 3D-длина смещения (с учётом высоты; для игровых дистанций используйте Length()).
+- **Low-level:** 
 - **Cost:** без аллокаций; один корень.
 - **Thread:** any.
 - **Unit:** Distance (тип возврата)
@@ -176,8 +176,8 @@ Distance Length3D() const noexcept {
 inline WorldVec Delta(WorldPos a, WorldPos b) noexcept {
 ```
 
-- **What:** What: смещение от a к b (точка минус точка даёт вектор).
-- **Low-level:** Low-level: чистая арифметика, ни во что не lowers.
+- **What:** смещение от a к b (точка минус точка даёт вектор).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any.
 - **Unit:** —
@@ -193,8 +193,8 @@ inline WorldVec Delta(WorldPos a, WorldPos b) noexcept {
 inline Distance Dist(WorldPos a, WorldPos b) noexcept {
 ```
 
-- **What:** What: игровая дистанция между точками в юнитах (2D, как Dist2D).
-- **Low-level:** Low-level: std::hypot, ни во что не lowers.
+- **What:** игровая дистанция между точками в юнитах (2D, как Dist2D).
+- **Low-level:** 
 - **Cost:** без аллокаций; один корень.
 - **Thread:** any.
 - **Unit:** Distance (тип возврата)
@@ -210,8 +210,8 @@ inline Distance Dist(WorldPos a, WorldPos b) noexcept {
 inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
 ```
 
-- **What:** What: дистанция от точки до отрезка [a, b] в юнитах (2D).
-- **Low-level:** Low-level: проекция detail_geom::ClosestOnSegment + Dist, ни во что не lowers.
+- **What:** дистанция от точки до отрезка [a, b] в юнитах (2D).
+- **Low-level:** 
 - **Cost:** без аллокаций; арифметика и один корень.
 - **Thread:** any.
 - **Unit:** Distance (тип возврата)
@@ -227,8 +227,8 @@ inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
 inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept {
 ```
 
-- **What:** What: дистанция от точки до ломаного пути в юнитах (минимум по сегментам;
-- **Low-level:** Low-level: цикл по сегментам поверх DistToSegment, ни во что не lowers.
+- **What:** дистанция от точки до ломаного пути в юнитах (минимум по сегментам; пустой путь — Distance{-1} «неизвестно/недостижимо», как CalcDistanceBetweenEntityOBB без геометрии; одна точка — Dist до неё).
+- **Low-level:** 
 - **Cost:** без аллокаций; O(n) корней по числу сегментов.
 - **Thread:** any.
 - **Unit:** Distance (тип возврата)
@@ -244,8 +244,8 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
 template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const WorldPos &p) {
 ```
 
-- **What:** What: checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
-- **Low-level:** Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+- **What:** checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+- **Low-level:** 
 - **Cost:** без аллокаций; только форматирование чисел.
 - **Thread:** any.
 - **Unit:** —
@@ -261,8 +261,8 @@ template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const 
 template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const WorldVec &v) {
 ```
 
-- **What:** What: checked-format output вектора (тот же вид "(x, y, z)", что у WorldPos).
-- **Low-level:** Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+- **What:** checked-format output вектора (тот же вид "(x, y, z)", что у WorldPos).
+- **Low-level:** 
 - **Cost:** без аллокаций; только форматирование чисел.
 - **Thread:** any.
 - **Unit:** —
@@ -273,4 +273,4 @@ template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const 
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -23,6 +23,7 @@ inline constexpr uint64_t kFnv1a64Prime = 1099511628211ULL;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t Fnv1a32Step(uint32_t hash, char c) noexcept {
   hash ^= static_cast<uint8_t>(c);
   hash *= kFnv1a32Prime;
@@ -34,6 +35,7 @@ constexpr uint32_t Fnv1a32Step(uint32_t hash, char c) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t Fnv1a64Step(uint64_t hash, char c) noexcept {
   hash ^= static_cast<uint8_t>(c);
   hash *= kFnv1a64Prime;
@@ -47,6 +49,7 @@ constexpr uint64_t Fnv1a64Step(uint64_t hash, char c) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t Fnv1a32(std::string_view s) noexcept {
   uint32_t h = kFnv1a32Offset;
   for (char c : s)
@@ -59,6 +62,7 @@ constexpr uint32_t Fnv1a32(std::string_view s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t Fnv1a64(std::string_view s) noexcept {
   uint64_t h = kFnv1a64Offset;
   for (char c : s)
@@ -73,6 +77,7 @@ constexpr uint64_t Fnv1a64(std::string_view s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr char FoldHashChar(char c) noexcept {
   return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
 }
@@ -82,6 +87,7 @@ constexpr char FoldHashChar(char c) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t Fnv1a32Nocase(std::string_view s) noexcept {
   uint32_t h = kFnv1a32Offset;
   for (char c : s)
@@ -94,6 +100,7 @@ constexpr uint32_t Fnv1a32Nocase(std::string_view s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t Fnv1a64Nocase(std::string_view s) noexcept {
   uint64_t h = kFnv1a64Offset;
   for (char c : s)
@@ -108,6 +115,7 @@ constexpr uint64_t Fnv1a64Nocase(std::string_view s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint64_t HashBytes(const void *data, size_t size) noexcept {
   uint64_t h = kFnv1a64Offset;
   const auto *bytes = static_cast<const uint8_t *>(data);
@@ -125,6 +133,7 @@ inline uint64_t HashBytes(const void *data, size_t size) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> inline uint64_t HashValue(const T &v) noexcept {
   uint64_t x = 0;
   if constexpr (std::is_enum_v<T>) {
@@ -148,6 +157,7 @@ template <typename T> inline uint64_t HashValue(const T &v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t Mix64(uint64_t x) noexcept {
   x ^= x >> 30;
   x *= 0xbf58476d1ce4e5b9ULL;
@@ -167,6 +177,7 @@ constexpr uint64_t Mix64(uint64_t x) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t HashCombine(uint64_t seed, uint64_t lane) noexcept {
   return seed ^
          (Mix64(lane + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2)) +
@@ -178,6 +189,7 @@ constexpr uint64_t HashCombine(uint64_t seed, uint64_t lane) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t HashCombine(uint64_t seed, std::string_view lane) noexcept {
   return HashCombine(seed, Fnv1a64(lane));
 }
@@ -200,6 +212,7 @@ constexpr uint32_t CrcStep(uint32_t crc, uint8_t byte) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t Crc32(std::string_view s) noexcept {
   uint32_t crc = 0xFFFFFFFFu;
   for (char c : s)
@@ -212,6 +225,7 @@ constexpr uint32_t Crc32(std::string_view s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint32_t Crc32Bytes(const void *data, size_t size) noexcept {
   uint32_t crc = 0xFFFFFFFFu;
   const auto *bytes = static_cast<const uint8_t *>(data);
@@ -230,6 +244,7 @@ constexpr char kHexDigits[] = "0123456789abcdef";
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t HexEncode(std::span<const uint8_t> src,
                         std::span<char> out) noexcept {
   size_t need = 0;
@@ -249,6 +264,7 @@ inline size_t HexEncode(std::span<const uint8_t> src,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr int HexVal(char c) noexcept {
   if (c >= '0' && c <= '9')
     return c - '0';
@@ -266,6 +282,7 @@ constexpr int HexVal(char c) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t HexDecode(std::string_view hex,
                         std::span<uint8_t> out) noexcept {
   if ((hex.size() & 1u) != 0u || out.empty())

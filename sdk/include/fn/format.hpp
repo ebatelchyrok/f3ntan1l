@@ -17,6 +17,7 @@ concept Formattable =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sink, typename... A>
 void FormatTo(Sink &s, FmtString<std::type_identity_t<A>...> fmt,
               const A &...args) {
@@ -36,6 +37,7 @@ void FormatTo(Sink &s, FmtString<std::type_identity_t<A>...> fmt,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <size_t N, typename... A>
 StrBuf<N> Format(FmtString<std::type_identity_t<A>...> fmt,
                  const A &...args) {

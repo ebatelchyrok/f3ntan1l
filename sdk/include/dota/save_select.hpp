@@ -51,6 +51,7 @@ inline float RankSave(const traits::IShieldOrSave &sv) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
                                      BuffId threat) noexcept {
   if (!me || !me.IsAlive() || !me.CanUseItems()) {
@@ -101,6 +102,7 @@ inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<CItem> BestDispel(CHero me, bool need_strong) noexcept {
   if (!me || !me.IsAlive() || !me.CanUseItems()) {
     return {};
@@ -146,6 +148,7 @@ inline fn::Option<CItem> BestDispel(CHero me, bool need_strong) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<ItemId> BestNeutralFor(CHero me, uint8_t role_tag) noexcept {
   if (!me || !me.IsAlive()) {
     return {};

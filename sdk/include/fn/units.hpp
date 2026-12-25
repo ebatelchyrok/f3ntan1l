@@ -66,8 +66,9 @@ struct Quantity {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — 0 байт в .obj; один регистр.
+  // Price: 0 байт в .obj; один регистр.
   // Source: —
+  // Since: —
   constexpr Rep Raw() const noexcept { return rep_; }
 
   constexpr explicit Quantity(Rep v) noexcept : rep_(v) {}
@@ -152,8 +153,9 @@ inline constexpr float kDefaultTickHz = 30.0f;
 // Unit: Duration (тип возврата)
 // Thread level: Any
 // Phase: —
-// Price: Cheap — 0 байт в .obj; один регистр.
+// Price: 0 байт в .obj; один регистр.
 // Source: —
+// Since: —
 constexpr Duration TicksToDuration(int32_t ticks, float tick_dt = 1.0f / kDefaultTickHz) noexcept {
   // Дефолт делит на kDefaultTickHz, а не умножает на 1/Hz: во float
   // ticks*(1/Hz) != ticks/Hz (90 тиков: 3.0000002 против 3.0), а Tick::ToDuration
@@ -209,8 +211,9 @@ namespace literals_detail {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только время компиляции; в .obj попадает готовое число.
+// Price: только время компиляции; в .obj попадает готовое число.
 // Source: —
+// Since: —
 consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexcept {
   constexpr unsigned long long kCap = static_cast<unsigned long long>(INT32_MAX);
   unsigned long long v = 0;
@@ -230,8 +233,9 @@ consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexc
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только время компиляции.
+// Price: только время компиляции.
 // Source: —
+// Since: —
 consteval bool AllDec(const char* s, std::size_t n) noexcept {
   if (n == 0) return false;
   for (std::size_t i = 0; i < n; ++i)

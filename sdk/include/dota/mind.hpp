@@ -141,6 +141,7 @@ inline size_t EditDistance(std::string_view a, std::string_view b) noexcept {
 // Phase: —
 // Price: Costly — O(таблица * 48 * 48), без аллокаций.
 // Source: —
+// Since: —
 inline std::string_view
 NearestName(std::string_view want,
             std::span<const std::string_view> table) noexcept {
@@ -173,8 +174,9 @@ struct RuleCond {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr RuleCond When(uint64_t fact, bool want = true) noexcept {
   return RuleCond{fact, want};
 }
@@ -239,6 +241,7 @@ public:
   // Phase: —
   // Price: Cheap — O(фактов); без аллокаций.
   // Source: —
+  // Since: —
   bool DeclareFact(uint64_t hash) noexcept { return DeclareImpl(hash, {}); }
 
   // What: найти факт по имени (пусто — не объявлен).
@@ -248,8 +251,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(фактов).
+  // Price: O(фактов).
   // Source: —
+  // Since: —
   fn::Option<uint8_t> FindFact(std::string_view name) const noexcept {
     for (uint8_t i = 0; i < nfacts_; ++i) {
       if (detail_mind::NameEq(facts_[i].name, kFactName, name))
@@ -265,8 +269,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(фактов).
+  // Price: O(фактов).
   // Source: —
+  // Since: —
   fn::Option<uint8_t> FindFact(uint64_t hash) const noexcept {
     for (uint8_t i = 0; i < nfacts_; ++i) {
       if (facts_[i].hash == hash)
@@ -284,6 +289,7 @@ public:
   // Phase: —
   // Price: Cheap — O(фактов + правил * условий); без аллокаций.
   // Source: —
+  // Since: —
   bool SetFact(std::string_view name, bool value) noexcept {
     const fn::Option<uint8_t> f = FindFact(name);
     if (!f.HasValue())
@@ -300,6 +306,7 @@ public:
   // Phase: —
   // Price: Cheap — O(фактов + правил * условий); без аллокаций.
   // Source: —
+  // Since: —
   bool SetFact(uint64_t hash, bool value) noexcept {
     const fn::Option<uint8_t> f = FindFact(hash);
     if (!f.HasValue())
@@ -316,6 +323,7 @@ public:
   // Phase: —
   // Price: Cheap — O(правил * условий); без аллокаций.
   // Source: —
+  // Since: —
   bool RemoveFact(std::string_view name) noexcept {
     const fn::Option<uint8_t> f = FindFact(name);
     if (!f.HasValue())
@@ -334,6 +342,7 @@ public:
   // Phase: —
   // Price: Cheap — O(правил * условий); без аллокаций.
   // Source: —
+  // Since: —
   bool RemoveFact(uint64_t hash) noexcept {
     const fn::Option<uint8_t> f = FindFact(hash);
     if (!f.HasValue())
@@ -405,6 +414,7 @@ public:
   // Phase: —
   // Price: Cheap — O(грязных * условий + правил^2); без аллокаций.
   // Source: —
+  // Since: —
   template <typename Fire> size_t Poll(Fire &&fire) {
     if (busy_)
       return 0;
@@ -471,8 +481,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   bool IsTrue(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
     return r != nullptr && r->cur;
@@ -485,8 +496,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   bool HasRule(uint64_t id) const noexcept { return FindSlot(id) != nullptr; }
 
   // What: сколько раз правило переоценивалось (инкрементальность, QA).
@@ -496,8 +508,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   uint32_t Evals(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
     return r != nullptr ? r->evals : 0u;
@@ -510,8 +523,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   uint64_t TriggerOf(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
     return r != nullptr ? r->trigger : 0u;
@@ -524,8 +538,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   uint32_t InsistMs(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
     return r != nullptr ? r->insist_ms : 0u;
@@ -538,8 +553,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   std::string_view ExplainOf(uint64_t id) const noexcept {
     const RuleSlot *r = FindSlot(id);
     if (r == nullptr)
@@ -555,8 +571,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t FactCount() const noexcept { return nfacts_; }
 
   // What: число правил.
@@ -566,8 +583,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t RuleCount() const noexcept { return nrules_; }
 
   // What: имя i-го факта (таблица для подсказок загрузчика JSON).
@@ -577,8 +595,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   std::string_view FactNameAt(uint8_t i) const noexcept {
     if (i >= nfacts_)
       return {};
@@ -593,8 +612,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(слотов).
+  // Price: O(слотов).
   // Source: —
+  // Since: —
   void Clear() noexcept {
     nfacts_ = 0;
     nrules_ = 0;
@@ -610,8 +630,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -621,8 +642,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
   // What: трасса узла (общий формат Y-23; общий инспектор styles::StyleNodeOf
@@ -633,8 +655,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   const fn::Node &Trace() const noexcept { return node_; }
 
 private:
@@ -674,6 +697,7 @@ private:
   // Phase: —
   // Price: Cheap — O(фактов); без аллокаций.
   // Source: —
+  // Since: —
   bool DeclareImpl(uint64_t hash, std::string_view name) noexcept {
     if (FindFact(hash).HasValue())
       return true;
@@ -695,6 +719,7 @@ private:
   // Phase: —
   // Price: Cheap — O(правил * условий); без аллокаций.
   // Source: —
+  // Since: —
   bool SetFactAt(uint8_t f, bool value) noexcept {
     if (f >= nfacts_)
       return false;
@@ -713,8 +738,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил * условий).
+  // Price: O(правил * условий).
   // Source: —
+  // Since: —
   void MarkSubsDirty(uint8_t f) noexcept {
     for (uint8_t i = 0; i < nrules_; ++i) {
       for (uint8_t c = 0; c < rules_[i].nconds; ++c) {
@@ -734,8 +760,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   bool WinsGroup(uint8_t i) const noexcept {
     for (uint8_t j = 0; j < nrules_; ++j) {
       if (j == i || rules_[j].exclusive != rules_[i].exclusive)
@@ -757,8 +784,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(правил).
+  // Price: O(правил).
   // Source: —
+  // Since: —
   const RuleSlot *FindSlot(uint64_t id) const noexcept {
     for (uint8_t i = 0; i < nrules_; ++i) {
       if (rules_[i].id == id)
@@ -811,8 +839,9 @@ enum class RulesJsonErr : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет, constexpr.
+// Price: нет, constexpr.
 // Source: —
+// Since: —
 constexpr const char *Describe(RulesJsonErr e) noexcept {
   switch (e) {
   case RulesJsonErr::None: return "ok";
@@ -847,8 +876,9 @@ constexpr const char *Describe(RulesJsonErr e) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
+// Price: O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
 // Source: —
+// Since: —
 template <typename Rules, size_t kErrCap>
 bool LoadRulesJson(std::string_view text, Rules &rules,
                    std::span<const std::string_view> known_triggers,
@@ -1057,8 +1087,9 @@ bool LoadRulesJson(std::string_view text, Rules &rules,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет, constexpr.
+// Price: нет, constexpr.
 // Source: —
+// Since: —
 constexpr Hash32 IntentOrigin(uint64_t id) noexcept {
   return Hash("fentanyl.intent:") ^
          static_cast<Hash32>(id ^ (id >> 32u));
@@ -1132,8 +1163,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(намерений).
+  // Price: O(намерений).
   // Source: —
+  // Since: —
   bool SetWant(uint64_t id, uint64_t want) noexcept {
     for (uint8_t i = 0; i < n_; ++i) {
       if (slots_[i].intent.id == id) {
@@ -1155,8 +1187,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(намерений).
+  // Price: O(намерений).
   // Source: —
+  // Since: —
   bool Drop(uint64_t id) noexcept {
     for (uint8_t i = 0; i < n_; ++i) {
       if (slots_[i].intent.id == id) {
@@ -1177,8 +1210,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(намерений).
+  // Price: O(намерений).
   // Source: —
+  // Since: —
   bool MarkStale(uint64_t id) noexcept {
     for (uint8_t i = 0; i < n_; ++i) {
       if (slots_[i].intent.id == id) {
@@ -1201,6 +1235,7 @@ public:
   // Phase: игровой тик, фаза действий.
   // Price: Cheap — O(намерений^2 + read + emit); без аллокаций.
   // Source: —
+  // Since: —
   template <typename Read, typename Emit>
   size_t Reconcile(Read &&read, Emit &&emit) {
     if (busy_)
@@ -1251,8 +1286,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t Count() const noexcept { return n_; }
 
   // What: i-е намерение доски (null вне диапазона).
@@ -1262,8 +1298,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   const Intent *At(uint8_t i) const noexcept {
     return i < n_ ? &slots_[i].intent : nullptr;
   }
@@ -1275,8 +1312,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t Seq() const noexcept { return seq_; }
 
   // What: число записей в кольце трассы узла (не больше kTraceCap).
@@ -1286,8 +1324,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -1297,8 +1336,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:
@@ -1385,6 +1425,7 @@ public:
   // Phase: —
   // Price: Cheap — O(budget * (hard + score)); без аллокаций.
   // Source: —
+  // Since: —
   template <typename Hard, typename Score>
   fn::Estimate<int32_t> Solve(Hard &&hard, Score &&score, uint32_t budget) {
     uint32_t used = 0;
@@ -1426,8 +1467,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   bool HasSolution() const noexcept { return has_; }
 
   // What: лучший счёт (0 без решения).
@@ -1437,8 +1479,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   int32_t BestScore() const noexcept { return best_score_; }
 
   // What: значение i-й переменной лучшего назначения (0 вне диапазона).
@@ -1448,8 +1491,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t Best(uint8_t i) const noexcept {
     return (has_ && i < nvars_) ? best_[i] : 0u;
   }
@@ -1461,8 +1505,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(out.size()).
+  // Price: O(out.size()).
   // Source: —
+  // Since: —
   size_t BestInto(std::span<uint8_t> out) const noexcept {
     const size_t n =
         out.size() < nvars_ ? out.size() : static_cast<size_t>(nvars_);
@@ -1478,8 +1523,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t VarCount() const noexcept { return nvars_; }
 
   // What: всего выполнено оценок (сквозь вызовы Solve).
@@ -1489,8 +1535,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t EvalsUsed() const noexcept { return evals_; }
 
   // What: доля просмотренного пространства (1 — полный перебор).
@@ -1500,8 +1547,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   float Coverage() const noexcept {
     if (space_ <= 0.0 || nvars_ == 0)
       return 0.0f;
@@ -1518,8 +1566,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   bool Done() const noexcept { return done_; }
 
   // What: число записей в кольце трассы узла (не больше kTraceCap).
@@ -1529,8 +1578,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -1540,8 +1590,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:
@@ -1626,6 +1677,7 @@ public:
   // Phase: игровой тик (сразу после отправки ордера).
   // Price: Cheap — O(1) + верб Recorder_Log; без аллокаций.
   // Source: —
+  // Since: —
   void RecordOutput(std::string_view tag, const CNPC &actor, WorldPos pos,
                     uint16_t priority, uint64_t chain,
                     uint8_t ticket_state = 0) noexcept {
@@ -1640,8 +1692,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Size() const noexcept { return count_; }
 
   // What: монотонный порядок (seq последней записи; пусто — 0).
@@ -1651,8 +1704,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t Seq() const noexcept { return seq_; }
 
   // What: скопировать кольцо хронологически (старая → новая; возврат —
@@ -1663,8 +1717,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(out.size()).
+  // Price: O(out.size()).
   // Source: —
+  // Since: —
   size_t CopyTo(std::span<JournalRecord> out) const noexcept {
     size_t n = count_ < out.size() ? count_ : out.size();
     for (size_t i = 0; i < n; ++i) {
@@ -1682,8 +1737,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   void Clear() noexcept {
     head_ = 0;
     count_ = 0;
@@ -1696,8 +1752,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -1707,8 +1764,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:
@@ -1725,8 +1783,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Push(JournalKind kind, uint32_t tag, uint64_t chain, uint16_t priority,
             uint8_t ticket) noexcept {
     JournalRecord r{};

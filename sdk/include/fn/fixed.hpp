@@ -30,6 +30,7 @@ template <typename T, size_t N> class FixedSet {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *Slot(size_t i) noexcept {
     return reinterpret_cast<T *>(buf_ + i * sizeof(T));
   }
@@ -38,6 +39,7 @@ template <typename T, size_t N> class FixedSet {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *Slot(size_t i) const noexcept {
     return reinterpret_cast<const T *>(buf_ + i * sizeof(T));
   }
@@ -47,6 +49,7 @@ template <typename T, size_t N> class FixedSet {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t StartIdx(const T &key) const noexcept {
     return static_cast<size_t>(HashValue(key) % static_cast<uint64_t>(N));
   }
@@ -56,6 +59,7 @@ template <typename T, size_t N> class FixedSet {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool KeyEq(const T &a, const T &b) const noexcept {
     if constexpr (requires(const T &x, const T &y) {
                     { x == y } -> std::convertible_to<bool>;
@@ -85,6 +89,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept {
     for (size_t i = 0; i < N; ++i) {
       if (state_[i] == detail_fixed::SlotState::Filled)
@@ -99,6 +104,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Contains(const T &key) const noexcept {
     if (count_ == 0)
       return false;
@@ -120,6 +126,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Insert(const T &key) noexcept(std::is_nothrow_copy_constructible_v<T>) {
     size_t idx = StartIdx(key);
     size_t first_tomb = N;
@@ -155,6 +162,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Insert(T &&key) noexcept(std::is_nothrow_move_constructible_v<T>) {
     size_t idx = StartIdx(key);
     size_t first_tomb = N;
@@ -190,6 +198,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Remove(const T &key) noexcept {
     size_t idx = StartIdx(key);
     for (size_t probe = 0; probe < N; ++probe) {
@@ -212,24 +221,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return count_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t Capacity() noexcept { return N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return count_ == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Full() const noexcept { return count_ >= N; }
 };
 
@@ -249,12 +262,14 @@ template <typename K, typename V, size_t N> class FixedMap {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     K *Key() noexcept { return reinterpret_cast<K *>(key_buf); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const K *Key() const noexcept {
       return reinterpret_cast<const K *>(key_buf);
     }
@@ -263,12 +278,14 @@ template <typename K, typename V, size_t N> class FixedMap {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     V *Val() noexcept { return reinterpret_cast<V *>(val_buf); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const V *Val() const noexcept {
       return reinterpret_cast<const V *>(val_buf);
     }
@@ -282,6 +299,7 @@ template <typename K, typename V, size_t N> class FixedMap {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static size_t StartIdx(const K &key) noexcept {
     return static_cast<size_t>(HashValue(key) % static_cast<uint64_t>(N));
   }
@@ -291,6 +309,7 @@ template <typename K, typename V, size_t N> class FixedMap {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static bool KeyEq(const K &a, const K &b) noexcept {
     if constexpr (requires(const K &x, const K &y) {
                     { x == y } -> std::convertible_to<bool>;
@@ -317,6 +336,7 @@ template <typename K, typename V, size_t N> class FixedMap {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Probe ProbeFor(const K &key) noexcept {
     Probe p{};
     size_t idx = StartIdx(key);
@@ -355,6 +375,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept {
     for (size_t i = 0; i < N; ++i) {
       if (slots_[i].state == detail_fixed::SlotState::Filled) {
@@ -371,6 +392,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   V *Find(const K &key) noexcept {
     size_t idx = StartIdx(key);
     for (size_t probe = 0; probe < N; ++probe) {
@@ -390,6 +412,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const V *Find(const K &key) const noexcept {
     size_t idx = StartIdx(key);
     for (size_t probe = 0; probe < N; ++probe) {
@@ -409,6 +432,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Contains(const K &key) const noexcept { return Find(key) != nullptr; }
 
   // Unit: —
@@ -416,6 +440,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   V *InsertOrAssign(const K &key, const V &val) {
     Probe p = ProbeFor(key);
     if (p.idx == N)
@@ -436,6 +461,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   V *InsertOrAssign(const K &key, V &&val) {
     Probe p = ProbeFor(key);
     if (p.idx == N)
@@ -456,6 +482,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Remove(const K &key) noexcept {
     size_t idx = StartIdx(key);
     for (size_t probe = 0; probe < N; ++probe) {
@@ -479,6 +506,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   V GetOr(const K &key, V fallback) const noexcept {
     const V *p = Find(key);
     return p != nullptr ? *p : fallback;
@@ -489,24 +517,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return count_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t Capacity() noexcept { return N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return count_ == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Full() const noexcept { return count_ >= N; }
 };
 
@@ -522,6 +554,7 @@ template <typename T, size_t N> class FixedStack {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *At(size_t i) noexcept {
     return reinterpret_cast<T *>(buf_ + i * sizeof(T));
   }
@@ -539,6 +572,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept {
     for (size_t i = 0; i < size_; ++i)
       At(i)->~T();
@@ -550,6 +584,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Push(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
     if (size_ >= N)
       return false;
@@ -563,6 +598,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Push(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (size_ >= N)
       return false;
@@ -576,6 +612,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename... Args>
   T *Emplace(Args &&...args) noexcept(
       std::is_nothrow_constructible_v<T, Args &&...>) {
@@ -591,6 +628,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Pop() noexcept {
     if (size_ == 0)
       return false;
@@ -604,12 +642,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *Top() noexcept { return size_ == 0 ? nullptr : At(size_ - 1); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *Top() const noexcept {
     return size_ == 0
                ? nullptr
@@ -626,24 +666,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *begin() noexcept { return reinterpret_cast<T *>(buf_); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *end() noexcept { return reinterpret_cast<T *>(buf_) + size_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *begin() const noexcept { return reinterpret_cast<const T *>(buf_); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *end() const noexcept {
     return reinterpret_cast<const T *>(buf_) + size_;
   }
@@ -653,24 +697,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return size_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t Capacity() noexcept { return N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return size_ == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Full() const noexcept { return size_ >= N; }
 };
 
@@ -687,6 +735,7 @@ template <typename T, size_t N> class FixedQueue {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *At(size_t logical) noexcept {
     return reinterpret_cast<T *>(buf_ + ((head_ + logical) % N) * sizeof(T));
   }
@@ -695,6 +744,7 @@ template <typename T, size_t N> class FixedQueue {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *At(size_t logical) const noexcept {
     return reinterpret_cast<const T *>(buf_ +
                                        ((head_ + logical) % N) * sizeof(T));
@@ -713,6 +763,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept {
     for (size_t i = 0; i < size_; ++i)
       At(i)->~T();
@@ -725,6 +776,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool PushBack(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
     if (size_ >= N)
       return false;
@@ -738,6 +790,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool PushBack(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (size_ >= N)
       return false;
@@ -751,6 +804,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename... Args>
   T *EmplaceBack(Args &&...args) noexcept(
       std::is_nothrow_constructible_v<T, Args &&...>) {
@@ -766,6 +820,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool PopFront() noexcept {
     if (size_ == 0)
       return false;
@@ -780,24 +835,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *Front() noexcept { return size_ == 0 ? nullptr : At(0); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *Front() const noexcept { return size_ == 0 ? nullptr : At(0); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *Back() noexcept { return size_ == 0 ? nullptr : At(size_ - 1); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const T *Back() const noexcept {
     return size_ == 0 ? nullptr : At(size_ - 1);
   }
@@ -810,24 +869,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return size_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t Capacity() noexcept { return N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return size_ == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Full() const noexcept { return size_ >= N; }
 };
 

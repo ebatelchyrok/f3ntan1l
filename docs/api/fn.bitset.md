@@ -125,8 +125,8 @@ constexpr bool Test(size_t i) const noexcept {
 Option<bool> At(size_t i) const noexcept {
 ```
 
-- **What:** What: checked bit test, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare plus one word test, no host verbs.
+- **What:** checked bit test, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -142,14 +142,14 @@ Option<bool> At(size_t i) const noexcept {
 static constexpr size_t Len() noexcept { return N; }
 ```
 
-- **What:** What: bit count, fn spelling of Size().
-- **Low-level:** Low-level: constant, no host verbs.
+- **What:** bit count, fn spelling of Size().
+- **Low-level:** 
 - **Cost:** free.
 - **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — free.
+- **Price:** free.
 - **Source:** —
 - **Since:** —
 
@@ -256,4 +256,4 @@ constexpr bool All() const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -20,6 +20,7 @@ struct Overload : Fs... {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename... Fs>
 Overload(Fs...) -> Overload<Fs...>;
 
@@ -33,6 +34,7 @@ struct Overloaded : Fs... {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename... Fs>
 Overloaded(Fs...) -> Overloaded<Fs...>;
 
@@ -203,6 +205,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <size_t... Is>
     void DestroyImpl(std::index_sequence<Is...>) noexcept {
         if constexpr (!(std::is_trivially_destructible_v<Ts> && ...)) {
@@ -215,6 +218,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <size_t... Is>
     void CopyConstructImpl(const Variant& o, std::index_sequence<Is...>) {
         ((index_ == Is ? (detail_variant::CopyConstructAt<Ts>(storage_, o.storage_), true) : false) || ...);
@@ -225,6 +229,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <size_t... Is>
     void MoveConstructImpl(Variant& o, std::index_sequence<Is...>) noexcept(
         (std::is_nothrow_move_constructible_v<Ts> && ...)) {
@@ -236,6 +241,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <size_t... Is>
     void CopyAssignSameImpl(const Variant& o, std::index_sequence<Is...>) {
         ((index_ == Is ? (detail_variant::CopyAssignAt<Ts>(storage_, o.storage_), true) : false) || ...);
@@ -246,6 +252,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <size_t... Is>
     void MoveAssignSameImpl(Variant& o, std::index_sequence<Is...>) noexcept(
         ((std::is_move_assignable_v<Ts> ? std::is_nothrow_move_assignable_v<Ts>
@@ -258,6 +265,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <size_t... Is>
     bool EqualsImpl(const Variant& o, std::index_sequence<Is...>) const {
         return ((index_ == Is
@@ -270,6 +278,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <bool IsConst, bool IsRvalue, typename Visitor>
     auto DispatchVisitor(Visitor& vis) {
         using StoragePtr = std::conditional_t<IsConst, const uint8_t*, uint8_t*>;
@@ -299,6 +308,7 @@ class Variant {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Visitor>
     auto DispatchVisitorConst(Visitor& vis) const {
         static_assert((std::is_invocable_v<Visitor&, const Ts&> && ...),
@@ -473,6 +483,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr size_t Index() const noexcept { return index_; }
 
     template <typename T>
@@ -560,6 +571,7 @@ requires requires(VarT&& v, Fs&&... fns) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 auto Match(VarT&& v, Fs&&... fns) {
     return std::forward<VarT>(v).Match(std::forward<Fs>(fns)...);
 }

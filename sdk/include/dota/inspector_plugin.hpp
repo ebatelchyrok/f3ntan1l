@@ -26,6 +26,7 @@ namespace inspect_detail {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class F> constexpr InspectorFieldKind FieldKindOf() noexcept {
   using Raw = std::remove_cvref_t<F>;
   if constexpr (std::is_same_v<Raw, bool>) {
@@ -48,6 +49,7 @@ template <class F> constexpr InspectorFieldKind FieldKindOf() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void CopyName(char *dst, size_t cap, std::string_view src) noexcept {
   if (cap == 0)
     return;
@@ -69,6 +71,7 @@ inline void CopyName(char *dst, size_t cap, std::string_view src) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class T>
 bool RegisterInspectorPlugin(const detail::CoreApiTable *api,
                              const char *plugin_name,

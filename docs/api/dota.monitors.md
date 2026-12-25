@@ -82,7 +82,7 @@ constexpr bool IsAncient() const noexcept { return Tier() == Enum::CampTier::Anc
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
-- **Source:** offline FieldId::m_bIsAncient (server)
+- **Source:** —
 - **Since:** —
 
 ## `dota::monitors::CCamp::DistanceTo`
@@ -397,8 +397,8 @@ inline fn::Vec<TrackedParticleAbi, 64> FindParticlesForStream(CEntity ent) noexc
 inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi> out) noexcept {
 ```
 
-- **What:** What: все активные частицы с данным хешем имени в caller-буфер.
-- **Low-level:** Low-level: ActiveParticlesInto + сравнение name_hash, без вербов сверх чтения.
+- **What:** все активные частицы с данным хешем имени в caller-буфер.
+- **Low-level:** 
 - **Cost:** O(активных частиц), без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -414,8 +414,8 @@ inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi>
 inline fn::Vec<TrackedParticleAbi, 128> FindByNameHashStream(Hash32 name_hash) noexcept {
 ```
 
-- **What:** What: все активные частицы с данным хешем имени (value-вариант).
-- **Low-level:** Low-level: FindByNameHashInto в caller-owned Vec, без вербов сверх чтения.
+- **What:** все активные частицы с данным хешем имени (value-вариант).
+- **Low-level:** 
 - **Cost:** одна копия на частицу, без блокировок.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -460,4 +460,4 @@ inline bool IsAnimating(CEntity unit) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -6,8 +6,8 @@
 static Gold Cost() noexcept { return Gold{host_data::ItemCost(Id)}; }
 ```
 
-- **What:** What: Gold shop cost of this item type (0 when the item is unknown).
-- **Low-level:** Low-level: host_data::ItemCost, one Data_FindItemSpec verb (rows live in the host image).
+- **What:** Gold shop cost of this item type (0 when the item is unknown).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable.
 - **Unit:** Gold (тип возврата)
@@ -23,8 +23,8 @@ static Gold Cost() noexcept { return Gold{host_data::ItemCost(Id)}; }
 static std::span<const ItemId> Components() noexcept { return host_data::ComponentsOf(Id); }
 ```
 
-- **What:** What: Recipe components of the first recipe alternative of this item type.
-- **Low-level:** Low-level: host_data::ComponentsOf over the Data_RecipesFor verb; span into host .rdata.
+- **What:** Recipe components of the first recipe alternative of this item type.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; the span stays valid for the host lifetime.
 - **Unit:** —
@@ -40,8 +40,8 @@ static std::span<const ItemId> Components() noexcept { return host_data::Compone
 static uint8_t NeutralTierOf() noexcept { return host_data::NeutralTier(Id); }
 ```
 
-- **What:** What: Neutral-item tier of this item type (0 when not a neutral item).
-- **Low-level:** Low-level: host_data::NeutralTier, one Data_FindItemSpec verb.
+- **What:** Neutral-item tier of this item type (0 when not a neutral item).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable.
 - **Unit:** —
@@ -57,8 +57,8 @@ static uint8_t NeutralTierOf() noexcept { return host_data::NeutralTier(Id); }
 CItem AsItem() const noexcept { return CItem(this->h_); }
 ```
 
-- **What:** What: Views this typed item as the untyped CItem facade.
-- **Low-level:** Low-level: wraps the same handle; no verbs.
+- **What:** Views this typed item as the untyped CItem facade.
+- **Low-level:** 
 - **Cost:** no allocation; handle copy.
 - **Thread:** any thread; no entity read.
 - **Unit:** —
@@ -74,8 +74,8 @@ CItem AsItem() const noexcept { return CItem(this->h_); }
 int32_t Charges() const noexcept { return CItem(this->h_).Charges(); }
 ```
 
-- **What:** What: Returns the current charges of this item instance.
-- **Low-level:** Low-level: CItem::Charges schema read.
+- **What:** Returns the current charges of this item instance.
+- **Low-level:** 
 - **Cost:** no allocation; one schema read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -91,8 +91,8 @@ int32_t Charges() const noexcept { return CItem(this->h_).Charges(); }
 int32_t Slot() const noexcept { return CItem(this->h_).Slot(); }
 ```
 
-- **What:** What: Returns the inventory slot index holding this item.
-- **Low-level:** Low-level: CItem::Slot schema read.
+- **What:** Returns the inventory slot index holding this item.
+- **Low-level:** 
 - **Cost:** no allocation; one schema read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -108,8 +108,8 @@ int32_t Slot() const noexcept { return CItem(this->h_).Slot(); }
 bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
 ```
 
-- **What:** What: True when the item sits in one of the six active slots.
-- **Low-level:** Low-level: CItem::InActiveSlot (slot index check).
+- **What:** True when the item sits in one of the six active slots.
+- **Low-level:** 
 - **Cost:** no allocation; one schema read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -125,8 +125,8 @@ bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
 bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
 ```
 
-- **What:** What: True when the item sits in one of the three backpack slots.
-- **Low-level:** Low-level: CItem::InBackpack (slot index check).
+- **What:** True when the item sits in one of the three backpack slots.
+- **Low-level:** 
 - **Cost:** no allocation; one schema read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -142,8 +142,8 @@ bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
 bool InStash() const noexcept { return CItem(this->h_).InStash(); }
 ```
 
-- **What:** What: True when the item sits in one of the six stash slots.
-- **Low-level:** Low-level: CItem::InStash (slot index check).
+- **What:** True when the item sits in one of the six stash slots.
+- **Low-level:** 
 - **Cost:** no allocation; one schema read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -159,8 +159,8 @@ bool InStash() const noexcept { return CItem(this->h_).InStash(); }
 bool Ready() const noexcept { return CItem(this->h_).IsCastable(); }
 ```
 
-- **What:** What: Typed usability (cooldown elapsed, no post-damage block).
-- **Low-level:** Low-level: CItem::IsCastable (raw host usability: off-cooldown,
+- **What:** Typed usability (cooldown elapsed, no post-damage block).
+- **Low-level:** 
 - **Cost:** no allocation; one verb read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -176,8 +176,8 @@ bool Ready() const noexcept { return CItem(this->h_).IsCastable(); }
 int32_t GetCost() const noexcept { return CItem(this->h_).GetCost(); }
 ```
 
-- **What:** What: Returns the gold cost of this item.
-- **Low-level:** Low-level: CItem::GetCost schema/table read.
+- **What:** Returns the gold cost of this item.
+- **Low-level:** 
 - **Cost:** no allocation; one read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -188,4 +188,4 @@ int32_t GetCost() const noexcept { return CItem(this->h_).GetCost(); }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

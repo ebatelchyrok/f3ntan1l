@@ -24,6 +24,7 @@ namespace dota::World {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::span<const map_data::MapWardSpot> WardSpots() noexcept {
   return std::span<const map_data::MapWardSpot>(map_data::kWardSpots.data(),
                                                 map_data::kWardSpots.size());
@@ -34,6 +35,7 @@ inline constexpr std::span<const map_data::MapWardSpot> WardSpots() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::span<const map_data::MapRuneSpawn> RuneSpawns() noexcept {
   return std::span<const map_data::MapRuneSpawn>(map_data::kRuneSpawns.data(),
                                                  map_data::kRuneSpawns.size());
@@ -44,6 +46,7 @@ inline constexpr std::span<const map_data::MapRuneSpawn> RuneSpawns() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::span<const map_data::MapCampBox> CampBoxes() noexcept {
   return std::span<const map_data::MapCampBox>(map_data::kCampBoxes.data(),
                                                map_data::kCampBoxes.size());
@@ -54,6 +57,7 @@ inline constexpr std::span<const map_data::MapCampBox> CampBoxes() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::span<const map_data::MapLaneWaypoint>
 LaneWaypoints() noexcept {
   return std::span<const map_data::MapLaneWaypoint>(
@@ -65,6 +69,7 @@ LaneWaypoints() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::span<const map_data::MapObjectiveSpot>
 ObjectiveSpots() noexcept {
   return std::span<const map_data::MapObjectiveSpot>(
@@ -79,6 +84,7 @@ ObjectiveSpots() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapWardSpot *NearestWardSpot(Vec3 p) noexcept {
   return map_data::NearestWardSpot(p);
 }
@@ -88,6 +94,7 @@ inline constexpr const map_data::MapWardSpot *NearestWardSpot(Vec3 p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapRuneSpawn *
 NearestRuneSpawn(Vec3 p) noexcept {
   return map_data::NearestRuneSpawn(p);
@@ -98,6 +105,7 @@ NearestRuneSpawn(Vec3 p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapCampBox *NearestCampBox(Vec3 p) noexcept {
   return map_data::NearestCampBox(p);
 }
@@ -107,6 +115,7 @@ inline constexpr const map_data::MapCampBox *NearestCampBox(Vec3 p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapLaneWaypoint *
 NearestLaneWaypoint(Vec3 p) noexcept {
   return map_data::NearestLaneWaypoint(p);
@@ -117,6 +126,7 @@ NearestLaneWaypoint(Vec3 p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapObjectiveSpot *
 NearestObjectiveSpot(Vec3 p) noexcept {
   return map_data::NearestObjectiveSpot(p);
@@ -128,6 +138,7 @@ NearestObjectiveSpot(Vec3 p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapWardSpot *
 FindWardSpot(uint32_t id) noexcept {
   return map_data::FindWardSpot(id);
@@ -138,6 +149,7 @@ FindWardSpot(uint32_t id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapRuneSpawn *
 FindRuneSpawn(uint32_t id) noexcept {
   return map_data::FindRuneSpawn(id);
@@ -148,6 +160,7 @@ FindRuneSpawn(uint32_t id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapCampBox *FindCampBox(uint32_t id) noexcept {
   return map_data::FindCampBox(id);
 }
@@ -157,6 +170,7 @@ inline constexpr const map_data::MapCampBox *FindCampBox(uint32_t id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapLaneWaypoint *
 FindLaneWaypoint(uint32_t id) noexcept {
   return map_data::FindLaneWaypoint(id);
@@ -167,6 +181,7 @@ FindLaneWaypoint(uint32_t id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const map_data::MapObjectiveSpot *
 FindObjectiveSpot(uint32_t id) noexcept {
   return map_data::FindObjectiveSpot(id);

@@ -82,8 +82,9 @@ static_assert(!OrderTarget<float>);
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireDistance(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Distance>,
@@ -99,8 +100,9 @@ constexpr void RequireDistance(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireDuration(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Duration>,
@@ -116,8 +118,9 @@ constexpr void RequireDuration(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename A, typename B>
 constexpr void RequireSameUnits(const A &, const B &) noexcept {
   static_assert(UnitQuantity<A> && UnitQuantity<B> &&
@@ -135,8 +138,9 @@ constexpr void RequireSameUnits(const A &, const B &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequirePercent(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Percent>,
@@ -152,8 +156,9 @@ constexpr void RequirePercent(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireGold(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Gold>,
@@ -169,8 +174,9 @@ constexpr void RequireGold(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireAbilityId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, AbilityId>,
@@ -186,8 +192,9 @@ constexpr void RequireAbilityId(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireItemId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, ItemId>,
@@ -203,8 +210,9 @@ constexpr void RequireItemId(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireBuffId(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, BuffId>,
@@ -220,8 +228,9 @@ constexpr void RequireBuffId(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireDomainId() noexcept {
   static_assert(DomainId<T>,
@@ -237,8 +246,9 @@ constexpr void RequireDomainId() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename A, typename B>
 constexpr void RequireSameDomainId(const A &, const B &) noexcept {
   static_assert(DomainId<A> && DomainId<B> &&
@@ -256,8 +266,9 @@ constexpr void RequireSameDomainId(const A &, const B &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireOrderTarget(const T &) noexcept {
   static_assert(OrderTarget<T>,
@@ -273,8 +284,9 @@ constexpr void RequireOrderTarget(const T &) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename Sched>
 constexpr void RequireGameThread() noexcept {
   static_assert(GameThreadScheduler<Sched>,
@@ -290,8 +302,9 @@ constexpr void RequireGameThread() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename P>
 constexpr void RequireVecPolicy() noexcept {
   static_assert(VecMemPolicy<P>,
@@ -308,8 +321,9 @@ constexpr void RequireVecPolicy() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireOwnedStorage() noexcept {
   static_assert(!ShortView<T>,
@@ -325,8 +339,9 @@ constexpr void RequireOwnedStorage() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequirePluginState() noexcept {
   static_assert(PluginState<T>,
@@ -344,8 +359,9 @@ constexpr void RequirePluginState() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireReloadableState() noexcept {
   static_assert(ReloadableState<T>,
@@ -362,8 +378,9 @@ constexpr void RequireReloadableState() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireConfigField() noexcept {
   static_assert(ConfigField<T>,
@@ -379,8 +396,9 @@ constexpr void RequireConfigField() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename I>
 constexpr void RequirePriorityId() noexcept {
   static_assert(DomainId<I>,
@@ -396,8 +414,9 @@ constexpr void RequirePriorityId() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename U>
 constexpr void RequireSliderUnit() noexcept {
   static_assert(SliderUnit<U>,
@@ -413,8 +432,9 @@ constexpr void RequireSliderUnit() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireDamage(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Damage>,
@@ -430,8 +450,9 @@ constexpr void RequireDamage(const T &) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only, no runtime code.
+// Price: compile time only, no runtime code.
 // Source: —
+// Since: —
 template <typename T>
 constexpr void RequireSpeed(const T &) noexcept {
   static_assert(std::is_same_v<std::remove_cvref_t<T>, Speed>,

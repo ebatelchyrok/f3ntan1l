@@ -35,6 +35,7 @@ struct BuyStep {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Gold BuildCost(ItemId id, int32_t depth = 0) noexcept {
   if (id == ItemId{}) {
     return Gold{0};
@@ -75,6 +76,7 @@ inline Gold BuildCost(ItemId id, int32_t depth = 0) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline BuyStep NextBuy(CNPC me, std::span<const ItemId> build) noexcept {
   BuyStep step{};
   if (!me) {

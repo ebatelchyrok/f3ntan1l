@@ -91,14 +91,14 @@ void SetDefaultErr() noexcept {
 void TraceErr(std::source_location loc) noexcept {
 ```
 
-- **What:** What: append a Try() site to a Fault trace; no-op for other E.
-- **Low-level:** Low-level: none (fixed array push).
+- **What:** append a Try() site to a Fault trace; no-op for other E.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -397,8 +397,8 @@ template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> det
 template <typename T, typename E> FN_NOINLINE Result<T, E> Result<T, E>::FromCoro( std::coroutine_handle<promise_type> h) noexcept {
 ```
 
-- **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **What:** drain a Result coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** 
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -720,14 +720,14 @@ template <typename T, typename E> template <typename FnT> Result<T, E>&& Result<
 template <typename T, typename E> template <typename PredT, typename MakeErrT> Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
 ```
 
-- **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
+- **Low-level:** 
 - **Cost:** one predicate + one error build on rejection.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one predicate + one error build on rejection.
+- **Price:** one predicate + one error build on rejection.
 - **Source:** —
 - **Since:** —
 
@@ -737,14 +737,14 @@ template <typename T, typename E> template <typename PredT, typename MakeErrT> R
 template <typename T, typename E> template <typename PredT, typename MakeErrT> Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
 ```
 
-- **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
-- **Low-level:** Low-level: none (direct call). The predicate observes (const T&): it must
+- **What:** keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+- **Low-level:** 
 - **Cost:** one predicate + one error build on rejection.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one predicate + one error build on rejection.
+- **Price:** one predicate + one error build on rejection.
 - **Source:** —
 - **Since:** —
 
@@ -754,14 +754,14 @@ template <typename T, typename E> template <typename PredT, typename MakeErrT> R
 template <typename T, typename E> detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noexcept {
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
@@ -771,14 +771,14 @@ template <typename T, typename E> detail::ResTryConst<T, E> Result<T, E>::Try(st
 template <typename T, typename E> detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
@@ -788,14 +788,14 @@ template <typename T, typename E> detail::ResTryMut<T, E> Result<T, E>::Try(std:
 template <typename T, typename E> detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept {
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
@@ -805,14 +805,14 @@ template <typename T, typename E> detail::ResTryMove<T, E> Result<T, E>::Try(std
 inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 ```
 
-- **What:** What: checked condition as Result<void, Fault>; Err carries the Fault.
-- **Low-level:** Low-level: none (pure value).
+- **What:** checked condition as Result<void, Fault>; Err carries the Fault.
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -822,14 +822,14 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 inline Result<void, Fault> Expect(bool cond, const char* why, std::source_location loc = std::source_location::current()) noexcept {
 ```
 
-- **What:** What: checked condition as Result<void, Fault>; message becomes an Assert Fault.
-- **Low-level:** Low-level: none (pure value).
+- **What:** checked condition as Result<void, Fault>; message becomes an Assert Fault.
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -907,14 +907,14 @@ void SetDefaultErr() noexcept {
 void TraceErr(std::source_location loc) noexcept {
 ```
 
-- **What:** What: append a Try() site to a Fault trace; no-op for other E.
-- **Low-level:** Low-level: none (fixed array push).
+- **What:** append a Try() site to a Fault trace; no-op for other E.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -1145,8 +1145,8 @@ template <typename U, typename E2> requires std::is_constructible_v<E, E2&&> det
 template <typename E> FN_NOINLINE Result<void, E> Result<void, E>::FromCoro( std::coroutine_handle<promise_type> h) noexcept {
 ```
 
-- **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **What:** drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** 
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -1400,16 +1400,16 @@ template <typename E> template <typename FnT> Result<void, E>&& Result<void, E>:
 template <typename E> detail::ResVoidTryConst<E> Result<void, E>::Try(std::source_location loc) const noexcept {
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

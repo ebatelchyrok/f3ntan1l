@@ -6,8 +6,8 @@
 static constexpr size_t size() noexcept { return N; }
 ```
 
-- **What:** What: length without the terminator.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** length without the terminator.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -23,8 +23,8 @@ static constexpr size_t size() noexcept { return N; }
 static constexpr bool empty() noexcept { return N == 0; }
 ```
 
-- **What:** What: true for zero length.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** true for zero length.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -40,8 +40,8 @@ static constexpr bool empty() noexcept { return N == 0; }
 constexpr const char* data() const noexcept { return value; }
 ```
 
-- **What:** What: character pointer.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** character pointer.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -57,8 +57,8 @@ constexpr const char* data() const noexcept { return value; }
 constexpr const char* c_str() const noexcept { return value; }
 ```
 
-- **What:** What: NUL-terminated character pointer.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** NUL-terminated character pointer.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -74,8 +74,8 @@ constexpr const char* c_str() const noexcept { return value; }
 constexpr std::string_view View() const noexcept { return {value, N}; }
 ```
 
-- **What:** What: string_view over the characters.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** string_view over the characters.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -91,8 +91,8 @@ constexpr std::string_view View() const noexcept { return {value, N}; }
 constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
 ```
 
-- **What:** What: 32-bit FNV-1a of the string.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** 32-bit FNV-1a of the string.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -108,8 +108,8 @@ constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
 constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
 ```
 
-- **What:** What: 64-bit FNV-1a of the string.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** 64-bit FNV-1a of the string.
+- **Low-level:** 
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -125,8 +125,8 @@ constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
 template <size_t N> FixedString(const char (&)[N]) -> FixedString<N - 1>;
 ```
 
-- **What:** What: deduction guide: N is the literal length without the terminator.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** deduction guide: N is the literal length without the terminator.
+- **Low-level:** 
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -137,4 +137,4 @@ template <size_t N> FixedString(const char (&)[N]) -> FixedString<N - 1>;
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

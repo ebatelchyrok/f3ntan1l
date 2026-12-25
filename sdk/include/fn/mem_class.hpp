@@ -50,6 +50,7 @@ namespace mem {
 // Phase: —
 // Price: Heavy — one pass over the file-name string, heap-alloc paths only.
 // Source: —
+// Since: —
 inline uint32_t SiteHash(const std::source_location &loc) noexcept {
   const char *file = loc.file_name();
   if (file == nullptr)
@@ -65,8 +66,9 @@ inline uint32_t SiteHash(const std::source_location &loc) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — one bridge call + one filename hash; counted in the module quota.
+// Price: one bridge call + one filename hash; counted in the module quota.
 // Source: —
+// Since: —
 inline void *PluginAlloc(size_t size, size_t align, uint32_t file_hash,
                          uint32_t line) noexcept {
   const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
@@ -85,8 +87,9 @@ inline void *PluginAlloc(size_t size, size_t align, uint32_t file_hash,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — one bridge call + map erase under the host lock.
+// Price: one bridge call + map erase under the host lock.
 // Source: —
+// Since: —
 inline void PluginFree(void *p) noexcept {
   const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
   if (api != nullptr && api->Mem_Free != nullptr) {
@@ -103,6 +106,7 @@ inline void PluginFree(void *p) noexcept {
 // Phase: game thread during the tick (workers use their scratch half).
 // Price: Heavy — bump pointer under one host lock; no per-allocation record.
 // Source: —
+// Since: —
 inline void *ArenaAllocTagged(size_t size, size_t align,
                               MemClass cls) noexcept {
   const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
@@ -119,8 +123,9 @@ inline void *ArenaAllocTagged(size_t size, size_t align,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — one relaxed load, free.
+// Price: one relaxed load, free.
 // Source: —
+// Since: —
 inline uint64_t OwnerToken() noexcept {
   return ::dota::detail::g_PluginOwnerToken;
 }
@@ -139,8 +144,9 @@ template <MemClass C> struct BasicHeap {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — one bridge call + one filename hash; counted in the module quota.
+  // Price: one bridge call + one filename hash; counted in the module quota.
   // Source: —
+  // Since: —
   static void *Alloc(size_t size, size_t align,
                      const std::source_location &loc =
                          std::source_location::current()) noexcept {
@@ -169,8 +175,9 @@ template <MemClass C> struct BasicHeap {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — one bridge call; counted in the module quota.
+  // Price: one bridge call; counted in the module quota.
   // Source: —
+  // Since: —
   template <uint32_t FileHash, uint32_t Line>
   static void *AllocAt(size_t size, size_t align) noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
@@ -195,8 +202,9 @@ template <MemClass C> struct BasicHeap {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — one bridge call + ledger erase.
+  // Price: one bridge call + ledger erase.
   // Source: —
+  // Since: —
   static void Free(void *p, size_t /*size*/, size_t /*align*/) noexcept {
     PluginFree(p);
   }
@@ -207,8 +215,9 @@ template <MemClass C> struct BasicHeap {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — one relaxed load, free.
+  // Price: one relaxed load, free.
   // Source: —
+  // Since: —
   static uint64_t Owner() noexcept { return OwnerToken(); }
 };
 
@@ -266,6 +275,7 @@ struct GuardedHeap {
   // Phase: —
   // Price: Heavy — one VirtualAlloc span + ledger record (dev); one bridge call (release). Counted in the module quota on every path.
   // Source: —
+  // Since: —
   static void *Alloc(size_t size, size_t align,
                      const std::source_location &loc =
                          std::source_location::current()) noexcept {
@@ -298,6 +308,7 @@ struct GuardedHeap {
   // Phase: —
   // Price: Heavy — one VirtualAlloc span + ledger record (dev); one bridge call (release).
   // Source: —
+  // Since: —
   template <uint32_t FileHash, uint32_t Line>
   static void *AllocAt(size_t size, size_t align) noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
@@ -324,8 +335,9 @@ struct GuardedHeap {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — one bridge call + ledger erase.
+  // Price: one bridge call + ledger erase.
   // Source: —
+  // Since: —
   static void Free(void *p, size_t /*size*/, size_t /*align*/) noexcept {
     PluginFree(p);
   }
@@ -336,8 +348,9 @@ struct GuardedHeap {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — one relaxed load, free.
+  // Price: one relaxed load, free.
   // Source: —
+  // Since: —
   static uint64_t Owner() noexcept { return OwnerToken(); }
 };
 
@@ -354,8 +367,9 @@ template <MemClass C> struct BasicArena {
   // Unit: —
   // Thread level: Game
   // Phase: game thread during the tick.
-  // Price: Cheap — bump pointer under one host lock.
+  // Price: bump pointer under one host lock.
   // Source: —
+  // Since: —
   static void *Alloc(size_t size, size_t align) noexcept {
     return ArenaAllocTagged(size, align, C);
   }
@@ -366,8 +380,9 @@ template <MemClass C> struct BasicArena {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero.
+  // Price: zero.
   // Source: —
+  // Since: —
   static void Free(void * /*p*/, size_t /*size*/, size_t /*align*/) noexcept {}
   // What: owning plugin token for quota attribution.
   // Low-level: g_PluginOwnerToken, no bridge call.
@@ -420,8 +435,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — free.
+  // Price: free.
   // Source: —
+  // Since: —
   static constexpr size_t Capacity() noexcept { return N; }
 };
 

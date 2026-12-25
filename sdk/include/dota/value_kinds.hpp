@@ -61,6 +61,7 @@ namespace ctx { struct GameCtx; struct HookCtx; struct DrawCtx; struct WorkerCtx
 // Phase: —
 // Price: Cheap — один вызов верба, без аллокаций и локов.
 // Source: —
+// Since: —
 inline uint32_t CurrentEpoch() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetTick)
     return 0u;
@@ -76,6 +77,7 @@ inline uint32_t CurrentEpoch() noexcept {
 // Phase: —
 // Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool HasTickClock() noexcept {
   return detail::g_Api && detail::g_Api->GameRules_GetTick;
 }
@@ -105,6 +107,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr bool HasRow() const noexcept { return has_row; }
   // What: идентификатор замороженной строки (сериал включён).
   // Low-level: чтение поля, ни во что не lowers.
@@ -115,6 +118,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr Handle Id() const noexcept { return id; }
   // What: замороженная позиция тика N (нули, если строки нет).
   // Low-level: чтение поля, ни во что не lowers.
@@ -125,6 +129,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr Vec3 Pos() const noexcept { return pos; }
   // What: замороженное здоровье тика N (0, если строки нет).
   // Low-level: чтение поля, ни во что не lowers.
@@ -135,6 +140,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr float Hp() const noexcept { return hp; }
   // What: замороженный максимум здоровья тика N (0, если строки нет).
   // Low-level: чтение поля, ни во что не lowers.
@@ -145,6 +151,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr float MaxHp() const noexcept { return max_hp; }
   // What: замороженная мана тика N (0, если строки нет).
   // Low-level: чтение поля, ни во что не lowers.
@@ -155,6 +162,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr float Mana() const noexcept { return mana; }
   // What: замороженная команда тика N (сырой байт колонки, 0 — нет строки).
   // Low-level: чтение поля, ни во что не lowers.
@@ -165,6 +173,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr uint8_t Team() const noexcept { return team; }
   // What: замороженные флаги тика N (0, если строки нет).
   // Low-level: чтение поля, ни во что не lowers.
@@ -175,6 +184,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr uint32_t Flags() const noexcept { return flags; }
   // What: был ли жив на момент захвата (бит kFlagAlive замороженных флагов).
   // Low-level: битовая проверка поля, ни во что не lowers.
@@ -185,6 +195,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr bool Alive() const noexcept {
     return (flags & SoAEntityView::kFlagAlive) != 0u;
   }
@@ -197,6 +208,7 @@ struct FrozenRow {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr bool IsHero() const noexcept {
     return (flags & SoAEntityView::kFlagHero) != 0u;
   }
@@ -213,6 +225,7 @@ struct FrozenRow {
 // Phase: игровой поток в фазе чтения тика; с воркера — только пока жив снимок (заимствованная память колонок валидна, пока хост её не переписал).
 // Price: Cheap — один скан окна в холодном пути, без аллокаций и локов.
 // Source: —
+// Since: —
 inline FrozenRow FreezeRow(Handle id) noexcept {
   FrozenRow r;
   if (!id.IsValid() || !detail::g_Api || !detail::g_Api->World_GetSoAView)
@@ -253,6 +266,7 @@ inline FrozenRow FreezeRow(Handle id) noexcept {
 // Phase: —
 // Price: Cheap — O(1); no allocation.
 // Source: —
+// Since: —
 inline FrozenRow FreezeRowAt(const SoAEntityView &v, size_t row,
                              Handle id) noexcept {
   FrozenRow r;
@@ -282,8 +296,9 @@ inline FrozenRow FreezeRowAt(const SoAEntityView &v, size_t row,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только компиляция; рантайм-кода нет.
+// Price: только компиляция; рантайм-кода нет.
 // Source: —
+// Since: —
 template <typename Ctx> constexpr void RequireSnapIn() noexcept {
   static_assert(std::is_same_v<Ctx, ctx::GameCtx> ||
                     std::is_same_v<Ctx, ctx::WorkerCtx> ||
@@ -405,6 +420,7 @@ struct Branch {
   // Phase: —
   // Price: Cheap — копия T + скан окна стора/колонок, без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename T> fn::Option<Sim<T>> Of(const Live<T> &live) const noexcept;
 
   // What: вводит ручку в ветвь с уже замороженной строкой (fused путь знает
@@ -417,6 +433,7 @@ struct Branch {
   // Phase: —
   // Price: Cheap — копия T, без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename T>
   fn::Option<Sim<T>> OfFrozen(const Live<T> &live, FrozenRow row) const noexcept;
 
@@ -432,6 +449,7 @@ private:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr const void *Token() const noexcept { return tok_; }
 };
 
@@ -472,6 +490,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr uint32_t Epoch() const noexcept { return epoch_; }
 
   // What: привязан ли снимок к часам хоста (ложь — эпоха неизвестна).
@@ -483,6 +502,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr bool IsPinned() const noexcept { return pinned_; }
 
   // What: замороженные поля тика N (Publish следующих тиков их не меняет).
@@ -494,6 +514,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   const FrozenRow &Frozen() const noexcept { return frozen_; }
 
   // What: пин идентификатора из GameCtx (геттеры через T читают живой мир,
@@ -506,6 +527,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   const T &Value(const ctx::GameCtx &) const noexcept { return val_; }
 
   // What: запрет пина вне GameCtx (см. RequireSnapIn): воркер/кадр читают
@@ -516,8 +538,9 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — только компиляция; рантайм-кода нет.
+  // Price: только компиляция; рантайм-кода нет.
   // Source: —
+  // Since: —
   template <typename Ctx> const T &Value(const Ctx &) const noexcept {
     static_assert(std::is_same_v<Ctx, ctx::GameCtx>,
                   "[SAM190-E13] Snap<T>::Value — только dota::GameCtx (пин "
@@ -537,6 +560,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
 
 private:
@@ -565,6 +589,7 @@ private:
   // Phase: —
   // Price: Cheap — one copy; no allocation.
   // Source: —
+  // Since: —
   template <typename U>
   friend Snap<U> PinSnapRow(const U &, FrozenRow, uint32_t, bool) noexcept;
 };
@@ -583,6 +608,7 @@ private:
 // Phase: game thread в фазе чтения тика.
 // Price: Cheap — копия T + скан окна колонок, без аллокаций и локов.
 // Source: —
+// Since: —
 template <typename T> Snap<T> CaptureSnap(const T &v) noexcept {
   return Snap<T>(v, CurrentEpoch(), HasTickClock());
 }
@@ -597,6 +623,7 @@ template <typename T> Snap<T> CaptureSnap(const T &v) noexcept {
 // Phase: —
 // Price: Cheap — one copy; no allocation.
 // Source: —
+// Since: —
 template <typename T>
 Snap<T> PinSnapRow(const T &v, FrozenRow row, uint32_t epoch,
                    bool pinned) noexcept {
@@ -639,6 +666,7 @@ public:
   // Phase: —
   // Price: Cheap — две копии + скан окна колонок, без аллокаций и локов.
   // Source: —
+  // Since: —
   static Ghost FromSeen(const Live<T> &h, const T &v, float confidence,
                         uint32_t tick) noexcept {
     FN_ASSERT(h.Id() == v.Id(),
@@ -661,6 +689,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   const T &Last() const noexcept { return last_; }
 
   // What: замороженные поля последнего наблюдения (туман их не меняет).
@@ -672,6 +701,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   const FrozenRow &Frozen() const noexcept { return frozen_; }
 
   // What: уверенность в значении, шкала fn::Estimate [0,1].
@@ -683,6 +713,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   float Confidence() const noexcept { return confidence_; }
 
   // What: тик последнего наблюдения (эпоха кольца).
@@ -694,6 +725,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   uint32_t SeenTick() const noexcept { return seen_tick_; }
 
   // What: тиков с момента наблюдения (насыщение: тик из будущего — 0).
@@ -705,6 +737,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   uint32_t Since(uint32_t now_tick) const noexcept {
     return now_tick >= seen_tick_ ? now_tick - seen_tick_ : 0u;
   }
@@ -718,6 +751,7 @@ public:
   // Phase: —
   // Price: Cheap — одна копия T, без аллокаций и локов.
   // Source: —
+  // Since: —
   fn::Estimate<T> Estimate() const noexcept {
     return fn::Estimate<T>(last_, confidence_, 0u);
   }
@@ -732,6 +766,7 @@ public:
   // Phase: игровой поток в фазе чтения тика.
   // Price: Cheap — как Live::Now; без аллокаций и локов.
   // Source: —
+  // Since: —
   fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &g) const noexcept {
     return live_.Now(g);
   }
@@ -771,6 +806,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   const FrozenRow &Frozen(const Branch &b) const noexcept {
     if (!(b.IsLive() && b.Token() == branch_))
       FN_ASSERT(false, "Sim<T>::Frozen needs its own live Branch");
@@ -785,8 +821,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — только компиляция; рантайм-кода нет.
+  // Price: только компиляция; рантайм-кода нет.
   // Source: —
+  // Since: —
   template <typename Ctx> const FrozenRow &Frozen(const Ctx &) const noexcept {
     static_assert(!sizeof(Ctx),
                   "[SAM190-E14] Sim<T> через контекст не читается вообще — "
@@ -805,6 +842,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   const T &Value(const Branch &b) const noexcept {
     if (!(b.IsLive() && b.Token() == branch_))
       FN_ASSERT(false, "Sim<T>::Value needs its own live Branch");
@@ -820,6 +858,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   T &Value(const Branch &b) noexcept {
     if (!(b.IsLive() && b.Token() == branch_))
       FN_ASSERT(false, "Sim<T>::Value needs its own live Branch");
@@ -834,8 +873,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — только компиляция; рантайм-кода нет.
+  // Price: только компиляция; рантайм-кода нет.
   // Source: —
+  // Since: —
   template <typename Ctx> const T &Value(const Ctx &) const noexcept {
     static_assert(!sizeof(Ctx),
                   "[SAM190-E14] Sim<T> через контекст не читается вообще — "
@@ -856,6 +896,7 @@ public:
 // Phase: —
 // Price: Cheap — копия T + скан окна колонок, без аллокаций и локов.
 // Source: —
+// Since: —
 template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const noexcept {
   if (!IsLive() || !live)
     return fn::Option<Sim<T>>{};
@@ -881,6 +922,7 @@ template <typename T> fn::Option<Sim<T>> Branch::Of(const Live<T> &live) const n
 // Phase: —
 // Price: Cheap — копия T, без аллокаций и локов.
 // Source: —
+// Since: —
 template <typename T>
 fn::Option<Sim<T>> Branch::OfFrozen(const Live<T> &live,
                                      FrozenRow row) const noexcept {
@@ -912,8 +954,9 @@ struct IsSimTick<fn::Option<U>>
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только компиляция; рантайм-кода нет.
+// Price: только компиляция; рантайм-кода нет.
 // Source: —
+// Since: —
 template <typename T> constexpr void RequireSimLocal() noexcept {
   static_assert(!detail_simkind::ContainsSim<T>(),
                 "[SAM190-E15] Sim<T> нельзя хранить в полях: значение живёт "

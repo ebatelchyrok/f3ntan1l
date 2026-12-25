@@ -6,8 +6,8 @@
 constexpr const char* Describe(ParseError e) noexcept {
 ```
 
-- **What:** What: human-readable text for the error value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the error value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -465,14 +465,14 @@ void reset(Buf& b) noexcept { b_ = &b; depth_ = 0; first_[0] = true; expect_valu
 bool Overflowed() const noexcept { return overflow_; }
 ```
 
-- **What:** What: было ли отсечение слишком глубокого поддерева (см. класс).
-- **Low-level:** Low-level: чтение липкого флага (сбрасывается только reset),
+- **What:** было ли отсечение слишком глубокого поддерева (см. класс).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -754,14 +754,14 @@ void raw(std::string_view already_json) noexcept { if (b_ == nullptr || clipped_
 void beginComposite(std::string_view open) noexcept {
 ```
 
-- **What:** What: открыть контейнер или null-заглушку за лимитом глубины.
-- **Low-level:** Low-level: запятая родителя + "{" / "[" либо "null" + проглатывание.
+- **What:** открыть контейнер или null-заглушку за лимитом глубины.
+- **Low-level:** 
 - **Cost:** O(1) + Append.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) + Append.
+- **Price:** O(1) + Append.
 - **Source:** —
 - **Since:** —
 
@@ -771,14 +771,14 @@ void beginComposite(std::string_view open) noexcept {
 void endComposite(std::string_view close) noexcept {
 ```
 
-- **What:** What: закрыть контейнер (за лимитом — проглотить до баланса).
-- **Low-level:** Low-level: счётчик clipped_ либо "}" / "]" + depth--.
+- **What:** закрыть контейнер (за лимитом — проглотить до баланса).
+- **Low-level:** 
 - **Cost:** O(1) + Append.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) + Append.
+- **Price:** O(1) + Append.
 - **Source:** —
 - **Since:** —
 
@@ -800,4 +800,4 @@ void appendQuoted(std::string_view s) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

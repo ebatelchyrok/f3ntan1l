@@ -6,8 +6,8 @@
 void Bump() noexcept { ++mut_; }
 ```
 
-- **What:** What: bump the mutation generation after a mutating op.
-- **Low-level:** Low-level: counter increment, no host verbs.
+- **What:** bump the mutation generation after a mutating op.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -108,8 +108,8 @@ void SkipEmpty() noexcept {
 void Check() const noexcept {
 ```
 
-- **What:** What: trap on use after the map was mutated.
-- **Low-level:** Low-level: generation compare, no host verbs.
+- **What:** trap on use after the map was mutated.
+- **Low-level:** 
 - **Cost:** one branch, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -431,8 +431,8 @@ uint32_t Size() const noexcept { return count_; }
 uint32_t Len() const noexcept { return count_; }
 ```
 
-- **What:** What: live entry count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** live entry count, fn spelling.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -448,8 +448,8 @@ uint32_t Len() const noexcept { return count_; }
 Option<V*> At(const K& key) noexcept {
 ```
 
-- **What:** What: checked value access, empty Option when the key is missing.
-- **Low-level:** Low-level: open-addressing probe, no host verbs.
+- **What:** checked value access, empty Option when the key is missing.
+- **Low-level:** 
 - **Cost:** amortized O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -465,8 +465,8 @@ Option<V*> At(const K& key) noexcept {
 Option<const V*> At(const K& key) const noexcept {
 ```
 
-- **What:** What: checked const value access, empty Option when the key is missing.
-- **Low-level:** Low-level: open-addressing probe, no host verbs.
+- **What:** checked const value access, empty Option when the key is missing.
+- **Low-level:** 
 - **Cost:** amortized O(1), no locks.
 - **Thread:** any thread while the map is not mutated.
 - **Unit:** —
@@ -482,8 +482,8 @@ Option<const V*> At(const K& key) const noexcept {
 uint32_t Mutation() const noexcept { return mut_; }
 ```
 
-- **What:** What: mutation generation, bumps on every mutating op.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** mutation generation, bumps on every mutating op.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -528,4 +528,4 @@ uint32_t Capacity() const noexcept { return cap_; }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

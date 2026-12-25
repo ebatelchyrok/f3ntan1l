@@ -6,14 +6,14 @@
 template <typename A> constexpr void RequireStuns() noexcept {
 ```
 
-- **What:** What: fails compilation with a sentence when A has no stun.
-- **Low-level:** Low-level: static_assert over the Stuns<A> concept.
+- **What:** fails compilation with a sentence when A has no stun.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -23,14 +23,14 @@ template <typename A> constexpr void RequireStuns() noexcept {
 template <typename A> constexpr void RequireHeals() noexcept {
 ```
 
-- **What:** What: fails compilation with a sentence when A has no heal.
-- **Low-level:** Low-level: static_assert over the Heals<A> concept.
+- **What:** fails compilation with a sentence when A has no heal.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ template <typename A> constexpr void RequireHeals() noexcept {
 template <typename A> constexpr void RequireAoE() noexcept {
 ```
 
-- **What:** What: fails compilation with a sentence when A has no area shape.
-- **Low-level:** Low-level: static_assert over the HasAoE<A> concept.
+- **What:** fails compilation with a sentence when A has no area shape.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ template <typename A> constexpr void RequireAoE() noexcept {
 template <typename A> constexpr void RequireDisables() noexcept {
 ```
 
-- **What:** What: fails compilation with a sentence when A has no disable.
-- **Low-level:** Low-level: static_assert over the Disables<A> concept.
+- **What:** fails compilation with a sentence when A has no disable.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -74,16 +74,16 @@ template <typename A> constexpr void RequireDisables() noexcept {
 template <typename A> constexpr void RequireNuke() noexcept {
 ```
 
-- **What:** What: fails compilation with a sentence when A is not a nuke.
-- **Low-level:** Low-level: static_assert over the IsNuke<A> concept.
+- **What:** fails compilation with a sentence when A is not a nuke.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -91,8 +91,8 @@ inline Duration TimeToKill(CNPC src, CNPC dst, std::span<const CAbility> spells)
 inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell, CNPC dst) noexcept {
 ```
 
-- **What:** What: прогноз урона как значение с доверием (план v3 O-07): итог
-- **Low-level:** Low-level: EvalDamageInstance, без новых вербов и формул.
+- **What:** прогноз урона как значение с доверием (план v3 O-07): итог EvalDamageInstance плюс честность. Доверие 1.0 — детерминированный исход, 0.0 — невалидный вход; модель — predict::kModelFormula (статика формул, не позиционный трекинг).
+- **Low-level:** 
 - **Cost:** как один EvalDamage; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
@@ -108,8 +108,8 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell, CNPC dst) noexcept
 inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in, CNPC dst) noexcept {
 ```
 
-- **What:** What: то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
-- **Low-level:** Low-level: EvalDamageInstance, без новых вербов и формул.
+- **What:** то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
+- **Low-level:** 
 - **Cost:** как один EvalDamageInstance; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
@@ -125,8 +125,8 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in, CNPC dst
 inline Health RawHealAmount(CAbility spell) noexcept {
 ```
 
-- **What:** What: плоская величина лечения способности (план v3 A-06, heal-сторона
-- **Low-level:** Low-level: CAbility::Special, без новых вербов и формул.
+- **What:** плоская величина лечения способности (план v3 A-06, heal-сторона Predict): первый положительный спец-ключ из Heal/HealAmount/HealthRestore. Процентные ключи (HealPct и подобные) — другая семантика, не читаются.
+- **Low-level:** 
 - **Cost:** до трёх чтений спецов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Health
@@ -142,8 +142,8 @@ inline Health RawHealAmount(CAbility spell) noexcept {
 inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell, CNPC dst) noexcept {
 ```
 
-- **What:** What: прогноз лечения как значение с доверием — симметрия Predict
-- **Low-level:** Low-level: RawHealAmount, без новых вербов и формул.
+- **What:** прогноз лечения как значение с доверием — симметрия Predict
+- **Low-level:** 
 - **Cost:** как RawHealAmount; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Health (тип возврата)
@@ -159,8 +159,8 @@ inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell, CNPC dst) noex
 inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
 ```
 
-- **What:** What: убьёт ли каст с учётом регена цели до попадания
-- **Low-level:** Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
+- **What:** убьёт ли каст с учётом регена цели до попадания (план v3 A-06: finger.Kills(target)).
+- **Low-level:** 
 - **Cost:** один EvalDamage плюс прогноз HP; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -188,4 +188,4 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

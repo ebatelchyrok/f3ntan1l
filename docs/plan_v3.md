@@ -1507,7 +1507,7 @@ for (auto u : enemies) { /* ... */ }
 - **Разбор чисел** `fn::Parse<int>(sv)` возвращает `Result`, без `atoi`.
 - **Ключи локализации** `fn::LocKey<"ui.combo.ready">` проверяются по таблице строк плагина (U, локализация).
 
-```cpp
+```c++
 // Было
 if (strcmp(mod->GetName(), "modifier_bottle_regeneration") == 0) { ... }
 

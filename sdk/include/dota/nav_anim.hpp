@@ -14,6 +14,7 @@ struct ObstacleHandle {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ObstacleHandle AddCircleBlocker(Vector center, float radius, float duration_sec) noexcept {
     if (!detail::g_Api || !detail::g_Api->Nav_AddCircleBlocker) return {};
     return {detail::g_Api->Nav_AddCircleBlocker(center, radius, duration_sec)};
@@ -24,6 +25,7 @@ inline ObstacleHandle AddCircleBlocker(Vector center, float radius, float durati
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ObstacleHandle AddCircleBlocker(Vector center, Distance radius, Duration duration) noexcept {
     return AddCircleBlocker(center, radius.units, duration.seconds);
 }
@@ -33,6 +35,7 @@ inline ObstacleHandle AddCircleBlocker(Vector center, Distance radius, Duration 
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, float thickness, float duration_sec) noexcept {
     if (!detail::g_Api || !detail::g_Api->Nav_AddSegmentBlocker) return {};
     return {detail::g_Api->Nav_AddSegmentBlocker(p1, p2, thickness, duration_sec)};
@@ -43,6 +46,7 @@ inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, float thickness, f
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, Distance thickness, Duration duration) noexcept {
     return AddSegmentBlocker(p1, p2, thickness.units, duration.seconds);
 }
@@ -52,6 +56,7 @@ inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, Distance thickness
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ObstacleHandle AddDangerZone(
     const gfx::WorldPolygon& poly,
     float traversal_cost_multiplier,
@@ -65,6 +70,7 @@ inline ObstacleHandle AddDangerZone(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ObstacleHandle AddDangerZone(
     const gfx::WorldPolygon& poly,
     float traversal_cost_multiplier,
@@ -77,6 +83,7 @@ inline ObstacleHandle AddDangerZone(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void RemoveObstacle(ObstacleHandle h) noexcept {
     if (h.id && detail::g_Api && detail::g_Api->Nav_RemoveObstacle) {
         detail::g_Api->Nav_RemoveObstacle(h.id);
@@ -119,6 +126,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr ObstacleHandle Release() noexcept {
         return std::exchange(handle_, ObstacleHandle{});
     }
@@ -128,6 +136,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr ObstacleHandle Handle() const noexcept { return handle_; }
     constexpr explicit operator bool() const noexcept { return static_cast<bool>(handle_); }
 };
@@ -137,6 +146,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline std::span<const Vector> FindSafePath(CNPC mover, Vector goal, bool ignore_trees = false) noexcept {
     if (!detail::g_Api || !detail::g_Api->Nav_FindSafePath) return {};
     return detail::g_Api->Nav_FindSafePath(mover.Id(), goal, ignore_trees);
@@ -159,6 +169,7 @@ enum class Attachment : uint8_t {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr std::string_view AttachmentName(Attachment attach) noexcept {
     switch (attach) {
         case Attachment::Attack1: return "attach_attack1";
@@ -175,6 +186,7 @@ constexpr std::string_view AttachmentName(Attachment attach) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vector EmulateAttachment(
     CNPC unit,
     std::string_view attach_name,
@@ -190,6 +202,7 @@ inline Vector EmulateAttachment(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vector EmulateAttachment(
     CNPC unit,
     Attachment attach,

@@ -32,6 +32,7 @@ class Vec {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsInline() const noexcept { return data_ == reinterpret_cast<const T*>(inline_buf_); }
 
     // What: bump the mutation generation after a mutating op.
@@ -43,6 +44,7 @@ class Vec {
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     void Bump() noexcept { ++mut_; }
 
     // Unit: —
@@ -50,6 +52,7 @@ class Vec {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint32_t OwnIndexOf(const T& v) const noexcept {
         const uintptr_t base = reinterpret_cast<uintptr_t>(data_);
         const uintptr_t addr = reinterpret_cast<uintptr_t>(std::addressof(v));
@@ -64,6 +67,7 @@ class Vec {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename... Args>
     T& GrowAndEmplace(Args&&... args) {
         FN_ASSERT(cap_ > 0, "fn::Vec has zero capacity");
@@ -89,6 +93,7 @@ class Vec {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void MoveSlot(T& dst, T& src) noexcept(
         std::is_move_assignable_v<T> ? std::is_nothrow_move_assignable_v<T>
                                      : std::is_nothrow_move_constructible_v<T>) {
@@ -105,6 +110,7 @@ class Vec {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Realloc(uint32_t new_cap) {
         FN_ASSERT(new_cap > cap_, "fn::Vec::Realloc requires growth");
         FN_ASSERT(new_cap <= SIZE_MAX / sizeof(T), "fn::Vec size overflow");
@@ -198,6 +204,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Clear() noexcept {
         for (uint32_t i = 0; i < size_; ++i) data_[i].~T();
         if (size_ > 0) Bump();
@@ -209,6 +216,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reserve(uint32_t want) {
         if (want <= cap_) return;
         uint32_t next = cap_ <= UINT32_MAX / 2u ? cap_ * 2u : UINT32_MAX;
@@ -221,6 +229,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename... Args>
     T& Emplace(Args&&... args) {
         if (size_ >= cap_) return GrowAndEmplace(std::forward<Args>(args)...);
@@ -234,6 +243,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Push(const T& v) {
         if (size_ >= cap_) { GrowAndEmplace(v); return; }
         ::new (&data_[size_]) T(v);
@@ -246,6 +256,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Push(T&& v) {
         // Self-push (v is our own element) copies: moving would empty the source slot.
         const bool own = OwnIndexOf(v) != UINT32_MAX;
@@ -265,6 +276,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Pop() {
         FN_ASSERT(size_ > 0, "Vec::Pop on empty vector");
         data_[--size_].~T();
@@ -279,24 +291,28 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint32_t Size() const noexcept { return size_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t   size() const noexcept { return size_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool     Empty() const noexcept { return size_ == 0; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool     empty() const noexcept { return size_ == 0; }
 
     // Unit: —
@@ -304,24 +320,28 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T&       Front() noexcept { FN_ASSERT(size_ > 0, "Vec::Front on empty vector"); return data_[0]; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T& Front() const noexcept { FN_ASSERT(size_ > 0, "Vec::Front on empty vector"); return data_[0]; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T&       Back() noexcept { FN_ASSERT(size_ > 0, "Vec::Back on empty vector"); return data_[size_ - 1]; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T& Back() const noexcept { FN_ASSERT(size_ > 0, "Vec::Back on empty vector"); return data_[size_ - 1]; }
 
     // What: live element count, fn spelling.
@@ -333,6 +353,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Len() const noexcept { return size_; }
 
     // What: checked element access, empty Option when out of range.
@@ -344,6 +365,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     Option<T*> At(size_t i) noexcept {
         if (i >= size_) return {};
         return Option<T*>{&data_[i]};
@@ -358,6 +380,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= size_) return {};
         return Option<const T*>{&data_[i]};
@@ -372,6 +395,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void push_back(const T& v) { Push(v); }
 
     // What: std spelling of Push by move.
@@ -383,6 +407,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void push_back(T&& v) { Push(std::move(v)); }
 
     // What: raw pointer to the live range for C interop.
@@ -394,6 +419,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     T* data() noexcept { return data_; }
 
     // What: const raw pointer to the live range for C interop.
@@ -405,6 +431,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     const T* data() const noexcept { return data_; }
 
     // What: mutation generation, bumps on every mutating op.
@@ -416,6 +443,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     // What: insert a copy at index shifting the tail right, OutOfRange on bad index.
@@ -427,6 +455,7 @@ public:
     // Phase: —
     // Price: Cheap — O(size - i) moves, no locks.
     // Source: —
+    // Since: —
     Result<void, CapacityError> Insert(size_t i, const T& v)
         requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
         if (i > size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
@@ -460,6 +489,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     Result<void, CapacityError> RemoveSwap(size_t i) noexcept(
         std::is_nothrow_move_assignable_v<T> || std::is_nothrow_move_constructible_v<T>) {
         if (i >= size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
@@ -478,6 +508,7 @@ public:
     // Phase: —
     // Price: Cheap — O(n) pushes, no locks.
     // Source: —
+    // Since: —
     template <typename U>
     void ExtendFrom(U&& src)
         requires std::is_copy_constructible_v<T> {
@@ -493,6 +524,7 @@ public:
     // Phase: —
     // Price: Cheap — O(size) predicate calls plus moves, no locks.
     // Source: —
+    // Since: —
     template <typename Pred>
     uint32_t RetainIf(Pred&& pred) noexcept(
         std::is_nothrow_invocable_v<Pred, T&> && noexcept(MoveSlot(data_[0], data_[0]))) {
@@ -515,24 +547,28 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T*       begin() noexcept { return data_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T*       end() noexcept { return data_ + size_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T* begin() const noexcept { return data_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T* end() const noexcept { return data_ + size_; }
     operator std::span<T>() noexcept { return {data_, size_}; }
     operator std::span<const T>() const noexcept { return {data_, size_}; }
@@ -541,12 +577,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     std::span<const T> AsSpan() const noexcept { return {data_, size_}; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     std::span<T>       AsMutSpan() noexcept { return {data_, size_}; }
 
     // Unit: —
@@ -554,6 +592,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Option<T> First() const {
         if (size_ == 0) return {};
         return data_[0];
@@ -564,6 +603,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Option<T> Last() const noexcept(std::is_nothrow_copy_constructible_v<T>) {
         if (size_ == 0) return {};
         return data_[size_ - 1];
@@ -574,6 +614,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Contains(const T& val) const noexcept {
         for (uint32_t i = 0; i < size_; ++i) {
             if (data_[i] == val) return true;
@@ -586,6 +627,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     Option<T> FindIf(Pred&& pred) const noexcept(
         std::is_nothrow_invocable_v<Pred, const T&> && std::is_nothrow_copy_constructible_v<T>) {
@@ -600,6 +642,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     uint32_t CountIf(Pred&& pred) const noexcept(std::is_nothrow_invocable_v<Pred, const T&>) {
         uint32_t count = 0;
@@ -614,6 +657,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename ScoreFn>
     float SumBy(ScoreFn&& fn) const noexcept(std::is_nothrow_invocable_v<ScoreFn, const T&>) {
         float sum = 0.0f;
@@ -628,6 +672,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     uint32_t RemoveIf(Pred&& pred) noexcept(
         std::is_nothrow_invocable_v<Pred, T&> && noexcept(MoveSlot(data_[0], data_[0]))) {
@@ -652,6 +697,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Vec<T, 16, ScratchPolicy> Take(size_t max_n) const {
         Vec<T, 16, ScratchPolicy> out;
         uint32_t n = max_n < static_cast<size_t>(size_) ? static_cast<uint32_t>(max_n) : size_;
@@ -665,6 +711,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename CompareFn>
     static void InplaceMerge(T* a, uint32_t lo, uint32_t mid, uint32_t hi, CompareFn& cmp) noexcept(
         std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
@@ -690,6 +737,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename CompareFn>
     Vec& StableMergeSort(CompareFn&& cmp) noexcept(
         std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
@@ -727,6 +775,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename CompareFn>
     Vec& Sort(CompareFn&& cmp) noexcept(
         std::is_nothrow_invocable_v<CompareFn, const T&, const T&> &&
@@ -754,6 +803,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename KeyFn>
     Vec& SortBy(KeyFn&& key_fn) noexcept(
         noexcept(key_fn(std::declval<const T&>()) < key_fn(std::declval<const T&>())) &&
@@ -770,6 +820,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     const Vec& ForEach(FnT&& fn) const noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
         for (uint32_t i = 0; i < size_; ++i) {
@@ -783,6 +834,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     Vec<T, 16, ScratchPolicy> Filter(Pred&& pred) const {
         Vec<T, 16, ScratchPolicy> out;
@@ -797,6 +849,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Mapper>
     auto Map(Mapper&& fn) const -> Vec<std::invoke_result_t<Mapper, const T&>, 16, ScratchPolicy> {
         Vec<std::invoke_result_t<Mapper, const T&>, 16, ScratchPolicy> out;
@@ -810,6 +863,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     bool Any(Pred&& pred) const {
         for (uint32_t i = 0; i < size_; ++i) {
@@ -823,6 +877,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     bool All(Pred&& pred) const {
         for (uint32_t i = 0; i < size_; ++i) {
@@ -836,6 +891,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename ScoreFn>
     Option<T> MinBy(ScoreFn&& score_fn) const {
         if (size_ == 0) return {};
@@ -856,6 +912,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename ScoreFn>
     Option<T> MaxBy(ScoreFn&& score_fn) const {
         if (size_ == 0) return {};
@@ -887,6 +944,7 @@ public:
         // Phase: —
         // Price: Cheap — one branch, no locks.
         // Source: —
+        // Since: —
         void Check() const noexcept {
             FN_ASSERT(vec_ != nullptr, "Vec checked iterator is null");
             FN_ASSERT(gen_ == vec_->mut_, "Vec checked iterator invalidated by mutation");
@@ -953,6 +1011,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
+    // Since: —
     CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
 
     // What: end sentinel matching CheckedBegin().
@@ -964,6 +1023,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
 
     // What: checked const forward iterator trapping use after mutation.
@@ -975,6 +1035,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
+    // Since: —
     CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0); }
 
     // What: const end sentinel matching CheckedBegin().
@@ -986,6 +1047,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, size_); }
 };
 

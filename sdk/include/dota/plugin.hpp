@@ -63,24 +63,28 @@ struct WorldView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CHero LocalHero() const noexcept { return ::dota::Heroes::GetLocal(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   auto Heroes() const noexcept { return ::dota::Entities::Heroes(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   auto Creeps() const noexcept { return ::dota::Entities::Creeps(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Time() const noexcept { return GameRules::GetDOTATime(false, true); }
 };
 
@@ -122,6 +126,7 @@ template <TickPhase P> struct Tick {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Submit(const OrderEvent &ev, int32_t priority = 0,
                 uint32_t ttl_ms = 500) const noexcept {
       // Пояс поверх типа: Tick<Orders>, собранный вручную вне фазы Orders,
@@ -145,6 +150,7 @@ template <TickPhase P> struct Tick {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   OrderEmitter Orders() const noexcept
     requires(P == TickPhase::Orders)
   {
@@ -162,6 +168,7 @@ template <TickPhase P> struct Tick {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename Fn>
   void Spawn(Fn &&fn) const noexcept
     requires(P != TickPhase::Draw &&
@@ -175,6 +182,7 @@ template <TickPhase P> struct Tick {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Spawn(Task<void> &&task) const noexcept
     requires(P != TickPhase::Draw)
   {
@@ -706,6 +714,7 @@ template <typename T> struct Plugin {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Register(const detail::CoreApiTable *api,
                 PluginCallbacks *out_cb) const noexcept {
     return RegisterPlugin(api, out_cb, *this);
@@ -717,6 +726,7 @@ template <typename T> struct Plugin {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                     const Plugin<T> &desc) noexcept {
@@ -801,6 +811,7 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 bool PluginEntry(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                  const Plugin<T> &desc) noexcept {

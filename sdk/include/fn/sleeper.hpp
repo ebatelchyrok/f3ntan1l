@@ -18,6 +18,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Sleeping() const noexcept {
         const CrtApi* crt = detail::LoadCrt();
         float now = (crt && crt->GameTime) ? crt->GameTime() : 0.0f;
@@ -28,12 +29,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Ready() const noexcept { return !Sleeping(); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Sleep(float seconds) noexcept {
         const CrtApi* crt = detail::LoadCrt();
         float now = (crt && crt->GameTime) ? crt->GameTime() : 0.0f;
@@ -46,6 +49,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Sleep(DurT d) noexcept {
         Sleep(static_cast<float>(d.seconds));
     }
@@ -54,6 +58,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reset() noexcept { wake_time_ = 0.0f; }
 
     // Unit: —
@@ -61,6 +66,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool TryAcquire(float cooldown_sec) noexcept {
         if (Sleeping()) return false;
         Sleep(cooldown_sec);
@@ -73,6 +79,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool TryAcquire(DurT d) noexcept {
         return TryAcquire(static_cast<float>(d.seconds));
     }
@@ -89,6 +96,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Every(float sec) noexcept {
         return sleeper_.TryAcquire(sec);
     }
@@ -100,6 +108,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Every(DurT d) noexcept {
         return sleeper_.TryAcquire(d);
     }
@@ -109,12 +118,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Ready() const noexcept { return sleeper_.Ready(); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reset() noexcept { sleeper_.Reset(); }
 };
 

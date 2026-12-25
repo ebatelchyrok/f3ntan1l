@@ -57,6 +57,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] constexpr bool IsValid() const noexcept {
     return owner_.IsValid();
   }
@@ -71,6 +72,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t ItemsInto(std::span<CItem> out) const noexcept {
     return detail::FetchNpcHandlesInto<CItem, kMaxItems>(
         owner_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr, out);
@@ -82,6 +84,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] CItem InSlot(Enum::InventorySlot slot) const noexcept {
     CItem items[kMaxItems]{};
     const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
@@ -99,6 +102,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] CItem InActiveSlot(uint32_t index) const noexcept {
     if (index >= Enum::kActiveInventorySlots.size())
       return {};
@@ -110,6 +114,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool HasSlot(Enum::InventorySlot slot) const noexcept {
     return static_cast<bool>(InSlot(slot));
   }
@@ -120,6 +125,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] uint32_t Count(bool include_backpack = true) const noexcept {
     CItem items[kMaxItems]{};
     const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
@@ -136,6 +142,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t Charges(Enum::InventorySlot slot) const noexcept {
     return InSlot(slot).Charges();
   }
@@ -144,6 +151,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t
   SecondaryCharges(Enum::InventorySlot slot) const noexcept {
     return InSlot(slot).GetSecondaryCharges();
@@ -155,6 +163,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] fn::Option<CItem>
   ById(ItemId id, bool include_backpack = true) const noexcept {
     const Hash32 wanted = static_cast<Hash32>(id);
@@ -174,6 +183,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool Has(ItemId id,
                          bool include_backpack = true) const noexcept {
     return ById(id, include_backpack).HasValue();
@@ -183,6 +193,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename ItemT>
   [[nodiscard]] fn::Option<ItemT>
   Get(bool include_backpack = true) const noexcept {
@@ -198,6 +209,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename ItemT>
   [[nodiscard]] bool Has(bool include_backpack = true) const noexcept {
     return Get<ItemT>(include_backpack).HasValue();
@@ -212,6 +224,7 @@ public:
   // Phase: game thread, tick phase that may read entities.
   // Price: Cheap — no allocation (inline SmallVec of 6); up to six slot reads.
   // Source: —
+  // Since: —
   [[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
     fn::SmallVec<CItem, 6> out;
     for (uint32_t i = 0; i < 6; ++i) {
@@ -226,6 +239,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t
   TotalCharges(ItemId id, bool include_backpack = true) const noexcept {
     const Hash32 wanted = static_cast<Hash32>(id);
@@ -247,6 +261,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Gold Value(bool include_backpack = true) const noexcept {
     CItem items[kMaxItems]{};
     const size_t n = ItemsInto(std::span<CItem>(items, kMaxItems));
@@ -264,6 +279,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename Pred>
   [[nodiscard]] fn::Option<CItem> Find(Pred pred) const noexcept {
     CItem items[kMaxItems]{};
@@ -296,6 +312,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static Handle Resolve() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
                ? detail::g_Api->GameRules_GetSingleton(SingletonId::GameRules)
@@ -306,6 +323,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static CGameRules Get() noexcept {
     return CGameRules(Resolve());
   }
@@ -320,6 +338,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] float GameTime() const noexcept {
     return ::dota::GameRules::GetGameTime();
   }
@@ -328,6 +347,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] float DotaTime(bool pregame = false,
                                bool negative = false) const noexcept {
     return ::dota::GameRules::GetDOTATime(pregame, negative);
@@ -337,6 +357,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] float Ping() const noexcept {
     return ::dota::GameRules::GetPing();
   }
@@ -345,6 +366,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] uint32_t Tick() const noexcept {
     return ::dota::GameRules::GetTick();
   }
@@ -353,6 +375,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Enum::GameState State() const noexcept {
     return ::dota::GameRules::State();
   }
@@ -361,6 +384,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Enum::GameMode Mode() const noexcept {
     return ::dota::GameRules::Mode();
   }
@@ -369,6 +393,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool IsDaytime() const noexcept {
     return ::dota::GameRules::IsDaytime();
   }
@@ -377,6 +402,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool IsNight() const noexcept {
     return ::dota::GameRules::IsNighttime();
   }
@@ -385,6 +411,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] float TimeOfDay() const noexcept {
     return ::dota::GameRules::TimeOfDay();
   }
@@ -393,6 +420,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool Paused() const noexcept {
     return ::dota::GameRules::IsPaused();
   }
@@ -401,6 +429,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Duration FrameTime() const noexcept {
     return ::dota::GameRules::FrameTime();
   }
@@ -409,6 +438,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Duration NextBountyRuneIn() const noexcept {
     return ::dota::GameRules::NextBountyRuneIn();
   }
@@ -417,6 +447,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Duration NextPowerRuneIn() const noexcept {
     return ::dota::GameRules::NextPowerRuneIn();
   }
@@ -425,6 +456,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Duration NextLotusIn() const noexcept {
     return ::dota::GameRules::NextLotusIn();
   }
@@ -433,6 +465,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Duration NextWisdomIn() const noexcept {
     return ::dota::GameRules::NextWisdomIn();
   }
@@ -444,6 +477,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_unMatchID64 (server)
+  // Since: —
   [[nodiscard]] uint64_t MatchId() const noexcept {
     return ReadField<uint64_t>(schema::FieldId::m_unMatchID64, 0u);
   }
@@ -452,6 +486,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nRuneCycle (server)
+  // Since: —
   [[nodiscard]] int32_t RuneCycle() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nRuneCycle, 0);
   }
@@ -460,6 +495,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nStartingGold (server)
+  // Since: —
   [[nodiscard]] int32_t StartingGold() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nStartingGold, 0);
   }
@@ -468,6 +504,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nGoldPerTick (server)
+  // Since: —
   [[nodiscard]] int32_t GoldPerTick() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nGoldPerTick, 0);
   }
@@ -476,6 +513,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flGoldTickTime (server)
+  // Since: —
   [[nodiscard]] float GoldTickTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flGoldTickTime, 0.0f);
   }
@@ -484,6 +522,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flGameStartTime (server)
+  // Since: —
   [[nodiscard]] float GameStartTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flGameStartTime, 0.0f);
   }
@@ -492,6 +531,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_iActiveTeam (server)
+  // Since: —
   [[nodiscard]] int32_t ActiveTeam() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_iActiveTeam, 0);
   }
@@ -500,6 +540,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nHeroPickState (server)
+  // Since: —
   [[nodiscard]] int32_t HeroPickState() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nHeroPickState, 0);
   }
@@ -508,6 +549,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nServerHeroPickState (server)
+  // Since: —
   [[nodiscard]] int32_t ServerHeroPickState() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nServerHeroPickState, 0);
   }
@@ -516,6 +558,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nServerGameState (server)
+  // Since: —
   [[nodiscard]] int32_t ServerGameState() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nServerGameState, 0);
   }
@@ -524,6 +567,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bCreepSpawningEnabled (server)
+  // Since: —
   [[nodiscard]] bool CreepsEnabled() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bCreepSpawningEnabled, false);
   }
@@ -532,6 +576,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bIsInCinematicMode (server)
+  // Since: —
   [[nodiscard]] bool InCinematicMode() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bIsInCinematicMode, false);
   }
@@ -540,6 +585,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bFreeCourierMode (server)
+  // Since: —
   [[nodiscard]] bool FreeCourierMode() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bFreeCourierMode, false);
   }
@@ -552,6 +598,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bGamePaused (server)
+  // Since: —
   [[nodiscard]] bool GamePausedFlag() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bGamePaused, false);
   }
@@ -560,6 +607,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_pausingPlayerId (server)
+  // Since: —
   [[nodiscard]] int32_t PausingPlayerId() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_pausingPlayerId, -1);
   }
@@ -568,6 +616,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_unpausingPlayerId (server)
+  // Since: —
   [[nodiscard]] int32_t UnpausingPlayerId() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_unpausingPlayerId, -1);
   }
@@ -576,6 +625,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] fn::Option<int32_t>
   PausesRemaining(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_nPausesRemaining>(player_id);
@@ -585,6 +635,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] fn::Option<float>
   LastPauseTime(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_nLastPauseTime>(player_id);
@@ -594,6 +645,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] size_t
   PausesRemainingInto(std::span<int32_t> out) const noexcept {
     return ReadArrayInto<schema::FieldArrayId::m_nPausesRemaining>(out);
@@ -605,6 +657,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t HeroPickStateRaw() const noexcept {
     return HeroPickState();
   }
@@ -613,6 +666,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] schema_enum::server::DOTA_HeroPickState
   HeroPickPhase() const noexcept {
     return static_cast<schema_enum::server::DOTA_HeroPickState>(
@@ -623,6 +677,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flHeroPickStateTransitionTime (server)
+  // Since: —
   [[nodiscard]] float HeroPickStateTransitionTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flHeroPickStateTransitionTime,
                             0.0f);
@@ -632,6 +687,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nAllDraftPhase (server)
+  // Since: —
   [[nodiscard]] int32_t AllDraftPhase() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAllDraftPhase, 0);
   }
@@ -640,6 +696,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bAllDraftRadiantFirst (server)
+  // Since: —
   [[nodiscard]] bool AllDraftRadiantFirst() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bAllDraftRadiantFirst, false);
   }
@@ -648,6 +705,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nAbilityDraftPhase (server)
+  // Since: —
   [[nodiscard]] int32_t AbilityDraftPhase() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftPhase, 0);
   }
@@ -656,6 +714,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nAbilityDraftRoundNumber (server)
+  // Since: —
   [[nodiscard]] int32_t AbilityDraftRound() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftRoundNumber, 0);
   }
@@ -664,6 +723,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nAbilityDraftAdvanceSteps (server)
+  // Since: —
   [[nodiscard]] int32_t AbilityDraftAdvanceSteps() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftAdvanceSteps, 0);
   }
@@ -672,6 +732,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nAbilityDraftPlayerTracker (server)
+  // Since: —
   [[nodiscard]] int32_t AbilityDraftPlayerTracker() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nAbilityDraftPlayerTracker, 0);
   }
@@ -680,6 +741,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bAbilityDraftCurrentPlayerHasPicked (server)
+  // Since: —
   [[nodiscard]] bool AbilityDraftCurrentPlayerPicked() const noexcept {
     return ReadField<bool>(
         schema::FieldId::m_bAbilityDraftCurrentPlayerHasPicked, false);
@@ -689,6 +751,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bIsPlayerDraft (server)
+  // Since: —
   [[nodiscard]] bool IsPlayerDraft() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bIsPlayerDraft, false);
   }
@@ -697,6 +760,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_ePlayerDraftState (server)
+  // Since: —
   [[nodiscard]] schema_enum::server::DOTA_PlayerDraftState
   PlayerDraftPhase() const noexcept {
     return static_cast<schema_enum::server::DOTA_PlayerDraftState>(
@@ -707,6 +771,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nPlayerDraftPick (server)
+  // Since: —
   [[nodiscard]] int32_t PlayerDraftPick() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPlayerDraftPick, 0);
   }
@@ -715,6 +780,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nPlayerDraftActiveTeam (server)
+  // Since: —
   [[nodiscard]] int32_t PlayerDraftActiveTeam() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPlayerDraftActiveTeam, 0);
   }
@@ -723,6 +789,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_fPlayerDraftChooseTime (server)
+  // Since: —
   [[nodiscard]] float PlayerDraftChooseTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_fPlayerDraftChooseTime, 0.0f);
   }
@@ -731,6 +798,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] fn::Option<float>
   PlayerDraftTimeBank(uint32_t team_index) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_flPlayerDraftTimeBank>(team_index);
@@ -750,6 +818,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static schema_enum::server::DOTAMatchVote
   DecodeMatchVote(int32_t raw_vote) noexcept {
     using Vote = schema_enum::server::DOTAMatchVote;
@@ -776,6 +845,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static Handle Resolve() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
                ? detail::g_Api->GameRules_GetSingleton(
@@ -787,6 +857,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static CPlayerResource Get() noexcept {
     return CPlayerResource(Resolve());
   }
@@ -802,6 +873,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] CPlayer Player(int32_t player_id) const noexcept {
     return Players::ById(player_id);
   }
@@ -810,6 +882,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] CPlayer LocalPlayer() const noexcept {
     return Players::Local();
   }
@@ -818,6 +891,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] size_t PlayersInto(std::span<CPlayer> out) const noexcept {
     return Players::AllInto(out);
   }
@@ -826,6 +900,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] uint32_t PlayerCount() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Player_GetAllEconomies)
       return 0u;
@@ -839,6 +914,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] Handle Hero(int32_t player_id) const noexcept {
     return Players::ById(player_id).Abi().hero;
   }
@@ -847,6 +923,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t LocalPlayerID() const noexcept {
     return (detail::g_Api && detail::g_Api->Player_GetLocalID)
                ? detail::g_Api->Player_GetLocalID()
@@ -858,6 +935,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] PlayerResourceStatsAbi Stats(int32_t player_id) const noexcept {
     PlayerResourceStatsAbi out{};
     if (detail::g_Api && detail::g_Api->Player_GetResourceStats)
@@ -870,6 +948,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] PlayerResourceSummaryAbi Summary() const noexcept {
     PlayerResourceSummaryAbi out{};
     if (detail::g_Api && detail::g_Api->Player_GetResourceSummary)
@@ -882,6 +961,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t NumPlayers() const noexcept {
     return Summary().total_players;
   }
@@ -890,6 +970,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t NumTeamPlayers() const noexcept {
     return Summary().team_players;
   }
@@ -898,6 +979,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool HaveAllPlayersJoined() const noexcept {
     const auto summary = Summary();
     return summary.valid && summary.all_joined;
@@ -908,6 +990,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t
   GetPlayerCountForTeam(Enum::TeamNum team) const noexcept {
     if (team == Enum::TeamNum::None)
@@ -926,6 +1009,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool IsValidTeamPlayerID(int32_t player_id) const noexcept {
     return Players::ById(player_id).IsTeamPlayer();
   }
@@ -935,6 +1019,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t GetNthPlayerIDOnTeam(Enum::TeamNum team,
                                              int32_t nth) const noexcept {
     if (team == Enum::TeamNum::None || nth < 0)
@@ -954,6 +1039,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] bool IsHeroSelected(std::string_view hero_name) const noexcept {
     return WhoSelectedHero(hero_name) >= 0;
   }
@@ -963,6 +1049,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t
   WhoSelectedHero(std::string_view hero_name) const noexcept {
     if (hero_name.empty())
@@ -983,6 +1070,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] int32_t
   GetNumCouriersForTeam(Enum::TeamNum team) const noexcept {
     if (team == Enum::TeamNum::None)
@@ -1000,6 +1088,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] CCourier GetNthCourierForTeam(Enum::TeamNum team,
                                               int32_t nth) const noexcept {
     if (team == Enum::TeamNum::None || nth < 0)
@@ -1022,6 +1111,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] fn::Option<bool>
   SwapWillingness(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_bSwapWillingness>(player_id);
@@ -1031,6 +1121,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] fn::Option<uintptr_t>
   NameSymbol(uint32_t player_id) const noexcept {
     return ArrayAt<schema::FieldArrayId::m_iszName>(player_id);
@@ -1042,6 +1133,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nPrimaryEventIndex (server)
+  // Since: —
   [[nodiscard]] int32_t PrimaryEventIndex() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPrimaryEventIndex, 0);
   }
@@ -1050,6 +1142,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nInventoryUpdated (server)
+  // Since: —
   [[nodiscard]] int32_t InventoryUpdated() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nInventoryUpdated, 0);
   }
@@ -1058,6 +1151,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nEventPlayerInfo (server)
+  // Since: —
   [[nodiscard]] int32_t EventPlayerInfo() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nEventPlayerInfo, 0);
   }
@@ -1066,6 +1160,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nEventNPCReplaced (server)
+  // Since: —
   [[nodiscard]] int32_t EventNpcReplaced() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nEventNPCReplaced, 0);
   }
@@ -1074,6 +1169,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bWasDataUpdateCreated (server)
+  // Since: —
   [[nodiscard]] bool WasDataUpdateCreated() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bWasDataUpdateCreated, false);
   }
@@ -1094,6 +1190,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static Handle Resolve() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetSingleton)
                ? detail::g_Api->GameRules_GetSingleton(
@@ -1105,6 +1202,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] static CPlayerController Local() noexcept {
     return CPlayerController(Resolve());
   }
@@ -1119,6 +1217,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nPlayerID (server)
+  // Since: —
   [[nodiscard]] int32_t PlayerID() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nPlayerID, -1);
   }
@@ -1129,6 +1228,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_hAssignedHero (server)
+  // Since: —
   [[nodiscard]] Handle AssignedHero() const noexcept {
     return ReadField<CHandle>(schema::FieldId::m_hAssignedHero, CHandle{})
         .to_handle();
@@ -1138,6 +1238,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[nodiscard]] CHero AssignedHeroEntity() const noexcept {
     return CHero(AssignedHero());
   }
@@ -1146,6 +1247,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bHeroAssigned (server)
+  // Since: —
   [[nodiscard]] bool HeroAssigned() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bHeroAssigned, false);
   }
@@ -1155,6 +1257,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_iMinimapMove (server)
+  // Since: —
   [[nodiscard]] int32_t MinimapMove() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_iMinimapMove, 0);
   }
@@ -1163,6 +1266,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flCenterTime (server)
+  // Since: —
   [[nodiscard]] float CenterTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flCenterTime, 0.0f);
   }
@@ -1171,6 +1275,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bAutoPurchaseItems (server)
+  // Since: —
   [[nodiscard]] bool AutoPurchaseItems() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bAutoPurchaseItems, false);
   }
@@ -1179,6 +1284,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nSelectedControlGroup (server)
+  // Since: —
   [[nodiscard]] int32_t SelectedControlGroup() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nSelectedControlGroup, 0);
   }
@@ -1187,6 +1293,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_iActions (server)
+  // Since: —
   [[nodiscard]] int32_t Actions() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_iActions, 0);
   }
@@ -1195,6 +1302,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flPingAllowance (server)
+  // Since: —
   [[nodiscard]] float PingAllowance() const noexcept {
     return ReadField<float>(schema::FieldId::m_flPingAllowance, 0.0f);
   }
@@ -1203,6 +1311,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flLastPingTime (server)
+  // Since: —
   [[nodiscard]] float LastPingTime() const noexcept {
     return ReadField<float>(schema::FieldId::m_flLastPingTime, 0.0f);
   }
@@ -1211,6 +1320,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bTeleportRequiresHalt (server)
+  // Since: —
   [[nodiscard]] bool TeleportRequiresHalt() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bTeleportRequiresHalt, false);
   }
@@ -1219,6 +1329,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bChannelRequiresHalt (server)
+  // Since: —
   [[nodiscard]] bool ChannelRequiresHalt() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bChannelRequiresHalt, false);
   }
@@ -1227,6 +1338,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bUsingCameraMan (server)
+  // Since: —
   [[nodiscard]] bool UsingCameraMan() const noexcept {
     return ReadField<bool>(schema::FieldId::m_bUsingCameraMan, false);
   }
@@ -1235,6 +1347,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nWeatherType (server)
+  // Since: —
   [[nodiscard]] int32_t WeatherType() const noexcept {
     return ReadField<int32_t>(schema::FieldId::m_nWeatherType, 0);
   }
@@ -1246,6 +1359,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Player_GetSelectedUnits ||
         out.empty())
@@ -1271,6 +1385,7 @@ static_assert(std::is_trivially_copyable_v<CPlayerController>,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CInventory CNPC::Inventory() const noexcept { return CInventory(h_); }
 
 } // namespace dota

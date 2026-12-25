@@ -15,7 +15,7 @@ Headers under `detail/` and `generated/` are out of scope
 ## См. также
 
 - [Справочник ошибок](../errors/README.md) (`docs/errors/registry.json`, коды E-xxxx; explain: `python tools/f3n.py explain E1203`).
-- [Как выбрать стиль](../paradigms.md) (план v3 §Y-26: Chart/Script/On/Rx/Systems/Utility/Rules — `f3n new --style …`).
+- [Как выбрать стиль](../choose-style.md) (план v3 §Y-26: Chart/Script/On/Rx/Systems/Utility/Rules — `f3n new --style …`).
 - [Изменения](CHANGES.md) (`python tools/changelog.py --docs-out docs/api/CHANGES.md`; публикуется вместе с доками, V-11).
 - Поточечные diff патча — `CHANGES-<build>.md` (`just gameir-changes`).
 
@@ -102,7 +102,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/profiler.hpp` | 6 | 0 |
 | `sdk/include/dota/proto_wire.hpp` | 26 | 0 |
 | `sdk/include/dota/q.hpp` | 89 | 89 |
-| `sdk/include/dota/query.hpp` | 180 | 6 |
+| `sdk/include/dota/query.hpp` | 181 | 7 |
 | `sdk/include/dota/raw.hpp` | 35 | 4 |
 | `sdk/include/dota/registries.hpp` | 13 | 0 |
 | `sdk/include/dota/reliability.hpp` | 28 | 19 |
@@ -234,4 +234,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6182 functions, 2320 documented.
+Total: 6183 functions, 2321 documented.

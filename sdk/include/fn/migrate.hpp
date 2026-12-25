@@ -59,6 +59,7 @@ template <typename State, uint32_t FromV, uint32_t ToV> struct Migrator {
   // Phase: any thread; runs on the reload path before the first tick.
   // Price: Cheap — one state copy, no allocations, no locks.
   // Source: —
+  // Since: —
   static void Apply(const From& from, State& to) noexcept { to = from; }
 };
 

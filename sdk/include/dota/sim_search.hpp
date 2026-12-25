@@ -212,6 +212,7 @@ struct ScoreCtx {
 // Phase: —
 // Price: Costly — вызов, без аллокаций и локов.
 // Source: —
+// Since: —
 using ScoreFn = float (*)(const World &w, const ScoreCtx &ctx) noexcept;
 
 // What: цель как предикат для доли успеха chance (по умолчанию — фраг цели).
@@ -240,6 +241,7 @@ struct Outcome {
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr float Confidence() const noexcept {
     const float c = 1.0f - unknown_share;
     if (!(c >= 0.0f))
@@ -288,6 +290,7 @@ struct ScoreCard {
   // Phase: —
   // Price: Cheap — O(слагаемых), без аллокаций и локов.
   // Source: —
+  // Since: —
   float Evaluate(const World &w, const ScoreCtx &ctx) const noexcept {
     float sum = 0.0f;
     const uint32_t n = count < kMaxScoreTerms ? count : kMaxScoreTerms;
@@ -566,6 +569,7 @@ struct SimSearchDetailSync;
 // Phase: —
 // Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
+// Since: —
 inline EnemyTuning ClampEnemyTuning(const EnemyTuning &t) noexcept {
   EnemyTuning o = t;
   o.flee_hp_frac = detail::Clamp01(o.flee_hp_frac);
@@ -590,6 +594,7 @@ inline EnemyTuning ClampEnemyTuning(const EnemyTuning &t) noexcept {
 // Phase: —
 // Price: Costly — O(дельт) поиск, без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreKill(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.target >= w.Size())
     return 0.0f;
@@ -605,6 +610,7 @@ inline float ScoreKill(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Costly — O(дельт) поиск, без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreHpLeft(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.me >= w.Size())
     return 0.0f;
@@ -623,6 +629,7 @@ inline float ScoreHpLeft(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Costly — O(дельт) поиск, без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreManaLeft(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.me >= w.Size())
     return 0.0f;
@@ -642,6 +649,7 @@ inline float ScoreManaLeft(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Costly — O(дельт) поиск, без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreDamage(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.target >= w.Size() || ctx.target_hp_before <= 0.0f)
     return 0.0f;
@@ -658,6 +666,7 @@ inline float ScoreDamage(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Cheap — O(own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreRisk(const World &w, const ScoreCtx &ctx) noexcept {
   const uint32_t n = ctx.own_count < kMaxOwnUnits ? ctx.own_count : kMaxOwnUnits;
   if (n == 0u)
@@ -686,6 +695,7 @@ inline float ScoreRisk(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Cheap — O(own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreSurvival(const World &w, const ScoreCtx &ctx) noexcept {
   const uint32_t n = ctx.own_count < kMaxOwnUnits ? ctx.own_count : kMaxOwnUnits;
   if (n == 0u)
@@ -709,6 +719,7 @@ inline float ScoreSurvival(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Costly — O(дельт) поиск, без аллокаций и локов.
 // Source: —
+// Since: —
 inline float ScoreReach(const World &w, const ScoreCtx &ctx) noexcept {
   if (ctx.me >= w.Size())
     return 0.0f;
@@ -731,6 +742,7 @@ inline float ScoreReach(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Costly — O(дельт) поиск, без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool GoalTargetDead(const World &w, const ScoreCtx &ctx) noexcept {
   return ScoreKill(w, ctx) >= 1.0f;
 }
@@ -749,6 +761,7 @@ inline bool GoalTargetDead(const World &w, const ScoreCtx &ctx) noexcept {
 // Phase: —
 // Price: Cheap — O(строки), без аллокаций и локов.
 // Source: —
+// Since: —
 inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count, uint8_t own_team,
                                const EnemyModel &m, uint64_t seed) noexcept {
   if (own_count > 0u && own == nullptr)
@@ -838,6 +851,7 @@ inline void ApplyEnemyBehavior(World &w, const uint32_t *own, uint32_t own_count
 // Phase: —
 // Price: Cheap — O(шагов), без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool ApplyPlan(World &w, const Plan &p) noexcept {
   bool ok = true;
   const uint32_t n = p.count < kMaxPlanSteps ? p.count : kMaxPlanSteps;
@@ -858,6 +872,7 @@ inline bool ApplyPlan(World &w, const Plan &p) noexcept {
 // Phase: —
 // Price: Cheap — O(шагов x own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool ApplyPlanChecked(World &w, const Plan &p, const uint32_t *own,
                              uint32_t own_count) noexcept {
   if (own_count > 0u && own == nullptr)
@@ -889,6 +904,7 @@ inline bool ApplyPlanChecked(World &w, const Plan &p, const uint32_t *own,
 // Phase: —
 // Price: Cheap — O(шагов x own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline uint32_t PlanOwnSteps(const Plan &p, const uint32_t *own, uint32_t own_count,
                              PlanStep *out, uint32_t cap) noexcept {
   if (out == nullptr || cap == 0u)
@@ -919,6 +935,7 @@ inline uint32_t PlanOwnSteps(const Plan &p, const uint32_t *own, uint32_t own_co
 // Phase: —
 // Price: Cheap — O(шагов), без аллокаций и локов.
 // Source: —
+// Since: —
 inline Hash32 PlanTagHash(const Plan &p) noexcept {
   const uint64_t h = detail::PlanHash(p);
   const uint32_t folded = static_cast<uint32_t>(h) ^ static_cast<uint32_t>(h >> 32u);
@@ -936,6 +953,7 @@ inline Hash32 PlanTagHash(const Plan &p) noexcept {
 // Phase: —
 // Price: Cheap — O(cap x own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline uint32_t BuildJointPlans(const uint32_t *own, uint32_t own_count, const UnitOptions *per_unit,
                                 Plan *out, uint32_t cap) noexcept {
   if (own == nullptr || per_unit == nullptr || out == nullptr || own_count == 0u ||
@@ -961,6 +979,7 @@ inline uint32_t BuildJointPlans(const uint32_t *own, uint32_t own_count, const U
 // Phase: —
 // Price: Cheap — копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline SearchState InitSearch(const World &root, const SearchParams &p,
                               const SearchConfig &cfg) noexcept {
   SearchState st{};
@@ -1064,6 +1083,7 @@ struct SimSearchEvalSync;
 // Phase: —
 // Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool SearchTimedOut(const SearchState &st) noexcept {
   if (!st.started || st.deadline_at <= 0.0 || !::fn::HasClock())
     return false;
@@ -1088,6 +1108,7 @@ inline bool SearchTimedOut(const SearchState &st) noexcept {
 // Phase: —
 // Price: Cheap — O(budget x (строки + strikes)), без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
   if (!st.started)
     return false;
@@ -1254,6 +1275,7 @@ inline bool SearchStep(SearchState &st, uint32_t budget_nodes) noexcept {
 // Phase: —
 // Price: Cheap — копия плана (~100 Б), без аллокаций и локов.
 // Source: —
+// Since: —
 inline SearchResult SearchBest(const SearchState &st) noexcept { return st.best; }
 
 // What: продолжение между тиками (W-10): корень заменяется свежим, таблицы
@@ -1269,6 +1291,7 @@ inline SearchResult SearchBest(const SearchState &st) noexcept { return st.best;
 // Phase: —
 // Price: Cheap — копия корня (8 КиБ), без аллокаций и локов.
 // Source: —
+// Since: —
 inline void SearchNextTick(SearchState &st, const World &fresh) noexcept {
   if (!st.started)
     return;

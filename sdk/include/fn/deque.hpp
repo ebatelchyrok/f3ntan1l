@@ -35,6 +35,7 @@ class Deque {
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Phys(uint32_t i) const noexcept { return (head_ + i) & (cap_ - 1); }
 
     // What: bump the mutation generation after a mutating op.
@@ -46,6 +47,7 @@ class Deque {
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     void Bump() noexcept { ++mut_; }
 
     // What: move all elements onto a bigger pow2 buffer.
@@ -57,6 +59,7 @@ class Deque {
     // Phase: —
     // Price: Cheap — O(count) moves, no locks.
     // Source: —
+    // Since: —
     void Realloc(uint32_t new_cap) {
         FN_ASSERT(new_cap > cap_, "fn::Deque::Realloc requires growth");
         FN_ASSERT(new_cap > 0 && (new_cap & (new_cap - 1u)) == 0u, "fn::Deque capacity must stay pow2");
@@ -83,6 +86,7 @@ class Deque {
     // Phase: —
     // Price: Cheap — O(count) moves on growth, no locks.
     // Source: —
+    // Since: —
     template <typename... Args>
     T& GrowBack(Args&&... args) {
         const uint32_t next_cap = cap_ == 0 ? 8u : cap_ * 2u;
@@ -113,6 +117,7 @@ class Deque {
     // Phase: —
     // Price: Cheap — O(count) moves on growth, no locks.
     // Source: —
+    // Since: —
     template <typename... Args>
     T& GrowFront(Args&&... args) {
         const uint32_t next_cap = cap_ == 0 ? 8u : cap_ * 2u;
@@ -194,6 +199,7 @@ public:
     // Phase: —
     // Price: Heavy — O(count) copies plus one allocation, no locks.
     // Source: —
+    // Since: —
     Deque Clone() const noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         Deque out;
@@ -214,6 +220,7 @@ public:
     // Phase: —
     // Price: Cheap — O(count) destructor calls, no locks.
     // Source: —
+    // Since: —
     void Clear() noexcept {
         for (uint32_t i = 0; i < count_; ++i) (*this)[i].~T();
         if (count_ > 0) Bump();
@@ -230,6 +237,7 @@ public:
     // Phase: —
     // Price: Cheap — O(count) moves on growth, no locks.
     // Source: —
+    // Since: —
     void Reserve(uint32_t want) {
         if (want <= cap_) return;
         uint32_t next = cap_ == 0 ? 8u : cap_;
@@ -249,6 +257,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void PushBack(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         if (count_ < cap_) {
@@ -269,6 +278,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void PushBack(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ < cap_) {
             ::new (&buf_[Phys(count_)]) T(std::move(v));
@@ -288,6 +298,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void push_back(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         PushBack(v);
@@ -302,6 +313,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void push_back(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         PushBack(std::move(v));
     }
@@ -315,6 +327,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void PushFront(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         if (count_ < cap_) {
@@ -336,6 +349,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void PushFront(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ < cap_) {
             head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
@@ -356,6 +370,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void push_front(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         PushFront(v);
@@ -370,6 +385,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1), no locks.
     // Source: —
+    // Since: —
     void push_front(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         PushFront(std::move(v));
     }
@@ -383,6 +399,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1) plus the T constructor, no locks.
     // Source: —
+    // Since: —
     template <typename... Args>
     T& EmplaceBack(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (count_ < cap_) {
@@ -403,6 +420,7 @@ public:
     // Phase: —
     // Price: Cheap — amortized O(1) plus the T constructor, no locks.
     // Source: —
+    // Since: —
     template <typename... Args>
     T& EmplaceFront(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (count_ < cap_) {
@@ -424,6 +442,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     void PopBack() noexcept {
         FN_ASSERT(count_ > 0, "Deque::PopBack on empty deque");
         buf_[Phys(count_ - 1)].~T();
@@ -440,6 +459,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     void PopFront() noexcept {
         FN_ASSERT(count_ > 0, "Deque::PopFront on empty deque");
         buf_[head_].~T();
@@ -475,6 +495,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     Option<T*> At(size_t i) noexcept {
         if (i >= count_) return {};
         return Option<T*>{&buf_[Phys(static_cast<uint32_t>(i))]};
@@ -489,6 +510,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= count_) return {};
         return Option<const T*>{&buf_[Phys(static_cast<uint32_t>(i))]};
@@ -503,6 +525,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     T& Front() noexcept {
         FN_ASSERT(count_ > 0, "Deque::Front on empty deque");
         return buf_[head_];
@@ -517,6 +540,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     T& Back() noexcept {
         FN_ASSERT(count_ > 0, "Deque::Back on empty deque");
         return buf_[Phys(count_ - 1)];
@@ -531,6 +555,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Len() const noexcept { return count_; }
 
     // What: live element count, std spelling.
@@ -542,6 +567,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     size_t size() const noexcept { return count_; }
 
     // What: live element count, sized spelling.
@@ -553,6 +579,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Size() const noexcept { return count_; }
 
     // What: allocated slots (always pow2 once allocated).
@@ -564,6 +591,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Capacity() const noexcept { return cap_; }
 
     // What: true when no elements are live, fn spelling.
@@ -575,6 +603,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     bool IsEmpty() const noexcept { return count_ == 0; }
 
     // What: true when no elements are live, std spelling.
@@ -586,6 +615,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     bool empty() const noexcept { return count_ == 0; }
 
     // What: mutation generation, bumps on every mutating op.
@@ -597,6 +627,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     template <bool IsConst>
@@ -615,6 +646,7 @@ public:
         // Phase: —
         // Price: Cheap — one branch, no locks.
         // Source: —
+        // Since: —
         void Check() const noexcept {
             FN_ASSERT(d_ != nullptr, "Deque iterator is null");
             FN_ASSERT(gen_ == d_->mut_, "Deque iterator invalidated by mutation");
@@ -681,6 +713,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
+    // Since: —
     Iterator begin() noexcept { return Iterator(this, 0); }
 
     // What: end sentinel matching begin().
@@ -692,6 +725,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     Iterator end() noexcept { return Iterator(this, count_); }
 
     // What: checked const forward iterator over logical order.
@@ -703,6 +737,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1) per step plus one generation compare, no locks.
     // Source: —
+    // Since: —
     ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
 
     // What: const end sentinel matching begin().
@@ -714,6 +749,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     ConstIterator end() const noexcept { return ConstIterator(this, count_); }
 
     // What: const begin for explicit const iteration.
@@ -725,6 +761,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     ConstIterator cbegin() const noexcept { return ConstIterator(this, 0); }
 
     // What: const end for explicit const iteration.
@@ -736,6 +773,7 @@ public:
     // Phase: —
     // Price: Cheap — O(1), no locks.
     // Source: —
+    // Since: —
     ConstIterator cend() const noexcept { return ConstIterator(this, count_); }
 };
 

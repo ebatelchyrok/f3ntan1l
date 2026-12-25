@@ -6,8 +6,8 @@
 inline Node MakeUnitNode(CNPC unit) noexcept {
 ```
 
-- **What:** What: unit node for a live unit handle.
-- **Low-level:** Low-level: CNPC::NameHash verb for the type hash; pure wrap otherwise.
+- **What:** unit node for a live unit handle.
+- **Low-level:** 
 - **Cost:** one verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -23,8 +23,8 @@ inline Node MakeUnitNode(CNPC unit) noexcept {
 inline Node MakeAbilityNode(const CAbility &ability) noexcept {
 ```
 
-- **What:** What: ability node for a live ability handle.
-- **Low-level:** Low-level: CAbility::NameHash verb for the type hash; pure wrap.
+- **What:** ability node for a live ability handle.
+- **Low-level:** 
 - **Cost:** one verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -40,8 +40,8 @@ inline Node MakeAbilityNode(const CAbility &ability) noexcept {
 inline Node MakeItemNode(const CItem &item) noexcept {
 ```
 
-- **What:** What: item node for a live item handle.
-- **Low-level:** Low-level: CItem::NameHash verb for the type hash; pure wrap.
+- **What:** item node for a live item handle.
+- **Low-level:** 
 - **Cost:** one verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -57,8 +57,8 @@ inline Node MakeItemNode(const CItem &item) noexcept {
 inline Node MakeModifierNode(CModifier mod) noexcept {
 ```
 
-- **What:** What: modifier node for a live modifier handle.
-- **Low-level:** Low-level: CModifier::NameHash verb for the type hash; pure wrap.
+- **What:** modifier node for a live modifier handle.
+- **Low-level:** 
 - **Cost:** one verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -74,8 +74,8 @@ inline Node MakeModifierNode(CModifier mod) noexcept {
 inline size_t AbilitiesOf(CNPC unit, std::span<Node> out) noexcept {
 ```
 
-- **What:** What: ability nodes owned by a unit (HasAbility edges), in verb order.
-- **Low-level:** Low-level: one NPC_GetAbilities verb via CNPC::AbilitiesInto.
+- **What:** ability nodes owned by a unit (HasAbility edges), in verb order.
+- **Low-level:** 
 - **Cost:** one verb plus one NameHash per ability; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -91,8 +91,8 @@ inline size_t AbilitiesOf(CNPC unit, std::span<Node> out) noexcept {
 inline size_t ItemsOf(CNPC unit, std::span<Node> out) noexcept {
 ```
 
-- **What:** What: item nodes owned by a unit (HasItem edges), in verb order.
-- **Low-level:** Low-level: one NPC_GetItems verb via CNPC::ItemsInto.
+- **What:** item nodes owned by a unit (HasItem edges), in verb order.
+- **Low-level:** 
 - **Cost:** one verb plus one NameHash per item; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline size_t ItemsOf(CNPC unit, std::span<Node> out) noexcept {
 inline size_t ModifiersOf(CNPC unit, std::span<Node> out) noexcept {
 ```
 
-- **What:** What: modifier nodes on a unit (HasModifier edges), in verb order.
-- **Low-level:** Low-level: one NPC_GetModifiers verb via CNPC::ModifiersInto.
+- **What:** modifier nodes on a unit (HasModifier edges), in verb order.
+- **Low-level:** 
 - **Cost:** one verb plus one NameHash per modifier; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -125,8 +125,8 @@ inline size_t ModifiersOf(CNPC unit, std::span<Node> out) noexcept {
 inline Node CasterOf(CModifier mod) noexcept {
 ```
 
-- **What:** What: caster unit node of a modifier (CastBy edge); invalid when the
-- **Low-level:** Low-level: one Modifier_GetCaster verb.
+- **What:** caster unit node of a modifier (CastBy edge); invalid when the caster is not visible.
+- **Low-level:** 
 - **Cost:** one verb plus the type-hash verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -142,8 +142,8 @@ inline Node CasterOf(CModifier mod) noexcept {
 inline Node AbilityOf(CModifier mod) noexcept {
 ```
 
-- **What:** What: source ability node of a modifier (CreatedBy edge); invalid when
-- **Low-level:** Low-level: one Modifier_GetAbility verb.
+- **What:** source ability node of a modifier (CreatedBy edge); invalid when the modifier was applied without an ability.
+- **Low-level:** 
 - **Cost:** one verb plus the type-hash verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -159,8 +159,8 @@ inline Node AbilityOf(CModifier mod) noexcept {
 inline Node ParentOf(CModifier mod) noexcept {
 ```
 
-- **What:** What: parent unit node carrying the modifier (ParentOf edge).
-- **Low-level:** Low-level: one Modifier_GetParent verb.
+- **What:** parent unit node carrying the modifier (ParentOf edge).
+- **Low-level:** 
 - **Cost:** one verb plus the type-hash verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -176,8 +176,8 @@ inline Node ParentOf(CModifier mod) noexcept {
 inline Node OwnerOf(const CAbility &ability) noexcept {
 ```
 
-- **What:** What: owner unit node of an ability or item (OwnedBy edge); invalid
-- **Low-level:** Low-level: one Ability_GetOwnerNPC verb.
+- **What:** owner unit node of an ability or item (OwnedBy edge); invalid when the owner is not visible. Items are abilities to the engine, so CItem binds to the const CAbility& without slicing.
+- **Low-level:** 
 - **Cost:** one verb plus the type-hash verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -193,8 +193,8 @@ inline Node OwnerOf(const CAbility &ability) noexcept {
 inline int32_t SlotOf(const CItem &item) noexcept { return item.Slot(); }
 ```
 
-- **What:** What: inventory slot index of an item (SlottedIn edge target).
-- **Low-level:** Low-level: CItem::Slot schema read; no new verbs.
+- **What:** inventory slot index of an item (SlottedIn edge target).
+- **Low-level:** 
 - **Cost:** no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -210,8 +210,8 @@ inline int32_t SlotOf(const CItem &item) noexcept { return item.Slot(); }
 inline bool CatalogHas(NodeKind kind, Hash32 type) noexcept {
 ```
 
-- **What:** What: whether a dump entity is reachable in the graph (plan_v3 B5-1
-- **Low-level:** Low-level: db::FindItem/FindAbility/FindHero plus a linear
+- **What:** whether a dump entity is reachable in the graph (plan_v3 B5-1 catalog groundwork for the B5-11 completeness check): items, abilities and heroes resolve through the generated game-database tables, modifiers and unit classes through the generated name tables.
+- **Low-level:** 
 - **Cost:** no allocation, no verbs, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -222,4 +222,4 @@ inline bool CatalogHas(NodeKind kind, Hash32 type) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

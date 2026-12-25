@@ -40,6 +40,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t size() const noexcept { return n_; }
 
   // What: live element count, fn spelling.
@@ -51,6 +52,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   constexpr size_t Len() const noexcept { return n_; }
 
   // Unit: —
@@ -58,6 +60,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool empty() const noexcept { return n_ == 0; }
   constexpr explicit operator bool() const noexcept { return n_ != 0; }
 
@@ -72,6 +75,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   Option<const T*> At(size_t i) const noexcept {
     if (i >= n_ || ptr_ == nullptr) return {};
     return Option<const T*>{&ptr_[i]};
@@ -82,12 +86,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T &front() const noexcept { return ptr_[0]; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T &back() const noexcept { return ptr_[n_ - 1]; }
 
   // Unit: —
@@ -95,12 +101,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T *begin() const noexcept { return ptr_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T *end() const noexcept {
     return ptr_ != nullptr ? ptr_ + n_ : nullptr;
   }
@@ -110,6 +118,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr std::span<const T> span() const noexcept {
     return ptr_ != nullptr ? std::span<const T>(ptr_, n_)
                            : std::span<const T>{};
@@ -121,6 +130,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr ArrayView first(size_t m) const noexcept {
     return ArrayView(ptr_, m < n_ ? m : n_);
   }
@@ -155,6 +165,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t size() const noexcept { return n_; }
 
   // What: live element count, fn spelling.
@@ -166,6 +177,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   constexpr size_t Len() const noexcept { return n_; }
 
   // Unit: —
@@ -173,6 +185,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool empty() const noexcept { return n_ == 0; }
   constexpr explicit operator bool() const noexcept { return n_ != 0; }
 
@@ -187,6 +200,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   Option<T*> At(size_t i) const noexcept {
     if (i >= n_ || ptr_ == nullptr) return {};
     return Option<T*>{&ptr_[i]};
@@ -196,12 +210,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T &front() const noexcept { return ptr_[0]; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T &back() const noexcept { return ptr_[n_ - 1]; }
 
   // Unit: —
@@ -209,12 +225,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T *begin() const noexcept { return ptr_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T *end() const noexcept {
     return ptr_ != nullptr ? ptr_ + n_ : nullptr;
   }
@@ -224,6 +242,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr std::span<T> span() const noexcept {
     return ptr_ != nullptr ? std::span<T>(ptr_, n_) : std::span<T>{};
   }
@@ -234,6 +253,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Span first(size_t m) const noexcept {
     return Span(ptr_, m < n_ ? m : n_);
   }
@@ -242,6 +262,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Span subspan(size_t off, size_t m) const noexcept {
     if (off >= n_)
       return Span();
@@ -276,18 +297,21 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T *data() noexcept { return items_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T *data() const noexcept { return items_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t size() noexcept { return N; }
 
   // What: slot count, fn spelling of size().
@@ -297,8 +321,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — free.
+  // Price: free.
   // Source: —
+  // Since: —
   static constexpr size_t Len() noexcept { return N; }
 
   // Unit: —
@@ -306,6 +331,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr bool empty() noexcept { return false; }
 
   constexpr T &operator[](size_t i) noexcept { return items_[i]; }
@@ -320,6 +346,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   Option<T*> At(size_t i) noexcept {
     if (i >= N) return {};
     return Option<T*>{&items_[i]};
@@ -334,6 +361,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   Option<const T*> At(size_t i) const noexcept {
     if (i >= N) return {};
     return Option<const T*>{&items_[i]};
@@ -343,24 +371,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T &front() noexcept { return items_[0]; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T &front() const noexcept { return items_[0]; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T &back() noexcept { return items_[N - 1]; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T &back() const noexcept { return items_[N - 1]; }
 
   // Unit: —
@@ -368,24 +400,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T *begin() noexcept { return items_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr T *end() noexcept { return items_ + N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T *begin() const noexcept { return items_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const T *end() const noexcept { return items_ + N; }
 
   constexpr operator std::span<T>() noexcept { return {items_, N}; }
@@ -395,12 +431,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr std::span<const T> AsSpan() const noexcept { return {items_, N}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr std::span<T> AsMutSpan() noexcept { return {items_, N}; }
 
   // Unit: —
@@ -408,6 +446,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void Fill(const T &v) noexcept(
       std::is_nothrow_copy_assignable_v<T>) {
     for (size_t i = 0; i < N; ++i)

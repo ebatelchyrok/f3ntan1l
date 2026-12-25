@@ -22,6 +22,7 @@ namespace fn {
 // Phase: —
 // Price: Cheap — compile time; runtime — константа, без аллокаций.
 // Source: —
+// Since: —
 template <typename T> constexpr uint64_t TypeId() noexcept {
 #if defined(_MSC_VER)
   constexpr std::string_view sig{__FUNCSIG__};

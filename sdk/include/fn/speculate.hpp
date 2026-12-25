@@ -51,6 +51,7 @@ struct FirstSatisfying {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Pred>
 constexpr FirstSatisfying<std::decay_t<Pred>> first_satisfying(Pred&& p) noexcept {
     return FirstSatisfying<std::decay_t<Pred>>{std::forward<Pred>(p)};
@@ -61,6 +62,7 @@ constexpr FirstSatisfying<std::decay_t<Pred>> first_satisfying(Pred&& p) noexcep
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr FirstAbove first_above(float cutoff) noexcept {
     return FirstAbove{cutoff};
 }
@@ -85,6 +87,7 @@ struct Speculative {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr Speculative<std::decay_t<Fn>> speculate_variant(Fn&& f,
                                                          ::fn::StopSource* s = nullptr) noexcept {
@@ -194,6 +197,7 @@ inline void CancelLosers(const Tuple& tup, size_t winner,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename... Vs>
 inline SpecOutcome speculate(Policy pol, size_t wave, const Vs&... vs) noexcept {
     constexpr size_t kN = sizeof...(Vs);
@@ -238,6 +242,7 @@ inline SpecOutcome speculate(Policy pol, size_t wave, const Vs&... vs) noexcept 
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename... Vs>
 inline SpecOutcome speculate(Policy pol, const Vs&... vs) noexcept {
     return speculate(pol, size_t{0}, vs...);
@@ -255,6 +260,7 @@ inline SpecOutcome speculate(Policy pol, const Vs&... vs) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename Tuple, size_t... I>
 inline SpecOutcome RunSnapWaves(Policy pol, const ::dota::SnapshotView& snap,
                                 const Tuple& tup, size_t wave,
@@ -307,6 +313,7 @@ inline SpecOutcome RunSnapWaves(Policy pol, const ::dota::SnapshotView& snap,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename... Vs>
 inline auto speculate_sender(Policy pol, size_t wave, const Vs&... vs) noexcept {
     auto tup = std::make_tuple(vs...);
@@ -325,6 +332,7 @@ inline auto speculate_sender(Policy pol, size_t wave, const Vs&... vs) noexcept 
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename... Vs>
 inline auto speculate_sender(Policy pol, const Vs&... vs) noexcept {
     return speculate_sender(pol, size_t{0}, vs...);
@@ -339,6 +347,7 @@ inline auto speculate_sender(Policy pol, const Vs&... vs) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename... Vs>
 inline SpecOutcome speculate_snapshot(Policy pol,
                                       const ::dota::SnapshotView& snap,
@@ -353,6 +362,7 @@ inline SpecOutcome speculate_snapshot(Policy pol,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Policy, typename... Vs>
 inline SpecOutcome speculate_snapshot(Policy pol,
                                       const ::dota::SnapshotView& snap,

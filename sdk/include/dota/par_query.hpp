@@ -47,6 +47,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Vec3 Pos() const noexcept {
         return (cols && cols->positions) ? cols->positions[index] : Vec3{};
     }
@@ -55,6 +56,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     float Hp() const noexcept {
         return (cols && cols->healths) ? cols->healths[index] : 0.0f;
     }
@@ -63,6 +65,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     float MaxHp() const noexcept {
         return (cols && cols->max_healths) ? cols->max_healths[index] : 0.0f;
     }
@@ -71,6 +74,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     float Mana() const noexcept {
         return (cols && cols->manas) ? cols->manas[index] : 0.0f;
     }
@@ -79,6 +83,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint8_t Team() const noexcept {
         return (cols && cols->teams) ? cols->teams[index] : 0u;
     }
@@ -87,6 +92,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint32_t Flags() const noexcept {
         return (cols && cols->flags) ? cols->flags[index] : 0u;
     }
@@ -95,6 +101,7 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Handle Id() const noexcept {
         return (cols && cols->handles) ? cols->handles[index] : Handle{};
     }
@@ -103,12 +110,14 @@ struct SnapRow {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Alive() const noexcept { return (Flags() & SoAEntityView::kFlagAlive) != 0u; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsHero() const noexcept { return (Flags() & SoAEntityView::kFlagHero) != 0u; }
 };
 
@@ -192,6 +201,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     ParQuery<T, Pred> batch(size_t b) const noexcept {
         return ParQuery<T, Pred>(items_, pred_, b);
     }
@@ -201,6 +211,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename F>
     auto filter(F f) const noexcept {
         detail_pq::AndPred<T, Pred, std::decay_t<F>> both{pred_, std::move(f)};
@@ -212,6 +223,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t count() const noexcept {
         if (items_.empty())
             return 0;
@@ -229,6 +241,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred2>
     size_t count_if(Pred2 extra) const noexcept {
         return filter(std::move(extra)).count();
@@ -241,6 +254,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t collect_into(std::span<T> out) const noexcept {
         if (items_.empty() || out.empty())
             return 0;
@@ -302,6 +316,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     ::fn::Vec<T> collect() const {
         ::fn::Vec<T> out;
         const size_t n = count();
@@ -334,6 +349,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     auto collect_sender() const noexcept {
         static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
                       "dota::ParQuery<SnapRow>::collect_sender forbidden: "
@@ -352,6 +368,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename IdentityT, typename MapFn, typename ReduceFn>
     IdentityT reduce(IdentityT init, MapFn map_fn, ReduceFn reduce_fn) const noexcept {
         if (items_.empty())
@@ -413,6 +430,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred2>
     ::fn::Option<size_t> find_index(Pred2 extra) const noexcept {
         detail_pq::AndPred<T, Pred, std::decay_t<Pred2>> both{
@@ -425,6 +443,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred2>
     bool any(Pred2 extra) const noexcept {
         return find_index(std::move(extra)).HasValue();
@@ -435,6 +454,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename ScoreFn>
     ::fn::Option<T> min_by(ScoreFn score_fn) const noexcept {
         ::fn::Option<size_t> best;
@@ -460,6 +480,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename ScoreFn>
     ::fn::Option<T> max_by(ScoreFn score_fn) const noexcept {
         ::fn::Option<size_t> best;
@@ -485,6 +506,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename MapFn>
     auto map(MapFn map_fn) const noexcept;
 
@@ -493,6 +515,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
     bool UsesPool() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
@@ -505,6 +528,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t CountSeq() const noexcept {
         size_t c = 0;
         for (size_t i = 0; i < items_.size(); ++i) {
@@ -519,6 +543,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t BatchCount() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
         return ::fn::par::detail::ComputeBatches(items_.size(), eff);
@@ -529,6 +554,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Chunk(size_t batches) const noexcept {
         return (items_.size() + batches - 1) / batches;
     }
@@ -572,6 +598,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t collect_into(std::span<U> out) const noexcept {
         if (items_.empty() || out.empty())
             return 0;
@@ -631,6 +658,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     ::fn::Vec<U> collect() const {
         ::fn::Vec<U> out;
         const size_t n = count();
@@ -661,6 +689,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     auto collect_sender() const noexcept {
         static_assert(!std::is_same_v<std::decay_t<T>, SnapRow>,
                       "dota::MappedQuery<SnapRow>::collect_sender forbidden: "
@@ -679,6 +708,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename IdentityT, typename ReduceFn>
     IdentityT reduce(IdentityT init, ReduceFn reduce_fn) const noexcept {
         if (items_.empty())
@@ -742,6 +772,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
     bool UsesPool() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
@@ -754,6 +785,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t BatchCount() const noexcept {
         const size_t eff = min_batch_ > 0 ? min_batch_ : 1;
         return ::fn::par::detail::ComputeBatches(items_.size(), eff);
@@ -764,6 +796,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Chunk(size_t batches) const noexcept {
         return (items_.size() + batches - 1) / batches;
     }
@@ -779,6 +812,7 @@ private:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T, typename Pred>
 template <typename MapFn>
 inline auto ParQuery<T, Pred>::map(MapFn map_fn) const noexcept {
@@ -797,6 +831,7 @@ inline auto ParQuery<T, Pred>::map(MapFn map_fn) const noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline ParQuery<T, IdentityPred<T>> ParFromSpan(
     std::span<const T> items,
@@ -817,6 +852,7 @@ inline ParQuery<T, IdentityPred<T>> ParFromSpan(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
     out.Clear();
     const size_t n = snap.Size();
@@ -834,6 +870,7 @@ inline void FillSnapRows(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
     out.Clear();
     const size_t n = snap.Size();
@@ -858,6 +895,7 @@ inline void FillSnapRowsPar(const SnapshotView& snap, ::fn::Vec<SnapRow>& out) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t SnapRowsInRadius(const SnapshotView& snap,
                                const SpatialGrid& grid, Vec3 center,
                                float radius, ::fn::Vec<SnapRow>& out) {
@@ -898,6 +936,7 @@ inline auto par_sort_sender(std::span<T> items, Cmp cmp = Cmp{},
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T, typename PredFn>
 inline auto par_partition_sender(std::span<const T> in, std::span<T> out,
                                  PredFn pred_fn,
@@ -928,6 +967,7 @@ inline auto par_minmax_sender(std::span<const T> items, Cmp cmp = Cmp{},
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T, typename PredFn>
 inline auto par_count_if_sender(std::span<const T> items, PredFn pred_fn,
                                 size_t min_batch = ::fn::par::kDefaultMinBatch) noexcept {
@@ -949,6 +989,7 @@ inline auto par_count_if_sender(std::span<const T> items, PredFn pred_fn,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename TUnit, size_t MaxCap>
 inline ParQuery<TUnit, IdentityPred<TUnit>>
 UnitStream<TUnit, MaxCap>::par() const noexcept {
@@ -960,6 +1001,7 @@ UnitStream<TUnit, MaxCap>::par() const noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T, size_t MaxCap>
 inline ParQuery<T, IdentityPred<T>> ObjectStream<T, MaxCap>::par() const noexcept {
     return ParQuery<T, IdentityPred<T>>(AsSpan());

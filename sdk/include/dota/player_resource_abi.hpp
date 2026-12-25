@@ -26,6 +26,7 @@ enum class PlayerResourceStatValid : uint32_t {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr bool
 HasPlayerResourceStatValid(uint32_t mask,
                            PlayerResourceStatValid bit) noexcept {
@@ -37,6 +38,7 @@ HasPlayerResourceStatValid(uint32_t mask,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t Mask(PlayerResourceStatValid bits) noexcept {
   return static_cast<uint32_t>(bits);
 }

@@ -6,8 +6,8 @@
 void SiftUp(size_t i) {
 ```
 
-- **What:** What: restore heap order upwards.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** restore heap order upwards.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -23,8 +23,8 @@ void SiftUp(size_t i) {
 void SiftDown(size_t i) {
 ```
 
-- **What:** What: restore heap order downwards.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** restore heap order downwards.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -40,8 +40,8 @@ void SiftDown(size_t i) {
 size_t Size() const noexcept { return h_.size(); }
 ```
 
-- **What:** What: number of stored elements.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** number of stored elements.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -57,8 +57,8 @@ size_t Size() const noexcept { return h_.size(); }
 void Clear() { while (h_.size()) h_.Pop(); }
 ```
 
-- **What:** What: remove all elements.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** remove all elements.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -74,8 +74,8 @@ void Clear() { while (h_.size()) h_.Pop(); }
 void Push(T v) {
 ```
 
-- **What:** What: insert an element.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** insert an element.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -91,8 +91,8 @@ void Push(T v) {
 const T& Top() const noexcept {
 ```
 
-- **What:** What: greatest element (queue must be non-empty).
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** greatest element (queue must be non-empty).
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -108,8 +108,8 @@ const T& Top() const noexcept {
 Option<T> Pop() {
 ```
 
-- **What:** What: remove and return the greatest element.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** remove and return the greatest element.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -120,4 +120,4 @@ Option<T> Pop() {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

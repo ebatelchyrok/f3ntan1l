@@ -101,6 +101,7 @@ inline constexpr int32_t kNoTarget = -1;
 // Phase: owning thread тика (обычно фаза решения).
 // Price: Cheap — O(U^2 + U*T) времени, O(U) стека; без аллокаций.
 // Source: —
+// Since: —
 template <size_t U, size_t T>
 Assignment AssignTargets(const Member (&units)[U], const Candidate (&)[T],
                          const float (&score)[U][T]) noexcept {
@@ -163,6 +164,7 @@ enum class RunState : uint8_t {
 // Phase: —
 // Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
+// Since: —
 inline const char *Describe(RunState s) noexcept {
   switch (s) {
   case RunState::Idle:
@@ -215,6 +217,7 @@ public:
   // Phase: owning thread тика.
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   bool Start(bool enter) noexcept {
     if (state_ == RunState::Running)
       return true;
@@ -235,6 +238,7 @@ public:
   // Phase: owning thread тика.
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   void Tick(bool step_done, bool abort) noexcept {
     if (state_ != RunState::Running)
       return;
@@ -256,8 +260,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   void Reset() noexcept {
     at_ = 0;
     state_ = RunState::Idle;
@@ -270,8 +275,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   RunState State() const noexcept { return state_; }
 
   // What: индекс текущего шага (после Done — n_, после Aborted — шаг аборта).
@@ -281,8 +287,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   size_t At() const noexcept { return at_; }
 
   // What: число шагов сценария.
@@ -292,8 +299,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   size_t StepCount() const noexcept { return n_; }
 
   // What: id текущего шага (0 — шагов нет или сценарий завершён).
@@ -303,8 +311,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   Hash64 Step() const noexcept {
     if (at_ >= n_)
       return 0;
@@ -318,8 +327,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   Hash64 Name() const noexcept { return name_; }
 
 private:
@@ -350,6 +360,7 @@ enum class Replan : uint8_t {
 // Phase: —
 // Price: Cheap — ноль; без аллокаций и локов.
 // Source: —
+// Since: —
 inline const char *Describe(Replan p) noexcept {
   switch (p) {
   case Replan::Never:
@@ -397,6 +408,7 @@ public:
   // Phase: owning thread тика.
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   void Expect(Handle target, uint32_t deadline_tick) noexcept {
     target_ = target;
     deadline_ = deadline_tick;
@@ -415,6 +427,7 @@ public:
   // Phase: owning thread (до/между тиками).
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   void SetPolicy(Replan policy, uint32_t period_ticks = 0) noexcept {
     policy_ = policy;
     period_ = period_ticks;
@@ -435,6 +448,7 @@ public:
   // Phase: owning thread тика.
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   WatchStatus Observe(uint32_t now_tick, bool target_ok) noexcept {
     if (!armed_)
       return status_;
@@ -475,6 +489,7 @@ public:
   // Phase: owning thread тика.
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   void ReplanNow(Handle target, uint32_t deadline_tick) noexcept {
     target_ = target;
     deadline_ = deadline_tick;
@@ -489,8 +504,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   void Disarm() noexcept { armed_ = false; }
 
   // What: статус после последнего Observe (до первого — Ok невзведённого).
@@ -500,8 +516,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   WatchStatus Status() const noexcept { return status_; }
 
   // What: расходится ли план с фактом прямо сейчас.
@@ -511,8 +528,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   bool Diverged() const noexcept { return status_ == WatchStatus::Diverged; }
 
   // What: число насчитанных перепланирований (починки Repair включены).
@@ -522,8 +540,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   uint32_t Replans() const noexcept { return replans_; }
 
   // What: ожидаемая цель (handle из Expect/ReplanNow).
@@ -533,8 +552,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — ноль.
+  // Price: ноль.
   // Source: —
+  // Since: —
   Handle Target() const noexcept { return target_; }
 
 private:

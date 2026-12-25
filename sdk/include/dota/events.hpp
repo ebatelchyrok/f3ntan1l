@@ -69,6 +69,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Handle Entity() const noexcept {
     return ev_ ? ev_->entity : Handle{};
   }
@@ -77,6 +78,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint8_t Count() const noexcept {
     if (!ev_)
       return 0;
@@ -88,12 +90,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return Count() == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const GameEventExAbi *Raw() const noexcept { return ev_; }
 
   // Typed payload view for this event, e.g.
@@ -103,6 +107,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename PayloadView> PayloadView As() const noexcept {
     return PayloadView::From(ev_);
   }
@@ -112,6 +117,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Has(GameEventKey key) const noexcept {
     return FindSlot(key) != nullptr;
   }
@@ -121,6 +127,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<int64_t> Int(GameEventKey key) const noexcept {
     static constexpr uint8_t kFloat =
         static_cast<uint8_t>(GameEventKeyType::Float);
@@ -135,6 +142,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<float> Float(GameEventKey key) const noexcept {
     static constexpr uint8_t kFloat =
         static_cast<uint8_t>(GameEventKeyType::Float);
@@ -149,6 +157,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<Hash32> StringHash(GameEventKey key) const noexcept {
     static constexpr uint8_t kString =
         static_cast<uint8_t>(GameEventKeyType::String);
@@ -163,6 +172,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<GameEventKeyType> TypeOf(GameEventKey key) const noexcept {
     if (!ev_)
       return fn::Option<GameEventKeyType>{};
@@ -177,6 +187,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
   constexpr const GameEventValueAbi *FindSlot(GameEventKey key) const noexcept {
     if (!ev_)
@@ -202,6 +213,7 @@ template <GameEventId E, GameEventKey K> struct BoundGameEventKey {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr const GameEventKeySpec *kSpec = FindGameEventKey(E, K);
   static_assert(kSpec != nullptr,
                 "dota::events: key is not part of this game event");
@@ -213,6 +225,7 @@ template <GameEventId E, GameEventKey K> struct BoundGameEventKey {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <GameEventId E, GameEventKey K>
 fn::Option<int64_t> GetInt(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType != GameEventKeyType::Float,
@@ -225,6 +238,7 @@ fn::Option<int64_t> GetInt(GameEventView view) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <GameEventId E, GameEventKey K>
 fn::Option<float> GetFloat(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType == GameEventKeyType::Float,
@@ -237,6 +251,7 @@ fn::Option<float> GetFloat(GameEventView view) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <GameEventId E, GameEventKey K>
 fn::Option<Hash32> GetStringHash(GameEventView view) noexcept {
   static_assert(BoundGameEventKey<E, K>::kType == GameEventKeyType::String,
@@ -253,6 +268,7 @@ fn::Option<Hash32> GetStringHash(GameEventView view) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
   return PayloadView::From(view.Raw());
 }
@@ -264,6 +280,7 @@ template <typename PayloadView> PayloadView From(GameEventView view) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_CopyGameEx || out.empty())
     return 0;
@@ -277,6 +294,7 @@ inline size_t CopyRecent(std::span<GameEventExAbi> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool FindRecent(GameEventId event, GameEventExAbi *out) noexcept {
   if (out == nullptr)
     return false;
@@ -298,6 +316,7 @@ inline bool FindRecent(GameEventId event, GameEventExAbi *out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
   if (!visitor)
     return;
@@ -318,6 +337,7 @@ inline void ForEachRecent(const fn::Fn<void(GameEventView)> &visitor) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v,
                                    GameEventKeyType type) noexcept {
   GameEventValueAbi slot{};
@@ -332,6 +352,7 @@ inline GameEventValueAbi MakeValue(GameEventKey key, int64_t v,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakeInt(GameEventKey key, int32_t v) noexcept {
   return MakeValue(key, v, GameEventKeyType::Long);
 }
@@ -341,6 +362,7 @@ inline GameEventValueAbi MakeInt(GameEventKey key, int32_t v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakeBool(GameEventKey key, bool v) noexcept {
   return MakeValue(key, v ? 1 : 0, GameEventKeyType::Bool);
 }
@@ -350,6 +372,7 @@ inline GameEventValueAbi MakeBool(GameEventKey key, bool v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
   GameEventValueAbi slot{};
   slot.key_hash = static_cast<uint32_t>(key);
@@ -363,6 +386,7 @@ inline GameEventValueAbi MakeFloat(GameEventKey key, float v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakeStringHash(GameEventKey key, Hash32 v) noexcept {
   return MakeValue(key, static_cast<int64_t>(v), GameEventKeyType::String);
 }
@@ -372,6 +396,7 @@ inline GameEventValueAbi MakeStringHash(GameEventKey key, Hash32 v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakePlayer(GameEventKey key, int32_t player_id) noexcept {
   return MakeValue(key, player_id, GameEventKeyType::Player);
 }
@@ -381,6 +406,7 @@ inline GameEventValueAbi MakePlayer(GameEventKey key, int32_t player_id) noexcep
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
   return MakeValue(key, static_cast<int64_t>(v), GameEventKeyType::UInt64);
 }
@@ -392,6 +418,7 @@ inline GameEventValueAbi MakeUInt64(GameEventKey key, uint64_t v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Fire(GameEventId id, CEntity entity,
                  std::span<const GameEventValueAbi> values) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_PostGameEx)
@@ -414,6 +441,7 @@ inline bool Fire(GameEventId id, CEntity entity,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Fire(GameEventId id) noexcept {
   return Fire(id, CEntity{}, {});
 }
@@ -432,6 +460,7 @@ inline bool Fire(GameEventId id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t ListenSince(std::span<GameEventExAbi> out,
                           uint64_t &cursor) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Events_CopyGameExSince || out.empty())
@@ -447,6 +476,7 @@ inline size_t ListenSince(std::span<GameEventExAbi> out,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Listen(uint64_t &cursor,
                    const fn::Fn<void(GameEventView)> &visitor) noexcept {
   if (!visitor)
@@ -465,6 +495,7 @@ inline void Listen(uint64_t &cursor,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Listen(GameEventId event, uint64_t &cursor,
                    const fn::Fn<void(GameEventView)> &visitor) noexcept {
   if (!visitor)
@@ -487,6 +518,7 @@ inline void Listen(GameEventId event, uint64_t &cursor,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename PayloadView>
 inline void ListenAs(uint64_t &cursor,
                      const fn::Fn<void(PayloadView)> &visitor) noexcept {

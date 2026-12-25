@@ -292,6 +292,7 @@ void WriteKvEntry(const ::fn::json::Doc<Cap, StrCap> &doc, uint32_t idx,
 // Phase: —
 // Price: Cheap — O(n + узлы); без аллокаций (переполнение -> Overflow).
 // Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 ::fn::json::Error ParseKeyValues(::fn::json::Doc<Cap, StrCap> &doc,
                                  std::string_view text) noexcept {
@@ -355,6 +356,7 @@ template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 // Phase: —
 // Price: Cheap — O(n + узлы); без аллокаций.
 // Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 ::fn::json::Error ParseKv3(::fn::json::Doc<Cap, StrCap> &doc,
                            std::string_view text) noexcept {
@@ -379,6 +381,7 @@ template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 // Phase: —
 // Price: Cheap — O(узлы x глубина); без аллокаций (усечение — дело буфера).
 // Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap, typename Buf>
 void WriteKeyValues(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
     const uint32_t root = doc.Root();
@@ -395,6 +398,7 @@ void WriteKeyValues(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
 // Phase: —
 // Price: Cheap — O(узлы); без аллокаций.
 // Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap, typename Buf>
 void WriteKv3(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
     buf.Append("<!-- kv3 encoding:text:version{fn-kv3:1} -->\n");

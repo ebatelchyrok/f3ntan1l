@@ -244,14 +244,14 @@ void SetStopToken(fn::StopToken t) noexcept {
 void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
 ```
 
-- **What:** What: inject the owner's reason slot so a parked frame carries it.
-- **Low-level:** Low-level: pointer store into the promise, no verbs.
+- **What:** inject the owner's reason slot so a parked frame carries it.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
 uint8_t StopReasonCode(uint8_t dflt) const noexcept {
 ```
 
-- **What:** What: raw cancellation-reason code from the owner's cancel source
-- **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
+- **What:** raw cancellation-reason code from the owner's cancel source (dota::CancelReason as uint8_t; async stays domain-free). dflt when no source was injected. Readable while the frame is parked.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -380,14 +380,14 @@ HandleType Release() noexcept {
 const char* SiteFile() const noexcept { return site_file_; }
 ```
 
-- **What:** What: файл пользовательского co_await (заголовок при прямом пути).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** файл пользовательского co_await (заголовок при прямом пути).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -397,14 +397,14 @@ const char* SiteFile() const noexcept { return site_file_; }
 uint32_t SiteLine() const noexcept { return site_line_; }
 ```
 
-- **What:** What: строка пользовательского co_await.
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** строка пользовательского co_await.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -499,14 +499,14 @@ void SetStopToken(fn::StopToken t) noexcept {
 void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
 ```
 
-- **What:** What: inject the owner's reason slot so a parked frame carries it.
-- **Low-level:** Low-level: pointer store into the promise, no verbs.
+- **What:** inject the owner's reason slot so a parked frame carries it.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -516,14 +516,14 @@ void SetStopReason(const std::atomic<uint8_t>* r) noexcept {
 uint8_t StopReasonCode(uint8_t dflt) const noexcept {
 ```
 
-- **What:** What: raw cancellation-reason code from the owner's cancel source
-- **Low-level:** Low-level: relaxed load from the promise slot, no verbs.
+- **What:** raw cancellation-reason code from the owner's cancel source (dota::CancelReason as uint8_t; async stays domain-free). dflt when no source was injected. Readable while the frame is parked.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -618,14 +618,14 @@ HandleType Release() noexcept {
 const char* SiteFile() const noexcept { return site_file_; }
 ```
 
-- **What:** What: файл пользовательского co_await (заголовок при прямом пути).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** файл пользовательского co_await (заголовок при прямом пути).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -635,14 +635,14 @@ const char* SiteFile() const noexcept { return site_file_; }
 uint32_t SiteLine() const noexcept { return site_line_; }
 ```
 
-- **What:** What: строка пользовательского co_await.
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** строка пользовательского co_await.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -720,14 +720,14 @@ static Task Completed() noexcept {
 template <typename T> typename Task<T>::ChildAwaiter Await( Task<T> &&t, std::source_location loc = std::source_location::current()) noexcept {
 ```
 
-- **What:** What: co_await-адаптер с точкой вызова (точный AsyncFrame, R-16).
-- **Low-level:** Low-level: ChildAwaiter с source_location вызывающего, ни во что не lowers.
+- **What:** co_await-адаптер с точкой вызова (точный AsyncFrame, R-16).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** owning thread. Member operator co_await по правилу языка (MSVC C2808) не принимает операндов, поэтому вызванный напрямую его location указывает в этот заголовок. Внутри корутин Task срабатывает раньше promise::await_transform (перегрузка для Task<U>&&, R-16) и прямой синтаксис `co_await ChildTask()` уже несёт файл/строку вызова; Await — тот же путь для чужих (не-Task) корутин: `co_await dota::Await(std::move(child))`.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -788,8 +788,8 @@ inline Task<bool> CastNoBackswing(CHero hero, CAbility abil) noexcept {
 template <typename T, typename U> Task<bool> WhenAll(Task<T> a, Task<U> b, T& out_a, U& out_b) noexcept {
 ```
 
-- **What:** What: выполнить две задачи interleaved, вернуть true когда обе дали значение.
-- **Low-level:** Low-level: Step() обеих + WaitTicks{1} между опросами, ни во что не lowers.
+- **What:** выполнить две задачи interleaved, вернуть true когда обе дали значение.
+- **Low-level:** 
 - **Cost:** один тик на опрос; без аллокаций.
 - **Thread:** game thread (Step и WaitTicks только там).
 - **Unit:** —
@@ -805,8 +805,8 @@ template <typename T, typename U> Task<bool> WhenAll(Task<T> a, Task<U> b, T& ou
 template <typename T> Task<int> WhenAny(Task<T> a, Task<T> b, T& out) noexcept {
 ```
 
-- **What:** What: первая завершившаяся задача побеждает (0/1, -1 если обе пустые).
-- **Low-level:** Low-level: Step() обеих + WaitTicks{1}, проигравшая отменяется.
+- **What:** первая завершившаяся задача побеждает (0/1, -1 если обе пустые).
+- **Low-level:** 
 - **Cost:** один тик на опрос; без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -822,8 +822,8 @@ template <typename T> Task<int> WhenAny(Task<T> a, Task<T> b, T& out) noexcept {
 template <typename T> Task<T> Race(Task<T> a, Task<T> b) noexcept {
 ```
 
-- **What:** What: значение первой завершившейся задачи (пусто если обе пустые).
-- **Low-level:** Low-level: WhenAny + move значения, ни во что не lowers.
+- **What:** значение первой завершившейся задачи (пусто если обе пустые).
+- **Low-level:** 
 - **Cost:** один тик на опрос; без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -839,8 +839,8 @@ template <typename T> Task<T> Race(Task<T> a, Task<T> b) noexcept {
 template <typename T> Task<fn::Option<T>> Timeout(Task<T> t, Duration limit) noexcept {
 ```
 
-- **What:** What: значение задачи, если успела за лимит, иначе пусто (задача гасится).
-- **Low-level:** Low-level: Step() + счётчик тиков из Duration::ToTicks (30 Гц), WaitTicks{1}.
+- **What:** значение задачи, если успела за лимит, иначе пусто (задача гасится).
+- **Low-level:** 
 - **Cost:** один тик на опрос; без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -856,8 +856,8 @@ template <typename T> Task<fn::Option<T>> Timeout(Task<T> t, Duration limit) noe
 inline Task<bool> TimeoutVoid(Task<void> t, Duration limit) noexcept {
 ```
 
-- **What:** What: void-задача, true если успела за лимит (иначе гасится, false).
-- **Low-level:** Low-level: Step() + счётчик тиков, WaitTicks{1}.
+- **What:** void-задача, true если успела за лимит (иначе гасится, false).
+- **Low-level:** 
 - **Cost:** один тик на опрос; без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -873,8 +873,8 @@ inline Task<bool> TimeoutVoid(Task<void> t, Duration limit) noexcept {
 template <typename T> Task<T> Retry(Task<T> (*make)(), int32_t attempts, Duration backoff) noexcept {
 ```
 
-- **What:** What: повторять maker пока задача не даст значение или попытки не кончатся.
-- **Low-level:** Low-level: последовательные Task + WaitTicks между попытками (backoff).
+- **What:** повторять maker пока задача не даст значение или попытки не кончатся.
+- **Low-level:** 
 - **Cost:** попытки x тело; без аллокаций сверх кадров.
 - **Thread:** game thread.
 - **Unit:** —
@@ -890,8 +890,8 @@ template <typename T> Task<T> Retry(Task<T> (*make)(), int32_t attempts, Duratio
 inline Task<void> RetryVoid(Task<void> (*make)(), int32_t attempts, Duration backoff) noexcept {
 ```
 
-- **What:** What: повторять void-maker пока задача не завершится (IsDone) или попытки не кончатся.
-- **Low-level:** Low-level: последовательные Task + WaitTicks между попытками.
+- **What:** повторять void-maker пока задача не завершится (IsDone) или попытки не кончатся.
+- **Low-level:** 
 - **Cost:** попытки x тело; без аллокаций сверх кадров.
 - **Thread:** game thread.
 - **Unit:** —
@@ -970,4 +970,4 @@ inline void TickAll() noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

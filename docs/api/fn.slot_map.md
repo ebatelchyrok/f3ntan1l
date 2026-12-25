@@ -91,8 +91,8 @@ constexpr size_t Size() const noexcept { return count_; }
 constexpr size_t Len() const noexcept { return count_; }
 ```
 
-- **What:** What: live element count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** live element count, fn spelling.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -159,14 +159,14 @@ Option<Handle<Tag>> Insert(const T &v) noexcept( std::is_nothrow_copy_constructi
 template <typename... Args> Option<Handle<Tag>> Emplace(Args &&...args) noexcept( std::is_nothrow_constructible_v<T, Args &&...>) {
 ```
 
-- **What:** What: build a T in a free slot and hand out a generational handle.
-- **Low-level:** Low-level: placement new into the free-list head slot.
+- **What:** build a T in a free slot and hand out a generational handle.
+- **Low-level:** 
 - **Cost:** O(1); null Option when full or T is not nothrow-constructible.
 - **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1); null Option when full or T is not nothrow-constructible.
+- **Price:** O(1); null Option when full or T is not nothrow-constructible.
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ bool Contains(Handle<Tag> h) const noexcept { return !Stale(h); }
 Option<T *> Get(WeakRef w) noexcept { return Get(w.h); }
 ```
 
-- **What:** What: resolve a weak handle to a live object, empty when stale.
-- **Low-level:** Low-level: index + generation compare on the wrapped handle, no lookup.
+- **What:** resolve a weak handle to a live object, empty when stale.
+- **Low-level:** 
 - **Cost:** O(1), branch-predictable on live handles.
 - **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1), branch-predictable on live handles.
+- **Price:** O(1), branch-predictable on live handles.
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ Option<T *> Get(WeakRef w) noexcept { return Get(w.h); }
 Option<const T *> Get(WeakRef w) const noexcept { return Get(w.h); }
 ```
 
-- **What:** What: resolve a weak handle without mutable access, empty when stale.
-- **Low-level:** Low-level: index + generation compare on the wrapped handle, no lookup.
+- **What:** resolve a weak handle without mutable access, empty when stale.
+- **Low-level:** 
 - **Cost:** O(1), branch-predictable on live handles.
 - **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1), branch-predictable on live handles.
+- **Price:** O(1), branch-predictable on live handles.
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ Option<const T *> Get(WeakRef w) const noexcept { return Get(w.h); }
 bool Contains(WeakRef w) const noexcept { return Contains(w.h); }
 ```
 
-- **What:** What: true when the weak handle still names its live object.
-- **Low-level:** Low-level: index + generation compare on the wrapped handle, no lookup.
+- **What:** true when the weak handle still names its live object.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** owning thread only.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -409,4 +409,4 @@ ConstIterator end() const noexcept { return ConstIterator(this, N); }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

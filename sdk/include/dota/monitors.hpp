@@ -20,30 +20,35 @@ struct CCamp {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr Enum::CampTier Tier() const noexcept { return static_cast<Enum::CampTier>(tier); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool IsSmall() const noexcept { return Tier() == Enum::CampTier::Small; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool IsMedium() const noexcept { return Tier() == Enum::CampTier::Medium; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool IsLarge() const noexcept { return Tier() == Enum::CampTier::Large; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
-    // Source: offline FieldId::m_bIsAncient (server)
+    // Source: —
+    // Since: —
     constexpr bool IsAncient() const noexcept { return Tier() == Enum::CampTier::Ancient; }
 
     // Unit: Distance (тип возврата)
@@ -51,12 +56,14 @@ struct CCamp {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Distance DistanceTo(Vector pt) const noexcept { return Distance{pos.Dist2D(pt)}; }
     // Unit: Distance (тип возврата)
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Distance DistanceTo(CEntity ent) const noexcept {
         return ent ? DistanceTo(ent.Pos().ValueOr(Vector{})) : Distance{0.0f};
     }
@@ -74,6 +81,7 @@ struct TeleportInfo {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     float Remaining() const noexcept {
         float now = detail::g_Api && detail::g_Api->GameRules_GetGameTime
                         ? detail::g_Api->GameRules_GetGameTime()
@@ -114,6 +122,7 @@ struct LinearProjectileEvent {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline RoshanStatus GetRoshanStatus() noexcept {
     RoshanStatus st{};
     if (detail::g_Api && detail::g_Api->Monitors_GetRoshanStatus) {
@@ -138,6 +147,7 @@ inline RoshanStatus GetRoshanStatus() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t GetActiveTeleportsInto(std::span<TeleportInfo> out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Monitors_GetActiveTeleports || out.empty()) return 0;
     TeleportInfoAbi raw[16]{};
@@ -157,6 +167,7 @@ inline size_t GetActiveTeleportsInto(std::span<TeleportInfo> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<TeleportInfo, 16> GetActiveTeleportsStream() noexcept {
     fn::Vec<TeleportInfo, 16> s;
     TeleportInfo buf[16]{};
@@ -170,6 +181,7 @@ inline fn::Vec<TeleportInfo, 16> GetActiveTeleportsStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use GetActiveTeleportsInto(out) or GetActiveTeleportsStream(): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const TeleportInfo> GetActiveTeleports() noexcept {
@@ -189,6 +201,7 @@ inline std::span<const TeleportInfo> GetActiveTeleports() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t GetNeutralCampsInto(std::span<CCamp> out) noexcept {
     if (!detail::g_Api || !detail::g_Api->Monitors_GetNeutralCamps || out.empty()) return 0;
     CampInfoAbi raw[32]{};
@@ -207,6 +220,7 @@ inline size_t GetNeutralCampsInto(std::span<CCamp> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<CCamp, 32> GetNeutralCampsStream() noexcept {
     fn::Vec<CCamp, 32> s;
     CCamp buf[32]{};
@@ -220,6 +234,7 @@ inline fn::Vec<CCamp, 32> GetNeutralCampsStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use GetNeutralCampsInto(out) or GetNeutralCampsStream(): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const CCamp> GetNeutralCamps() noexcept {
@@ -248,6 +263,7 @@ namespace particles {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kDragSelectedRing =
     Hash("particles/ui_mouseactions/drag_selected_ring.vpcf");
 } // namespace particles
@@ -266,6 +282,7 @@ namespace trackers {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t ActiveParticlesInto(std::span<TrackedParticleAbi> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->Trackers_GetParticles || out.empty())
     return 0;
@@ -281,6 +298,7 @@ inline size_t ActiveParticlesInto(std::span<TrackedParticleAbi> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<TrackedParticleAbi, 128> ActiveParticlesStream() noexcept {
   fn::Vec<TrackedParticleAbi, 128> s;
   s.Reserve(128);
@@ -296,6 +314,7 @@ inline fn::Vec<TrackedParticleAbi, 128> ActiveParticlesStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use ActiveParticlesInto(out) or ActiveParticlesStream(): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const TrackedParticleAbi> ActiveParticles() noexcept {
@@ -311,6 +330,7 @@ inline std::span<const TrackedParticleAbi> ActiveParticles() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<TrackedParticleAbi> FindParticle(int32_t index) noexcept {
   if (index <= 0 || !detail::g_Api ||
       !detail::g_Api->Trackers_GetParticleByIndex)
@@ -327,6 +347,7 @@ inline fn::Option<TrackedParticleAbi> FindParticle(int32_t index) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t FindParticlesForInto(CEntity ent,
                                    std::span<TrackedParticleAbi> out) noexcept {
   if (!ent.IsValid() || out.empty())
@@ -348,6 +369,7 @@ inline size_t FindParticlesForInto(CEntity ent,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<TrackedParticleAbi, 64> FindParticlesForStream(CEntity ent) noexcept {
   fn::Vec<TrackedParticleAbi, 64> s;
   TrackedParticleAbi buf[64]{};
@@ -363,6 +385,7 @@ inline fn::Vec<TrackedParticleAbi, 64> FindParticlesForStream(CEntity ent) noexc
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use FindParticlesForInto(ent, out) or "
              "FindParticlesForStream(ent): shared static buffer is racy "
              "under fn::par")]]
@@ -387,6 +410,7 @@ FindParticlesFor(CEntity ent) noexcept {
 // Phase: —
 // Price: Cheap — O(активных частиц), без аллокаций.
 // Source: —
+// Since: —
 inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi> out) noexcept {
   if (out.empty()) return 0;
   TrackedParticleAbi buf[128]{};
@@ -407,6 +431,7 @@ inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi>
 // Phase: —
 // Price: Cheap — одна копия на частицу, без блокировок.
 // Source: —
+// Since: —
 inline fn::Vec<TrackedParticleAbi, 128> FindByNameHashStream(Hash32 name_hash) noexcept {
   fn::Vec<TrackedParticleAbi, 128> s;
   TrackedParticleAbi buf[128]{};
@@ -429,6 +454,7 @@ inline float RecentDamage(CEntity target, Duration window = Duration{2.0f},
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<UnitAnimationStateAbi> UnitAnimation(CEntity unit) noexcept {
   if (!unit.IsValid() || !detail::g_Api ||
       !detail::g_Api->Trackers_GetUnitAnimation)
@@ -444,6 +470,7 @@ inline fn::Option<UnitAnimationStateAbi> UnitAnimation(CEntity unit) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsAnimating(CEntity unit) noexcept {
   auto anim = UnitAnimation(unit);
   return anim.HasValue() && anim->is_active;

@@ -47,6 +47,7 @@ struct ComboPlan {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<ComboPlan>
 PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
   if (!me || !me.IsAlive() || !target || !target.IsAlive()) {
@@ -102,6 +103,7 @@ PlanCombo(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения состояния; без аллокаций.
 // Source: —
+// Since: —
 inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
   if (!me || !me.IsAlive())
     return 0;
@@ -121,6 +123,7 @@ inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CommitCombo(CHero me, const ComboPlan &plan) noexcept {
   if (!me || plan.n == 0 || plan.n > 8) {
     return false;
@@ -178,6 +181,7 @@ struct Sequencer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static float Now() noexcept {
     return (detail::g_Api && detail::g_Api->GameRules_GetGameTime)
                ? detail::g_Api->GameRules_GetGameTime()
@@ -189,6 +193,7 @@ struct Sequencer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Start(CHero me, CNPC target, std::span<const CAbility> pool) noexcept {
     Cancel();
     if (auto p = PlanCombo(me, target, pool); p.HasValue()) {
@@ -204,6 +209,7 @@ struct Sequencer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   SeqState Tick(CHero me) noexcept {
     if (!armed) return SeqState::Idle;
     if (!me || !me.IsAlive()) { armed = false; return SeqState::Aborted; }
@@ -239,12 +245,14 @@ struct Sequencer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Cancel() noexcept { armed = false; plan = ComboPlan{}; next = 0; ready_at = 0.0f; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Active() const noexcept { return armed; }
 };
 } // namespace dota::combo

@@ -127,6 +127,7 @@ struct SoundId {
 // Phase: any thread, any tick phase.
 // Price: Costly — no allocation, no verbs, no locks; constexpr.
 // Source: —
+// Since: —
 constexpr ParticleId ParseParticleId(std::string_view s) noexcept {
     return ParticleId::Of(s);
 }
@@ -140,6 +141,7 @@ constexpr ParticleId ParseParticleId(std::string_view s) noexcept {
 // Phase: any thread, any tick phase.
 // Price: Costly — no allocation, no verbs, no locks; constexpr.
 // Source: —
+// Since: —
 constexpr SoundId ParseSoundId(std::string_view s) noexcept {
     return SoundId::Of(s);
 }

@@ -53,6 +53,7 @@ template <typename Col> struct Changed {
   // Phase: —
   // Price: Cheap — O(rows), без аллокаций.
   // Source: —
+  // Since: —
   static bool Any(uint32_t since_tick,
                   std::span<const uint32_t> cell_ticks,
                   size_t rows) noexcept {
@@ -70,8 +71,9 @@ template <typename Col> struct Changed {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(rows), пишет не больше out.size() индексов.
+  // Price: O(rows), пишет не больше out.size() индексов.
   // Source: —
+  // Since: —
   static size_t Rows(uint32_t since_tick,
                      std::span<const uint32_t> cell_ticks, size_t rows,
                      std::span<uint32_t> out) noexcept {
@@ -94,8 +96,9 @@ template <typename Col> struct Added {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
+  // Price: O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
   // Source: —
+  // Since: —
   static size_t Rows(const SoAEntityView &prev, const SoAEntityView &cur,
                      std::span<uint32_t> out) noexcept {
     return CountAdded(prev, cur, out);
@@ -116,8 +119,9 @@ template <typename Col> struct Removed {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
+  // Price: O(prev.rows * cur.rows) сравнений, пишет не больше out.size().
   // Source: —
+  // Since: —
   static size_t Rows(const SoAEntityView &prev, const SoAEntityView &cur,
                      std::span<uint32_t> out) noexcept {
     return CountRemoved(prev, cur, out);
@@ -159,6 +163,7 @@ public:
   // Phase: —
   // Price: Cheap — O(зависимостей) когда чисто; цена тела на грязи; без аллокаций.
   // Source: —
+  // Since: —
   bool Poll() {
     if (primed_ && !deps_.IsAnyDirty())
       return false;
@@ -183,8 +188,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Runs() const noexcept { return runs_; }
 
   // What: число записей в кольце трассы узла (не больше kTraceCap).
@@ -194,8 +200,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -205,8 +212,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:
@@ -240,8 +248,9 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   using UpdateFn = State (*)(const State &, const Msg &, Cmd *, size_t,
                              size_t *) noexcept;
 
@@ -268,6 +277,7 @@ public:
   // Phase: —
   // Price: Cheap — цена Update + O(cmds) копий; без аллокаций.
   // Source: —
+  // Since: —
   bool Dispatch(const Msg &msg) {
     FN_ASSERT(update_ != nullptr, "forms::Elm: null update");
     if (update_ == nullptr)
@@ -302,6 +312,7 @@ public:
   // Phase: —
   // Price: Costly — O(cmds) копий + O(cmds) вызовов exec; без аллокаций.
   // Source: —
+  // Since: —
   template <typename Exec> size_t Execute(Exec &&exec) {
     if (busy_)
       return 0;
@@ -326,8 +337,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   const State &Get() const noexcept { return state_; }
 
   // What: команды последнего шага (до Execute).
@@ -337,8 +349,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   std::span<const Cmd> Cmds() const noexcept {
     return std::span<const Cmd>(cmds_, n_cmds_);
   }
@@ -350,8 +363,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t Seq() const noexcept { return seq_; }
 
   // What: число записей в кольце трассы узла (не больше kTraceCap).
@@ -361,8 +375,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -372,8 +387,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:
@@ -427,6 +443,7 @@ public:
   // Phase: —
   // Price: Cheap — O(kSlots) сравнений + O(1) push; без аллокаций.
   // Source: —
+  // Since: —
   bool Send(const Key &key, const Msg &msg) {
     for (size_t i = 0; i < kSlots; ++i) {
       if (slots_[i].occupied && slots_[i].key == key) {
@@ -461,6 +478,7 @@ public:
   // Phase: —
   // Price: Cheap — O(kSlots); без аллокаций.
   // Source: —
+  // Since: —
   bool Release(const Key &key) noexcept {
     for (size_t i = 0; i < kSlots; ++i) {
       if (slots_[i].occupied && slots_[i].key == key) {
@@ -482,6 +500,7 @@ public:
   // Phase: —
   // Price: Cheap — O(сообщений * kSlots); без аллокаций и блокировок.
   // Source: —
+  // Since: —
   size_t Pump(size_t max_messages) {
     if (busy_)
       return 0;
@@ -517,8 +536,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(kSlots).
+  // Price: O(kSlots).
   // Source: —
+  // Since: —
   size_t Pending() const noexcept {
     size_t n = 0;
     for (size_t i = 0; i < kSlots; ++i) {
@@ -535,8 +555,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Handled() const noexcept { return handled_; }
 
   // What: сколько Send отброшено (ящик полон или нет слотов).
@@ -546,8 +567,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Dropped() const noexcept { return dropped_; }
 
   // What: идёт ли обработка прямо сейчас (реентрантность запрещена).
@@ -557,8 +579,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   bool Busy() const noexcept { return busy_; }
 
   // What: число записей в кольце трассы узла (не больше kTraceCap).
@@ -568,8 +591,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -579,8 +603,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:
@@ -664,6 +689,7 @@ public:
   // Phase: —
   // Price: Cheap — O(входов); без аллокаций.
   // Source: —
+  // Since: —
   size_t AddNode(EvalFn eval, const size_t *inputs, size_t n_inputs) {
     FN_ASSERT(eval != nullptr, "forms::DataGraph: null eval");
     if (eval == nullptr || n_ >= kMaxNodes || inputs == nullptr ||
@@ -701,6 +727,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   bool SetSource(size_t idx, T v) {
     if (idx >= n_ || !nodes_[idx].is_source)
       return false;
@@ -727,6 +754,7 @@ public:
   // Phase: —
   // Price: Cheap — O(узлов * входов) + цена eval грязных; без аллокаций.
   // Source: —
+  // Since: —
   size_t Run() {
     size_t did = 0;
     for (uint32_t lv = 0; lv <= static_cast<uint32_t>(max_level_); ++lv) {
@@ -768,8 +796,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   const T &Value(size_t idx) const noexcept {
     FN_ASSERT(idx < n_, "forms::DataGraph: node index out of range");
     return nodes_[idx].value;
@@ -782,8 +811,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t LevelOf(size_t idx) const noexcept {
     FN_ASSERT(idx < n_, "forms::DataGraph: node index out of range");
     return nodes_[idx].level;
@@ -799,6 +829,7 @@ public:
   // Phase: —
   // Price: Cheap — O(узлов), без аллокаций.
   // Source: —
+  // Since: —
   size_t NodesAtLevel(uint8_t level, std::span<size_t> out) const noexcept {
     size_t w = 0;
     for (size_t i = 0; i < n_ && w < out.size(); ++i) {
@@ -815,8 +846,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t MaxLevel() const noexcept { return max_level_; }
 
   // What: число узлов в графе.
@@ -826,8 +858,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Size() const noexcept { return n_; }
 
   // What: сколько пересчётов выполнено за жизнь графа.
@@ -837,8 +870,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Recomputed() const noexcept { return recomputed_; }
 
   // What: число записей в кольце трассы узла (не больше kTraceCap).
@@ -848,8 +882,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -859,8 +894,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 
 private:

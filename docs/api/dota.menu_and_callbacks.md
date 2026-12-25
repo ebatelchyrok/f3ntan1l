@@ -737,8 +737,8 @@ inline constexpr TopicId OnServiceLost = Hash64Str();
 constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
 ```
 
-- **What:** What: tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
-- **Low-level:** Low-level: pure constexpr equality over the six lifecycle TopicIds, no host verbs.
+- **What:** tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
+- **Low-level:** 
 - **Cost:** O(1) compares; no allocation, no locks, constexpr-evaluable.
 - **Thread:** any thread, any tick phase; no shared state.
 - **Unit:** —
@@ -754,8 +754,8 @@ constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
 void Set(ValT v) noexcept {
 ```
 
-- **What:** What: writes the widget value into the host (switch/slider/picker).
-- **Low-level:** Low-level: Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
+- **What:** writes the widget value into the host (switch/slider/picker).
+- **Low-level:** 
 - **Cost:** one host verb per call; no allocations, no locks.
 - **Thread:** game tick; do not call from worker threads.
 - **Unit:** —
@@ -1553,8 +1553,8 @@ void EnsureInit() const noexcept {
 inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float radius_units) noexcept {
 ```
 
-- **What:** What: слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции).
-- **Low-level:** Low-level: чистая арифметика позиций, без вербов хоста.
+- **What:** слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции).
+- **Low-level:** 
 - **Cost:** ноль, без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -1570,8 +1570,8 @@ inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float rad
 inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius_units) noexcept {
 ```
 
-- **What:** What: domain-вариант предиката слышимости (декодированное событие + позиция).
-- **Low-level:** Low-level: чистая арифметика позиций, без вербов хоста.
+- **What:** domain-вариант предиката слышимости (декодированное событие + позиция).
+- **Low-level:** 
 - **Cost:** ноль, без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -1616,4 +1616,4 @@ void OnUnload() {} };
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

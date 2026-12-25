@@ -98,6 +98,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept {
     return raw_.handle_id != 0u || raw_.source.IsValid() ||
            raw_.target.IsValid();
@@ -111,54 +112,63 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t Id() const noexcept { return raw_.handle_id; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CNPC Source() const noexcept { return CNPC(raw_.source); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CNPC Target() const noexcept { return CNPC(raw_.target); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CAbility Ability() const noexcept { return CAbility(raw_.ability); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vector Pos() const noexcept { return raw_.pos; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vector TargetPos() const noexcept { return raw_.target_pos; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float Speed() const noexcept { return raw_.speed; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsAttack() const noexcept { return raw_.is_attack; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsDodgeable() const noexcept { return raw_.dodgeable; }
 
   // Unit: —
@@ -166,6 +176,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsEvaded() const noexcept {
     if (!IsValid() || !raw_.dodgeable)
       return false;
@@ -180,6 +191,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Distance DistanceTo(CEntity ent) const noexcept {
     return ent ? Distance{raw_.pos.Dist2D(ent.Pos().ValueOr(Vector{}))}
                : Distance{0.0f};
@@ -190,6 +202,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Distance DistanceTo(Vector pos) const noexcept {
     return Distance{raw_.pos.Dist2D(pos)};
   }
@@ -199,6 +212,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Duration RemainingTime() const noexcept {
     if (raw_.speed <= detail_pred::Config::kDefaultMinSpeed)
       return Duration{0.0f};
@@ -212,6 +226,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float LaunchTime() const noexcept {
     if (!IsValid())
       return 0.0f;
@@ -231,6 +246,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float ImpactTime() const noexcept {
     if (!IsValid())
       return 0.0f;
@@ -242,6 +258,7 @@ public:
   // Phase: —
   // Price: —
   // Source: kv SpecialKey::Damage (scripts/npc/npc_abilities.txt + npc_items.txt)
+  // Since: —
   Damage EstimatedDamage() const noexcept {
     if (raw_.is_attack) {
       CNPC src = Source();
@@ -297,6 +314,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const LinearProjectileEventAbi &Raw() const noexcept {
     return raw_;
   }
@@ -305,6 +323,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept {
     return raw_.handle_id != 0u || raw_.max_dist > 0.0f ||
            raw_.source.IsValid();
@@ -317,36 +336,42 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t HandleId() const noexcept { return raw_.handle_id; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CNPC Source() const noexcept { return CNPC(raw_.source); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CAbility Ability() const noexcept { return CAbility(raw_.ability); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vector Origin() const noexcept { return raw_.origin; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vector Velocity() const noexcept { return raw_.velocity; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Speed() const noexcept {
     return raw_.max_speed > 0.0f ? raw_.max_speed : raw_.velocity.Length2D();
   }
@@ -355,6 +380,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Distance MaxDist() const noexcept {
     return Distance{raw_.max_dist};
   }
@@ -363,6 +389,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Distance FoWRadius() const noexcept {
     return Distance{raw_.fow_radius};
   }
@@ -372,6 +399,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Vector EndPos() const noexcept {
     return raw_.origin.Extend2D(raw_.origin + raw_.velocity, raw_.max_dist);
   }
@@ -412,6 +440,7 @@ namespace Projectiles {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t TrackingInto(std::span<TrackingProjectile> out) noexcept {
   static constexpr size_t kCap = 128;
   if (!detail::g_Api || !detail::g_Api->Projectiles_GetTracking || out.empty())
@@ -433,6 +462,7 @@ inline size_t TrackingInto(std::span<TrackingProjectile> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<TrackingProjectile, 128> TrackingStream() noexcept {
   fn::Vec<TrackingProjectile, 128> s;
   TrackingProjectile buf[128]{};
@@ -447,6 +477,7 @@ inline fn::Vec<TrackingProjectile, 128> TrackingStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use TrackingInto(out) or TrackingStream(): shared static "
              "buffer is racy under fn::par")]]
 inline std::span<const TrackingProjectile> Tracking() noexcept {
@@ -464,6 +495,7 @@ inline std::span<const TrackingProjectile> Tracking() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t LinearInto(std::span<LinearProjectile> out) noexcept {
   static constexpr size_t kCap = 128;
   if (!detail::g_Api || !detail::g_Api->Projectiles_GetLinear || out.empty())
@@ -485,6 +517,7 @@ inline size_t LinearInto(std::span<LinearProjectile> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<LinearProjectile, 128> LinearStream() noexcept {
   fn::Vec<LinearProjectile, 128> s;
   LinearProjectile buf[128]{};
@@ -499,6 +532,7 @@ inline fn::Vec<LinearProjectile, 128> LinearStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use LinearInto(out) or LinearStream(): shared static buffer is "
              "racy under fn::par")]]
 inline std::span<const LinearProjectile> Linear() noexcept {
@@ -516,6 +550,7 @@ inline std::span<const LinearProjectile> Linear() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t IncomingToInto(CEntity target,
                              std::span<TrackingProjectile> out) noexcept {
   static constexpr size_t kCap = 128;
@@ -538,6 +573,7 @@ inline size_t IncomingToInto(CEntity target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<TrackingProjectile, 64> IncomingToStream(CEntity target) noexcept {
   fn::Vec<TrackingProjectile, 64> s;
   TrackingProjectile buf[64]{};
@@ -553,6 +589,7 @@ inline fn::Vec<TrackingProjectile, 64> IncomingToStream(CEntity target) noexcept
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use IncomingToInto(target, out) or IncomingToStream(target): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const TrackingProjectile> IncomingTo(CEntity target) noexcept {
@@ -569,6 +606,7 @@ inline std::span<const TrackingProjectile> IncomingTo(CEntity target) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
   if (!target)
     return false;
@@ -647,8 +685,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   constexpr uint32_t HandleId() const noexcept {
     return static_cast<uint32_t>(h_.raw);
   }
@@ -657,6 +696,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
   constexpr bool operator==(const CProjectile &) const noexcept = default;
@@ -675,6 +715,7 @@ public:
   // Phase: игровой поток в фазе чтения тика.
   // Price: Cheap — до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
   // Source: —
+  // Since: —
   bool IsLive() const noexcept {
     if (!h_.IsValid())
       return false;
@@ -711,8 +752,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение полей.
+  // Price: нет; чистое чтение полей.
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept {
     return raw_.source.IsValid() || raw_.target.IsValid();
   }
@@ -726,8 +768,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   CNPC Source() const noexcept { return CNPC(raw_.source); }
   // What: цель атаки как ручка CNPC.
   // Low-level: обёртка над stored Handle; вербов нет.
@@ -736,8 +779,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   CNPC Target() const noexcept { return CNPC(raw_.target); }
   // What: игровое время начала замаха.
   // Low-level: поле raw_.start_time из AttackEventAbi.
@@ -746,8 +790,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   constexpr float StartTime() const noexcept { return raw_.start_time; }
   // What: длительность точки атаки до урона/вылета снаряда.
   // Low-level: поле raw_.attack_point из AttackEventAbi.
@@ -756,8 +801,9 @@ struct AttackRecord {
   // Unit: Duration (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   constexpr Duration AttackPoint() const noexcept {
     return Duration{raw_.attack_point};
   }
@@ -768,8 +814,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
   // What: крит ли этот удар (для оценки урона).
   // Low-level: флаг raw_.is_crit из AttackEventAbi.
@@ -778,8 +825,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет; чистое чтение поля.
+  // Price: нет; чистое чтение поля.
   // Source: —
+  // Since: —
   constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 
   // What: скорость снаряда атаки; 0 для ближнего боя.
@@ -789,8 +837,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: Cheap — до одного чтения CNPC-полей; без вербов.
+  // Price: до одного чтения CNPC-полей; без вербов.
   // Source: —
+  // Since: —
   float ProjectileSpeed() const noexcept {
     if (!raw_.is_ranged)
       return 0.0f;
@@ -813,8 +862,9 @@ struct AttackRecord {
   // Unit: Damage (тип возврата)
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: Cheap — чтение CNPC-полей/трейтов; без вербов.
+  // Price: чтение CNPC-полей/трейтов; без вербов.
   // Source: —
+  // Since: —
   Damage EstimatedDamage() const noexcept {
     if (raw_.damage > 0.0f)
       return Damage{raw_.damage};
@@ -832,8 +882,9 @@ struct AttackRecord {
   // Unit: —
   // Thread level: Game
   // Phase: игровой поток в фазе чтения тика.
-  // Price: Cheap — чтение CNPC-полей при фолбэке дистанции; без вербов.
+  // Price: чтение CNPC-полей при фолбэке дистанции; без вербов.
   // Source: —
+  // Since: —
   float LandingTime() const noexcept {
     if (raw_.impact_time > 0.0f)
       return raw_.impact_time;
@@ -860,6 +911,7 @@ struct AttackRecord {
   // Phase: игровой поток в фазе чтения тика.
   // Price: Cheap — один верб GameRules_GetGameTime; без аллокаций.
   // Source: —
+  // Since: —
   Duration RemainingTime() const noexcept {
     float rem = LandingTime() - detail_pred::NowGameTime();
     return Duration{rem > 0.0f ? rem : 0.0f};
@@ -874,6 +926,7 @@ namespace AttackTracker {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t ActiveAttacksInto(std::span<AttackRecord> out) noexcept {
   static constexpr size_t kCap = 128;
   if (!detail::g_Api || !detail::g_Api->Attacks_GetActive || out.empty())
@@ -895,6 +948,7 @@ inline size_t ActiveAttacksInto(std::span<AttackRecord> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<AttackRecord, 128> ActiveAttacksStream() noexcept {
   fn::Vec<AttackRecord, 128> s;
   AttackRecord buf[128]{};
@@ -909,6 +963,7 @@ inline fn::Vec<AttackRecord, 128> ActiveAttacksStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use ActiveAttacksInto(out) or ActiveAttacksStream(): shared "
              "static buffer is racy under fn::par")]]
 inline std::span<const AttackRecord> ActiveAttacks() noexcept {
@@ -926,6 +981,7 @@ inline std::span<const AttackRecord> ActiveAttacks() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t IncomingAttacksOnInto(CEntity target,
                                     std::span<AttackRecord> out) noexcept {
   static constexpr size_t kCap = 128;
@@ -948,6 +1004,7 @@ inline size_t IncomingAttacksOnInto(CEntity target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<AttackRecord, 64> IncomingAttacksOnStream(CEntity target) noexcept {
   fn::Vec<AttackRecord, 64> s;
   AttackRecord buf[64]{};
@@ -963,6 +1020,7 @@ inline fn::Vec<AttackRecord, 64> IncomingAttacksOnStream(CEntity target) noexcep
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use IncomingAttacksOnInto(target, out) or "
              "IncomingAttacksOnStream(target): shared static buffer is racy "
              "under fn::par")]]
@@ -985,6 +1043,7 @@ namespace HealthPrediction {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Damage IncomingDamage(const CNPC &target, Duration ahead) noexcept {
   if (!target || ahead.seconds <= 0.0f)
     return Damage{0.0f};
@@ -1021,6 +1080,7 @@ inline Damage IncomingDamage(const CNPC &target, Duration ahead) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float PredictHP(const CNPC &target, Duration ahead) noexcept {
   if (!target)
     return 0.0f;
@@ -1124,6 +1184,7 @@ inline Duration OptimalAttackWaitTime(const CNPC &attacker, const CNPC &target,
 // Phase: —
 // Price: —
 // Source: offline FieldId::m_hTowerAttackTarget (server)
+// Since: —
 inline bool CanLastHitAfterTowerHit(const CNPC &attacker,
                                     const CNPC &creep) noexcept {
   if (!attacker || !creep || !creep.IsAlive() || creep.IsDormant() ||
@@ -1213,6 +1274,7 @@ namespace Aggro {
 // Phase: —
 // Price: —
 // Source: offline FieldId::m_hTowerAttackTarget (server)
+// Since: —
 inline size_t UnitsTargetingInto(const CNPC &unit,
                                  std::span<CNPC> out) noexcept {
   static constexpr size_t kActiveCap = 128;
@@ -1270,6 +1332,7 @@ inline size_t UnitsTargetingInto(const CNPC &unit,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UnitStream<CNPC, 64> UnitsTargetingStream(const CNPC &unit) noexcept {
   UnitStream<CNPC, 64> s;
   CNPC buf[64]{};
@@ -1284,6 +1347,7 @@ inline UnitStream<CNPC, 64> UnitsTargetingStream(const CNPC &unit) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Aggro::UnitsTargetingInto(unit, out) or "
              "Aggro::UnitsTargetingStream(unit): shared static buffer is "
              "racy under fn::par")]]
@@ -1301,6 +1365,7 @@ inline std::span<const CNPC> UnitsTargeting(const CNPC &unit) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsTargetedByTower(const CNPC &unit) noexcept {
   if (!unit)
     return false;
@@ -1316,6 +1381,7 @@ inline bool IsTargetedByTower(const CNPC &unit) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TriggerCreepAggro(const CNPC &me, const CNPC &enemy_hero) noexcept {
   if (!me || !enemy_hero || !me.IsAlive())
     return false;
@@ -1341,6 +1407,7 @@ inline bool TriggerCreepAggro(const CNPC &me, const CNPC &enemy_hero) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool DropTowerAggro(const CNPC &me, const CNPC &allied_unit) noexcept {
   if (!me || !allied_unit || !me.IsAlive() || !allied_unit.IsAlive())
     return false;
@@ -1367,6 +1434,7 @@ inline bool DropTowerAggro(const CNPC &me, const CNPC &allied_unit) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool DropCreepAggro(const CNPC &me, const CNPC &allied_creep) noexcept {
   return DropTowerAggro(me, allied_creep);
 }

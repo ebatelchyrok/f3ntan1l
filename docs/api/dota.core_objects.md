@@ -210,8 +210,8 @@ template <typename ItemT> [[nodiscard]] bool Has(bool include_backpack = true) c
 [[nodiscard]] fn::SmallVec<CItem, 6> Active() const noexcept {
 ```
 
-- **What:** What: Returns the items sitting in the six active inventory slots.
-- **Low-level:** Low-level: iterates slots 0..5 via the inventory schema reads.
+- **What:** Returns the items sitting in the six active inventory slots.
+- **Low-level:** 
 - **Cost:** no allocation (inline SmallVec of 6); up to six slot reads.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1956,4 +1956,4 @@ inline CInventory CNPC::Inventory() const noexcept { return CInventory(h_); }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

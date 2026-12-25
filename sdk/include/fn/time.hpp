@@ -18,6 +18,7 @@ namespace fn {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool HasClock() noexcept {
   const CrtApi* crt = detail::LoadCrt();
   if (!crt || !crt->NanoTime)
@@ -31,6 +32,7 @@ inline bool HasClock() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline double NowSeconds() noexcept {
   const CrtApi* crt = detail::LoadCrt();
   FN_ASSERT(crt && crt->NanoTime,
@@ -55,6 +57,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static Deadline After(double seconds) noexcept {
     return Deadline(NowSeconds() + seconds);
   }
@@ -63,6 +66,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Deadline At(double at_seconds) noexcept {
     return Deadline(at_seconds);
   }
@@ -72,6 +76,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool ExpiredAt(double now) const noexcept { return now >= at_; }
   // Signed: negative after expiry (overshoot == lateness).
   // Unit: —
@@ -79,6 +84,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr double RemainingAt(double now) const noexcept {
     return at_ - now;
   }
@@ -88,12 +94,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Expired() const noexcept { return ExpiredAt(NowSeconds()); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   double Remaining() const noexcept { return RemainingAt(NowSeconds()); }
 };
 

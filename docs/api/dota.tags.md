@@ -6,8 +6,8 @@
 void Mark(CNPC target, T value, Duration ttl) noexcept {
 ```
 
-- **What:** What: mark `target` with `value` for `ttl` of game time (overwrites any
-- **Low-level:** Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
+- **What:** mark `target` with `value` for `ttl` of game time (overwrites any previous mark on the same unit; when full, the most-expired slot is reused so a stale mark never blocks a live one).
+- **Low-level:** 
 - **Cost:** O(Cap) scan; no allocation, no locks.
 - **Thread:** game thread (marks are tick-local plugin state).
 - **Unit:** —
@@ -23,8 +23,8 @@ void Mark(CNPC target, T value, Duration ttl) noexcept {
 fn::Option<T> Get(CNPC target) noexcept {
 ```
 
-- **What:** What: live mark on `target` (empty when absent or expired; an expired
-- **Low-level:** Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
+- **What:** live mark on `target` (empty when absent or expired; an expired slot is reclaimed on read).
+- **Low-level:** 
 - **Cost:** O(Cap) scan; no allocation, no locks.
 - **Thread:** game thread (marks are tick-local plugin state).
 - **Unit:** —
@@ -40,8 +40,8 @@ fn::Option<T> Get(CNPC target) noexcept {
 bool Has(CNPC target) noexcept { return Get(target).HasValue(); }
 ```
 
-- **What:** What: true when `target` carries a live (unexpired) mark.
-- **Low-level:** Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
+- **What:** true when `target` carries a live (unexpired) mark.
+- **Low-level:** 
 - **Cost:** O(Cap) scan; no allocation, no locks.
 - **Thread:** game thread (marks are tick-local plugin state).
 - **Unit:** —
@@ -57,8 +57,8 @@ bool Has(CNPC target) noexcept { return Get(target).HasValue(); }
 void Clear(CNPC target) noexcept {
 ```
 
-- **What:** What: drop the mark on `target` (no-op when absent).
-- **Low-level:** Low-level: slot scan only; no verbs.
+- **What:** drop the mark on `target` (no-op when absent).
+- **Low-level:** 
 - **Cost:** O(Cap) scan; no allocation, no locks.
 - **Thread:** game thread (marks are tick-local plugin state).
 - **Unit:** —
@@ -74,8 +74,8 @@ void Clear(CNPC target) noexcept {
 void Sweep() noexcept {
 ```
 
-- **What:** What: reclaim every expired slot (sweep path for idle ticks).
-- **Low-level:** Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
+- **What:** reclaim every expired slot (sweep path for idle ticks).
+- **Low-level:** 
 - **Cost:** O(Cap) scan; no allocation, no locks.
 - **Thread:** game thread (marks are tick-local plugin state).
 - **Unit:** —
@@ -91,8 +91,8 @@ void Sweep() noexcept {
 size_t Size() const noexcept {
 ```
 
-- **What:** What: number of live (unexpired, unreclaimed) slots.
-- **Low-level:** Low-level: slot scan only; no verbs, no clock read.
+- **What:** number of live (unexpired, unreclaimed) slots.
+- **Low-level:** 
 - **Cost:** O(Cap) scan; no allocation, no locks.
 - **Thread:** any thread (reads instance memory only).
 - **Unit:** —
@@ -108,8 +108,8 @@ size_t Size() const noexcept {
 static float Now() noexcept {
 ```
 
-- **What:** What: game clock for expiry (single call site for the whole table).
-- **Low-level:** Low-level: one GameRules_GetGameTime verb (0.0 when the bridge is absent).
+- **What:** game clock for expiry (single call site for the whole table).
+- **Low-level:** 
 - **Cost:** one verb; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -120,4 +120,4 @@ static float Now() noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

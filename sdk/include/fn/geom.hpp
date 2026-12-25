@@ -54,6 +54,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dot(Vec2 o) const noexcept { return x * o.x + y * o.y; }
   // What: z-компонента векторного произведения (знак — сторона поворота).
   // Low-level: два умножения и вычитание, ни во что не lowers.
@@ -64,6 +65,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Cross(Vec2 o) const noexcept { return x * o.y - y * o.x; }
   // What: квадрат длины (без корня — для сравнений расстояний).
   // Low-level: два умножения и сложение, ни во что не lowers.
@@ -74,6 +76,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float LengthSqr() const noexcept { return x * x + y * y; }
   // What: длина через детерминированный fn::Sqrt (ноль даёт ноль).
   // Low-level: fn::Sqrt над суммой квадратов, без <cmath>.
@@ -84,6 +87,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Length() const noexcept { return Sqrt(x * x + y * y); }
   // What: расстояние до другого вектора.
   // Low-level: fn::Sqrt над квадратом разности, без <cmath>.
@@ -94,6 +98,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dist(Vec2 o) const noexcept { return (*this - o).Length(); }
   // What: единичный вектор того же направления (ноль даёт ноль).
   // Low-level: деление на длину с порогом 1e-9, без <cmath>.
@@ -104,6 +109,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec2 Normalized() const noexcept {
     const float l = Length();
     return l > 1e-9f ? Vec2{x / l, y / l} : Vec2{};
@@ -117,6 +123,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec2 Lerp(Vec2 to, float t) const noexcept {
     return {fn::Lerp(x, to.x, t), fn::Lerp(y, to.y, t)};
   }
@@ -129,6 +136,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec2 Project(Vec2 onto) const noexcept {
     const float l2 = onto.LengthSqr();
     return l2 > 0.0f ? onto * (Dot(onto) / l2) : Vec2{};
@@ -142,6 +150,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec2 Reflect(Vec2 normal) const noexcept {
     return *this - normal * (2.0f * Dot(normal));
   }
@@ -154,6 +163,7 @@ struct Vec2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec2 Rotate(float rad) const noexcept {
     const float c = Cos(rad);
     const float s = Sin(rad);
@@ -207,6 +217,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dot(Vec3 o) const noexcept {
     return x * o.x + y * o.y + z * o.z;
   }
@@ -219,6 +230,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec3 Cross(Vec3 o) const noexcept {
     return {y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x};
   }
@@ -231,6 +243,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float LengthSqr() const noexcept { return x * x + y * y + z * z; }
   // What: длина через детерминированный fn::Sqrt (ноль даёт ноль).
   // Low-level: fn::Sqrt над суммой квадратов, без <cmath>.
@@ -241,6 +254,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Length() const noexcept { return Sqrt(LengthSqr()); }
   // What: расстояние до другого вектора.
   // Low-level: fn::Sqrt над квадратом разности, без <cmath>.
@@ -251,6 +265,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dist(Vec3 o) const noexcept { return (*this - o).Length(); }
   // What: единичный вектор того же направления (ноль даёт ноль).
   // Low-level: деление на длину с порогом 1e-9, без <cmath>.
@@ -261,6 +276,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec3 Normalized() const noexcept {
     const float l = Length();
     return l > 1e-9f ? Vec3{x / l, y / l, z / l} : Vec3{};
@@ -274,6 +290,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec3 Lerp(Vec3 to, float t) const noexcept {
     return {fn::Lerp(x, to.x, t), fn::Lerp(y, to.y, t), fn::Lerp(z, to.z, t)};
   }
@@ -286,6 +303,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec3 Project(Vec3 onto) const noexcept {
     const float l2 = onto.LengthSqr();
     return l2 > 0.0f ? onto * (Dot(onto) / l2) : Vec3{};
@@ -299,6 +317,7 @@ struct Vec3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec3 Reflect(Vec3 normal) const noexcept {
     return *this - normal * (2.0f * Dot(normal));
   }
@@ -336,6 +355,7 @@ struct Vec4 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dot(Vec4 o) const noexcept {
     return x * o.x + y * o.y + z * o.z + w * o.w;
   }
@@ -348,6 +368,7 @@ struct Vec4 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Length() const noexcept { return Sqrt(Dot(*this)); }
   // What: единичный вектор того же направления (ноль даёт ноль).
   // Low-level: деление на длину с порогом 1e-9, без <cmath>.
@@ -358,6 +379,7 @@ struct Vec4 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec4 Normalized() const noexcept {
     const float l = Length();
     return l > 1e-9f ? Vec4{x / l, y / l, z / l, w / l} : Vec4{};
@@ -371,6 +393,7 @@ struct Vec4 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec4 Lerp(Vec4 to, float t) const noexcept {
     return {fn::Lerp(x, to.x, t), fn::Lerp(y, to.y, t), fn::Lerp(z, to.z, t),
             fn::Lerp(w, to.w, t)};
@@ -417,6 +440,7 @@ struct Point2 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dist(Point2 o) const noexcept {
     return (*this - o).Length();
   }
@@ -464,6 +488,7 @@ struct Point3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dist(Point3 o) const noexcept {
     return (*this - o).Length();
   }
@@ -476,6 +501,7 @@ struct Point3 {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr float Dist2D(Point3 o) const noexcept {
     return Hypot(x - o.x, y - o.y);
   }
@@ -509,6 +535,7 @@ struct Quat {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   static constexpr Quat Identity() noexcept { return Quat{0.0f, 0.0f, 0.0f, 1.0f}; }
   // What: поворот на угол (радианы) вокруг ненулевой оси.
   // Low-level: полуугол + fn::Sin/fn::Cos; нулевая ось даёт Identity.
@@ -519,6 +546,7 @@ struct Quat {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   static constexpr Quat FromAxisAngle(Vec3 axis, float rad) noexcept {
     const float l2 = axis.LengthSqr();
     if (!(l2 > 0.0f))
@@ -537,6 +565,7 @@ struct Quat {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Quat Conjugate() const noexcept { return {-x, -y, -z, w}; }
   // What: нормировка к единичной длине (ноль даёт Identity).
   // Low-level: деление на fn::Sqrt нормы с порогом, без <cmath>.
@@ -547,6 +576,7 @@ struct Quat {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Quat Normalized() const noexcept {
     const float l2 = x * x + y * y + z * z + w * w;
     if (!(l2 > 0.0f))
@@ -563,6 +593,7 @@ struct Quat {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   constexpr Vec3 Rotate(Vec3 v) const noexcept {
     const Quat qv{v.x, v.y, v.z, 0.0f};
     const Quat r = (*this) * qv * Conjugate();
@@ -578,6 +609,7 @@ struct Quat {
   // Phase: —
   // Price: Cheap — без аллокаций; регистры.
   // Source: —
+  // Since: —
   static constexpr Quat Slerp(Quat a, Quat b, float t) noexcept {
     float d = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
     Quat bb = b;
@@ -614,6 +646,7 @@ struct Quat {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr float NormDeg180(float d) noexcept {
   if (!(d == d))
     return detail_math::QuietNaN();
@@ -681,6 +714,7 @@ struct Aabb {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr Point3 ClosestPointOnSegment(Segment s, Point3 p) noexcept {
   const Vec3 ab = s.b - s.a;
   const float len2 = ab.LengthSqr();
@@ -701,6 +735,7 @@ constexpr Point3 ClosestPointOnSegment(Segment s, Point3 p) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr float DistanceToSegment(Segment s, Point3 p) noexcept {
   return (p - ClosestPointOnSegment(s, p)).Length();
 }
@@ -714,6 +749,7 @@ constexpr float DistanceToSegment(Segment s, Point3 p) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr bool Contains(const Circle &c, Point3 p) noexcept {
   if (!(c.radius > 0.0f))
     return false;
@@ -731,6 +767,7 @@ constexpr bool Contains(const Circle &c, Point3 p) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr bool Contains(const Cone &c, Point3 p) noexcept {
   if (!(c.range > 0.0f) ||
       !(c.half_angle_rad > 0.0f && c.half_angle_rad < kPi))
@@ -767,6 +804,7 @@ constexpr bool Contains(const Cone &c, Point3 p) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr bool Contains(const Aabb &b, Point3 p) noexcept {
   return p.x >= b.mn.x && p.x <= b.mx.x && p.y >= b.mn.y &&
          p.y <= b.mx.y && p.z >= b.mn.z && p.z <= b.mx.z;
@@ -781,6 +819,7 @@ constexpr bool Contains(const Aabb &b, Point3 p) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
   if (!(a.radius > 0.0f) || !(b.radius > 0.0f))
     return false;
@@ -799,6 +838,7 @@ constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr bool Intersects(const Aabb &a, const Aabb &b) noexcept {
   return a.mn.x <= b.mx.x && a.mx.x >= b.mn.x && a.mn.y <= b.mx.y &&
          a.mx.y >= b.mn.y && a.mn.z <= b.mx.z && a.mx.z >= b.mn.z;
@@ -813,6 +853,7 @@ constexpr bool Intersects(const Aabb &a, const Aabb &b) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 constexpr bool Intersects(Segment s, const Sphere &sp) noexcept {
   if (!(sp.radius > 0.0f))
     return false;

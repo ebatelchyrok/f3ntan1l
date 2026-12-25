@@ -6,8 +6,8 @@
 constexpr std::string_view ColorBlindKey(ColorBlind m) noexcept {
 ```
 
-- **What:** What: ключ локализации имени режима (строка настроек из locale/*.json).
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** ключ локализации имени режима (строка настроек из locale/*.json).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -23,14 +23,14 @@ constexpr std::string_view ColorBlindKey(ColorBlind m) noexcept {
 constexpr float ClampFontScale(float v) noexcept {
 ```
 
-- **What:** What: зажать масштаб шрифта в [1.0, 2.0] (1.0 обычный, 1.25 крупный,
-- **Low-level:** Low-level: два сравнения, без вербов хоста.
+- **What:** зажать масштаб шрифта в [1.0, 2.0] (1.0 обычный, 1.25 крупный, 1.5+ экстра). Вне диапазона — clamp, не ошибка.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ constexpr float ClampFontScale(float v) noexcept {
 constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
 ```
 
-- **What:** What: кегль в пикселях из базового и настроек (базовый уже в dp-токенах).
-- **Low-level:** Low-level: умножение на clamp-нутый масштаб, без вербов хоста.
+- **What:** кегль в пикселях из базового и настроек (базовый уже в dp-токенах).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -57,8 +57,8 @@ constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
 inline float LinearChannel(uint8_t c) noexcept {
 ```
 
-- **What:** What: линеаризованная яркость канала sRGB (таблица 16 точек + lerp).
-- **Low-level:** Low-level: табличный поиск, без вербов хоста и CRT.
+- **What:** линеаризованная яркость канала sRGB (таблица 16 точек + lerp). Точный pow — CRT и вне белого списка COFF, поэтому аппроксимация:
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -74,8 +74,8 @@ inline float LinearChannel(uint8_t c) noexcept {
 inline float ContrastRatio(Color fg, Color bg) noexcept {
 ```
 
-- **What:** What: коэффициент контраста пары цветов по WCAG (L+0.05)/(L+0.05).
-- **Low-level:** Low-level: LinearChannel обоих цветов, без вербов хоста и CRT.
+- **What:** коэффициент контраста пары цветов по WCAG (L+0.05)/(L+0.05).
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -91,8 +91,8 @@ inline float ContrastRatio(Color fg, Color bg) noexcept {
 inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
 ```
 
-- **What:** What: проходит ли пара проверку контраста (каждый оверлей, §24.38):
-- **Low-level:** Low-level: ContrastRatio + порог, без вербов хоста.
+- **What:** проходит ли пара проверку контраста (каждый оверлей, §24.38): обычный текст 4.5, крупный (шрифт 1.25+) 3.0.
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
 inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
 ```
 
-- **What:** What: подтянуть цвет текста к проходящему: чёрный или белый — какой даёт
-- **Low-level:** Low-level: два ContrastRatio, без вербов хоста.
+- **What:** подтянуть цвет текста к проходящему: чёрный или белый — какой даёт больший контраст с фоном (high_contrast делает то же принудительно).
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -125,8 +125,8 @@ inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
 constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
 ```
 
-- **What:** What: пересчёт цвета под дефицит (палитра Okabe–Ito: красно-зелёную пару
-- **Low-level:** Low-level: сравнения каналов, без вербов хоста.
+- **What:** пересчёт цвета под дефицит (палитра Okabe–Ito: красно-зелёную пару видно как рыжий/сине-зелёный, сине-жёлтую — как синий/жёлтый). Доминанта канала — разница >64; альфу не трогаем.
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -142,8 +142,8 @@ constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
 constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count, int step) noexcept {
 ```
 
-- **What:** What: следующий индекс фокуса в кольце из count элементов (Tab/Shift+Tab):
-- **Low-level:** Low-level: целочисленная арифметика, без вербов хоста.
+- **What:** следующий индекс фокуса в кольце из count элементов (Tab/Shift+Tab): шаг +1/-1 с заворотом; пустое кольцо — 0.
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -159,14 +159,14 @@ constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count, int step) noex
 constexpr std::string_view HintFocusKey() noexcept {
 ```
 
-- **What:** What: ключ подсказки фокуса панели (озвучить при keyboard_only/screen_reader).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ подсказки фокуса панели (озвучить при keyboard_only/screen_reader).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ constexpr std::string_view HintFocusKey() noexcept {
 constexpr std::string_view HintTimerKey() noexcept {
 ```
 
-- **What:** What: ключ подсказки таймера (звуковой сигнал вместо визуального, §24.38).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ подсказки таймера (звуковой сигнал вместо визуального, §24.38).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ constexpr std::string_view HintTimerKey() noexcept {
 constexpr std::string_view HintConflictKey() noexcept {
 ```
 
-- **What:** What: ключ подсказки строки конфликта («кто кого перебил», U-19).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ подсказки строки конфликта («кто кого перебил», U-19).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -210,8 +210,8 @@ constexpr std::string_view HintConflictKey() noexcept {
 inline locale::Resolved HintText(std::string_view key, const locale::Entry *table, size_t n, const locale::Entry *fallback_table, size_t fallback_n) noexcept {
 ```
 
-- **What:** What: текст подсказки для читалки: ключ a11y.* через таблицы перевода
-- **Low-level:** Low-level: locale::Resolve, без вербов хоста.
+- **What:** текст подсказки для читалки: ключ a11y.* через таблицы перевода с падением в запасной язык (Resolve). Хост озвучивает при screen_reader.
+- **Low-level:** 
 - **Cost:** O(N), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -222,4 +222,4 @@ inline locale::Resolved HintText(std::string_view key, const locale::Entry *tabl
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

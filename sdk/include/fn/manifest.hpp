@@ -52,6 +52,7 @@ inline constexpr uint64_t kBenign = kCapNet | kCapOrders | kCapDraw | kCapFiles;
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr std::string_view CapName(uint64_t cap) noexcept {
   switch (cap) {
   case kCapNet:
@@ -110,6 +111,7 @@ inline constexpr uint32_t kModeKnownMask = kModeMenu | kModeLobby | kModeMatch |
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
   return (modes & mode) != 0;
 }
@@ -123,6 +125,7 @@ constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr std::string_view ModeName(uint32_t mode) noexcept {
   switch (mode) {
   case kModeMenu:
@@ -168,6 +171,7 @@ enum class EditionVerdict : uint8_t {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr EditionVerdict CheckEdition(uint32_t host_edition,
                                       bool plugin_has_edition,
                                       uint32_t plugin_edition) noexcept {
@@ -187,8 +191,9 @@ constexpr EditionVerdict CheckEdition(uint32_t host_edition,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only.
+// Price: compile time only.
 // Source: —
+// Since: —
 constexpr bool ManifestEditionMatch(uint32_t edition_export,
                                     uint32_t manifest_edition) noexcept {
   return edition_export == manifest_edition;
@@ -271,6 +276,7 @@ struct Manifest {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr std::string_view RestartName(RestartStrategy s) noexcept {
   switch (s) {
   case RestartStrategy::OneForOne:
@@ -308,6 +314,7 @@ enum class ManifestError : uint8_t {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
   switch (e) {
   case ManifestError::Ok:
@@ -551,6 +558,7 @@ constexpr bool IsDepEntry(std::string_view s) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
   if (m.name.empty())
     return ManifestError::EmptyName;
@@ -603,8 +611,9 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only.
+// Price: compile time only.
 // Source: —
+// Since: —
 constexpr bool ManifestExportsMatch(std::string_view name_export,
                                     std::string_view deps_export,
                                     const Manifest &m) noexcept {
@@ -623,8 +632,9 @@ constexpr bool ManifestExportsMatch(std::string_view name_export,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only.
+// Price: compile time only.
 // Source: —
+// Since: —
 constexpr bool ManifestOrderLinksMatch(std::string_view order_links_export,
                                        const Manifest &m) noexcept {
   return order_links_export == m.order_links;

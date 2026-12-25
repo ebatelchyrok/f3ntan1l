@@ -141,6 +141,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::FrozenRow::Pos` | `sdk/include/dota/value_kinds.hpp` | замороженная позиция тика N (нули, если строки нет). |
 | `dota::FrozenRow::Team` | `sdk/include/dota/value_kinds.hpp` | замороженная команда тика N (сырой байт колонки, 0 — нет строки). |
 | `dota::GameRules::EngineTime` | `sdk/include/dota/query.hpp` | engine (wall) clock for heartbeats and overlay pacing. Same null-safe |
+| `dota::GameRules::GetEngineTime` | `sdk/include/dota/query.hpp` | deprecated spelling of EngineTime (SAM-222 renamed the verb-mirror |
 | `dota::Ghost::Confidence` | `sdk/include/dota/value_kinds.hpp` | уверенность в значении, шкала fn::Estimate [0,1]. |
 | `dota::Ghost::Estimate` | `sdk/include/dota/value_kinds.hpp` | значение как оценка с уверенностью (предсказание для I/решений). |
 | `dota::Ghost::FromSeen` | `sdk/include/dota/value_kinds.hpp` | строит призрак из живой ручки и последнего виденного значения. |

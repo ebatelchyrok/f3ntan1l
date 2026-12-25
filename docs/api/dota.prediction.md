@@ -652,14 +652,14 @@ inline bool HasIncomingDisableOrNuke(CEntity target) noexcept {
 constexpr uint32_t HandleId() const noexcept {
 ```
 
-- **What:** What: сырой host handle_id, лежащий в основе ручки.
-- **Low-level:** Low-level: реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
+- **What:** сырой host handle_id, лежащий в основе ручки.
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -686,8 +686,8 @@ constexpr bool IsValid() const noexcept { return h_.IsValid(); }
 bool IsLive() const noexcept {
 ```
 
-- **What:** What: жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
-- **Low-level:** Low-level: presence-скан Projectiles::TrackingInto/LinearInto по
+- **What:** жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
+- **Low-level:** 
 - **Cost:** до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -703,14 +703,14 @@ bool IsLive() const noexcept {
 constexpr bool IsValid() const noexcept {
 ```
 
-- **What:** What: есть ли у записи реальный атакующий или цель.
-- **Low-level:** Low-level: Handle::IsValid по raw_.source/raw_.target.
+- **What:** есть ли у записи реальный атакующий или цель.
+- **Low-level:** 
 - **Cost:** нет; чистое чтение полей.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение полей.
+- **Price:** нет; чистое чтение полей.
 - **Source:** —
 - **Since:** —
 
@@ -720,14 +720,14 @@ constexpr bool IsValid() const noexcept {
 CNPC Source() const noexcept { return CNPC(raw_.source); }
 ```
 
-- **What:** What: атакующий юнит как ручка CNPC.
-- **Low-level:** Low-level: обёртка над stored Handle; вербов нет.
+- **What:** атакующий юнит как ручка CNPC.
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -737,14 +737,14 @@ CNPC Source() const noexcept { return CNPC(raw_.source); }
 CNPC Target() const noexcept { return CNPC(raw_.target); }
 ```
 
-- **What:** What: цель атаки как ручка CNPC.
-- **Low-level:** Low-level: обёртка над stored Handle; вербов нет.
+- **What:** цель атаки как ручка CNPC.
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -754,14 +754,14 @@ CNPC Target() const noexcept { return CNPC(raw_.target); }
 constexpr float StartTime() const noexcept { return raw_.start_time; }
 ```
 
-- **What:** What: игровое время начала замаха.
-- **Low-level:** Low-level: поле raw_.start_time из AttackEventAbi.
+- **What:** игровое время начала замаха.
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -771,14 +771,14 @@ constexpr float StartTime() const noexcept { return raw_.start_time; }
 constexpr Duration AttackPoint() const noexcept {
 ```
 
-- **What:** What: длительность точки атаки до урона/вылета снаряда.
-- **Low-level:** Low-level: поле raw_.attack_point из AttackEventAbi.
+- **What:** длительность точки атаки до урона/вылета снаряда.
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** Duration (тип возврата)
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -788,14 +788,14 @@ constexpr Duration AttackPoint() const noexcept {
 constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
 ```
 
-- **What:** What: дальняя ли это атака (есть летящий снаряд).
-- **Low-level:** Low-level: флаг raw_.is_ranged из AttackEventAbi.
+- **What:** дальняя ли это атака (есть летящий снаряд).
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -805,14 +805,14 @@ constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
 constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 ```
 
-- **What:** What: крит ли этот удар (для оценки урона).
-- **Low-level:** Low-level: флаг raw_.is_crit из AttackEventAbi.
+- **What:** крит ли этот удар (для оценки урона).
+- **Low-level:** 
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет; чистое чтение поля.
+- **Price:** нет; чистое чтение поля.
 - **Source:** —
 - **Since:** —
 
@@ -822,14 +822,14 @@ constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 float ProjectileSpeed() const noexcept {
 ```
 
-- **What:** What: скорость снаряда атаки; 0 для ближнего боя.
-- **Low-level:** Low-level: dist/flight по позициям Abi либо ProjectileSpeed источника, иначе kDefaultRangedSpeed.
+- **What:** скорость снаряда атаки; 0 для ближнего боя.
+- **Low-level:** 
 - **Cost:** до одного чтения CNPC-полей; без вербов.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
-- **Price:** Cheap — до одного чтения CNPC-полей; без вербов.
+- **Price:** до одного чтения CNPC-полей; без вербов.
 - **Source:** —
 - **Since:** —
 
@@ -839,14 +839,14 @@ float ProjectileSpeed() const noexcept {
 Damage EstimatedDamage() const noexcept {
 ```
 
-- **What:** What: оценка урона этого удара с учётом крита.
-- **Low-level:** Low-level: поле raw_.damage либо EstimatedAttackDamageTo источника по цели.
+- **What:** оценка урона этого удара с учётом крита.
+- **Low-level:** 
 - **Cost:** чтение CNPC-полей/трейтов; без вербов.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** Damage (тип возврата)
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
-- **Price:** Cheap — чтение CNPC-полей/трейтов; без вербов.
+- **Price:** чтение CNPC-полей/трейтов; без вербов.
 - **Source:** —
 - **Since:** —
 
@@ -856,14 +856,14 @@ Damage EstimatedDamage() const noexcept {
 float LandingTime() const noexcept {
 ```
 
-- **What:** What: игровое время попадания удара/прилёта снаряда.
-- **Low-level:** Low-level: raw_.impact_time либо start + point + dist/speed.
+- **What:** игровое время попадания удара/прилёта снаряда.
+- **Low-level:** 
 - **Cost:** чтение CNPC-полей при фолбэке дистанции; без вербов.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** игровой поток в фазе чтения тика.
-- **Price:** Cheap — чтение CNPC-полей при фолбэке дистанции; без вербов.
+- **Price:** чтение CNPC-полей при фолбэке дистанции; без вербов.
 - **Source:** —
 - **Since:** —
 
@@ -873,8 +873,8 @@ float LandingTime() const noexcept {
 Duration RemainingTime() const noexcept {
 ```
 
-- **What:** What: остаток времени до попадания; 0 если уже прилетело.
-- **Low-level:** Low-level: LandingTime минус NowGameTime, кламп снизу нулём.
+- **What:** остаток времени до попадания; 0 если уже прилетело.
+- **Low-level:** 
 - **Cost:** один верб GameRules_GetGameTime; без аллокаций.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** Duration (тип возврата)
@@ -1157,4 +1157,4 @@ inline bool DropCreepAggro(const CNPC &me, const CNPC &allied_creep) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

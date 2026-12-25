@@ -108,14 +108,14 @@ WaiterLink* StealAll() noexcept {
 static void Undonate(uint64_t holder) noexcept {
 ```
 
-- **What:** What: снять одну донацию с продюсера (один эпизод ожидания).
-- **Low-level:** Low-level: один верб Jobs_UnboostTask по handle; 0 — no-op.
+- **What:** снять одну донацию с продюсера (один эпизод ожидания).
+- **Low-level:** 
 - **Cost:** один предикат + верб, без локов и аллокаций.
 - **Thread:** воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — один предикат + верб, без локов и аллокаций.
+- **Price:** один предикат + верб, без локов и аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -346,14 +346,14 @@ template <typename U> bool PushImpl(U&& u) noexcept {
 static uint64_t CurrentTask() noexcept {
 ```
 
-- **What:** What: handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
-- **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
+- **What:** handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
+- **Low-level:** 
 - **Cost:** один предикат + верб на успешный push, без локов и аллокаций.
 - **Thread:** задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — один предикат + верб на успешный push, без локов и аллокаций.
+- **Price:** один предикат + верб на успешный push, без локов и аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -431,8 +431,8 @@ bool IsSet() const noexcept {
 template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 ```
 
-- **What:** What: binds a receiver to this latch, producing the wait operation.
-- **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
+- **What:** binds a receiver to this latch, producing the wait operation.
+- **Low-level:** 
 - **Cost:** no allocation; Links the waiter node under the guard on Start.
 - **Thread:** any thread; completion fires on the receiver scheduler.
 - **Unit:** —
@@ -448,8 +448,8 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
 ```
 
-- **What:** What: binds a receiver to this latch, producing the wait operation.
-- **Low-level:** Low-level: constructs WaitOp over the latch and the receiver env.
+- **What:** binds a receiver to this latch, producing the wait operation.
+- **Low-level:** 
 - **Cost:** no allocation; Links the waiter node under the guard on Start.
 - **Thread:** any thread; completion fires on the receiver scheduler.
 - **Unit:** —
@@ -465,8 +465,8 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept 
 void CountDown() noexcept {
 ```
 
-- **What:** What: decrements the barrier; the last arrival wakes all waiters.
-- **Low-level:** Low-level: guard-protected counter decrement, StealAll + enqueue.
+- **What:** decrements the barrier; the last arrival wakes all waiters.
+- **Low-level:** 
 - **Cost:** no allocation; one guard spin, dispatches run on waiters' schedulers.
 - **Thread:** any thread; extra calls past zero are no-op.
 - **Unit:** —
@@ -482,8 +482,8 @@ void CountDown() noexcept {
 uint32_t Count() const noexcept {
 ```
 
-- **What:** What: returns the current barrier counter (arrivals still missing).
-- **Low-level:** Low-level: guard-protected load of count_.
+- **What:** returns the current barrier counter (arrivals still missing).
+- **Low-level:** 
 - **Cost:** no allocation; one guard acquire/release pair.
 - **Thread:** any thread; racy by design (snapshot for orchestration only).
 - **Unit:** —
@@ -494,4 +494,4 @@ uint32_t Count() const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

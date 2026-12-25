@@ -6,8 +6,8 @@
 template <size_t U, size_t T> Assignment AssignTargets(const Member (&units)[U], const Candidate (&)[T], const float (&score)[U][T]) noexcept {
 ```
 
-- **What:** What: жадное назначение целей по приоритету M (I-24): юниты идут от What: большего priority к меньшему (ничья — меньший индекс раньше), каждый What: забирает свободную цель с максимальным score (ничья — меньший индекс What: цели); занятые цели пропускаются, лишним юнитам — kNoTarget.
-- **Low-level:** Low-level: сортировка вставками + линейный проход по матрице, вербов нет.
+- **What:** жадное назначение целей по приоритету M (I-24): юниты идут от
+- **Low-level:** 
 - **Cost:** O(U^2 + U*T) времени, O(U) стека; без аллокаций.
 - **Thread:** owning thread тика (обычно фаза решения).
 - **Unit:** —
@@ -23,8 +23,8 @@ template <size_t U, size_t T> Assignment AssignTargets(const Member (&units)[U],
 inline const char *Describe(RunState s) noexcept {
 ```
 
-- **What:** What: человекочитаемый текст состояния сценария (статическая строка).
-- **Low-level:** Low-level: чистый switch, вербов нет.
+- **What:** человекочитаемый текст состояния сценария (статическая строка).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -40,8 +40,8 @@ inline const char *Describe(RunState s) noexcept {
 bool Start(bool enter) noexcept {
 ```
 
-- **What:** What: стартовать при выполненном условии входа (иначе — Idle, false). What: Пустой сценарий стартует и сразу Done (делать нечего).
-- **Low-level:** Low-level: флаги, вербов нет.
+- **What:** стартовать при выполненном условии входа (иначе — Idle, false).
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -57,8 +57,8 @@ bool Start(bool enter) noexcept {
 void Tick(bool step_done, bool abort) noexcept {
 ```
 
-- **What:** What: тик выполнения: abort — сразу Aborted (важнее шага); step_done — What: следующий шаг (после последнего — Done). Вне Running — no-op.
-- **Low-level:** Low-level: флаги, вербов нет.
+- **What:** тик выполнения: abort — сразу Aborted (важнее шага); step_done —
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -74,14 +74,14 @@ void Tick(bool step_done, bool abort) noexcept {
 void Reset() noexcept {
 ```
 
-- **What:** What: сбросить в Idle (шаги и имя сохраняются, курсор в ноль).
-- **Low-level:** Low-level: флаги, вербов нет.
+- **What:** сбросить в Idle (шаги и имя сохраняются, курсор в ноль).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ void Reset() noexcept {
 RunState State() const noexcept { return state_; }
 ```
 
-- **What:** What: текущее состояние сценария.
-- **Low-level:** Low-level: чтение поля, вербов нет.
+- **What:** текущее состояние сценария.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ RunState State() const noexcept { return state_; }
 size_t At() const noexcept { return at_; }
 ```
 
-- **What:** What: индекс текущего шага (после Done — n_, после Aborted — шаг аборта).
-- **Low-level:** Low-level: чтение поля, вербов нет.
+- **What:** индекс текущего шага (после Done — n_, после Aborted — шаг аборта).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ size_t At() const noexcept { return at_; }
 size_t StepCount() const noexcept { return n_; }
 ```
 
-- **What:** What: число шагов сценария.
-- **Low-level:** Low-level: чтение счётчика, вербов нет.
+- **What:** число шагов сценария.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ size_t StepCount() const noexcept { return n_; }
 Hash64 Step() const noexcept {
 ```
 
-- **What:** What: id текущего шага (0 — шагов нет или сценарий завершён).
-- **Low-level:** Low-level: индекс в массив, вербов нет.
+- **What:** id текущего шага (0 — шагов нет или сценарий завершён).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ Hash64 Step() const noexcept {
 Hash64 Name() const noexcept { return name_; }
 ```
 
-- **What:** What: имя сценария (Hash64 из конструктора).
-- **Low-level:** Low-level: чтение поля, вербов нет.
+- **What:** имя сценария (Hash64 из конструктора).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -176,8 +176,8 @@ Hash64 Name() const noexcept { return name_; }
 inline const char *Describe(Replan p) noexcept {
 ```
 
-- **What:** What: человекочитаемый текст политики перепланирования (статическая строка).
-- **Low-level:** Low-level: чистый switch, вербов нет.
+- **What:** человекочитаемый текст политики перепланирования (статическая строка).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -193,8 +193,8 @@ inline const char *Describe(Replan p) noexcept {
 void Expect(Handle target, uint32_t deadline_tick) noexcept {
 ```
 
-- **What:** What: поставить ожидание: цель и дедлайн-тик (сторож взведён, Ok).
-- **Low-level:** Low-level: поля, вербов нет.
+- **What:** поставить ожидание: цель и дедлайн-тик (сторож взведён, Ok).
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -210,8 +210,8 @@ void Expect(Handle target, uint32_t deadline_tick) noexcept {
 void SetPolicy(Replan policy, uint32_t period_ticks = 0) noexcept {
 ```
 
-- **What:** What: политика перепланирования (period — окно Repair и период Periodic, What: в тиках; для Never/OnDiverge игнорируется).
-- **Low-level:** Low-level: поля, вербов нет.
+- **What:** политика перепланирования (period — окно Repair и период Periodic,
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** owning thread (до/между тиками).
 - **Unit:** —
@@ -227,8 +227,8 @@ void SetPolicy(Replan policy, uint32_t period_ticks = 0) noexcept {
 WatchStatus Observe(uint32_t now_tick, bool target_ok) noexcept {
 ```
 
-- **What:** What: сверить факт с ожиданием: цель потеряна (!target_ok) или дедлайн What: прошёл — переход Ok→Diverged. OnDiverge считает каждое расхождение, What: Repair чинит первое (re-arm на окно, +1), второе подряд ждёт What: ручного Replan; Periodic считает плановые срабатывания каждые What: period тиков поверх надзора. Возврат — статус после тика.
-- **Low-level:** Low-level: сравнения + счётчики, вербов нет.
+- **What:** сверить факт с ожиданием: цель потеряна (!target_ok) или дедлайн
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -244,8 +244,8 @@ WatchStatus Observe(uint32_t now_tick, bool target_ok) noexcept {
 void ReplanNow(Handle target, uint32_t deadline_tick) noexcept {
 ```
 
-- **What:** What: перепланирование выполнено вызывателем: новое ожидание, сторож What: снова Ok, починка Repair сброшена.
-- **Low-level:** Low-level: поля, вербов нет.
+- **What:** перепланирование выполнено вызывателем: новое ожидание, сторож
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -261,14 +261,14 @@ void ReplanNow(Handle target, uint32_t deadline_tick) noexcept {
 void Disarm() noexcept { armed_ = false; }
 ```
 
-- **What:** What: разоружение: Observe становится no-op до следующего Expect.
-- **Low-level:** Low-level: флаг, вербов нет.
+- **What:** разоружение: Observe становится no-op до следующего Expect.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ void Disarm() noexcept { armed_ = false; }
 WatchStatus Status() const noexcept { return status_; }
 ```
 
-- **What:** What: статус после последнего Observe (до первого — Ok невзведённого).
-- **Low-level:** Low-level: чтение поля, вербов нет.
+- **What:** статус после последнего Observe (до первого — Ok невзведённого).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ WatchStatus Status() const noexcept { return status_; }
 bool Diverged() const noexcept { return status_ == WatchStatus::Diverged; }
 ```
 
-- **What:** What: расходится ли план с фактом прямо сейчас.
-- **Low-level:** Low-level: чтение поля, вербов нет.
+- **What:** расходится ли план с фактом прямо сейчас.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -312,14 +312,14 @@ bool Diverged() const noexcept { return status_ == WatchStatus::Diverged; }
 uint32_t Replans() const noexcept { return replans_; }
 ```
 
-- **What:** What: число насчитанных перепланирований (починки Repair включены).
-- **Low-level:** Low-level: чтение счётчика, вербов нет.
+- **What:** число насчитанных перепланирований (починки Repair включены).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -329,16 +329,16 @@ uint32_t Replans() const noexcept { return replans_; }
 Handle Target() const noexcept { return target_; }
 ```
 
-- **What:** What: ожидаемая цель (handle из Expect/ReplanNow).
-- **Low-level:** Low-level: чтение поля, вербов нет.
+- **What:** ожидаемая цель (handle из Expect/ReplanNow).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

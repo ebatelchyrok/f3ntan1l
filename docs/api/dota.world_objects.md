@@ -1213,8 +1213,8 @@ Distance DistanceTo(Vector pt) const noexcept {
 static fn::Option<CTree> Find(Handle id) noexcept {
 ```
 
-- **What:** What: полный снапшот дерева по id для Live::Now (вид с данными, не probe).
-- **Low-level:** Low-level: StoreFindById по World_GetTrees, окно 128, как World::Trees.
+- **What:** полный снапшот дерева по id для Live::Now (вид с данными, не probe).
+- **Low-level:** 
 - **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -1230,8 +1230,8 @@ static fn::Option<CTree> Find(Handle id) noexcept {
 static fn::Option<CRune> Find(Handle id) noexcept {
 ```
 
-- **What:** What: полный снапшот руны по id для Live::Now (вид с данными, не probe).
-- **Low-level:** Low-level: StoreFindById по World_GetRunes, окно 32, как World::Runes.
+- **What:** полный снапшот руны по id для Live::Now (вид с данными, не probe).
+- **Low-level:** 
 - **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -1247,8 +1247,8 @@ static fn::Option<CRune> Find(Handle id) noexcept {
 static fn::Option<CWard> Find(Handle id) noexcept {
 ```
 
-- **What:** What: полный снапшот варда по id для Live::Now (вид с данными, не probe).
-- **Low-level:** Low-level: StoreFindById по World_GetWards, окно 64, как World::Wards.
+- **What:** полный снапшот варда по id для Live::Now (вид с данными, не probe).
+- **Low-level:** 
 - **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -1939,4 +1939,4 @@ inline fn::Option<CCampBox> NearestUnclear(Vector from) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

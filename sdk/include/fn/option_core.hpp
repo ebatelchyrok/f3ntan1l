@@ -71,6 +71,7 @@ struct ErrValue {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 constexpr OkValue<std::decay_t<T>> Ok(T&& val) noexcept(
     std::is_nothrow_constructible_v<std::decay_t<T>, T&&>) {
@@ -82,6 +83,7 @@ constexpr OkValue<std::decay_t<T>> Ok(T&& val) noexcept(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr OkValue<void> Ok() noexcept {
     return {};
 }
@@ -91,6 +93,7 @@ constexpr OkValue<void> Ok() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename E>
 constexpr ErrValue<std::decay_t<E>> Err(E&& err,
     std::source_location loc = std::source_location::current()) noexcept(
@@ -122,12 +125,14 @@ class Option {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T*       Ptr() noexcept { return reinterpret_cast<T*>(storage_); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T* Ptr() const noexcept { return reinterpret_cast<const T*>(storage_); }
 
 public:
@@ -150,6 +155,7 @@ public:
     // Phase: —
     // Price: Cheap — zero (one resume + destroy, no allocation).
     // Source: —
+    // Since: —
     FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 
     ConstAwaiter operator co_await() const& noexcept;
@@ -220,6 +226,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reset() noexcept {
         if (has_) {
             Ptr()->~T();
@@ -233,6 +240,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool HasValue() const noexcept { return has_; }
 
     // Unit: —
@@ -240,12 +248,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T&       Value() noexcept { FN_ASSERT(has_, "Unwrapping empty Option"); return *Ptr(); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T& Value() const noexcept { FN_ASSERT(has_, "Unwrapping empty Option"); return *Ptr(); }
     T&       operator*() noexcept { return Value(); }
     const T& operator*() const noexcept { return Value(); }
@@ -257,6 +267,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T ValueOr(T fallback) const& noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         return has_ ? *Ptr() : std::move(fallback);
@@ -266,6 +277,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T ValueOr(T fallback) && noexcept(std::is_nothrow_move_constructible_v<T>) {
         return has_ ? std::move(*Ptr()) : std::move(fallback);
     }
@@ -287,6 +299,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     Option Filter(Pred&& pred) const&;
     // Unit: —
@@ -294,6 +307,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Pred>
     Option Filter(Pred&& pred) &&;
 
@@ -302,6 +316,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     auto Map(FnT&& fn) const& -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, const T&>>>;
     // Unit: —
@@ -309,6 +324,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     auto Map(FnT&& fn) && -> Option<std::remove_cvref_t<std::invoke_result_t<FnT, T&&>>>;
 
@@ -317,6 +333,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     auto AndThen(FnT&& fn) const& noexcept(
         std::is_nothrow_invocable_v<FnT, const T&> &&
@@ -326,6 +343,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     auto AndThen(FnT&& fn) && noexcept(
         std::is_nothrow_invocable_v<FnT, T&&> &&
@@ -336,6 +354,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     Option OrElse(FnT&& fn) const& noexcept(
         std::is_nothrow_copy_constructible_v<T> &&
@@ -347,6 +366,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     Option OrElse(FnT&& fn) && noexcept(
         std::is_nothrow_move_constructible_v<T> &&
@@ -359,6 +379,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     const Option& Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
     // Unit: —
@@ -366,6 +387,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename FnT>
     Option&& Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
 
@@ -376,8 +398,9 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero.
+    // Price: zero.
     // Source: —
+    // Since: —
     template <typename FnT>
     const Option& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>);
     // What: observe the value without changing it (Tap alias, SAM-184).
@@ -387,8 +410,9 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero.
+    // Price: zero.
     // Source: —
+    // Since: —
     template <typename FnT>
     Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>);
 
@@ -399,8 +423,9 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero (one pointer + source_location).
+    // Price: zero (one pointer + source_location).
     // Source: —
+    // Since: —
     detail::OptTryConst<T> Try(std::source_location loc = std::source_location::current()) const& noexcept;
     // What: named early-exit point; co_await it to leave on empty (SAM-184).
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
@@ -409,8 +434,9 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero (one pointer + source_location).
+    // Price: zero (one pointer + source_location).
     // Source: —
+    // Since: —
     detail::OptTryMut<T> Try(std::source_location loc = std::source_location::current()) & noexcept;
     // What: named early-exit point; co_await it to leave on empty (SAM-184).
     // Low-level: Option awaiter in Option coroutines, ErrorTraits default in Result ones.
@@ -419,8 +445,9 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero (one pointer + source_location).
+    // Price: zero (one pointer + source_location).
     // Source: —
+    // Since: —
     detail::OptTryMove<T> Try(std::source_location loc = std::source_location::current()) && noexcept;
 };
 

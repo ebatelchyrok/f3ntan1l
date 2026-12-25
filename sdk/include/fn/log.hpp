@@ -33,8 +33,9 @@ enum class Level : uint8_t { Debug = 0, Info = 1, Warn = 2, Error = 3 };
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr std::string_view LevelName(Level l) noexcept {
   switch (l) {
   case Level::Debug:
@@ -56,8 +57,9 @@ constexpr std::string_view LevelName(Level l) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль в рантайме.
+// Price: ноль в рантайме.
 // Source: —
+// Since: —
 constexpr uint32_t Module(std::string_view name) noexcept {
   return Fnv1a32(name);
 }
@@ -167,8 +169,9 @@ inline void Emit(Level level, const Site& s, std::string_view text,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль на запись.
+// Price: ноль на запись.
 // Source: —
+// Since: —
 inline void InstallSink(SinkFn sink, void* ctx) noexcept {
   detail::g_sink = sink;
   detail::g_sink_ctx = ctx;
@@ -182,8 +185,9 @@ inline void InstallSink(SinkFn sink, void* ctx) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 inline uint32_t Dropped() noexcept { return detail::g_dropped; }
 
 // What: уровень по умолчанию для модулей без своей строки.
@@ -193,8 +197,9 @@ inline uint32_t Dropped() noexcept { return detail::g_dropped; }
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 inline void SetDefaultLevel(Level level) noexcept {
   detail::g_default_level = static_cast<uint8_t>(level);
 }
@@ -208,8 +213,9 @@ inline void SetDefaultLevel(Level level) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(16).
+// Price: O(16).
 // Source: —
+// Since: —
 inline bool SetModuleLevel(uint32_t module, Level level) noexcept {
   for (detail::Slot& sl : detail::g_slots) {
     if (sl.used && sl.module == module) {
@@ -236,8 +242,9 @@ inline bool SetModuleLevel(uint32_t module, Level level) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(слоты).
+// Price: O(слоты).
 // Source: —
+// Since: —
 inline Level LevelForModule(uint32_t module) noexcept {
   for (const detail::Slot& sl : detail::g_slots) {
     if (sl.used && sl.module == module)
@@ -253,8 +260,9 @@ inline Level LevelForModule(uint32_t module) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(слоты).
+// Price: O(слоты).
 // Source: —
+// Since: —
 inline bool ShouldLog(uint32_t module, Level level) noexcept {
   return static_cast<uint8_t>(level) >=
          static_cast<uint8_t>(LevelForModule(module));
@@ -267,8 +275,9 @@ inline bool ShouldLog(uint32_t module, Level level) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — форматирование до 512 Б.
+// Price: форматирование до 512 Б.
 // Source: —
+// Since: —
 template <typename... A>
 void Log(Level level, const Site& s,
          FmtString<std::type_identity_t<A>...> fmt, const A&... args) {
@@ -286,8 +295,9 @@ void Log(Level level, const Site& s,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — форматирование до 512 Б.
+// Price: форматирование до 512 Б.
 // Source: —
+// Since: —
 template <typename... A>
 void Info(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
           const A&... args) {
@@ -301,8 +311,9 @@ void Info(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — форматирование до 512 Б.
+// Price: форматирование до 512 Б.
 // Source: —
+// Since: —
 template <typename... A>
 void Warn(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
           const A&... args) {
@@ -316,8 +327,9 @@ void Warn(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — форматирование до 512 Б.
+// Price: форматирование до 512 Б.
 // Source: —
+// Since: —
 template <typename... A>
 void Error(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
            const A&... args) {
@@ -331,8 +343,9 @@ void Error(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — форматирование до 512 Б.
+// Price: форматирование до 512 Б.
 // Source: —
+// Since: —
 template <typename... A>
 void Debug(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
            const A&... args) {
@@ -346,8 +359,9 @@ void Debug(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(слоты).
+// Price: O(слоты).
 // Source: —
+// Since: —
 inline void LogFields(Level level, const Site& s, std::string_view msg,
                       std::span<const Field> fields) {
   if (!ShouldLog(s.module, level))
@@ -366,8 +380,9 @@ struct Throttle {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 inline bool Allow(Throttle& t, uint32_t every_n) noexcept {
   if (every_n <= 1u) {
     ++t.hits;
@@ -384,8 +399,9 @@ inline bool Allow(Throttle& t, uint32_t every_n) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — форматирование до 512 Б на пропущенную запись.
+// Price: форматирование до 512 Б на пропущенную запись.
 // Source: —
+// Since: —
 template <typename... A>
 void InfoLimited(Throttle& t, uint32_t every_n, const Site& s,
                  FmtString<std::type_identity_t<A>...> fmt,

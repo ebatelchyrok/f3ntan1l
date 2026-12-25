@@ -6,14 +6,14 @@
 inline constexpr uint32_t kModelGhost = Hash();
 ```
 
-- **What:** What: provenance-метка оценок убеждений (та же роль, что predict::kModelLinear).
-- **Low-level:** Low-level: константа dota::Hash("belief.ghost"), ни во что не lowers.
+- **What:** provenance-метка оценок убеждений (та же роль, что predict::kModelLinear).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -23,14 +23,14 @@ inline constexpr uint32_t kModelGhost = Hash();
 inline constexpr uint32_t kModelIntent = Hash();
 ```
 
-- **What:** What: provenance-метка намерений (источник смеси правил, не трекинга).
-- **Low-level:** Low-level: константа dota::Hash("belief.intent"), ни во что не lowers.
+- **What:** provenance-метка намерений (источник смеси правил, не трекинга).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ inline constexpr uint32_t kModelIntent = Hash();
 inline constexpr uint32_t kModelTimer = Hash();
 ```
 
-- **What:** What: provenance-метка предсказанных таймеров (наблюдение + период).
-- **Low-level:** Low-level: константа dota::Hash("belief.timer"), ни во что не lowers.
+- **What:** provenance-метка предсказанных таймеров (наблюдение + период).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ inline constexpr uint32_t kModelTimer = Hash();
 constexpr bool Has() const noexcept { return has_; }
 ```
 
-- **What:** What: есть ли хоть одно наблюдение.
-- **Low-level:** Low-level: чтение флага, ни во что не lowers.
+- **What:** есть ли хоть одно наблюдение.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -74,8 +74,8 @@ constexpr bool Has() const noexcept { return has_; }
 constexpr Duration Age(float now) const noexcept {
 ```
 
-- **What:** What: возраст убеждения в секундах (0 без наблюдений и при сбросе часов).
-- **Low-level:** Low-level: вычитание + max, ни во что не lowers.
+- **What:** возраст убеждения в секундах (0 без наблюдений и при сбросе часов).
+- **Low-level:** 
 - **Cost:** регистры; без аллокаций.
 - **Thread:** any.
 - **Unit:** Duration (тип возврата)
@@ -91,8 +91,8 @@ constexpr Duration Age(float now) const noexcept {
 constexpr void Observe(const T &v, float now, float conf) noexcept {
 ```
 
-- **What:** What: записать наблюдение скаляра (виден: позиция/состояние + доверие).
-- **Low-level:** Low-level: запись полей, ни во что не lowers.
+- **What:** записать наблюдение скаляра (виден: позиция/состояние + доверие).
+- **Low-level:** 
 - **Cost:** одна копия T; без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -108,14 +108,14 @@ constexpr void Observe(const T &v, float now, float conf) noexcept {
 constexpr void Clear() noexcept { has_ = false; }
 ```
 
-- **What:** What: сбросить убеждение (юнит подтверждён мёртвым/нерелевантным).
-- **Low-level:** Low-level: сброс флага, ни во что не lowers.
+- **What:** сбросить убеждение (юнит подтверждён мёртвым/нерелевантным).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -125,8 +125,8 @@ constexpr void Clear() noexcept { has_ = false; }
 template <typename T> requires ScalarBelief<T> inline ScalarWindow<T> GhostInterval(const Ghost<T> &g, float now, T tol, T grow_per_sec) noexcept {
 ```
 
-- **What:** What: окно скалярного убеждения [v - hw, v + hw] (I-06), где
-- **Low-level:** Low-level: арифметика T + возраст, ни во что не lowers.
+- **What:** окно скалярного убеждения [v - hw, v + hw] (I-06), где hw = tol + grow_per_sec × возраст; без наблюдений окно — точка T{}.
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -142,8 +142,8 @@ template <typename T> requires ScalarBelief<T> inline ScalarWindow<T> GhostInter
 template <typename T> requires ScalarBelief<T> inline T GhostSample(const Ghost<T> &g, fn::Pcg32 &rng, float now, T tol, T grow_per_sec) noexcept {
 ```
 
-- **What:** What: равномерная выборка скаляра из окна (I-12: Sample для ветвей).
-- **Low-level:** Low-level: GhostInterval + fn::Pcg32, ни во что не lowers.
+- **What:** равномерная выборка скаляра из окна (I-12: Sample для ветвей).
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** any (генератор принадлежит вызывающему).
 - **Unit:** —
@@ -159,8 +159,8 @@ template <typename T> requires ScalarBelief<T> inline T GhostSample(const Ghost<
 constexpr Intent BestIntent(const IntentScores &s) noexcept {
 ```
 
-- **What:** What: индекс argmax (ничья — меньший enum: Unknown бьёт ничью,
-- **Low-level:** Low-level: линейный проход, ни во что не lowers.
+- **What:** индекс argmax (ничья — меньший enum: Unknown бьёт ничью, слабые улики не превращаются в действие).
+- **Low-level:** 
 - **Cost:** O(намерений); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -176,14 +176,14 @@ constexpr Intent BestIntent(const IntentScores &s) noexcept {
 constexpr bool Has() const noexcept { return has_; }
 ```
 
-- **What:** What: есть ли хоть одно обновление.
-- **Low-level:** Low-level: чтение флага, ни во что не lowers.
+- **What:** есть ли хоть одно обновление.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -193,8 +193,8 @@ constexpr bool Has() const noexcept { return has_; }
 constexpr void Update(const IntentScores &obs, float alpha) noexcept {
 ```
 
-- **What:** What: подмешать новое наблюдение (alpha — вес нового, 0..1 с зажимом).
-- **Low-level:** Low-level: взвешенная сумма массивов, ни во что не lowers.
+- **What:** подмешать новое наблюдение (alpha — вес нового, 0..1 с зажимом).
+- **Low-level:** 
 - **Cost:** O(намерений); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -210,14 +210,14 @@ constexpr void Update(const IntentScores &obs, float alpha) noexcept {
 IntentScores Scores() const noexcept { return cur_; }
 ```
 
-- **What:** What: текущее сглаженное распределение (пусто — все нули).
-- **Low-level:** Low-level: чтение полей, ни во что не lowers.
+- **What:** текущее сглаженное распределение (пусто — все нули).
+- **Low-level:** 
 - **Cost:** копия 6 чисел.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — копия 6 чисел.
+- **Price:** копия 6 чисел.
 - **Source:** —
 - **Since:** —
 
@@ -227,8 +227,8 @@ IntentScores Scores() const noexcept { return cur_; }
 Intent Best() const noexcept { return BestIntent(cur_); }
 ```
 
-- **What:** What: лидирующее намерение сглаженной истории.
-- **Low-level:** Low-level: BestIntent над cur_, ни во что не lowers.
+- **What:** лидирующее намерение сглаженной истории.
+- **Low-level:** 
 - **Cost:** O(намерений); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -244,8 +244,8 @@ Intent Best() const noexcept { return BestIntent(cur_); }
 float Margin() const noexcept {
 ```
 
-- **What:** What: отрыв лидера от второго (мера уверенности модели, I-14:
-- **Low-level:** Low-level: один проход, ни во что не lowers.
+- **What:** отрыв лидера от второго (мера уверенности модели, I-14: доля эксплуатации растёт с уверенностью).
+- **Low-level:** 
 - **Cost:** O(намерений); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -261,14 +261,14 @@ float Margin() const noexcept {
 constexpr void Clear() noexcept {
 ```
 
-- **What:** What: сбросить историю (матч/герой сменился).
-- **Low-level:** Low-level: сброс флага и массива, ни во что не lowers.
+- **What:** сбросить историю (матч/герой сменился).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ constexpr void Clear() noexcept {
 inline PredictedTimer UnknownTimer() noexcept {
 ```
 
-- **What:** What: неизвестный таймер одной строкой (нет наблюдений).
-- **Low-level:** Low-level: конструкт значения, ни во что не lowers.
+- **What:** неизвестный таймер одной строкой (нет наблюдений).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ inline PredictedTimer UnknownTimer() noexcept {
 constexpr bool Has() const noexcept { return has_; }
 ```
 
-- **What:** What: есть ли наблюдённый каст.
-- **Low-level:** Low-level: чтение флага, ни во что не lowers.
+- **What:** есть ли наблюдённый каст.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -312,14 +312,14 @@ constexpr bool Has() const noexcept { return has_; }
 constexpr void ObserveCast(float now, Duration cd_total) noexcept {
 ```
 
-- **What:** What: записать видимый каст (момент + полный откат из спец-значений).
-- **Low-level:** Low-level: запись полей, ни во что не lowers.
+- **What:** записать видимый каст (момент + полный откат из спец-значений).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -329,8 +329,8 @@ constexpr void ObserveCast(float now, Duration cd_total) noexcept {
 PredictedTimer Predict(float now) const noexcept {
 ```
 
-- **What:** What: предсказать остаток отката (I-30): остаток > 0 — не готова
-- **Low-level:** Low-level: арифметика, ни во что не lowers.
+- **What:** предсказать остаток отката (I-30): остаток > 0 — не готова (ready 0, окно-точка), иначе готова (ready 1, остаток 0).
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -346,14 +346,14 @@ PredictedTimer Predict(float now) const noexcept {
 constexpr void Clear() noexcept { has_ = false; }
 ```
 
-- **What:** What: сбросить убеждение (способность изучена заново/герой сменился).
-- **Low-level:** Low-level: сброс флага, ни во что не lowers.
+- **What:** сбросить убеждение (способность изучена заново/герой сменился).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -363,14 +363,14 @@ constexpr void Clear() noexcept { has_ = false; }
 constexpr bool Has() const noexcept { return has_; }
 ```
 
-- **What:** What: есть ли наблюдённая смерть.
-- **Low-level:** Low-level: чтение флага, ни во что не lowers.
+- **What:** есть ли наблюдённая смерть.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -380,14 +380,14 @@ constexpr bool Has() const noexcept { return has_; }
 constexpr void ObserveDeath(float now, Duration respawn_len) noexcept {
 ```
 
-- **What:** What: записать видимую смерть (момент + длительность возрождения).
-- **Low-level:** Low-level: запись полей, ни во что не lowers.
+- **What:** записать видимую смерть (момент + длительность возрождения).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -397,8 +397,8 @@ constexpr void ObserveDeath(float now, Duration respawn_len) noexcept {
 PredictedTimer Predict(float now) const noexcept {
 ```
 
-- **What:** What: предсказать остаток возрождения (I-30): остаток > 0 — мёртв
-- **Low-level:** Low-level: арифметика, ни во что не lowers.
+- **What:** предсказать остаток возрождения (I-30): остаток > 0 — мёртв (ready 0 = ещё не жив), иначе жив (ready 1, остаток 0).
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -414,14 +414,14 @@ PredictedTimer Predict(float now) const noexcept {
 constexpr void Clear() noexcept { has_ = false; }
 ```
 
-- **What:** What: сбросить убеждение (ошибка наблюдения/герой выкуплен).
-- **Low-level:** Low-level: сброс флага, ни во что не lowers.
+- **What:** сбросить убеждение (ошибка наблюдения/герой выкуплен).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -431,14 +431,14 @@ constexpr void Clear() noexcept { has_ = false; }
 constexpr bool Has() const noexcept { return has_; }
 ```
 
-- **What:** What: есть ли наблюдённое событие.
-- **Low-level:** Low-level: чтение флага, ни во что не lowers.
+- **What:** есть ли наблюдённое событие.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -448,14 +448,14 @@ constexpr bool Has() const noexcept { return has_; }
 constexpr void SetPeriod(Duration period) noexcept {
 ```
 
-- **What:** What: задать период спавна (типизированный; <= 0 — «период неизвестен»).
-- **Low-level:** Low-level: запись поля, ни во что не lowers.
+- **What:** задать период спавна (типизированный; <= 0 — «период неизвестен»).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -465,14 +465,14 @@ constexpr void SetPeriod(Duration period) noexcept {
 constexpr void ObserveEvent(float now) noexcept {
 ```
 
-- **What:** What: записать наблюдённое событие (забор руны, падение Рошана).
-- **Low-level:** Low-level: запись полей, ни во что не lowers.
+- **What:** записать наблюдённое событие (забор руны, падение Рошана).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -482,8 +482,8 @@ constexpr void ObserveEvent(float now) noexcept {
 PredictedTimer Predict(float now) const noexcept {
 ```
 
-- **What:** What: предсказать время до следующего события (I-30): остаток > 0 —
-- **Low-level:** Low-level: арифметика, ни во что не lowers.
+- **What:** предсказать время до следующего события (I-30): остаток > 0 — ждём (ready 0), иначе событие должно было случиться (ready 1).
+- **Low-level:** 
 - **Cost:** O(1); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -499,16 +499,16 @@ PredictedTimer Predict(float now) const noexcept {
 constexpr void Clear() noexcept { has_ = false; }
 ```
 
-- **What:** What: сбросить таймер (событие больше не отслеживается).
-- **Low-level:** Low-level: сброс флага, ни во что не lowers.
+- **What:** сбросить таймер (событие больше не отслеживается).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

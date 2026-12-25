@@ -59,6 +59,7 @@ namespace SDK {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
     return detail::g_Api && detail::g_Api->Service_RegisterVersioned
@@ -71,6 +72,7 @@ inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullptr) noexcept {
     SemVer actual{};
@@ -98,6 +100,7 @@ namespace Watchdog {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint32_t LastElapsedUs() noexcept {
     return detail::g_Api && detail::g_Api->Watchdog_GetLastElapsedUs
                ? detail::g_Api->Watchdog_GetLastElapsedUs()
@@ -130,6 +133,7 @@ public:
     // Phase: любой поток, любая фаза тика.
     // Price: Cheap — нет аллокаций, нет блокировок.
     // Source: —
+    // Since: —
     static ChainId MakeChainId(uint32_t tag_hash, Handle actor, uint32_t tick) noexcept {
         uint64_t h = 14695981039346656037ULL;
         h ^= tag_hash;
@@ -152,6 +156,7 @@ public:
     // Phase: —
     // Price: Cheap — один верб тика, без аллокаций.
     // Source: —
+    // Since: —
     static ChainId OpenChain(std::string_view tag, const CNPC& actor) noexcept {
         const uint32_t tick =
             detail::g_Api && detail::g_Api->GameRules_GetTick
@@ -170,6 +175,7 @@ public:
     // Phase: —
     // Price: Cheap — один верб тика, без аллокаций.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static ChainId OpenChain(const CNPC& actor) noexcept {
         return OpenChain(std::string_view(Name.data(), Name.size()), actor);
@@ -180,6 +186,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Record(const FlightRecordEntry& entry) noexcept {
         if (detail::g_Api && detail::g_Api->Recorder_Log) {
             detail::g_Api->Recorder_Log(entry);
@@ -191,6 +198,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void RecordDecision(
         std::string_view tag,
         const CNPC& actor,
@@ -224,6 +232,7 @@ public:
     // Phase: —
     // Price: Cheap — как RecordDecision, без аллокаций.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static void Decision(
         const CNPC& actor,
@@ -244,6 +253,7 @@ public:
     // Phase: —
     // Price: Cheap — как RecordDecision, без аллокаций.
     // Source: —
+    // Since: —
     static void RecordEvent(
         std::string_view tag,
         const CNPC& actor,
@@ -264,6 +274,7 @@ public:
     // Phase: —
     // Price: Cheap — как RecordDecision, без аллокаций.
     // Source: —
+    // Since: —
     static void RecordOrder(
         std::string_view tag,
         const CNPC& actor,
@@ -283,6 +294,7 @@ public:
     // Phase: —
     // Price: Cheap — как Ui_PlotLines, без блокировок.
     // Source: —
+    // Since: —
     static void Plot(std::string_view label, std::span<const float> values) noexcept {
         if (detail::g_Api && detail::g_Api->Ui_PlotLines) {
             detail::g_Api->Ui_PlotLines(label, values);
@@ -298,6 +310,7 @@ public:
     // Phase: —
     // Price: Cheap — как Plot, без аллокаций.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static void Plot(std::span<const float> values) noexcept {
         Plot(std::string_view(Name.data(), Name.size()), values);
@@ -312,6 +325,7 @@ public:
     // Phase: —
     // Price: Cheap — как RecordDecision, без аллокаций.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static void Mark(ChainId chain_id = 0) noexcept {
         FlightRecordEntry e{};
@@ -333,6 +347,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static size_t RecentEntriesInto(std::span<FlightRecordEntry> out) noexcept {
         if (!detail::g_Api || !detail::g_Api->Recorder_GetRecent || out.empty()) return 0;
         size_t n = detail::g_Api->Recorder_GetRecent(out.data(), out.size());
@@ -346,6 +361,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static fn::Vec<FlightRecordEntry, 128> RecentEntriesStream() noexcept {
         fn::Vec<FlightRecordEntry, 128> s;
         FlightRecordEntry buf[128]{};
@@ -359,6 +375,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     [[deprecated("Use RecentEntriesInto(out) or RecentEntriesStream(): "
                  "shared static buffer is racy under fn::par")]]
     static std::span<const FlightRecordEntry> RecentEntries() noexcept {
@@ -375,6 +392,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static bool DumpToFile(std::string_view file_path) noexcept {
         return detail::g_Api && detail::g_Api->Recorder_DumpToFile
                    ? detail::g_Api->Recorder_DumpToFile(file_path)
@@ -396,6 +414,7 @@ public:
     // Phase: —
     // Price: Cheap — O(buf.size()), без блокировок сверх верба чтения.
     // Source: —
+    // Since: —
     static size_t ChainInto(ChainId chain, std::span<FlightRecordEntry> buf) noexcept {
         if (chain == 0 || buf.empty()) return 0;
         const size_t n = RecentEntriesInto(buf);
@@ -423,6 +442,7 @@ struct RecRef {
     // Phase: —
     // Price: Cheap — без аллокаций.
     // Source: —
+    // Since: —
     FlightRecorder::ChainId OpenChain(std::string_view tag, const CNPC& actor) const noexcept {
         return FlightRecorder::OpenChain(tag, actor);
     }
@@ -436,6 +456,7 @@ struct RecRef {
     // Phase: —
     // Price: Cheap — без аллокаций.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     FlightRecorder::ChainId OpenChain(const CNPC& actor) const noexcept {
         return FlightRecorder::OpenChain<Name>(actor);
@@ -448,8 +469,9 @@ struct RecRef {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: Cheap — как запись рекордера.
+    // Price: как запись рекордера.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     void Decision(
         const CNPC& actor,
@@ -467,8 +489,9 @@ struct RecRef {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: Cheap — как запись рекордера.
+    // Price: как запись рекордера.
     // Source: —
+    // Since: —
     void Event(
         std::string_view tag,
         const CNPC& actor,
@@ -485,8 +508,9 @@ struct RecRef {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: Cheap — как запись рекордера.
+    // Price: как запись рекордера.
     // Source: —
+    // Since: —
     void Order(
         std::string_view tag,
         const CNPC& actor,
@@ -503,8 +527,9 @@ struct RecRef {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: Cheap — один верб отрисовки.
+    // Price: один верб отрисовки.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     void Plot(std::span<const float> values) const noexcept {
         FlightRecorder::Plot<Name>(values);
@@ -517,8 +542,9 @@ struct RecRef {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: Cheap — как запись рекордера.
+    // Price: как запись рекордера.
     // Source: —
+    // Since: —
     template <fn::FixedString Name>
     void Mark(FlightRecorder::ChainId chain_id = 0) const noexcept {
         FlightRecorder::Mark<Name>(chain_id);
@@ -540,6 +566,7 @@ namespace Supervision {
 // Phase: —
 // Price: Costly — мьютекс таблицы модулей, без аллокаций.
 // Source: —
+// Since: —
 inline bool ReportComponentFault(uint32_t failed, uint32_t total,
                                  uint32_t* out_begin,
                                  uint32_t* out_count) noexcept {
@@ -559,8 +586,9 @@ inline bool ReportComponentFault(uint32_t failed, uint32_t total,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — как ReportComponentFault плюс стоимость самих перезапусков.
+// Price: как ReportComponentFault плюс стоимость самих перезапусков.
 // Source: —
+// Since: —
 template <typename RestartOne>
 inline bool ReportFaultAndRestart(uint32_t failed, uint32_t total,
                                   RestartOne&& restart_one) noexcept {

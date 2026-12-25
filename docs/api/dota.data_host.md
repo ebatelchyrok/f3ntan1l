@@ -6,8 +6,8 @@
 inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
 ```
 
-- **What:** What: Looks up the static hero spec row for a hero id (base stats, attack shape, costs).
-- **Low-level:** Low-level: Data_FindHeroSpec verb in bridge builds, db::FindHero in Direct builds; null when absent.
+- **What:** Looks up the static hero spec row for a hero id (base stats, attack shape, costs).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -23,8 +23,8 @@ inline const db::HeroSpec *FindHero(HeroId hero) noexcept {
 inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
 ```
 
-- **What:** What: Looks up the static ability spec row for an ability id (behavior, damage, costs).
-- **Low-level:** Low-level: Data_FindAbilitySpec verb in bridge builds, db::FindAbility in Direct builds; null when absent.
+- **What:** Looks up the static ability spec row for an ability id (behavior, damage, costs).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -40,8 +40,8 @@ inline const db::AbilitySpec *FindAbility(AbilityId ability) noexcept {
 inline const db::ItemSpec *FindItem(ItemId item) noexcept {
 ```
 
-- **What:** What: Looks up the static item spec row for an item id (cost, behavior, ranges).
-- **Low-level:** Low-level: Data_FindItemSpec verb in bridge builds, db::FindItem in Direct builds; null when absent.
+- **What:** Looks up the static item spec row for an item id (cost, behavior, ranges).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -57,8 +57,8 @@ inline const db::ItemSpec *FindItem(ItemId item) noexcept {
 inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
 ```
 
-- **What:** What: Looks up an engine-global spec row by FNV-1a name hash (module, finder, size).
-- **Low-level:** Low-level: Data_FindGlobalSpec verb in bridge builds, globals::FindGlobal in Direct builds; null when absent.
+- **What:** Looks up an engine-global spec row by FNV-1a name hash (module, finder, size).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -74,8 +74,8 @@ inline const globals::GlobalSpec *FindGlobal(uint32_t name_hash) noexcept {
 inline std::span<const ItemId> LinkensPoppers() noexcept {
 ```
 
-- **What:** What: Returns the set of items that pop Linken's Sphere.
-- **Low-level:** Low-level: Data_LinkensPoppers verb returns a span over host .rdata; Direct builds use db::LinkensPoppers.
+- **What:** Returns the set of items that pop Linken's Sphere.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, the span is not copied; it borrows host .rdata.
 - **Thread:** any thread; the span stays valid for the host lifetime.
 - **Unit:** —
@@ -91,8 +91,8 @@ inline std::span<const ItemId> LinkensPoppers() noexcept {
 inline float ItemCastRange(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns the static cast range of an item, 0 when the item is unknown.
-- **Low-level:** Low-level: Data_ItemCastRange scalar verb; Direct builds read db::FindItem(...)->cast_range.
+- **What:** Returns the static cast range of an item, 0 when the item is unknown.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline float ItemCastRange(ItemId item) noexcept {
 inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
 ```
 
-- **What:** What: Looks up the static threat spec row for a buff id (counter mask, timing, delivery).
-- **Low-level:** Low-level: Data_FindThreatSpec verb in bridge builds, db::FindThreat in Direct builds; null when absent.
+- **What:** Looks up the static threat spec row for a buff id (counter mask, timing, delivery).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, binary search host-side; the pointer borrows host .rdata.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -125,8 +125,8 @@ inline const db::ThreatSpec *FindThreat(BuffId buff) noexcept {
 inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns every recipe alternative that combines into an item.
-- **Low-level:** Low-level: Data_RecipesFor verb returns a span over host .rdata; Direct builds use db::RecipesFor.
+- **What:** Returns every recipe alternative that combines into an item.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 - **Thread:** any thread; the span stays valid for the host lifetime.
 - **Unit:** —
@@ -142,8 +142,8 @@ inline std::span<const db::RecipeSpec> RecipesFor(ItemId item) noexcept {
 inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns the components of the first recipe alternative of an item.
-- **Low-level:** Low-level: first row of RecipesFor(item) (Data_RecipesFor verb); span into host .rdata.
+- **What:** Returns the components of the first recipe alternative of an item.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; the span stays valid for the host lifetime.
 - **Unit:** —
@@ -159,8 +159,8 @@ inline std::span<const ItemId> ComponentsOf(ItemId item) noexcept {
 inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
 ```
 
-- **What:** What: Returns the level 10..25 talent abilities of a hero (may be empty).
-- **Low-level:** Low-level: Data_TalentsFor verb returns a span over host .rdata; Direct builds use db::TalentsFor.
+- **What:** Returns the level 10..25 talent abilities of a hero (may be empty).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 - **Thread:** any thread; the span stays valid for the host lifetime.
 - **Unit:** —
@@ -176,8 +176,8 @@ inline std::span<const AbilityId> TalentsFor(HeroId hero) noexcept {
 inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
 ```
 
-- **What:** What: Tests whether a hero has the given talent ability (whether the talent id is in the hero's list).
-- **Low-level:** Low-level: Linear scan over TalentsFor(hero) (at most 8 entries).
+- **What:** Tests whether a hero has the given talent ability (whether the talent id is in the hero's list).
+- **Low-level:** 
 - **Cost:** no allocation; one TalentsFor verb call plus up to 8 compares.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -193,8 +193,8 @@ inline bool HasTalent(HeroId hero, AbilityId talent) noexcept {
 inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
 ```
 
-- **What:** What: Returns the selectable facets declared for a hero (name and hash only).
-- **Low-level:** Low-level: Data_FacetsFor verb returns a span over host .rdata; Direct builds use db::FacetsFor.
+- **What:** Returns the selectable facets declared for a hero (name and hash only).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call, the span is not copied; the span borrows host .rdata.
 - **Thread:** any thread; the span stays valid for the host lifetime.
 - **Unit:** —
@@ -210,8 +210,8 @@ inline std::span<const db::HeroFacetSpec> FacetsFor(HeroId hero) noexcept {
 inline const db::HeroFacetSpec *FindFacet(HeroId hero, uint32_t name_hash) noexcept {
 ```
 
-- **What:** What: Finds one facet of a hero by FNV-1a name hash; null when absent.
-- **Low-level:** Low-level: Data_FindFacet verb in bridge builds, db::FindFacet in Direct builds.
+- **What:** Finds one facet of a hero by FNV-1a name hash; null when absent.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call; the pointer borrows host .rdata.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -227,8 +227,8 @@ inline const db::HeroFacetSpec *FindFacet(HeroId hero, uint32_t name_hash) noexc
 inline std::size_t GlobalCount() noexcept {
 ```
 
-- **What:** What: Returns the number of known engine-global spec rows.
-- **Low-level:** Low-level: Data_GlobalCount verb; Direct builds use globals::kGlobalCount.
+- **What:** Returns the number of known engine-global spec rows.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable; the census is fixed for the process lifetime.
 - **Unit:** —
@@ -244,8 +244,8 @@ inline std::size_t GlobalCount() noexcept {
 inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
 ```
 
-- **What:** What: Returns which save kinds counter a threat (None when unknown).
-- **Low-level:** Low-level: FindThreat(buff)->counter_mask, i.e. one Data_FindThreatSpec verb.
+- **What:** Returns which save kinds counter a threat (None when unknown).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -261,8 +261,8 @@ inline Enum::SaveKind ThreatCounterMask(BuffId buff) noexcept {
 inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns the save kinds an item provides (None for ordinary items, None when unknown).
-- **Low-level:** Low-level: FindItem(item)->save_kinds, i.e. one Data_FindItemSpec verb.
+- **What:** Returns the save kinds an item provides (None for ordinary items, None when unknown).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -278,8 +278,8 @@ inline Enum::SaveKind ItemSaveKinds(ItemId item) noexcept {
 inline int32_t ItemCost(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns the shop cost of an item in gold, 0 when unknown or the row is missing.
-- **Low-level:** Low-level: FindItem(item)->cost, i.e. one Data_FindItemSpec verb.
+- **What:** Returns the shop cost of an item in gold, 0 when unknown or the row is missing.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -295,8 +295,8 @@ inline int32_t ItemCost(ItemId item) noexcept {
 inline uint8_t NeutralTier(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns the neutral-drop tier of an item, 0 for non-neutral drops.
-- **Low-level:** Low-level: FindItem(item)->neutral_tier, i.e. one Data_FindItemSpec verb.
+- **What:** Returns the neutral-drop tier of an item, 0 for non-neutral drops.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -312,8 +312,8 @@ inline uint8_t NeutralTier(ItemId item) noexcept {
 inline Distance ItemPushDistance(ItemId item) noexcept {
 ```
 
-- **What:** What: Returns how far an item pushes its target as a typed Distance, 0 when the row is missing.
-- **Low-level:** Low-level: FindItem(item)->push_distance, i.e. one Data_FindItemSpec verb.
+- **What:** Returns how far an item pushes its target as a typed Distance, 0 when the row is missing.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** Distance (тип возврата)
@@ -329,8 +329,8 @@ inline Distance ItemPushDistance(ItemId item) noexcept {
 inline Distance TetherBreakRange(BuffId buff) noexcept {
 ```
 
-- **What:** What: Returns the range at which a tether buff breaks as a typed Distance, 0 when unknown.
-- **Low-level:** Low-level: FindThreat(buff)->tether_break_range, i.e. one Data_FindThreatSpec verb.
+- **What:** Returns the range at which a tether buff breaks as a typed Distance, 0 when unknown.
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** Distance (тип возврата)
@@ -346,8 +346,8 @@ inline Distance TetherBreakRange(BuffId buff) noexcept {
 inline bool IsNuke(AbilityId id) noexcept {
 ```
 
-- **What:** What: Tests whether an ability deals damage and is classified as a nuke (flagged nuke or damage > 0).
-- **Low-level:** Low-level: FindAbility(id) flags is_nuke or damage > 0, i.e. one Data_FindAbilitySpec verb.
+- **What:** Tests whether an ability deals damage and is classified as a nuke (flagged nuke or damage > 0).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -363,8 +363,8 @@ inline bool IsNuke(AbilityId id) noexcept {
 inline bool IsDisable(AbilityId id) noexcept {
 ```
 
-- **What:** What: Tests whether an ability stuns or otherwise disables (a stun or other hard disable).
-- **Low-level:** Low-level: FindAbility(id)->is_stun_or_disable, i.e. one Data_FindAbilitySpec verb.
+- **What:** Tests whether an ability stuns or otherwise disables (a stun or other hard disable).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -380,8 +380,8 @@ inline bool IsDisable(AbilityId id) noexcept {
 inline bool IsSave(AbilityId id) noexcept {
 ```
 
-- **What:** What: Tests whether an ability heals, shields or restores mana (a save).
-- **Low-level:** Low-level: FindAbility(id) flags is_heal/is_shield/is_mana_restore, i.e. one Data_FindAbilitySpec verb.
+- **What:** Tests whether an ability heals, shields or restores mana (a save).
+- **Low-level:** 
 - **Cost:** no allocation; one verb call.
 - **Thread:** any thread; host rows are immutable for the process lifetime.
 - **Unit:** —
@@ -392,4 +392,4 @@ inline bool IsSave(AbilityId id) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

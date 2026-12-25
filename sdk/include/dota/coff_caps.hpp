@@ -149,6 +149,7 @@ inline constexpr char kManifestOrderLinksSymbol[] = "DotaPluginOrderLinks";
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *
 ValidateManifestOrderLinks(std::string_view text) noexcept {
   if (text.empty())
@@ -172,6 +173,7 @@ ValidateManifestOrderLinks(std::string_view text) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   if (modes == ::fn::kModeAny)
     return nullptr;
@@ -201,6 +203,7 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
   return mode == ::fn::kModeMatch || mode == ::fn::kModeTest;
 }
@@ -228,6 +231,7 @@ inline constexpr char kManifestEditionSymbol[] = "DotaPluginEdition";
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
   if (v > 2)
     return "unknown restart strategy in plugin manifest (DotaPluginRestart): "
@@ -250,8 +254,9 @@ constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — compile time only.
+// Price: compile time only.
 // Source: —
+// Since: —
 constexpr bool ManifestRestartMatches(uint32_t restart_export,
                                       const ::fn::Manifest &m) noexcept {
   return restart_export == static_cast<uint32_t>(m.restart);
@@ -279,6 +284,7 @@ constexpr bool ManifestRestartMatches(uint32_t restart_export,
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
   uint64_t groups = 0;
   if ((rights & kCapDraw) != 0)
@@ -305,6 +311,7 @@ constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *ValidateManifestCaps(uint64_t required,
                                            uint64_t optional) noexcept {
   if (((required | optional) & ~(kCapKnownMask | kCapLegacyGroupMask)) != 0)

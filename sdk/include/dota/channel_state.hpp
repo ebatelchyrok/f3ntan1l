@@ -88,6 +88,7 @@ inline ChannelVerdict GateChannel(CHero me, CAbility ch,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool EnsureToggle(CAbility ab, bool want) noexcept {
   if (!ab || !ab.IsToggle()) {
     return false;
@@ -106,6 +107,7 @@ inline bool EnsureToggle(CAbility ab, bool want) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool EnsureAutoCast(CAbility ab, bool want) noexcept {
   if (!ab) {
     return false;

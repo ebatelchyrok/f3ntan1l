@@ -176,8 +176,8 @@ constexpr uint64_t State() const noexcept { return state_; }
 static constexpr uint64_t RotL(uint64_t x, int k) noexcept {
 ```
 
-- **What:** What: циклический сдвиг влево (ядро xoshiro).
-- **Low-level:** Low-level: два сдвига и or, ни во что не lowers.
+- **What:** циклический сдвиг влево (ядро xoshiro).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -193,8 +193,8 @@ static constexpr uint64_t RotL(uint64_t x, int k) noexcept {
 static constexpr uint64_t SplitMix64(uint64_t z) noexcept {
 ```
 
-- **What:** What: один шаг splitmix64 (наполнение состояния из сида).
-- **Low-level:** Low-level: xor-mul-xor над копией счётчика, ни во что не lowers.
+- **What:** один шаг splitmix64 (наполнение состояния из сида).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -210,8 +210,8 @@ static constexpr uint64_t SplitMix64(uint64_t z) noexcept {
 constexpr void Fill(uint64_t z) noexcept {
 ```
 
-- **What:** What: наполнение 4 слов состояния из сида (защита от нуля внутри).
-- **Low-level:** Low-level: 4 x SplitMix64 + проверка всех-нулей, ни во что не lowers.
+- **What:** наполнение 4 слов состояния из сида (защита от нуля внутри).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -227,8 +227,8 @@ constexpr void Fill(uint64_t z) noexcept {
 constexpr void Seed(uint64_t seed) noexcept { Fill(seed); }
 ```
 
-- **What:** What: перезапуск потока с явным сидом.
-- **Low-level:** Low-level: 4 x splitmix64 + защита от нулевого состояния.
+- **What:** перезапуск потока с явным сидом.
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -244,8 +244,8 @@ constexpr void Seed(uint64_t seed) noexcept { Fill(seed); }
 constexpr uint64_t NextU64() noexcept {
 ```
 
-- **What:** What: следующее случайное uint64 (ядро xoshiro256++).
-- **Low-level:** Low-level: ротации/xor над 4 словами состояния, ни во что не lowers.
+- **What:** следующее случайное uint64 (ядро xoshiro256++).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -261,8 +261,8 @@ constexpr uint64_t NextU64() noexcept {
 constexpr uint32_t NextU32() noexcept {
 ```
 
-- **What:** What: следующее случайное uint32 (старшие биты NextU64).
-- **Low-level:** Low-level: один NextU64 + сдвиг, ни во что не lowers.
+- **What:** следующее случайное uint32 (старшие биты NextU64).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -278,8 +278,8 @@ constexpr uint32_t NextU32() noexcept {
 constexpr float NextFloat01() noexcept {
 ```
 
-- **What:** What: равномерное [0, 1) с 24 битами точности.
-- **Low-level:** Low-level: старшие 24 бита NextU64, умноженные на 2^-24 в float32:
+- **What:** равномерное [0, 1) с 24 битами точности.
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -295,8 +295,8 @@ constexpr float NextFloat01() noexcept {
 constexpr float NextFloat(float lo, float hi) noexcept {
 ```
 
-- **What:** What: равномерное [lo, hi).
-- **Low-level:** Low-level: NextFloat01, масштабированный на интервал.
+- **What:** равномерное [lo, hi).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -312,8 +312,8 @@ constexpr float NextFloat(float lo, float hi) noexcept {
 constexpr uint32_t Range(uint32_t lo, uint32_t hi) noexcept {
 ```
 
-- **What:** What: равномерное целое [lo, hi) без modulo-смещения.
-- **Low-level:** Low-level: старший-битный multiply-high от NextU32 (как у Pcg32::Range).
+- **What:** равномерное целое [lo, hi) без modulo-смещения.
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -329,8 +329,8 @@ constexpr uint32_t Range(uint32_t lo, uint32_t hi) noexcept {
 constexpr size_t RangeN(size_t n) noexcept {
 ```
 
-- **What:** What: равномерное целое [0, n) (n == 0 даёт 0; без modulo-смещения
-- **Low-level:** Low-level: multiply-high для n <= 2^32, иначе остаток от NextU64.
+- **What:** равномерное целое [0, n) (n == 0 даёт 0; без modulo-смещения при n <= 2^32, при большем n — остаток от NextU64 со смещением).
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -346,8 +346,8 @@ constexpr size_t RangeN(size_t n) noexcept {
 constexpr Rng Fork(std::string_view branch) const noexcept {
 ```
 
-- **What:** What: независимый поток ветки: тот же branch даёт тот же поток.
-- **Low-level:** Low-level: FNV-1a(branch) мешает состояние через splitmix64-наполнение.
+- **What:** независимый поток ветки: тот же branch даёт тот же поток.
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (родитель и ветка принадлежат вызывающему); constant-evaluated.
 - **Unit:** —
@@ -363,8 +363,8 @@ constexpr Rng Fork(std::string_view branch) const noexcept {
 constexpr RngState Save() const noexcept {
 ```
 
-- **What:** What: снимок состояния для replay.
-- **Low-level:** Low-level: копия 4 слов, ни во что не lowers.
+- **What:** снимок состояния для replay.
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -380,8 +380,8 @@ constexpr RngState Save() const noexcept {
 constexpr void Load(RngState st) noexcept {
 ```
 
-- **What:** What: восстановление состояния из снимка.
-- **Low-level:** Low-level: копия 4 слов + та же защита от нуля, что в Seed.
+- **What:** восстановление состояния из снимка.
+- **Low-level:** 
 - **Cost:** без аллокаций; регистры.
 - **Thread:** any (генератор принадлежит вызывающему); constant-evaluated.
 - **Unit:** —
@@ -392,4 +392,4 @@ constexpr void Load(RngState st) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -46,6 +46,7 @@ class SmoothedVelocity {
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         void Clear() noexcept {
             head = 0;
             count = 0;
@@ -56,6 +57,7 @@ class SmoothedVelocity {
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         void Push(float t, Vec3 pos) noexcept {
             if (count < kHistoryCapacity) {
                 uint8_t idx = static_cast<uint8_t>((head + count) % kHistoryCapacity);
@@ -72,12 +74,14 @@ class SmoothedVelocity {
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         const Sample& Oldest() const noexcept { return samples[head]; }
         // Unit: —
         // Thread level: —
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         const Sample& Newest() const noexcept {
             uint8_t idx = static_cast<uint8_t>((head + count - 1) % kHistoryCapacity);
             return samples[idx];
@@ -91,6 +95,7 @@ class SmoothedVelocity {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     TrackSlot* FindSlot(uint64_t unit_raw) noexcept {
         for (auto& s : slots_) {
             if (s.unit_raw == unit_raw) return &s;
@@ -103,6 +108,7 @@ class SmoothedVelocity {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const TrackSlot* FindSlot(uint64_t unit_raw) const noexcept {
         for (const auto& s : slots_) {
             if (s.unit_raw == unit_raw) return &s;
@@ -115,6 +121,7 @@ class SmoothedVelocity {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     TrackSlot* FindOrAllocSlot(uint64_t unit_raw) noexcept {
         TrackSlot* free_slot = nullptr;
         for (auto& s : slots_) {
@@ -137,6 +144,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reset() noexcept {
         for (auto& s : slots_) {
             s.unit_raw = 0ULL;
@@ -149,6 +157,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void SampleUnit(const CNPC& unit, float now_time) noexcept {
         if (!unit || !unit.IsAlive() || unit.IsDormant()) return;
         TrackSlot* slot = FindOrAllocSlot(unit.HandleRaw());
@@ -186,6 +195,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
         if (!target) return {};
         Vector tpos = target.Pos().ValueOr(Vector{});
@@ -251,6 +261,7 @@ using prediction::SmoothedVelocity;
 // Phase: —
 // Price: Cheap — без аллокаций; возврат ссылки.
 // Source: —
+// Since: —
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
     // intentional singleton: long-lived velocity history, not per-call
     // scratch. fn::par workers must use a thread-local SmoothedVelocity.
@@ -271,6 +282,7 @@ inline void SampleVelocities(const CNPC& origin, Distance radius = Distance{1600
 // Phase: —
 // Price: Cheap — без аллокаций; чтение истории скоростей.
 // Source: —
+// Since: —
 inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
     return GlobalVelocityTracker().PredictPos(target, lead);
 }
@@ -538,6 +550,7 @@ inline LinePlacement BestLineAim(
 // Phase: —
 // Price: Cheap — без аллокаций; один корень.
 // Source: —
+// Since: —
 inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Vector target) noexcept {
     float dx = target.x - disc_center.x;
     float dy = target.y - disc_center.y;
@@ -684,6 +697,7 @@ namespace defense {
 // Phase: —
 // Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
+// Since: —
 inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
     return dota::host_data::ItemSaveKinds(id);
 }
@@ -697,6 +711,7 @@ inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 // Phase: —
 // Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
+// Since: —
 inline Distance ItemPushDistance(ItemId id) noexcept {
     return dota::host_data::ItemPushDistance(id);
 }
@@ -710,6 +725,7 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 // Phase: —
 // Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
+// Since: —
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
     return dota::host_data::TetherBreakRange(tether_buff);
 }
@@ -725,6 +741,7 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 // Phase: —
 // Price: Costly — два чтения таблицы, без аллокаций.
 // Source: —
+// Since: —
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
     Distance break_r = TetherBreakRange(tether_buff);
     Distance push = ItemPushDistance(save_item);
@@ -741,6 +758,7 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 // Phase: —
 // Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
+// Since: —
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
     if (const auto* spec = dota::host_data::FindThreat(threat_buff)) {
         if (spec->counter_mask != Enum::SaveKind::None) {
@@ -763,6 +781,7 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 // Phase: —
 // Price: Costly — два чтения таблицы, без аллокаций.
 // Source: —
+// Since: —
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
     return (ItemSaveKinds(save_item) & ThreatCounterMask(threat_buff)) != Enum::SaveKind::None;
 }
@@ -783,6 +802,7 @@ enum class CycloneDecision : uint8_t {
 // Phase: —
 // Price: Cheap — без аллокаций; сравнения.
 // Source: —
+// Since: —
 constexpr CycloneDecision EvaluateCycloneLaunch(
     fn::Option<float> cast_point_rem,
     bool has_threat_marker) noexcept {
@@ -806,6 +826,7 @@ struct SaveFireWindow {
     // Phase: —
     // Price: Cheap — без аллокаций; сравнения.
     // Source: —
+    // Since: —
     constexpr bool Contains(float rem_sec) const noexcept {
         return rem_sec >= min_rem_sec && rem_sec <= max_rem_sec;
     }
@@ -820,6 +841,7 @@ struct SaveFireWindow {
 // Phase: —
 // Price: Cheap — без аллокаций; арифметика.
 // Source: —
+// Since: —
 constexpr SaveFireWindow ComputeSaveFireWindow(
     float prep_time_sec,
     float catch_radius = 0.0f,
@@ -860,6 +882,7 @@ class PerThreatLockTable {
     // Phase: —
     // Price: Cheap — без аллокаций; сравнения.
     // Source: —
+    // Since: —
     static constexpr float ClampTtl(float ttl_sec) noexcept {
         if (ttl_sec < kMinTtlSec) return kMinTtlSec;
         if (ttl_sec > kMaxTtlSec) return kMaxTtlSec;
@@ -878,6 +901,7 @@ public:
     // Phase: —
     // Price: Cheap — без аллокаций; до 32 записей.
     // Source: —
+    // Since: —
     void Clear() noexcept {
         for (auto& s : slots_) s.active = false;
     }
@@ -944,6 +968,7 @@ namespace saves {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<Vector> PickSafeEscapeDest(
     const CNPC& me,
     Vector threat_origin,
@@ -1088,6 +1113,7 @@ inline bool ExecuteItemSave(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Task<bool> TurnThenSelfPush(CHero me, CItem push_item, Vector threat_origin) noexcept {
     if (!me || !me.IsAlive() || !push_item || !push_item.IsCastable()) {
         co_return false;
@@ -1135,6 +1161,7 @@ struct InvulnPrediction {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool WillEvade() const noexcept { return status != InvulnStatus::Safe; }
 };
 
@@ -1164,6 +1191,7 @@ inline constexpr std::array<EscapeItemSpec, 7> kEscapeItems = {{
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
     if (!target || !target.IsAlive()) return 0.0f;
     if (target.IsInvulnerable() || target.IsMagicImmune()) return 1.0f;
@@ -1197,6 +1225,7 @@ inline float EscapeReadiness(const CNPC& target, Duration window) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline InvulnPrediction WillBeInvulnIn(const CNPC& target, Duration window) noexcept {
     if (!target || !target.IsAlive()) return {};
     if (target.IsInvulnerable() || target.IsMagicImmune()) {
@@ -1251,6 +1280,7 @@ struct WatchdogResult {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr WatchdogResult EvaluateArrivalWatchdog(
     float now_time,
     float initial_promise_time,

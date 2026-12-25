@@ -34,6 +34,7 @@ struct LastHitPlan {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<LastHitPlan> BestLastHit(CNPC me) noexcept {
   if (!me || !me.IsAlive() || !me.CanAttack()) {
     return {};

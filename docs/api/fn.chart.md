@@ -6,8 +6,8 @@
 inline uint64_t ComputeSpecId(const StateDesc *states, uint16_t n_states, const TransDesc *trans, uint16_t n_trans) noexcept {
 ```
 
-- **What:** What: FNV-свёртка спеки (привязка снимка к статике; смена спеки = сброс).
-- **Low-level:** Low-level: HashCombine над полями дескрипторов, без вербов.
+- **What:** FNV-свёртка спеки (привязка снимка к статике; смена спеки = сброс).
+- **Low-level:** 
 - **Cost:** O(n_states + n_trans), без аллокаций.
 - **Thread:** любой.
 - **Unit:** —
@@ -23,8 +23,8 @@ inline uint64_t ComputeSpecId(const StateDesc *states, uint16_t n_states, const 
 bool Validate() const noexcept {
 ```
 
-- **What:** What: структурная проверка спеки (корень один, индексы в диапазоне,
-- **Low-level:** Low-level: сканы массивов, без вербов.
+- **What:** структурная проверка спеки (корень один, индексы в диапазоне, parent-цепочки замыкаются на корень без циклов, initial — прямой ребёнок и обязателен непараллельному композиту с детьми (иначе Descend паркует сам композит листом, а дети недостижимы), параллель и history с детьми, худший случай листьев влезает в kChartMaxRegions (спуск от корня и вход в цель каждого перехода поверх уцелевших вне скоупа), переходы живые (событие xor таймаут, таймаут без kAny), все состояния достижимы из начальной конфигурации через initial/регионы/цели переходов из достижимых from (kAny — отовсюду).
+- **Low-level:** 
 - **Cost:** O(n_states^2 + n_trans * n_states), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -40,14 +40,14 @@ bool Validate() const noexcept {
 BrickStatus Status() const noexcept { return status_; }
 ```
 
-- **What:** What: агрегатный статус (Running — активен, терминал — залипает).
-- **Low-level:** Low-level: чтение поля, без вербов.
+- **What:** агрегатный статус (Running — активен, терминал — залипает).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ BrickStatus Status() const noexcept { return status_; }
 uint64_t SpecId() const noexcept { return spec_id_; }
 ```
 
-- **What:** What: FNV-свёртка спеки (привязка снимков и дампов).
-- **Low-level:** Low-level: чтение поля, без вербов.
+- **What:** FNV-свёртка спеки (привязка снимков и дампов).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ uint64_t SpecId() const noexcept { return spec_id_; }
 fn::Node &Trace() noexcept { return node_; }
 ```
 
-- **What:** What: трасса узла (общий формат Y-23; fn::AsTask(trace) ждёт Chart).
-- **Low-level:** Low-level: доступ к Node, без вербов.
+- **What:** трасса узла (общий формат Y-23; fn::AsTask(trace) ждёт Chart).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ fn::Node &Trace() noexcept { return node_; }
 const fn::Node &Trace() const noexcept { return node_; }
 ```
 
-- **What:** What: трасса узла (константный доступ для инспектора).
-- **Low-level:** Low-level: доступ к Node, без вербов.
+- **What:** трасса узла (константный доступ для инспектора).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ const fn::Node &Trace() const noexcept { return node_; }
 uint8_t ActiveSize() const noexcept { return n_active_; }
 ```
 
-- **What:** What: число активных листьев (регионов).
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** число активных листьев (регионов).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ uint8_t ActiveSize() const noexcept { return n_active_; }
 uint64_t ActiveType(uint8_t i) const noexcept {
 ```
 
-- **What:** What: i-й активный лист (тип состояния для тестов/инспектора).
-- **Low-level:** Low-level: индекс в active_, без вербов.
+- **What:** i-й активный лист (тип состояния для тестов/инспектора).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -142,8 +142,8 @@ uint64_t ActiveType(uint8_t i) const noexcept {
 bool IsActive(uint64_t type) const noexcept {
 ```
 
-- **What:** What: активен ли тип (сам или через потомка) — для тестов переходов.
-- **Low-level:** Low-level: подъём по parent, без вербов.
+- **What:** активен ли тип (сам или через потомка) — для тестов переходов.
+- **Low-level:** 
 - **Cost:** O(глубина * регионы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -159,8 +159,8 @@ bool IsActive(uint64_t type) const noexcept {
 void Reset(void *ctx, float now_sec) noexcept {
 ```
 
-- **What:** What: вход в начальную конфигурацию (on_exit уходящих, затем on_enter
-- **Low-level:** Low-level: подъём on_exit по активным листьям, спуск EnterState от корня,
+- **What:** вход в начальную конфигурацию (on_exit уходящих, затем on_enter корневого пути).
+- **Low-level:** 
 - **Cost:** O(регионы * глубина + состояния пути), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -176,8 +176,8 @@ void Reset(void *ctx, float now_sec) noexcept {
 BrickStatus Tick(uint64_t event, void *ctx, float now_sec) noexcept {
 ```
 
-- **What:** What: продвинуть автомат (событие + таймауты; 0 = только таймауты).
-- **Low-level:** Low-level: фаза события (каждый регион — не больше одного перехода),
+- **What:** продвинуть автомат (событие + таймауты; 0 = только таймауты).
+- **Low-level:** 
 - **Cost:** O(регионы * (глубина + переходы) + переходы * регионы * глубина), без аллокаций.
 - **Thread:** поток вызывающего (Game или Worker); своих потоков нет.
 - **Unit:** —
@@ -193,8 +193,8 @@ BrickStatus Tick(uint64_t event, void *ctx, float now_sec) noexcept {
 bool Save(uint8_t *buf, size_t cap, size_t &out_n) const noexcept {
 ```
 
-- **What:** What: сохранить рантайм в буфер вызывающего (перезагрузка K).
-- **Low-level:** Low-level: ser::WriteMessage поверх reflect-агрегата, без вербов.
+- **What:** сохранить рантайм в буфер вызывающего (перезагрузка K).
+- **Low-level:** 
 - **Cost:** O(состояния), два прохода; без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -210,8 +210,8 @@ bool Save(uint8_t *buf, size_t cap, size_t &out_n) const noexcept {
 bool Restore(const uint8_t *buf, size_t n, float now_sec) noexcept {
 ```
 
-- **What:** What: восстановить рантайм (чужой/битый снимок — false, живой конфиг
-- **Low-level:** Low-level: ser::ParseMessage + проверки, без вербов.
+- **What:** восстановить рантайм (чужой/битый снимок — false, живой конфиг и трасса не меняются).
+- **Low-level:** 
 - **Cost:** O(состояния), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -227,8 +227,8 @@ bool Restore(const uint8_t *buf, size_t n, float now_sec) noexcept {
 template <size_t N> void WriteDot(fn::StrBuf<N> &sb) const noexcept {
 ```
 
-- **What:** What: выгрузить схему в Graphviz dot (документация, Y: "одной командой").
-- **Low-level:** Low-level: Append в StrBuf вызывающего, ид — десятичные, без вербов.
+- **What:** выгрузить схему в Graphviz dot (документация, Y: "одной командой").
+- **Low-level:** 
 - **Cost:** O(состояния + переходы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -244,8 +244,8 @@ template <size_t N> void WriteDot(fn::StrBuf<N> &sb) const noexcept {
 template <typename Buf> void WriteJson(fn::JsonWriter<Buf> &w) const noexcept {
 ```
 
-- **What:** What: выгрузить схему и рантайм в JSON (инспектор U).
-- **Low-level:** Low-level: JsonWriter вызывающего, без вербов.
+- **What:** выгрузить схему и рантайм в JSON (инспектор U).
+- **Low-level:** 
 - **Cost:** O(состояния + переходы + трасса), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -278,14 +278,14 @@ private: bool Usable() const noexcept {
 bool IsStateActive(int16_t s) const noexcept {
 ```
 
-- **What:** What: активен ли s (сам лист или предок активного листа).
-- **Low-level:** Low-level: подъём по parent от каждого листа, без вербов.
+- **What:** активен ли s (сам лист или предок активного листа).
+- **Low-level:** 
 - **Cost:** O(регионы * глубина).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(регионы * глубина).
+- **Price:** O(регионы * глубина).
 - **Source:** —
 - **Since:** —
 
@@ -295,8 +295,8 @@ bool IsStateActive(int16_t s) const noexcept {
 int16_t RegionOf(int16_t leaf) const noexcept {
 ```
 
-- **What:** What: регион листа для правила «не больше одного перехода на регион
-- **Low-level:** Low-level: подъём по parent, без вербов.
+- **What:** регион листа для правила «не больше одного перехода на регион за Tick»: ребёнок ближайшей охватывающей параллели, иначе ребёнок корня на пути, иначе сам лист-корень.
+- **Low-level:** 
 - **Cost:** O(глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -312,8 +312,8 @@ int16_t RegionOf(int16_t leaf) const noexcept {
 bool UnderScope(int16_t leaf, int16_t scope) const noexcept {
 ```
 
-- **What:** What: входит ли лист в скоуп выхода (потомок скоупа; скоуп -1 = всё).
-- **Low-level:** Low-level: подъём по parent, без вербов.
+- **What:** входит ли лист в скоуп выхода (потомок скоупа; скоуп -1 = всё).
+- **Low-level:** 
 - **Cost:** O(глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -329,8 +329,8 @@ bool UnderScope(int16_t leaf, int16_t scope) const noexcept {
 bool ScopeTouchesFired(int16_t scope, const int16_t *fired, uint8_t n_fired) const noexcept {
 ```
 
-- **What:** What: касается ли скоуп выхода уже двинутых в этом Tick регионов.
-- **Low-level:** Low-level: active_ под скоупом x RegionOf, без вербов.
+- **What:** касается ли скоуп выхода уже двинутых в этом Tick регионов.
+- **Low-level:** 
 - **Cost:** O(регионы * глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -346,8 +346,8 @@ bool ScopeTouchesFired(int16_t scope, const int16_t *fired, uint8_t n_fired) con
 void MarkScopeFired(int16_t scope, int16_t *fired, uint8_t &n_fired) const noexcept {
 ```
 
-- **What:** What: отметить регионы скоупа выхода как двинутые в этом Tick.
-- **Low-level:** Low-level: active_ под скоупом x RegionOf, без вербов.
+- **What:** отметить регионы скоупа выхода как двинутые в этом Tick.
+- **Low-level:** 
 - **Cost:** O(регионы * глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -363,14 +363,14 @@ void MarkScopeFired(int16_t scope, int16_t *fired, uint8_t &n_fired) const noexc
 int16_t Lca(int16_t a, int16_t b) const noexcept {
 ```
 
-- **What:** What: наименьший общий предок (для объёма exit/enter; -1 = корень).
-- **Low-level:** Low-level: подъём с отметкой глубины, без вербов.
+- **What:** наименьший общий предок (для объёма exit/enter; -1 = корень).
+- **Low-level:** 
 - **Cost:** O(глубина^2), глубины — единицы.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(глубина^2), глубины — единицы.
+- **Price:** O(глубина^2), глубины — единицы.
 - **Source:** —
 - **Since:** —
 
@@ -380,8 +380,8 @@ int16_t Lca(int16_t a, int16_t b) const noexcept {
 void FindEventTransForLeaf(int16_t leaf, uint64_t event, const void *ctx, int16_t &match, int16_t &match_from) const noexcept {
 ```
 
-- **What:** What: первый переход по событию из одного листа (пузырь к корню).
-- **Low-level:** Low-level: скан спеки в её порядке, guard плагина, без вербов хоста.
+- **What:** первый переход по событию из одного листа (пузырь к корню).
+- **Low-level:** 
 - **Cost:** O(глубина * переходы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -397,8 +397,8 @@ void FindEventTransForLeaf(int16_t leaf, uint64_t event, const void *ctx, int16_
 void FindTimeoutTrans(const void *ctx, float now_sec, int16_t &match, int16_t &match_from) const noexcept {
 ```
 
-- **What:** What: первый созревший таймаут (from активен, срок вышел).
-- **Low-level:** Low-level: скан спеки, без вербов.
+- **What:** первый созревший таймаут (from активен, срок вышел).
+- **Low-level:** 
 - **Cost:** O(переходы * регионы * глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -414,8 +414,8 @@ void FindTimeoutTrans(const void *ctx, float now_sec, int16_t &match, int16_t &m
 uint16_t Depth(int16_t s) const noexcept {
 ```
 
-- **What:** What: глубина узла (число подъёмов до корня; корень — 0).
-- **Low-level:** Low-level: подъём по parent, без вербов.
+- **What:** глубина узла (число подъёмов до корня; корень — 0).
+- **Low-level:** 
 - **Cost:** O(глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -431,8 +431,8 @@ uint16_t Depth(int16_t s) const noexcept {
 void ExitScope(int16_t lca, const int16_t *leaves, uint8_t n_leaves, void *ctx, float now_sec) noexcept {
 ```
 
-- **What:** What: выход из скоупа от листьев вверх (общий предок параллельных
-- **Low-level:** Low-level: подъёмы с дедупом + стабильная сортировка вставками по глубине,
+- **What:** выход из скоупа от листьев вверх (общий предок параллельных регионов — один раз и после всех листьев под ним, включая асимметрию: порядок — по глубине дерева, а не по расстоянию от листа, иначе P при P[R1{a}, R2{M{b}}] выходил бы раньше потомка R2 соседнего региона).
+- **Low-level:** 
 - **Cost:** O(глубина * листья * состояния), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -448,8 +448,8 @@ void ExitScope(int16_t lca, const int16_t *leaves, uint8_t n_leaves, void *ctx, 
 void TakeTrans(int16_t t, int16_t from_state, void *ctx, float now_sec, uint64_t reason) noexcept {
 ```
 
-- **What:** What: выполнить переход (exit до LCA, enter к цели, история, трасса).
-- **Low-level:** Low-level: хуки плагина + записи Node, без вербов хоста.
+- **What:** выполнить переход (exit до LCA, enter к цели, история, трасса).
+- **Low-level:** 
 - **Cost:** O(глубина + состояния), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -465,8 +465,8 @@ void TakeTrans(int16_t t, int16_t from_state, void *ctx, float now_sec, uint64_t
 void EnterPath(int16_t to, int16_t lca, void *ctx, float now_sec) noexcept {
 ```
 
-- **What:** What: войти в цель от LCA вниз (on_enter наружу-внутрь, спуск к листам).
-- **Low-level:** Low-level: подъём пути + направленный спуск, хуки плагина, без вербов.
+- **What:** войти в цель от LCA вниз (on_enter наружу-внутрь, спуск к листам). Промежуточные узлы пути входят мелко (хук + метка, без Descend): полный EnterState на них входил бы дважды — сам и через initial потомка, а на параллели заодно поднимал бы чужие регионы. Полный вход — только у цели (Descend раскрывает initial/history/регионы); регионы-братья параллелей на пути до-входят по умолчанию; остаток чинит RepairParallels.
+- **Low-level:** 
 - **Cost:** O(глубина + регионы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -482,8 +482,8 @@ void EnterPath(int16_t to, int16_t lca, void *ctx, float now_sec) noexcept {
 void RepairParallels(int16_t to, int16_t lca, void *ctx, float now_sec) noexcept {
 ```
 
-- **What:** What: до-вход регионов параллелей, потерянных выходом под lca (сам lca —
-- **Low-level:** Low-level: подъём цели с проверкой активных листьев, без вербов.
+- **What:** до-вход регионов параллелей, потерянных выходом под lca (сам lca —
+- **Low-level:** 
 - **Cost:** O(глубина * регионы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -499,8 +499,8 @@ void RepairParallels(int16_t to, int16_t lca, void *ctx, float now_sec) noexcept
 void EnterState(int16_t s, void *ctx, float now_sec, uint16_t depth = 0) noexcept {
 ```
 
-- **What:** What: войти в состояние (хук, метка времени, спуск/регионы/история).
-- **Low-level:** Low-level: рекурсия по глубине спеки, хуки плагина, без вербов.
+- **What:** войти в состояние (хук, метка времени, спуск/регионы/история). Глубина +1 на уровень спеки (Descend отдаёт тот же счётчик дальше): цепочка композитов проходит гард depth>n_states_ целиком.
+- **Low-level:** 
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -516,8 +516,8 @@ void EnterState(int16_t s, void *ctx, float now_sec, uint16_t depth = 0) noexcep
 void Descend(int16_t s, void *ctx, float now_sec, uint16_t depth = 0) noexcept {
 ```
 
-- **What:** What: спуск от уже активного состояния (initial/регионы/история/лист).
-- **Low-level:** Low-level: рекурсия по глубине спеки, хуки плагина, без вербов.
+- **What:** спуск от уже активного состояния (initial/регионы/история/лист).
+- **Low-level:** 
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -533,8 +533,8 @@ void Descend(int16_t s, void *ctx, float now_sec, uint16_t depth = 0) noexcept {
 void RememberHistory() noexcept {
 ```
 
-- **What:** What: запомнить прямых детей для history-предков нового конфига.
-- **Low-level:** Low-level: подъём каждого листа, без вербов.
+- **What:** запомнить прямых детей для history-предков нового конфига.
+- **Low-level:** 
 - **Cost:** O(регионы * глубина), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -550,8 +550,8 @@ void RememberHistory() noexcept {
 uint16_t MaxLeaves(int16_t s, uint16_t depth) const noexcept {
 ```
 
-- **What:** What: худшее число активных листьев под s (для Validate против капа).
-- **Low-level:** Low-level: рекурсия по initial/детям (параллели суммируются), без вербов.
+- **What:** худшее число активных листьев под s (для Validate против капа).
+- **Low-level:** 
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -567,8 +567,8 @@ uint16_t MaxLeaves(int16_t s, uint16_t depth) const noexcept {
 uint16_t EnterCost(int16_t to, int16_t lca) const noexcept {
 ```
 
-- **What:** What: листья, добавляемые входом в to при скоупе выхода lca (lca=-1:
-- **Low-level:** Low-level: подъём + рекурсия MaxLeaves, без вербов.
+- **What:** листья, добавляемые входом в to при скоупе выхода lca (lca=-1: выход отовсюду, уцелевших нет): MaxLeaves(to) плюс братья по каждой параллели на пути от to вверх до lca включительно (их до-входят EnterPath/RepairParallels; промежуточные некомпозиты входят мелко и листьев не добавляют). Оценка сверху: history берёт максимум по детям, фактический вход — одного ребёнка.
+- **Low-level:** 
 - **Cost:** O(глубина * поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -584,8 +584,8 @@ uint16_t EnterCost(int16_t to, int16_t lca) const noexcept {
 uint16_t KeepMax(int16_t scope_root, int16_t excl) const noexcept {
 ```
 
-- **What:** What: листья, уцелевшие вне скоупа выхода lca (lca=-1: уцелевших нет).
-- **Low-level:** Low-level: обход с обнулённым поддеревом lca, без вербов.
+- **What:** листья, уцелевшие вне скоупа выхода lca (lca=-1: уцелевших нет).
+- **Low-level:** 
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -601,8 +601,8 @@ uint16_t KeepMax(int16_t scope_root, int16_t excl) const noexcept {
 uint16_t ExclLeaves(int16_t s, int16_t excl, uint16_t depth) const noexcept {
 ```
 
-- **What:** What: худшее число активных листьев под s без поддерева excl (вклад
-- **Low-level:** Low-level: рекурсия по детям (параллели суммируются), без вербов.
+- **What:** худшее число активных листьев под s без поддерева excl (вклад скоупа выхода обнулён). Вне скоупа — любая ветвь (initial/history или цель чужого перехода), поэтому некомпозит берёт максимум по всем детям,
+- **Low-level:** 
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -618,16 +618,16 @@ uint16_t ExclLeaves(int16_t s, int16_t excl, uint16_t depth) const noexcept {
 void CheckTerminal(float now_sec) noexcept {
 ```
 
-- **What:** What: зафиксировать терминал (липкий статус + запись Node).
-- **Low-level:** Low-level: проверка флага у единственного листа, без вербов.
+- **What:** зафиксировать терминал (липкий статус + запись Node).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

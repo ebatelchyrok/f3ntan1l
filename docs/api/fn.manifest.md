@@ -6,8 +6,8 @@
 constexpr std::string_view CapName(uint64_t cap) noexcept {
 ```
 
-- **What:** What: короткое имя одного бита права для текстов ошибок и журнала.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** короткое имя одного бита права для текстов ошибок и журнала.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -23,8 +23,8 @@ constexpr std::string_view CapName(uint64_t cap) noexcept {
 constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
 ```
 
-- **What:** What: работает ли плагин с маской `modes` в режиме хоста `mode`.
-- **Low-level:** Low-level: чистая битовая проверка, без вербов хоста.
+- **What:** работает ли плагин с маской `modes` в режиме хоста `mode`.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -40,8 +40,8 @@ constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
 constexpr std::string_view ModeName(uint32_t mode) noexcept {
 ```
 
-- **What:** What: короткое имя одного бита режима для ошибок и журнала.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** короткое имя одного бита режима для ошибок и журнала.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -57,8 +57,8 @@ constexpr std::string_view ModeName(uint32_t mode) noexcept {
 constexpr EditionVerdict CheckEdition(uint32_t host_edition, bool plugin_has_edition, uint32_t plugin_edition) noexcept {
 ```
 
-- **What:** What: сверить издание плагина с изданием хоста до выполнения кода.
-- **Low-level:** Low-level: чистое constexpr-сравнение, без вербов хоста.
+- **What:** сверить издание плагина с изданием хоста до выполнения кода.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -74,14 +74,14 @@ constexpr EditionVerdict CheckEdition(uint32_t host_edition, bool plugin_has_edi
 constexpr bool ManifestEditionMatch(uint32_t edition_export, uint32_t manifest_edition) noexcept {
 ```
 
-- **What:** What: экспорт DotaPluginEdition обязан повторять kManifest.edition.
-- **Low-level:** Low-level: чистое constexpr-сравнение, без вербов хоста.
+- **What:** экспорт DotaPluginEdition обязан повторять kManifest.edition.
+- **Low-level:** 
 - **Cost:** compile time only.
 - **Thread:** compile time.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only.
+- **Price:** compile time only.
 - **Source:** —
 - **Since:** —
 
@@ -91,8 +91,8 @@ constexpr bool ManifestEditionMatch(uint32_t edition_export, uint32_t manifest_e
 constexpr std::string_view RestartName(RestartStrategy s) noexcept {
 ```
 
-- **What:** What: короткое имя стратегии перезапуска для журнала и ошибок.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** короткое имя стратегии перезапуска для журнала и ошибок.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -108,8 +108,8 @@ constexpr std::string_view RestartName(RestartStrategy s) noexcept {
 constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
 ```
 
-- **What:** What: текст кода проверки манифеста для ошибок и журнала.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** текст кода проверки манифеста для ошибок и журнала.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -125,8 +125,8 @@ constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
 constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
 ```
 
-- **What:** What: проверить манифест плагина (имя, версия, биты прав, зависимости).
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** проверить манифест плагина (имя, версия, биты прав, зависимости).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -142,14 +142,14 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
 constexpr bool ManifestExportsMatch(std::string_view name_export, std::string_view deps_export, const Manifest &m) noexcept {
 ```
 
-- **What:** What: tie the raw pre-load exports (DotaPluginName/DotaPluginDeps, read by
-- **Low-level:** Low-level: чистое constexpr-сравнение строк, без вербов хоста.
+- **What:** tie the raw pre-load exports (DotaPluginName/DotaPluginDeps, read by the host without executing code) to the single-source fn::Manifest: both strings must equal kManifest.name/deps, else the dep graph and the declared manifest silently diverge. Enforce with static_assert at the export site (see dota/coff_caps.hpp).
+- **Low-level:** 
 - **Cost:** compile time only.
 - **Thread:** compile time.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only.
+- **Price:** compile time only.
 - **Source:** —
 - **Since:** —
 
@@ -159,16 +159,16 @@ constexpr bool ManifestExportsMatch(std::string_view name_export, std::string_vi
 constexpr bool ManifestOrderLinksMatch(std::string_view order_links_export, const Manifest &m) noexcept {
 ```
 
-- **What:** What: tie the raw pre-load export (DotaPluginOrderLinks, read by the host
-- **Low-level:** Low-level: чистое constexpr-сравнение строк, без вербов хоста.
+- **What:** tie the raw pre-load export (DotaPluginOrderLinks, read by the host without executing code) to the single-source fn::Manifest: the export text must equal kManifest.order_links, else the declared link order and the executed chain silently diverge. Enforce with static_assert at the export site, like ManifestExportsMatch for name/deps (a dllexport variable is not a constant expression, so compare the initializer literal).
+- **Low-level:** 
 - **Cost:** compile time only.
 - **Thread:** compile time.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only.
+- **Price:** compile time only.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -6,8 +6,8 @@
 template <typename R, typename... Args> FnRef(R (*)(Args...)) -> FnRef<R(Args...)>;
 ```
 
-- **What:** What: deduction guide for plain function pointers.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** deduction guide for plain function pointers.
+- **Low-level:** 
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -23,8 +23,8 @@ template <typename R, typename... Args> FnRef(R (*)(Args...)) -> FnRef<R(Args...
 template <typename D> static const VTable* GetVTable() noexcept {
 ```
 
-- **What:** What: shared vtable for one stored callable type.
-- **Low-level:** Low-level: function-local static, no host verbs.
+- **What:** shared vtable for one stored callable type.
+- **Low-level:** 
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -40,8 +40,8 @@ template <typename D> static const VTable* GetVTable() noexcept {
 void Reset() noexcept {
 ```
 
-- **What:** What: drop the target when one is held.
-- **Low-level:** Low-level: vtable destroy plus one policy Free, no host verbs.
+- **What:** drop the target when one is held.
+- **Low-level:** 
 - **Cost:** O(1) plus one T destructor, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -52,4 +52,4 @@ void Reset() noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

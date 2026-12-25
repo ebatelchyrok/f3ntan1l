@@ -60,18 +60,21 @@ struct SnapshotView {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsValid() const noexcept { return has_tick; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Size() const noexcept { return cols.count; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint32_t Tick() const noexcept { return tick; }
 
     // Просрочка вида относительно текущего тика хоста. Беззнаковая арифметика —
@@ -81,6 +84,7 @@ struct SnapshotView {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsExpired() const noexcept {
         if (!has_tick || !detail::g_Api || !detail::g_Api->GameRules_GetTick)
             return false; // без часов хоста срок проверить нечем — не врём
@@ -93,6 +97,7 @@ struct SnapshotView {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Release() noexcept {
         // SAM-57: Jobs_SnapshotRelease, когда верб есть; иначе только
         // SDK-регистрация. Инвалидация вида — в обоих случаях.
@@ -131,6 +136,7 @@ private:
 // Phase: —
 // Price: Cheap — один верб чтения колонок + инкремент счётчика; без аллокаций.
 // Source: —
+// Since: —
 inline SnapshotView SnapshotAcquire() noexcept {
     SnapshotView snap;
     if (!detail::g_Api)
@@ -163,6 +169,7 @@ inline SnapshotView SnapshotAcquire() noexcept {
 // Phase: —
 // Price: Cheap — один декремент счётчика; без аллокаций.
 // Source: —
+// Since: —
 inline void SnapshotRelease(SnapshotView& snap) noexcept {
     snap.Release();
 }
@@ -177,6 +184,7 @@ inline void SnapshotRelease(SnapshotView& snap) noexcept {
 // Phase: —
 // Price: Cheap — один atomic-load счётчика; без аллокаций.
 // Source: —
+// Since: —
 inline void AssertSnapshotReadable(const char* op) noexcept {
     if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread &&
         !::dota::detail::g_Api->Jobs_IsMainThread()) {
@@ -204,6 +212,7 @@ struct SnapshotCost {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline SnapshotCost MeasureSnapshotCost(const SnapshotView& snap,
                                         size_t grid_cells) noexcept {
     SnapshotCost c;
@@ -257,6 +266,7 @@ struct SnapshotColumnReport {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
+// Since: —
 inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)
     return SnapshotColumnReport{};
@@ -301,6 +311,7 @@ struct SnapshotChangeReport {
     // Phase: —
     // Price: Cheap — O(1), без аллокаций и локов.
     // Source: —
+    // Since: —
     double changed_fraction() const noexcept {
         return total_cells == 0 ? 0.0
                                 : static_cast<double>(changed_cells) /
@@ -317,6 +328,7 @@ struct SnapshotChangeReport {
 // Phase: —
 // Price: Cheap — O(rows) сравнений, без аллокаций и локов.
 // Source: —
+// Since: —
 inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev,
                                                  const SnapshotView& cur) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)
@@ -380,6 +392,7 @@ struct SnapshotChunkPlan {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций и локов.
 // Source: —
+// Since: —
 inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes,
                                             size_t chunk_bytes) noexcept {
 #if defined(DOTA_NO_SNAPSHOT_COUNTERS)
@@ -418,6 +431,7 @@ struct SnapshotScheduler {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (!fn)
             return;
@@ -437,6 +451,7 @@ struct SnapshotScheduler {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr SnapshotScheduler SnapshotPool() noexcept { return {}; }
 
 // Unit: —
@@ -444,6 +459,7 @@ constexpr SnapshotScheduler SnapshotPool() noexcept { return {}; }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsWorkerThread() noexcept {
     return ::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread
                ? !::dota::detail::g_Api->Jobs_IsMainThread()
@@ -478,6 +494,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static Bounds Measure(const SoAEntityView& cols) noexcept {
         Bounds b;
         if (cols.count == 0 || !cols.positions)
@@ -510,6 +527,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Build(const SoAEntityView& cols, std::span<uint32_t> heads,
                std::span<uint32_t> next) noexcept {
         bounds_ = Measure(cols);
@@ -540,6 +558,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool BuildPar(const SoAEntityView& cols, std::span<uint32_t> heads,
                   std::span<uint32_t> next,
                   size_t min_batch = 16) noexcept {
@@ -573,12 +592,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsBuilt() const noexcept { return built_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Bounds GetBounds() const noexcept { return bounds_; }
 
     // Строки в радиусе (включая границу) в порядке возрастания индексов:
@@ -590,6 +611,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t RowsInRadius(Vec3 center, float radius,
                         std::span<uint32_t> out) const noexcept {
         size_t written = 0;
@@ -611,6 +633,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t InRadius(Vec3 center, float radius,
                     std::span<Handle> out) const noexcept {
         size_t written = 0;
@@ -673,6 +696,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t CountInRadius(Vec3 center, float radius) const noexcept {
         if (!built_ || radius < 0.0f)
             return 0;
@@ -710,6 +734,7 @@ private:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
     // Обход matching-строк в порядке возрастания индексов. emit(row) — true
     // = продолжать, false = остановить и вернуть число вызовов. Вызов с
@@ -797,6 +822,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
     uint32_t CellX(float x) const noexcept {
         const float f = (x - bounds_.min_x) / kCell;
@@ -811,6 +837,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint32_t CellY(float y) const noexcept {
         const float f = (y - bounds_.min_y) / kCell;
         if (f <= 0.0f || bounds_.ny == 0)
@@ -824,6 +851,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint32_t CellOf(float x, float y) const noexcept {
         return CellY(y) * bounds_.nx + CellX(x);
     }

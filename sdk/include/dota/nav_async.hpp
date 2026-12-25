@@ -31,6 +31,7 @@ namespace dota::nav {
 // Phase: —
 // Price: Cheap — one pool hop + one sync solve; no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 auto SolveSender(NavSnapshot s, CellPos from, CellPos goal, SolveOpts o,
                  SolveScratch sc, Path<Cap> &out) noexcept {
@@ -53,6 +54,7 @@ auto SolveSender(NavSnapshot s, CellPos from, CellPos goal, SolveOpts o,
 // Phase: —
 // Price: Cheap — one pool hop + (1 + ready edges) sync solves; no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 auto SolveWithEdgesSender(NavSnapshot s, CellPos from, CellPos goal,
                           SolveOpts o, Mobility m, SolveScratch sc,
@@ -79,6 +81,7 @@ auto SolveWithEdgesSender(NavSnapshot s, CellPos from, CellPos goal,
 // Phase: —
 // Price: Cheap — one pool hop + coarse solve + one fine solve per leg; no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 auto SolveHierarchicalSender(NavSnapshot s, CellPos from, CellPos goal,
                              SolveOpts o, uint32_t stride, SolveScratch sc,
@@ -104,6 +107,7 @@ auto SolveHierarchicalSender(NavSnapshot s, CellPos from, CellPos goal,
 // Phase: —
 // Price: Free — one sync solve when stepped; snapshot/scratch ride in the frame by value (spans only).
 // Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveAsync(NavSnapshot s, CellPos from, CellPos goal,
                                  SolveOpts o, SolveScratch sc) {
@@ -123,8 +127,9 @@ dota::Task<Path<Cap>> SolveAsync(NavSnapshot s, CellPos from, CellPos goal,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — (1 + ready edges) sync solves when stepped.
+// Price: (1 + ready edges) sync solves when stepped.
 // Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveWithEdgesAsync(NavSnapshot s, CellPos from,
                                           CellPos goal, SolveOpts o,
@@ -147,8 +152,9 @@ dota::Task<Path<Cap>> SolveWithEdgesAsync(NavSnapshot s, CellPos from,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — coarse solve + one fine solve per leg when stepped.
+// Price: coarse solve + one fine solve per leg when stepped.
 // Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveHierarchicalAsync(NavSnapshot s, CellPos from,
                                              CellPos goal, SolveOpts o,
@@ -170,6 +176,7 @@ dota::Task<Path<Cap>> SolveHierarchicalAsync(NavSnapshot s, CellPos from,
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<fn::Estimate<Duration>> EtaAsync(const Path<Cap> &path, Speed speed,
                                            float danger) {

@@ -70,6 +70,7 @@ enum class Lane : uint8_t {
 // Phase: —
 // Price: Cheap — нет аллокаций, constexpr.
 // Source: —
+// Since: —
 constexpr const char *Describe(Style s) noexcept {
   switch (s) {
   case Style::Think: return "think";
@@ -116,8 +117,9 @@ inline constexpr Lane kStyleLane[kStyleCount] = {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr Lane LaneOf(Style s) noexcept {
   return kStyleLane[static_cast<size_t>(s)];
 }
@@ -129,8 +131,9 @@ constexpr Lane LaneOf(Style s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr bool CanIssueOrders(Lane lane) noexcept {
   return lane == Lane::Game;
 }
@@ -142,8 +145,9 @@ constexpr bool CanIssueOrders(Lane lane) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr bool StyleCanIssueOrders(Style s) noexcept {
   return CanIssueOrders(LaneOf(s));
 }
@@ -192,8 +196,9 @@ inline constexpr bool kCanNest[kStyleCount][kStyleCount] = {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr bool CanNest(Style outer, Style inner) noexcept {
   return kCanNest[static_cast<size_t>(outer)][static_cast<size_t>(inner)];
 }
@@ -210,8 +215,9 @@ constexpr bool CanNest(Style outer, Style inner) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr bool PureByConstruction(Style s) noexcept {
   return s == Style::Elm;
 }
@@ -234,8 +240,9 @@ constexpr bool PureByConstruction(Style s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr const char *ReloadRule() noexcept {
   return "state is POD in the instance; signals recompute; "
          "incompatible state restarts logged";
@@ -272,6 +279,7 @@ static_assert(sizeof(StyleNode) == 48,
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline StyleNode StyleNodeOf(uint64_t name, Style style,
                              const fn::Node &node) noexcept {
   StyleNode s{};

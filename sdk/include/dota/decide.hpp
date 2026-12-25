@@ -122,6 +122,7 @@ public:
   // Phase: только стадия восприятия/решения своего тика.
   // Price: Cheap — O(1), без аллокаций.
   // Source: —
+  // Since: —
   template <typename F>
   void Publish(const typename F::Value &v, Pub p) noexcept {
     detail::Slot<F> &s = *this;
@@ -140,8 +141,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1), копия значения в Option.
+  // Price: O(1), копия значения в Option.
   // Source: —
+  // Since: —
   template <typename F>
   fn::Option<typename F::Value> Get(float now) const noexcept {
     const detail::Slot<F> &s = *this;
@@ -159,8 +161,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> float Confidence(float now) const noexcept {
     const detail::Slot<F> &s = *this;
     if (!s.has)
@@ -175,8 +178,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> bool Expired(float now) const noexcept {
     const detail::Slot<F> &s = *this;
     if (!s.has)
@@ -192,8 +196,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> Source SourceOf() const noexcept {
     const detail::Slot<F> &s = *this;
     return static_cast<Source>(s.source);
@@ -207,8 +212,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> float UpdatedAt() const noexcept {
     const detail::Slot<F> &s = *this;
     return s.updated;
@@ -221,8 +227,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет (константа сборки).
+  // Price: нет (константа сборки).
   // Source: —
+  // Since: —
   size_t FactCount() const noexcept { return sizeof...(Fs); }
 
   // What: метаданные одного факта (индекс в порядке объявления):
@@ -247,8 +254,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — O(N) по числу фактов.
+  // Price: O(N) по числу фактов.
   // Source: —
+  // Since: —
   FactMeta MetaAt(size_t i, float now) const noexcept {
     return MetaAtImpl(i, now, std::index_sequence_for<Fs...>{});
   }
@@ -260,8 +268,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
 private:
   template <typename F> FactMeta MetaOf(float now) const noexcept {
     const detail::Slot<F> &s = *this;
@@ -282,8 +291,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — O(N) по числу фактов.
+  // Price: O(N) по числу фактов.
   // Source: —
+  // Since: —
   template <size_t... Is>
   FactMeta MetaAtImpl(size_t i, float now,
                       std::index_sequence<Is...>) const noexcept {
@@ -357,6 +367,7 @@ struct Pick {
 // Phase: стадия решения своего тика.
 // Price: Cheap — O(N) без аллокаций.
 // Source: —
+// Since: —
 inline Pick Choose(const Scored *first, const Scored *last,
                    ChooseCfg cfg) noexcept {
   bool found = false;
@@ -419,8 +430,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool Push(const Order &o) noexcept {
     if (n_ >= kCap)
       return false;
@@ -435,8 +447,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: любая стадия своего тика.
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   size_t Size() const noexcept { return n_; }
 
   // What: i-я заявка (порядок предложений решения).
@@ -446,8 +459,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия ордеров своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   const Order &At(size_t i) const noexcept {
     FN_ASSERT(i < n_, "decide::OrderBuf::At out of range");
     return buf_[i];
@@ -460,8 +474,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: owning thread тика.
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   void Clear() noexcept { n_ = 0; }
 
 private:
@@ -490,8 +505,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия восприятия своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F>
   void Publish(const typename F::Value &v, float conf, float ttl,
                Source s = Source::Perceive) noexcept {
@@ -505,8 +521,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия восприятия своего тика.
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   float Now() const noexcept { return now_; }
 
 private:
@@ -536,8 +553,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F>
   fn::Option<typename F::Value> Get() const noexcept {
     return board_->template Get<F>(now_);
@@ -550,8 +568,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> float Confidence() const noexcept {
     return board_->template Confidence<F>(now_);
   }
@@ -563,8 +582,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> Source SourceOf() const noexcept {
     return board_->template SourceOf<F>();
   }
@@ -576,8 +596,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   template <typename F> float UpdatedAt() const noexcept {
     return board_->template UpdatedAt<F>();
   }
@@ -589,8 +610,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   float Now() const noexcept { return now_; }
 
   // What: предложить приказ (единственный выход стадии решения).
@@ -600,8 +622,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: стадия решения своего тика.
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool Propose(const Order &o) noexcept { return out_->Push(o); }
 
 private:
@@ -620,6 +643,7 @@ private:
 // Phase: стадия ордеров игрового тика (эмиттер обязан быть noexcept).
 // Price: Costly — O(N) вызовов emit, без аллокаций.
 // Source: —
+// Since: —
 template <typename Emit> void Flush(OrderBuf &buf, Emit emit) noexcept {
   for (size_t i = 0; i < buf.Size(); ++i)
     emit(buf.At(i));
@@ -671,6 +695,7 @@ struct CanCast {
 // Phase: стадия восприятия игрового тика (чтение мира).
 // Price: Cheap — O(H) по числу героев, без аллокаций.
 // Source: —
+// Since: —
 template <typename B>
 void ObserveFoes(PerceiveCtx<B> &ctx, CHero me, Distance max_dist,
                  float ttl_secs = 2.0f) noexcept {

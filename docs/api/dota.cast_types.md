@@ -23,8 +23,8 @@ constexpr bool Ok() const noexcept { return fail == CastFail::Ready; }
 constexpr const char *Describe(CastError e) noexcept {
 ```
 
-- **What:** What: human-readable text for the error value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the error value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -91,8 +91,8 @@ constexpr CastError ToCastError(CastFail fail) noexcept {
 constexpr const char *Describe(AbilityState s) noexcept {
 ```
 
-- **What:** What: human-readable text for the verdict value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the verdict value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -120,4 +120,4 @@ constexpr bool BlocksSingleTarget() const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

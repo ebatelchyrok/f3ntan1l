@@ -69,6 +69,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool HasValue() const noexcept { return id_ != 0; }
   explicit operator bool() const noexcept { return id_ != 0; }
   // Unit: —
@@ -76,6 +77,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Id() const noexcept { return id_; }
 
   // Detach without unsubscribing: ownership returns to the unload sweep
@@ -86,6 +88,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Leak() noexcept {
     const uint64_t id = id_;
     id_ = 0;
@@ -97,6 +100,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Release() noexcept {
     if (id_ == 0)
       return;
@@ -152,6 +156,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool HasValue() const noexcept { return widget_id_ != 0; }
   explicit operator bool() const noexcept { return widget_id_ != 0; }
   // Unit: —
@@ -159,6 +164,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t WidgetId() const noexcept { return widget_id_; }
 
   // Detach without clearing: the callback stays armed host-side and the
@@ -168,6 +174,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Leak() noexcept {
     const uint64_t id = widget_id_;
     widget_id_ = 0;
@@ -179,6 +186,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Release() noexcept {
     if (widget_id_ == 0)
       return;
@@ -230,6 +238,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool HasValue() const noexcept { return id_ != 0; }
   explicit operator bool() const noexcept { return id_ != 0; }
   // Unit: —
@@ -237,6 +246,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Id() const noexcept { return id_; }
 
   // Unit: —
@@ -244,6 +254,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Release() noexcept {
     if (id_ == 0)
       return;
@@ -291,6 +302,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool HasValue() const noexcept { return id_ != 0; }
   explicit operator bool() const noexcept { return id_ != 0; }
   // Unit: —
@@ -298,6 +310,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Id() const noexcept { return id_; }
 
   // Unit: —
@@ -305,6 +318,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Release() noexcept {
     if (id_ == 0)
       return;

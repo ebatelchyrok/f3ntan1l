@@ -70,8 +70,9 @@ template <typename T> class Now;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только компиляция; рантайм-кода нет.
+// Price: только компиляция; рантайм-кода нет.
 // Source: —
+// Since: —
 template <typename Ctx> constexpr void RequireNowIn() noexcept {
   static_assert(std::is_same_v<Ctx, ctx::GameCtx>,
                 "[SAM190-E11] Now<T> читается только из dota::GameCtx: вид "
@@ -260,6 +261,7 @@ public:
   // Phase: только игровой поток в фазе чтения тика (аргумент tick).
   // Price: Cheap — один-два скана окна стора в холодном пути, без аллокаций и локов.
   // Source: —
+  // Since: —
   fn::Option<::dota::Now<T>> Now(const ctx::GameCtx &tick) const noexcept {
     (void)tick;
     if (!h_.IsValid())
@@ -284,8 +286,9 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — только компиляция; рантайм-кода нет.
+  // Price: только компиляция; рантайм-кода нет.
   // Source: —
+  // Since: —
   template <typename Ctx> fn::Option<::dota::Now<T>> Now(const Ctx &) const noexcept {
     static_assert(!sizeof(Ctx),
                   "[SAM190-E12] Live<T> открывается в вид только из "
@@ -303,6 +306,7 @@ public:
   // Phase: —
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr Handle Id() const noexcept { return h_; }
 
   // What: приказ движения (одна строка поверх OrderDraft, см. ticket.hpp).
@@ -314,6 +318,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename P> Ticket MoveTo(const P &pos) const noexcept;
   // What: приказ атаки цели (одна строка поверх OrderDraft, см. ticket.hpp).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
@@ -324,6 +329,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename U> Ticket Attack(const U &target) const noexcept;
   // What: приказ остановки (одна строка поверх OrderDraft, см. ticket.hpp).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
@@ -334,6 +340,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   Ticket Stop() const noexcept;
   // What: приказ удержания позиции (одна строка поверх OrderDraft).
   // Low-level: OrderSpec + Send, без вербов сверх Orders_SubmitTagged.
@@ -344,6 +351,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   Ticket Hold() const noexcept;
   // What: каст способности типа A без цели (только NoTarget/Toggle/Channel).
   // Low-level: OrderDraft<A> + Ticket, вид цели проверен при компиляции.
@@ -354,6 +362,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename A> Ticket Cast() const noexcept;
   // What: каст способности типа A в цель (вид цели проверен при компиляции).
   // Low-level: OrderDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
@@ -364,6 +373,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename A, typename U> Ticket Cast(const U &target) const noexcept;
   // What: применение предмета типа I без цели (только NoTarget).
   // Low-level: OrderDraft<I> + Ticket, вид цели проверен при компиляции.
@@ -374,6 +384,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename I> Ticket Use() const noexcept;
   // What: применение предмета типа I в цель (вид цели проверен при компиляции).
   // Low-level: OrderDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
@@ -384,6 +395,7 @@ public:
   // Phase: —
   // Price: Cheap — один ордер; без аллокаций и локов.
   // Source: —
+  // Since: —
   template <typename I, typename U> Ticket Use(const U &target) const noexcept;
 };
 
@@ -424,6 +436,7 @@ public:
   // Phase: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr T &Value(const ctx::GameCtx &) & noexcept { return val_; }
   // What: чтение вида в текущем тике из константного вида (см. выше).
   // Low-level: ссылка на поле, ни во что не lowers.
@@ -434,6 +447,7 @@ public:
   // Phase: игровой поток в пределах тика, где вид открыт (аргумент — токен GameCtx).
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   constexpr const T &Value(const ctx::GameCtx &) const & noexcept { return val_; }
   // What: запрет чтения вида вне GameCtx (см. RequireNowIn выше).
   // Low-level: только компиляция; рантайм-кода нет.
@@ -442,8 +456,9 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — только компиляция; рантайм-кода нет.
+  // Price: только компиляция; рантайм-кода нет.
   // Source: —
+  // Since: —
   template <typename Ctx> T &Value(const Ctx &) & noexcept {
     RequireNowIn<Ctx>();
     return val_;
@@ -455,8 +470,9 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — только компиляция; рантайм-кода нет.
+  // Price: только компиляция; рантайм-кода нет.
   // Source: —
+  // Since: —
   template <typename Ctx> const T &Value(const Ctx &) const & noexcept {
     RequireNowIn<Ctx>();
     return val_;
@@ -471,6 +487,7 @@ public:
   // Phase: игровой поток в пределах тика, где вид открыт.
   // Price: Cheap — ноль; без аллокаций и локов.
   // Source: —
+  // Since: —
   ::dota::Live<T> Live() const noexcept { return ::dota::Live<T>(val_); }
 };
 
@@ -562,8 +579,9 @@ template <class R, std::size_t D> constexpr bool ContainsStaleHandle() {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только компиляция; рантайм-кода нет.
+// Price: только компиляция; рантайм-кода нет.
 // Source: —
+// Since: —
 template <typename T> constexpr void RequireLiveStorage() noexcept {
   static_assert(!detail_live_stale::ContainsStaleHandle<T>(),
                 "[SAM183-E03] Сырую ручку сущности (CHero/CNPC/... или "
@@ -582,8 +600,9 @@ template <typename T> constexpr void RequireLiveStorage() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — только компиляция; рантайм-кода нет.
+// Price: только компиляция; рантайм-кода нет.
 // Source: —
+// Since: —
 template <typename T> constexpr void RequireTickLocal() noexcept {
   static_assert(!detail_live::ContainsNowTick<T>(),
                 "[SAM183-E01] Now<T> нельзя хранить в полях: это вид на "

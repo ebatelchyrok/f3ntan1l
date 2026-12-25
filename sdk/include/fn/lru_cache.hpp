@@ -53,6 +53,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   K *KeyAt(uint32_t s) noexcept {
     return reinterpret_cast<K *>(keys_[s].mem);
   }
@@ -61,6 +62,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const K *KeyAt(uint32_t s) const noexcept {
     return reinterpret_cast<const K *>(keys_[s].mem);
   }
@@ -69,6 +71,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   V *ValAt(uint32_t s) noexcept {
     return reinterpret_cast<V *>(vals_[s].mem);
   }
@@ -77,6 +80,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   const V *ValAt(uint32_t s) const noexcept {
     return reinterpret_cast<const V *>(vals_[s].mem);
   }
@@ -86,6 +90,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static bool KeyEq(const K &a, const K &b) noexcept {
     if constexpr (requires(const K &x, const K &y) {
                     { x == y } -> std::convertible_to<bool>;
@@ -107,6 +112,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t FindCell(const K &key, uint64_t h) const noexcept {
     size_t i = static_cast<size_t>(h % kCells);
     for (size_t n = 0; n < kCells; ++n) {
@@ -125,6 +131,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t CellForInsert(uint64_t h, const K &key) noexcept {
     size_t first_tomb = kCells;
     size_t i = static_cast<size_t>(h % kCells);
@@ -149,6 +156,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Unlink(uint32_t s) const noexcept {
     const uint32_t p = prev_[s], n = next_[s];
     if (p != kEnd)
@@ -167,6 +175,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PushFront(uint32_t s) const noexcept {
     prev_[s] = kEnd;
     next_[s] = head_;
@@ -182,6 +191,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void MoveToFront(uint32_t s) const noexcept {
     if (s == head_)
       return;
@@ -194,6 +204,7 @@ template <typename K, typename V, size_t N> class LruCache {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void DropCell(size_t cell) noexcept {
     tab_[cell].used = false;
     tab_[cell].tomb = true;
@@ -217,24 +228,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Capacity() const noexcept { return N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return count_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return count_ == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Full() const noexcept { return count_ == N; }
 
   // Unit: —
@@ -242,6 +257,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Option<V *> Get(const K &key) noexcept {
     const uint64_t h = HashValue(key);
     const size_t cell = FindCell(key, h);
@@ -255,6 +271,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Option<const V *> Get(const K &key) const noexcept {
     const uint64_t h = HashValue(key);
     const size_t cell = FindCell(key, h);
@@ -269,6 +286,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Contains(const K &key) const noexcept {
     return FindCell(key, HashValue(key)) != kCells;
   }
@@ -278,6 +296,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Put(const K &key, const V &val) noexcept(
       std::is_nothrow_copy_constructible_v<K> &&
       std::is_nothrow_copy_constructible_v<V>) {
@@ -324,6 +343,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Remove(const K &key) noexcept(std::is_nothrow_destructible_v<K> &&
                                      std::is_nothrow_destructible_v<V>) {
     const uint64_t h = HashValue(key);
@@ -346,6 +366,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept(std::is_nothrow_destructible_v<K> &&
                         std::is_nothrow_destructible_v<V>) {
     for (size_t s = 0; s < N; ++s) {
@@ -378,6 +399,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const K &Key() const noexcept { return *m_->KeyAt(s_); }
     Iter &operator++() noexcept {
       s_ = m_->next_[s_];
@@ -396,24 +418,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Iterator begin() noexcept { return Iterator(this, head_); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Iterator end() noexcept { return Iterator(this, kEnd); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   ConstIterator begin() const noexcept { return ConstIterator(this, head_); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   ConstIterator end() const noexcept { return ConstIterator(this, kEnd); }
 
   // Unit: —
@@ -421,6 +447,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Option<const K *> Newest() const noexcept {
     if (head_ == kEnd)
       return Option<const K *>{};
@@ -431,6 +458,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Option<const K *> Oldest() const noexcept {
     if (tail_ == kEnd)
       return Option<const K *>{};

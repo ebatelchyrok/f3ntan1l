@@ -36,6 +36,7 @@ template <typename Pred> struct Where {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Pred> constexpr auto where(Pred &&p) noexcept {
   return Where<std::decay_t<Pred>>{std::forward<Pred>(p)};
 }
@@ -50,6 +51,7 @@ struct Nearest {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Nearest nearest(Vector pt) noexcept { return Nearest{pt, true}; }
 
 // Unit: —
@@ -57,6 +59,7 @@ inline Nearest nearest(Vector pt) noexcept { return Nearest{pt, true}; }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Nearest nearest(CEntity ref) noexcept {
   if (!ref)
     return Nearest{Vector{}, false};
@@ -69,6 +72,7 @@ struct First {};
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr First first() noexcept { return First{}; }
 
 // ---- UnitStream ----

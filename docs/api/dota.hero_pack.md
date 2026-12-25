@@ -6,8 +6,8 @@
 constexpr bool valid() const noexcept { return spec != nullptr; }
 ```
 
-- **What:** What: Reports whether the pack holds a known hero (spec row present).
-- **Low-level:** Low-level: null check on the spec pointer; no verbs.
+- **What:** Reports whether the pack holds a known hero (spec row present).
+- **Low-level:** 
 - **Cost:** O(1), no allocation.
 - **Thread:** any.
 - **Unit:** —
@@ -23,14 +23,14 @@ constexpr bool valid() const noexcept { return spec != nullptr; }
 inline HeroPack For(HeroId hero) noexcept {
 ```
 
-- **What:** What: Returns the static data pack for a hero id (invalid view when the hero is unknown).
-- **Low-level:** Low-level: db::FindHero/FindHeroRoles/TalentsFor/FacetsFor over constexpr tables.
+- **What:** Returns the static data pack for a hero id (invalid view when the hero is unknown).
+- **Low-level:** 
 - **Cost:** no allocation; binary searches, free at runtime after const-eval.
 - **Thread:** any thread; table rows are immutable for the process lifetime.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — no allocation; binary searches, free at runtime after const-eval.
+- **Price:** Free — no allocation; binary searches, free at runtime after const-eval.
 - **Source:** db::FindHero
 - **Since:** —
 
@@ -40,8 +40,8 @@ inline HeroPack For(HeroId hero) noexcept {
 template <typename HeroT> inline HeroPack For() noexcept {
 ```
 
-- **What:** What: Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId).
-- **Low-level:** Low-level: forwards to For(HeroT::kHeroId); no verbs beyond the id overload.
+- **What:** Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId).
+- **Low-level:** 
 - **Cost:** no allocation; same as For(HeroId).
 - **Thread:** any thread; table rows are immutable for the process lifetime.
 - **Unit:** —
@@ -57,8 +57,8 @@ template <typename HeroT> inline HeroPack For() noexcept {
 inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out, size_t cap) noexcept {
 ```
 
-- **What:** What: Fills out with the hero's combo-ready abilities (caller storage), disables first and ultimate last.
-- **Low-level:** Low-level: CNPC::AbilitiesInto into a fixed stack buffer, then traits::SpecOf flags;
+- **What:** Fills out with the hero's combo-ready abilities (caller storage), disables first and ultimate last.
+- **Low-level:** 
 - **Cost:** no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -69,4 +69,4 @@ inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out, size_t cap) noexce
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

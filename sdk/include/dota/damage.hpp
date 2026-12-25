@@ -69,6 +69,7 @@ struct DamageInstance {
 // Phase: —
 // Price: —
 // Source: kv SpecialKey::Damage; offline fields::DamageType
+// Since: —
 inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
                                          CNPC victim) noexcept {
   DamageInstance in{};
@@ -89,6 +90,7 @@ inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
 
 // Unit: —
@@ -96,6 +98,7 @@ inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   DamageReport rep{};
   if (!src || !spell || !dst) {
@@ -178,6 +181,7 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
   if (!src || !dst || !dst.IsAlive() || dst.IsInvulnerable()) {
     return Damage{0.0f};
@@ -193,6 +197,7 @@ inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Duration TimeToKill(CNPC src, CNPC dst,
                            std::span<const CAbility> spells) noexcept {
   constexpr float kNoKill = -1.0f;
@@ -250,6 +255,7 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как один EvalDamage; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
                                     CNPC dst) noexcept {
   const DamageReport rep = EvalDamage(src, spell, dst);
@@ -267,6 +273,7 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как один EvalDamageInstance; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
                                     CNPC dst) noexcept {
   DamageInstance full = in;
@@ -289,6 +296,7 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до трёх чтений спецов; без аллокаций.
 // Source: kv SpecialKey::Heal (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HealAmount (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HealthRestore (scripts/npc/npc_abilities.txt + npc_items.txt)
+// Since: —
 inline Health RawHealAmount(CAbility spell) noexcept {
   if (!spell)
     return Health{0};
@@ -313,6 +321,7 @@ inline Health RawHealAmount(CAbility spell) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как RawHealAmount; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell,
                                         CNPC dst) noexcept {
   if (!src || !spell || !dst || !dst.IsAlive())
@@ -337,6 +346,7 @@ inline constexpr float kKillHpTolerance = 0.5f;
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — один EvalDamage плюс прогноз HP; без аллокаций.
 // Source: —
+// Since: —
 inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
   if (!src || !spell || !dst || !dst.IsAlive() || dst.IsUnkillable() ||
       dst.IsInvulnerable())
@@ -359,6 +369,7 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   DamageReport rep{};
   if (!in.attacker || !in.victim)

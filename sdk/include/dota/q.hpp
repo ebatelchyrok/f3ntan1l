@@ -67,8 +67,9 @@ template <auto Member> struct ColTag {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — zero (compile time).
+// Price: zero (compile time).
 // Source: —
+// Since: —
 inline constexpr ColTag<&Unit::Hp> Hp() noexcept { return {}; }
 // What: column tag for MaxHp() expressions.
 // Low-level: pure tag, no codegen.
@@ -77,8 +78,9 @@ inline constexpr ColTag<&Unit::Hp> Hp() noexcept { return {}; }
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — zero (compile time).
+// Price: zero (compile time).
 // Source: —
+// Since: —
 inline constexpr ColTag<&Unit::MaxHp> MaxHp() noexcept { return {}; }
 // What: column tag for Mana() expressions.
 // Low-level: pure tag, no codegen.
@@ -87,8 +89,9 @@ inline constexpr ColTag<&Unit::MaxHp> MaxHp() noexcept { return {}; }
 // Unit: Mana (тип возврата)
 // Thread level: Any
 // Phase: —
-// Price: Cheap — zero (compile time).
+// Price: zero (compile time).
 // Source: —
+// Since: —
 inline constexpr ColTag<&Unit::Mana> Mana() noexcept { return {}; }
 // What: column tag for Armor(); Armor has no snapshot lane, so Where(Armor()
 // ...) is rejected with [SAM197-E02] (verb-backed field, game thread only).
@@ -98,8 +101,9 @@ inline constexpr ColTag<&Unit::Mana> Mana() noexcept { return {}; }
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — zero (compile time).
+// Price: zero (compile time).
 // Source: —
+// Since: —
 inline constexpr ColTag<&Unit::Armor> Armor() noexcept { return {}; }
 
 enum class Cmp : uint8_t { Lt, Le, Gt, Ge, Eq, Ne };
@@ -218,6 +222,7 @@ struct LaneRange {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   void Intersect(Cmp cmp, float t) noexcept {
     if (t != t) { // NaN threshold: empty range (min > max matches nothing)
       has_min = has_max = true;
@@ -290,6 +295,7 @@ struct LaneRange {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   bool Matches(float v) const noexcept {
     if (v != v)
       return false;
@@ -309,6 +315,7 @@ struct LaneRange {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   constexpr bool Active() const noexcept { return has_min || has_max; }
 };
 
@@ -522,6 +529,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — one pin per row; no allocation.
   // Source: —
+  // Since: —
   bool EmitOne(E &out, Handle h, size_t row) const noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       (void)row;
@@ -603,6 +611,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   static bool RowMatches(const SoAEntityView &v, const FilterSpec &s,
                          size_t i) noexcept {
     if (s.has_radius) {
@@ -629,6 +638,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   bool LaneMatchesRow(size_t i) const noexcept {
     if (lane_hp_.Active() &&
         (view_.healths == nullptr || !lane_hp_.Matches(view_.healths[i])))
@@ -655,6 +665,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   bool EmitRow(size_t i) const noexcept {
     const Handle h = view_.handles[i];
     if (!h.IsValid())
@@ -688,6 +699,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — one pass over columns + EmitRow per match; no allocation.
   // Source: —
+  // Since: —
   void Materialize() const noexcept {
     if (!pending_)
       return;
@@ -723,6 +735,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   static Enum::TeamNum TeamOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Entity().Team();
@@ -748,6 +761,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   static bool AliveOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Entity().IsAlive();
@@ -773,6 +787,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   static bool DormantOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Entity().IsDormant();
@@ -799,6 +814,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   static Vec3 PosOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Pos();
@@ -828,6 +844,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Costly — O(n) over candidates; no allocation.
   // Source: —
+  // Since: —
   template <typename Pred> void FilterScalar(Pred &&pred) noexcept {
     size_t write = 0;
     for (size_t i = 0; i < count_; ++i) {
@@ -847,6 +864,7 @@ template <typename E, size_t Cap> class Query {
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   void ClearAll() noexcept {
     count_ = 0;
     pending_ = false;
@@ -868,6 +886,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
   // Source: —
+  // Since: —
   Query &EnemyOf(Enum::TeamNum my_team) noexcept {
     if (my_team == Enum::TeamNum::None) {
       ClearAll(); // mirrors UnitStream: no team means no enemies, not all
@@ -901,6 +920,7 @@ public:
   // Phase: —
   // Price: Cheap — one team read + EnemyOf(team); no allocation.
   // Source: —
+  // Since: —
   Query &EnemyOf(CEntity me) noexcept { return EnemyOf(me.Team()); }
 
   // What: enemies of a Live handle.
@@ -912,6 +932,7 @@ public:
   // Phase: —
   // Price: Cheap — one team read + EnemyOf(team); no allocation.
   // Source: —
+  // Since: —
   template <typename T> Query &EnemyOf(const Live<T> &me) noexcept {
     return EnemyOf(CEntity(me.Id()).Team());
   }
@@ -925,6 +946,7 @@ public:
   // Phase: —
   // Price: Cheap — one frozen read + EnemyOf(team); no allocation.
   // Source: —
+  // Since: —
   template <typename T> Query &EnemyOf(const Snap<T> &me) noexcept {
     return EnemyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
   }
@@ -940,6 +962,7 @@ public:
   // Phase: —
   // Price: Cheap — one verb + EnemyOf(team); no allocation.
   // Source: —
+  // Since: —
   Query &Enemy() noexcept {
     static_assert(!detail::IsSnapElem<E>::value &&
                       !detail::IsSimElem<E>::value,
@@ -960,6 +983,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
   // Source: —
+  // Since: —
   Query &AllyOf(Enum::TeamNum my_team) noexcept {
     if (my_team == Enum::TeamNum::None) {
       ClearAll();
@@ -989,6 +1013,7 @@ public:
   // Phase: —
   // Price: Cheap — one team read + AllyOf(team); no allocation.
   // Source: —
+  // Since: —
   Query &AllyOf(CEntity me) noexcept { return AllyOf(me.Team()); }
 
   // What: allies of a Live handle.
@@ -1000,6 +1025,7 @@ public:
   // Phase: —
   // Price: Cheap — one team read + AllyOf(team); no allocation.
   // Source: —
+  // Since: —
   template <typename T> Query &AllyOf(const Live<T> &me) noexcept {
     return AllyOf(CEntity(me.Id()).Team());
   }
@@ -1013,6 +1039,7 @@ public:
   // Phase: —
   // Price: Cheap — one frozen read + AllyOf(team); no allocation.
   // Source: —
+  // Since: —
   template <typename T> Query &AllyOf(const Snap<T> &me) noexcept {
     return AllyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
   }
@@ -1028,6 +1055,7 @@ public:
   // Phase: —
   // Price: Cheap — one verb + AllyOf(team); no allocation.
   // Source: —
+  // Since: —
   Query &Ally() noexcept {
     static_assert(!detail::IsSnapElem<E>::value &&
                       !detail::IsSimElem<E>::value,
@@ -1048,6 +1076,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
   // Source: —
+  // Since: —
   Query &Alive() noexcept {
     if (pending_) {
       spec_.required_flags |= SoAEntityView::kFlagAlive;
@@ -1068,6 +1097,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
   // Source: —
+  // Since: —
   Query &ExcludeIllusions() noexcept {
     if (pending_) {
       spec_.forbidden_flags |= SoAEntityView::kFlagIllusion;
@@ -1101,6 +1131,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
   // Source: —
+  // Since: —
   Query &InRadius(Vector center, float radius) noexcept {
     if (pending_ && spec_.has_radius) {
       // Second circle is an intersection one FilterSpec cannot express:
@@ -1139,6 +1170,7 @@ public:
   // Phase: —
   // Price: Cheap — same as InRadius; no allocation.
   // Source: —
+  // Since: —
   Query &InRadius(Vector center, Distance radius) noexcept {
     return InRadius(center, radius.units);
   }
@@ -1152,6 +1184,7 @@ public:
   // Phase: —
   // Price: Cheap — one pos read + InRadius; no allocation.
   // Source: —
+  // Since: —
   Query &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
     if (!center_ent) {
       ClearAll();
@@ -1169,6 +1202,7 @@ public:
   // Phase: —
   // Price: Cheap — one pos read + InRadius; no allocation.
   // Source: —
+  // Since: —
   template <typename T>
   Query &InRadiusOf(const Live<T> &center_ent, Distance radius) noexcept {
     return InRadiusOf(CEntity(center_ent.Id()), radius);
@@ -1183,6 +1217,7 @@ public:
   // Phase: —
   // Price: Cheap — one frozen read + InRadius; no allocation.
   // Source: —
+  // Since: —
   template <typename T>
   Query &InRadiusOf(const Snap<T> &center_ent, Distance radius) noexcept {
     return InRadius(center_ent.Frozen().Pos(), radius);
@@ -1198,6 +1233,7 @@ public:
   // Phase: —
   // Price: Cheap — one scalar pass; no allocation.
   // Source: —
+  // Since: —
   Query &Visible() noexcept {
     Materialize();
     const Branch b = branch_;
@@ -1227,6 +1263,7 @@ public:
   // Phase: —
   // Price: Cheap — one fused prefilter + one scalar pass; no allocation.
   // Source: —
+  // Since: —
   Query &InCone(Vector origin, AngleDeg facing, AngleDeg half,
                 Distance range) noexcept {
     if (range.units < 0.0f) {
@@ -1263,6 +1300,7 @@ public:
   // Phase: —
   // Price: Cheap — one pos/facing read + InCone; no allocation.
   // Source: —
+  // Since: —
   Query &InConeOf(const CNPC &from, AngleDeg half, Distance range) noexcept {
     if (!from) {
       ClearAll();
@@ -1280,6 +1318,7 @@ public:
   // Phase: —
   // Price: Cheap — one probe + InConeOf; no allocation.
   // Source: —
+  // Since: —
   template <typename T>
   Query &InConeOf(const Live<T> &from, AngleDeg half,
                   Distance range) noexcept {
@@ -1295,6 +1334,7 @@ public:
   // Phase: —
   // Price: Costly — O(n) over candidates; no allocation.
   // Source: —
+  // Since: —
   template <typename Pred> Query &Where(Pred &&pred) noexcept {
     Materialize();
     FilterScalar(std::forward<Pred>(pred));
@@ -1312,6 +1352,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   template <auto Member>
   static float CellOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
@@ -1372,6 +1413,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   template <auto Member>
   static bool MatchCol(const E &e, const Branch &b,
                        ColPred<Member> pred) noexcept {
@@ -1414,6 +1456,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   template <auto Member> LaneRange *LaneOf() noexcept {
     if constexpr (detail::MembersEqual<Member, &Unit::Hp>())
       return &lane_hp_;
@@ -1435,6 +1478,7 @@ public:
   // Phase: —
   // Price: Costly — O(1) while pending, O(n) over candidates otherwise; no allocation.
   // Source: —
+  // Since: —
   template <auto Member> Query &Where(ColPred<Member> pred) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       static_assert(!sizeof(E),
@@ -1472,6 +1516,7 @@ public:
   // Phase: —
   // Price: Cheap — one scalar pass; no allocation.
   // Source: —
+  // Since: —
   Query &CastableBy(const CAbility &ab) noexcept {
     Materialize();
     const Branch b = branch_;
@@ -1493,6 +1538,7 @@ public:
   // Phase: —
   // Price: Cheap — zero; no allocation.
   // Source: —
+  // Since: —
   template <typename S> static float ScoreOf(S s) noexcept {
     if constexpr (std::is_arithmetic_v<S>) {
       return static_cast<float>(s);
@@ -1514,6 +1560,7 @@ public:
   // Phase: —
   // Price: Cheap — O(n) score calls + O(n^2) moves worst case; no allocation.
   // Source: —
+  // Since: —
   template <typename ScoreFn> Query &OrderBy(ScoreFn &&score) noexcept {
     static_assert(Cap <= 512, "[SAM197-E10] q::OrderBy caches one float per "
                               "slot: keep Cap <= 512 (2 KiB) so the score "
@@ -1546,6 +1593,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   Query &Take(size_t n) noexcept {
     Materialize();
     if (n < count_)
@@ -1562,6 +1610,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   fn::Option<E> First() const noexcept {
     Materialize();
     if (count_ == 0)
@@ -1578,6 +1627,7 @@ public:
   // Phase: —
   // Price: Cheap — O(n); no allocation.
   // Source: —
+  // Since: —
   fn::Option<E> ClosestTo(Vector pt) const noexcept {
     Materialize();
     if (count_ == 0)
@@ -1604,6 +1654,7 @@ public:
   // Phase: —
   // Price: Cheap — one pos read + ClosestTo; no allocation.
   // Source: —
+  // Since: —
   fn::Option<E> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return fn::Option<E>{};
@@ -1619,6 +1670,7 @@ public:
   // Phase: —
   // Price: Cheap — one pos read + ClosestTo; no allocation.
   // Source: —
+  // Since: —
   template <typename T> fn::Option<E> ClosestTo(const Live<T> &ref) const noexcept {
     return ClosestTo(CEntity(ref.Id()));
   }
@@ -1632,6 +1684,7 @@ public:
   // Phase: —
   // Price: Cheap — one frozen read + ClosestTo; no allocation.
   // Source: —
+  // Since: —
   template <typename T> fn::Option<E> ClosestTo(const Snap<T> &ref) const noexcept {
     return ClosestTo(ref.Frozen().Pos());
   }
@@ -1645,6 +1698,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   size_t Count() const noexcept {
     Materialize();
     return count_;
@@ -1659,6 +1713,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   bool Any() const noexcept {
     Materialize();
     return count_ > 0;
@@ -1673,6 +1728,7 @@ public:
   // Phase: —
   // Price: Cheap — O(n); no allocation.
   // Source: —
+  // Since: —
   template <typename Pred> bool Any(Pred &&pred) const noexcept {
     Materialize();
     for (size_t i = 0; i < count_; ++i) {
@@ -1693,6 +1749,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) past the fused pass; no allocation.
   // Source: —
+  // Since: —
   bool Push(const E &e) noexcept {
     if (pending_)
       Materialize();
@@ -1713,6 +1770,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   bool Overflowed() const noexcept {
     Materialize();
     return overflowed_;
@@ -1727,6 +1785,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   bool Fused() const noexcept { return pending_; }
 
   // What: recorded fused filter projection for the pending pass.
@@ -1738,6 +1797,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   const FilterSpec &Spec() const noexcept { return spec_; }
 
   // What: builds a query over a SoA view; pin_now materializes immediately
@@ -1752,6 +1812,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) lazy, one fused pass when pinning; no allocation.
   // Source: —
+  // Since: —
   static Query FromView(SoAEntityView view, FilterSpec spec, Kind kind,
                         const SpatialGrid *grid, Branch branch, bool pin_now,
                         uint32_t epoch = 0, bool has_epoch = false) noexcept {
@@ -1778,6 +1839,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   size_t Size() const noexcept { return Count(); }
 
   // What: true when the query holds no elements.
@@ -1789,6 +1851,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   bool Empty() const noexcept { return Count() == 0; }
 
   // What: element by index (caller-checked, like UnitStream).
@@ -1818,6 +1881,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation.
   // Source: —
+  // Since: —
   const E *Data() const noexcept {
     Materialize();
     return items_.data();
@@ -1832,6 +1896,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   std::span<const E> AsSpan() const noexcept {
     Materialize();
     return {items_.data(), count_};
@@ -1846,6 +1911,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   auto begin() const noexcept {
     Materialize();
     return items_.begin();
@@ -1860,6 +1926,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1) after Materialize; no allocation.
   // Source: —
+  // Since: —
   auto end() const noexcept {
     Materialize();
     return items_.begin() + count_;
@@ -1878,6 +1945,7 @@ public:
 // Phase: —
 // Price: Cheap — O(1) at build; one fused pass at first use; no allocation.
 // Source: —
+// Since: —
 inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
   spec.required_flags |= SoAEntityView::kFlagHero;
@@ -1895,6 +1963,7 @@ inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept
 // Phase: —
 // Price: Cheap — O(1) at build; one fused pass at first use; no allocation.
 // Source: —
+// Since: —
 inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
   return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
                                          Kind::Any, grid, Branch{}, false);
@@ -1910,6 +1979,7 @@ inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
 // Phase: —
 // Price: Cheap — O(1) at build; one fused pass + one small tail; no allocation.
 // Source: —
+// Since: —
 inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept {
   return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
                                          Kind::Creep, grid, Branch{}, false);
@@ -1925,6 +1995,7 @@ inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept 
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CPhysicalItem, 64> Items() noexcept {
   Query<CPhysicalItem, 64> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetPhysicalItems)
@@ -1950,6 +2021,7 @@ inline Query<CPhysicalItem, 64> Items() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<Live<CRune>, 32> Runes() noexcept {
   Query<Live<CRune>, 32> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes)
@@ -1976,6 +2048,7 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CRune, 32> RuneValues() noexcept {
   Query<CRune, 32> q;
   detail::FetchAbi<CRune, RuneInfoAbi, 32>(
@@ -1993,6 +2066,7 @@ inline Query<CRune, 32> RuneValues() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CTree, 128> Trees() noexcept {
   Query<CTree, 128> q;
   detail::FetchAbi<CTree, TreeInfoAbi, 128>(
@@ -2010,6 +2084,7 @@ inline Query<CTree, 128> Trees() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CWard, 64> Wards() noexcept {
   Query<CWard, 64> q;
   detail::FetchAbi<CWard, WardInfoAbi, 64>(
@@ -2028,6 +2103,7 @@ inline Query<CWard, 64> Wards() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CThinker, 64> Thinkers() noexcept {
   Query<CThinker, 64> q;
   detail::FetchAbi<CThinker, ThinkerInfoAbi, 64>(
@@ -2045,6 +2121,7 @@ inline Query<CThinker, 64> Thinkers() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CWatcher, 32> Watchers() noexcept {
   Query<CWatcher, 32> q;
   detail::FetchMapUnits(UnitClassId::Lantern, q);
@@ -2061,6 +2138,7 @@ inline Query<CWatcher, 32> Watchers() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CLotusPool, 16> LotusPools() noexcept {
   Query<CLotusPool, 16> q;
   detail::FetchMapUnits(UnitClassId::LotusPool, q);
@@ -2077,6 +2155,7 @@ inline Query<CLotusPool, 16> LotusPools() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
   Query<CWisdomShrine, 16> q;
   detail::FetchMapUnits(UnitClassId::XPFountain, q);
@@ -2092,6 +2171,7 @@ inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CTwinGate, 16> TwinGates() noexcept {
   Query<CTwinGate, 16> q;
   detail::FetchMapUnits(UnitClassId::TwinGate, q);
@@ -2108,6 +2188,7 @@ inline Query<CTwinGate, 16> TwinGates() noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CTormentor, 16> Tormentors() noexcept {
   Query<CTormentor, 16> q;
   detail::FetchMapUnits(UnitClassId::Miniboss, q);
@@ -2127,6 +2208,7 @@ inline Query<CTormentor, 16> Tormentors() noexcept {
 // Phase: —
 // Price: Free — one pass over snapshot columns; no allocation.
 // Source: —
+// Since: —
 inline Query<Snap<CHero>, 32>
 SnapHeroes(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -2146,6 +2228,7 @@ SnapHeroes(const SnapshotView &snap,
 // Phase: —
 // Price: Free — one pass over snapshot columns; no allocation.
 // Source: —
+// Since: —
 inline Query<Snap<CNPC>, 64>
 SnapUnits(const SnapshotView &snap,
           const SpatialGrid *grid = nullptr) noexcept {
@@ -2166,6 +2249,7 @@ SnapUnits(const SnapshotView &snap,
 // Phase: —
 // Price: Cheap — one pass + one small tail; no allocation.
 // Source: —
+// Since: —
 inline Query<Snap<CNPC>, 64>
 SnapCreeps(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -2188,6 +2272,7 @@ SnapCreeps(const SnapshotView &snap,
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
   (void)snap; // no item lanes: uniform entry, game-thread verb fetch
   return Items();
@@ -2207,6 +2292,7 @@ inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
 // Phase: —
 // Price: Cheap — one verb + one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
   (void)snap; // no rune lanes: uniform entry, game-thread verb fetch
   Query<Snap<CRune>, 32> q;
@@ -2236,6 +2322,7 @@ inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
 // Phase: —
 // Price: Cheap — one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
                                        const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
@@ -2254,6 +2341,7 @@ inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
 // Phase: —
 // Price: Cheap — one pass; no allocation.
 // Source: —
+// Since: —
 inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
                                      const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
@@ -2272,6 +2360,7 @@ inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
 // Phase: —
 // Price: Cheap — one pass + one small tail; no allocation.
 // Source: —
+// Since: —
 inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
                                       const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},

@@ -6,8 +6,8 @@
 constexpr const char* Describe(ScratchError e) noexcept {
 ```
 
-- **What:** What: human-readable text for the error value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the error value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -341,4 +341,4 @@ bool IsActive() const noexcept { return active_; }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

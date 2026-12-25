@@ -95,6 +95,7 @@ struct RetreatVerdict {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
   RetreatVerdict out{};
   if (!me || !me.IsAlive()) {

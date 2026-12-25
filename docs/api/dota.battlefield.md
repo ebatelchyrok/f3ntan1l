@@ -6,8 +6,8 @@
 inline Cycle CycleOf(CNPC unit) noexcept {
 ```
 
-- **What:** What: фазы цикла атаки юнита (точка, интервал, снаряд, дальность).
-- **Low-level:** Low-level: CNPC::AttackPoint / SecondsPerAttack / ProjectileSpeed /
+- **What:** фазы цикла атаки юнита (точка, интервал, снаряд, дальность).
+- **Low-level:** 
 - **Cost:** до четырёх вербов чтения; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -23,8 +23,8 @@ inline Cycle CycleOf(CNPC unit) noexcept {
 inline Duration LandsAfter(const Cycle &c, Distance dist) noexcept {
 ```
 
-- **What:** What: время от начала замаха до попадания по цели на дистанции.
-- **Low-level:** Low-level: чистая арифметика над Cycle (point + dist/speed); ближний бой —
+- **What:** время от начала замаха до попадания по цели на дистанции.
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** Duration (тип возврата)
@@ -40,8 +40,8 @@ inline Duration LandsAfter(const Cycle &c, Distance dist) noexcept {
 inline bool SegmentBlockedByTree(Vector from, Vector to, Vector tree, float radius) noexcept {
 ```
 
-- **What:** What: пересекает ли отрезок взгляда круг дерева (2D, синтетическая карта).
-- **Low-level:** Low-level: чистая геометрия отрезок-круг, ни во что не lowers.
+- **What:** пересекает ли отрезок взгляда круг дерева (2D, синтетическая карта).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -57,8 +57,8 @@ inline bool SegmentBlockedByTree(Vector from, Vector to, Vector tree, float radi
 inline bool CoveredByWard(Vector pos, Vector ward_pos, Distance ward_range) noexcept {
 ```
 
-- **What:** What: покрывает ли вард точку своим радиусом (2D, синтетическая карта).
-- **Low-level:** Low-level: чистая проверка дистанции, ни во что не lowers.
+- **What:** покрывает ли вард точку своим радиусом (2D, синтетическая карта).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -74,8 +74,8 @@ inline bool CoveredByWard(Vector pos, Vector ward_pos, Distance ward_range) noex
 inline Distance TrueSightAt(Vector pos, Enum::TeamNum team) noexcept {
 ```
 
-- **What:** What: максимальный радиус истинного зрения сентри своей команды над точкой.
-- **Low-level:** Low-level: World_GetWards в стековый буфер + CWard::TrueSightRadius; 0 без
+- **What:** максимальный радиус истинного зрения сентри своей команды над точкой.
+- **Low-level:** 
 - **Cost:** один верб + скан до 64 вардов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Distance (тип возврата)
@@ -91,8 +91,8 @@ inline Distance TrueSightAt(Vector pos, Enum::TeamNum team) noexcept {
 inline bool ObservedAt(Vector pos, Enum::TeamNum team) noexcept {
 ```
 
-- **What:** What: видна ли точка команде: герои (обзор + линия) или свой observer-вард.
-- **Low-level:** Low-level: World::IsPointVisible + скан World_GetWards на observer-покрытие.
+- **What:** видна ли точка команде: герои (обзор + линия) или свой observer-вард.
+- **Low-level:** 
 - **Cost:** как IsPointVisible плюс один верб и скан до 64 вардов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline bool ObservedAt(Vector pos, Enum::TeamNum team) noexcept {
 inline float SecondsIntoPeriod(float now_sec, float period_sec) noexcept {
 ```
 
-- **What:** What: секунд с начала текущего периода (чистая математика окна).
-- **Low-level:** Low-level: fmod-подобная арифметика, ни во что не lowers; период <= 0 — 0.
+- **What:** секунд с начала текущего периода (чистая математика окна).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -125,8 +125,8 @@ inline float SecondsIntoPeriod(float now_sec, float period_sec) noexcept {
 inline Duration NextWindowIn(float now_sec, float period_sec, float phase_sec) noexcept {
 ```
 
-- **What:** What: секунд до ближайшей границы окна с фазой (0 — граница сейчас).
-- **Low-level:** Low-level: чистая арифметика над SecondsIntoPeriod, ни во что не lowers.
+- **What:** секунд до ближайшей границы окна с фазой (0 — граница сейчас).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** Duration (тип возврата)
@@ -142,8 +142,8 @@ inline Duration NextWindowIn(float now_sec, float period_sec, float phase_sec) n
 inline bool WindowOpen(float now_sec, float period_sec, float phase_sec, float width_sec) noexcept {
 ```
 
-- **What:** What: открыто ли окно [phase, phase + width) сейчас (стак/пулл по фазе).
-- **Low-level:** Low-level: чистая арифметика периодов, ни во что не lowers.
+- **What:** открыто ли окно [phase, phase + width) сейчас (стак/пулл по фазе).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -159,8 +159,8 @@ inline bool WindowOpen(float now_sec, float period_sec, float phase_sec, float w
 inline fn::Option<monitors::CCamp> NearestCamp(Vector pos) noexcept {
 ```
 
-- **What:** What: ближайший нейтральный лагерь к точке (пусто — лагеря неизвестны).
-- **Low-level:** Low-level: monitors::GetNeutralCampsInto в стековый буфер, выбор минимума.
+- **What:** ближайший нейтральный лагерь к точке (пусто — лагеря неизвестны).
+- **Low-level:** 
 - **Cost:** один верб + скан до 32 лагерей; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -176,8 +176,8 @@ inline fn::Option<monitors::CCamp> NearestCamp(Vector pos) noexcept {
 inline Kind KindOf(CNPC unit) noexcept {
 ```
 
-- **What:** What: кто перед нами по данным игры: герой, иллюзия, призванный, клон.
-- **Low-level:** Low-level: NPC_IsIllusion / m_bIsSummoned / NPC_IsClone / m_bIsRealHero,
+- **What:** кто перед нами по данным игры: герой, иллюзия, призванный, клон.
+- **Low-level:** 
 - **Cost:** до четырёх чтений; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -193,8 +193,8 @@ inline Kind KindOf(CNPC unit) noexcept {
 inline float OutgoingFactor(CNPC unit) noexcept {
 ```
 
-- **What:** What: множитель исходящего урона юнита (иллюзии бьют слабее).
-- **Low-level:** Low-level: NPC_GetModifierProperty ILLUSION/TOTAL/OUTGOING; нет свойств —
+- **What:** множитель исходящего урона юнита (иллюзии бьют слабее).
+- **Low-level:** 
 - **Cost:** до трёх вербов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -210,8 +210,8 @@ inline float OutgoingFactor(CNPC unit) noexcept {
 inline float IncomingFactor(CNPC unit) noexcept {
 ```
 
-- **What:** What: множитель входящего урона юнита (иллюзии получают больше).
-- **Low-level:** Low-level: NPC_GetModifierProperty INCOMING_ILLUSION/INCOMING; нет — 1.0.
+- **What:** множитель входящего урона юнита (иллюзии получают больше).
+- **Low-level:** 
 - **Cost:** до двух вербов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -222,4 +222,4 @@ inline float IncomingFactor(CNPC unit) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

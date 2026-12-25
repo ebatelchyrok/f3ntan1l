@@ -38,6 +38,7 @@ namespace dota::ui {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginWindow(std::string_view label, bool *p_open = nullptr,
                         UiWindowFlags flags = UiWindowFlags::None) noexcept {
   if (!detail::g_Api || !detail::g_Api->Ui_BeginWindow)
@@ -51,6 +52,7 @@ inline bool BeginWindow(std::string_view label, bool *p_open = nullptr,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndWindow() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndWindow)
     detail::g_Api->Ui_EndWindow();
@@ -67,6 +69,7 @@ inline bool BeginChild(std::string_view id, Vec2 size = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndChild() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndChild)
     detail::g_Api->Ui_EndChild();
@@ -77,6 +80,7 @@ inline void EndChild() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TreeNode(std::string_view label) noexcept {
   return detail::g_Api && detail::g_Api->Ui_TreeNode
              ? detail::g_Api->Ui_TreeNode(label)
@@ -88,6 +92,7 @@ inline bool TreeNode(std::string_view label) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void TreePop() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TreePop)
     detail::g_Api->Ui_TreePop();
@@ -98,6 +103,7 @@ inline void TreePop() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CollapsingHeader(std::string_view label) noexcept {
   return detail::g_Api && detail::g_Api->Ui_CollapsingHeader
              ? detail::g_Api->Ui_CollapsingHeader(label)
@@ -109,6 +115,7 @@ inline bool CollapsingHeader(std::string_view label) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Text(std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_Text)
     detail::g_Api->Ui_Text(text);
@@ -119,6 +126,7 @@ inline void Text(std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void TextColored(::dota::Color color, std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TextColored)
     detail::g_Api->Ui_TextColored(color, text);
@@ -129,6 +137,7 @@ inline void TextColored(::dota::Color color, std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Separator() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_Separator)
     detail::g_Api->Ui_Separator();
@@ -139,6 +148,7 @@ inline void Separator() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SameLine(float offset_x = 0.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_SameLine)
     detail::g_Api->Ui_SameLine(offset_x);
@@ -149,6 +159,7 @@ inline void SameLine(float offset_x = 0.0f) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void NewLine() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_NewLine)
     detail::g_Api->Ui_NewLine();
@@ -159,6 +170,7 @@ inline void NewLine() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Spacing() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_Spacing)
     detail::g_Api->Ui_Spacing();
@@ -175,6 +187,7 @@ inline UiResponse Button(std::string_view label, Vec2 size = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse Checkbox(std::string_view label, bool *value) noexcept {
   return detail::g_Api && detail::g_Api->Ui_Checkbox
              ? detail::g_Api->Ui_Checkbox(label, value)
@@ -186,6 +199,7 @@ inline UiResponse Checkbox(std::string_view label, bool *value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse Checkbox(std::string_view label, bool &value) noexcept {
   return Checkbox(label, &value);
 }
@@ -195,6 +209,7 @@ inline UiResponse Checkbox(std::string_view label, bool &value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse SliderInt(std::string_view label, int32_t *value,
                             int32_t min_v, int32_t max_v) noexcept {
   return detail::g_Api && detail::g_Api->Ui_SliderInt
@@ -207,6 +222,7 @@ inline UiResponse SliderInt(std::string_view label, int32_t *value,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse SliderInt(std::string_view label, int32_t &value,
                             int32_t min_v, int32_t max_v) noexcept {
   return SliderInt(label, &value, min_v, max_v);
@@ -217,6 +233,7 @@ inline UiResponse SliderInt(std::string_view label, int32_t &value,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse SliderFloat(std::string_view label, float *value, float min_v,
                               float max_v) noexcept {
   return detail::g_Api && detail::g_Api->Ui_SliderFloat
@@ -229,6 +246,7 @@ inline UiResponse SliderFloat(std::string_view label, float *value, float min_v,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse SliderFloat(std::string_view label, float &value, float min_v,
                               float max_v) noexcept {
   return SliderFloat(label, &value, min_v, max_v);
@@ -239,6 +257,7 @@ inline UiResponse SliderFloat(std::string_view label, float &value, float min_v,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse SliderDistance(std::string_view label, Distance *value,
                                  Distance min_v, Distance max_v) noexcept {
   if (value == nullptr)
@@ -251,6 +270,7 @@ inline UiResponse SliderDistance(std::string_view label, Distance *value,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse SliderDistance(std::string_view label, Distance &value,
                                  Distance min_v, Distance max_v) noexcept {
   return SliderDistance(label, &value, min_v, max_v);
@@ -261,6 +281,7 @@ inline UiResponse SliderDistance(std::string_view label, Distance &value,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse Combo(std::string_view label, int32_t *current,
                         std::span<const std::string_view> items) noexcept {
   return detail::g_Api && detail::g_Api->Ui_Combo
@@ -273,6 +294,7 @@ inline UiResponse Combo(std::string_view label, int32_t *current,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse Combo(std::string_view label, int32_t &current,
                         std::span<const std::string_view> items) noexcept {
   return Combo(label, &current, items);
@@ -283,6 +305,7 @@ inline UiResponse Combo(std::string_view label, int32_t &current,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse
 Combo(std::string_view label, int32_t &current,
       std::initializer_list<std::string_view> items) noexcept {
@@ -295,6 +318,7 @@ Combo(std::string_view label, int32_t &current,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse InputText(std::string_view label, char *out, size_t cap,
                             size_t *out_used = nullptr) noexcept {
   return detail::g_Api && detail::g_Api->Ui_InputText
@@ -307,6 +331,7 @@ inline UiResponse InputText(std::string_view label, char *out, size_t cap,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <size_t N>
 inline UiResponse InputText(std::string_view label, char (&out)[N],
                             size_t *out_used = nullptr) noexcept {
@@ -318,6 +343,7 @@ inline UiResponse InputText(std::string_view label, char (&out)[N],
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse ColorEdit(std::string_view label, ::dota::Color *color) noexcept {
   return detail::g_Api && detail::g_Api->Ui_ColorEdit
              ? detail::g_Api->Ui_ColorEdit(label, color)
@@ -329,6 +355,7 @@ inline UiResponse ColorEdit(std::string_view label, ::dota::Color *color) noexce
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse ColorEdit(std::string_view label, ::dota::Color &color) noexcept {
   return ColorEdit(label, &color);
 }
@@ -343,6 +370,7 @@ inline void ProgressBar(float fraction, Vec2 size = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void PlotLines(std::string_view label,
                       std::span<const float> values) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_PlotLines)
@@ -354,6 +382,7 @@ inline void PlotLines(std::string_view label,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool PushStyleVar(UiStyleVar kind, float value) noexcept {
   const auto k = static_cast<uint8_t>(kind);
   if (k > static_cast<uint8_t>(UiStyleVar::IndentSpacing))
@@ -369,6 +398,7 @@ inline bool PushStyleVar(UiStyleVar kind, float value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void PopStyleVar() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_PopStyleVar)
     detail::g_Api->Ui_PopStyleVar();
@@ -379,6 +409,7 @@ inline void PopStyleVar() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool PushStyleColor(UiStyleColor kind, ::dota::Color color) noexcept {
   const auto k = static_cast<uint8_t>(kind);
   if (k > static_cast<uint8_t>(UiStyleColor::Border))
@@ -394,6 +425,7 @@ inline bool PushStyleColor(UiStyleColor kind, ::dota::Color color) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void PopStyleColor() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_PopStyleColor)
     detail::g_Api->Ui_PopStyleColor();
@@ -404,6 +436,7 @@ inline void PopStyleColor() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SetNextWindowPos(Vec2 pos) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_SetNextWindowPos)
     detail::g_Api->Ui_SetNextWindowPos(pos);
@@ -414,6 +447,7 @@ inline void SetNextWindowPos(Vec2 pos) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SetNextWindowSize(Vec2 size) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_SetNextWindowSize)
     detail::g_Api->Ui_SetNextWindowSize(size);
@@ -424,6 +458,7 @@ inline void SetNextWindowSize(Vec2 size) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsItemHovered() noexcept {
   return detail::g_Api && detail::g_Api->Ui_IsItemHovered
              ? detail::g_Api->Ui_IsItemHovered()
@@ -435,6 +470,7 @@ inline bool IsItemHovered() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsItemClicked() noexcept {
   return detail::g_Api && detail::g_Api->Ui_IsItemClicked
              ? detail::g_Api->Ui_IsItemClicked()
@@ -446,6 +482,7 @@ inline bool IsItemClicked() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Rect GetItemRect() noexcept {
   return detail::g_Api && detail::g_Api->Ui_GetItemRect
              ? detail::g_Api->Ui_GetItemRect()
@@ -457,6 +494,7 @@ inline Rect GetItemRect() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec2 GetCursorScreenPos() noexcept {
   return detail::g_Api && detail::g_Api->Ui_GetCursorScreenPos
              ? detail::g_Api->Ui_GetCursorScreenPos()
@@ -468,6 +506,7 @@ inline Vec2 GetCursorScreenPos() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool WantCaptureMouse() noexcept {
   return detail::g_Api && detail::g_Api->Ui_WantCaptureMouse
              ? detail::g_Api->Ui_WantCaptureMouse()
@@ -479,6 +518,7 @@ inline bool WantCaptureMouse() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool WantCaptureKeyboard() noexcept {
   return detail::g_Api && detail::g_Api->Ui_WantCaptureKeyboard
              ? detail::g_Api->Ui_WantCaptureKeyboard()
@@ -490,6 +530,7 @@ inline bool WantCaptureKeyboard() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void PushId(std::string_view id) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_PushId)
     detail::g_Api->Ui_PushId(id);
@@ -500,6 +541,7 @@ inline void PushId(std::string_view id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void PopId() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_PopId)
     detail::g_Api->Ui_PopId();
@@ -510,6 +552,7 @@ inline void PopId() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginTable(std::string_view label, int32_t columns,
                        UiTableFlags flags = UiTableFlags::None) noexcept {
   if (!detail::g_Api || !detail::g_Api->Ui_BeginTable)
@@ -523,6 +566,7 @@ inline bool BeginTable(std::string_view label, int32_t columns,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndTable() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndTable)
     detail::g_Api->Ui_EndTable();
@@ -533,6 +577,7 @@ inline void EndTable() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void TableNextRow() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TableNextRow)
     detail::g_Api->Ui_TableNextRow();
@@ -543,6 +588,7 @@ inline void TableNextRow() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void TableNextColumn() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TableNextColumn)
     detail::g_Api->Ui_TableNextColumn();
@@ -553,6 +599,7 @@ inline void TableNextColumn() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void TableSetupColumn(std::string_view label, uint32_t flags = 0,
                              float width = 0.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TableSetupColumn)
@@ -564,6 +611,7 @@ inline void TableSetupColumn(std::string_view label, uint32_t flags = 0,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginMenuBar() noexcept {
   return detail::g_Api && detail::g_Api->Ui_BeginMenuBar
              ? detail::g_Api->Ui_BeginMenuBar()
@@ -575,6 +623,7 @@ inline bool BeginMenuBar() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndMenuBar() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndMenuBar)
     detail::g_Api->Ui_EndMenuBar();
@@ -585,6 +634,7 @@ inline void EndMenuBar() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginMenu(std::string_view label, bool enabled = true) noexcept {
   return detail::g_Api && detail::g_Api->Ui_BeginMenu
              ? detail::g_Api->Ui_BeginMenu(label, enabled)
@@ -596,6 +646,7 @@ inline bool BeginMenu(std::string_view label, bool enabled = true) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndMenu() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndMenu)
     detail::g_Api->Ui_EndMenu();
@@ -615,6 +666,7 @@ inline UiResponse MenuItem(std::string_view label,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse Selectable(std::string_view label, bool *selected) noexcept {
   return detail::g_Api && detail::g_Api->Ui_Selectable
              ? detail::g_Api->Ui_Selectable(label, selected)
@@ -626,6 +678,7 @@ inline UiResponse Selectable(std::string_view label, bool *selected) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse Selectable(std::string_view label, bool &selected) noexcept {
   return Selectable(label, &selected);
 }
@@ -635,6 +688,7 @@ inline UiResponse Selectable(std::string_view label, bool &selected) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse RadioButton(std::string_view label, bool active) noexcept {
   return detail::g_Api && detail::g_Api->Ui_RadioButton
              ? detail::g_Api->Ui_RadioButton(label, active)
@@ -646,6 +700,7 @@ inline UiResponse RadioButton(std::string_view label, bool active) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse DragInt(std::string_view label, int32_t *value, float speed,
                           int32_t min_v, int32_t max_v) noexcept {
   return detail::g_Api && detail::g_Api->Ui_DragInt
@@ -658,6 +713,7 @@ inline UiResponse DragInt(std::string_view label, int32_t *value, float speed,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse DragInt(std::string_view label, int32_t &value, float speed,
                           int32_t min_v, int32_t max_v) noexcept {
   return DragInt(label, &value, speed, min_v, max_v);
@@ -668,6 +724,7 @@ inline UiResponse DragInt(std::string_view label, int32_t &value, float speed,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse DragFloat(std::string_view label, float *value, float speed,
                             float min_v, float max_v) noexcept {
   return detail::g_Api && detail::g_Api->Ui_DragFloat
@@ -680,6 +737,7 @@ inline UiResponse DragFloat(std::string_view label, float *value, float speed,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse DragFloat(std::string_view label, float &value, float speed,
                             float min_v, float max_v) noexcept {
   return DragFloat(label, &value, speed, min_v, max_v);
@@ -690,6 +748,7 @@ inline UiResponse DragFloat(std::string_view label, float &value, float speed,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse InputInt(std::string_view label, int32_t *value) noexcept {
   return detail::g_Api && detail::g_Api->Ui_InputInt
              ? detail::g_Api->Ui_InputInt(label, value)
@@ -701,6 +760,7 @@ inline UiResponse InputInt(std::string_view label, int32_t *value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse InputInt(std::string_view label, int32_t &value) noexcept {
   return InputInt(label, &value);
 }
@@ -710,6 +770,7 @@ inline UiResponse InputInt(std::string_view label, int32_t &value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse InputFloat(std::string_view label, float *value) noexcept {
   return detail::g_Api && detail::g_Api->Ui_InputFloat
              ? detail::g_Api->Ui_InputFloat(label, value)
@@ -721,6 +782,7 @@ inline UiResponse InputFloat(std::string_view label, float *value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse InputFloat(std::string_view label, float &value) noexcept {
   return InputFloat(label, &value);
 }
@@ -736,6 +798,7 @@ inline bool BeginListBox(std::string_view label, Vec2 size = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndListBox() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndListBox)
     detail::g_Api->Ui_EndListBox();
@@ -746,6 +809,7 @@ inline void EndListBox() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginTabBar(std::string_view id) noexcept {
   return detail::g_Api && detail::g_Api->Ui_BeginTabBar
              ? detail::g_Api->Ui_BeginTabBar(id)
@@ -757,6 +821,7 @@ inline bool BeginTabBar(std::string_view id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndTabBar() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndTabBar)
     detail::g_Api->Ui_EndTabBar();
@@ -767,6 +832,7 @@ inline void EndTabBar() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginTabItem(std::string_view label,
                          bool *p_open = nullptr) noexcept {
   return detail::g_Api && detail::g_Api->Ui_BeginTabItem
@@ -779,6 +845,7 @@ inline bool BeginTabItem(std::string_view label,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndTabItem() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndTabItem)
     detail::g_Api->Ui_EndTabItem();
@@ -789,6 +856,7 @@ inline void EndTabItem() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void TextWrapped(std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_TextWrapped)
     detail::g_Api->Ui_TextWrapped(text);
@@ -799,6 +867,7 @@ inline void TextWrapped(std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void BulletText(std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_BulletText)
     detail::g_Api->Ui_BulletText(text);
@@ -809,6 +878,7 @@ inline void BulletText(std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void LabelText(std::string_view label, std::string_view value) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_LabelText)
     detail::g_Api->Ui_LabelText(label, value);
@@ -819,6 +889,7 @@ inline void LabelText(std::string_view label, std::string_view value) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool BeginTooltip() noexcept {
   return detail::g_Api && detail::g_Api->Ui_BeginTooltip
              ? detail::g_Api->Ui_BeginTooltip()
@@ -830,6 +901,7 @@ inline bool BeginTooltip() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EndTooltip() noexcept {
   if (detail::g_Api && detail::g_Api->Ui_EndTooltip)
     detail::g_Api->Ui_EndTooltip();
@@ -840,6 +912,7 @@ inline void EndTooltip() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SetTooltip(std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_SetTooltip)
     detail::g_Api->Ui_SetTooltip(text);
@@ -850,6 +923,7 @@ inline void SetTooltip(std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UiResponse InputTextMultiline(std::string_view label, char *out,
                                      size_t cap,
                                      size_t *out_used = nullptr) noexcept {
@@ -863,6 +937,7 @@ inline UiResponse InputTextMultiline(std::string_view label, char *out,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <size_t N>
 inline UiResponse InputTextMultiline(std::string_view label, char (&out)[N],
                                      size_t *out_used = nullptr) noexcept {
@@ -874,6 +949,7 @@ inline UiResponse InputTextMultiline(std::string_view label, char (&out)[N],
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SeparatorText(std::string_view label) noexcept {
   if (detail::g_Api && detail::g_Api->Ui_SeparatorText)
     detail::g_Api->Ui_SeparatorText(label);
@@ -900,6 +976,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsOpen() const noexcept { return opened_; }
 
 private:
@@ -912,6 +989,7 @@ class Child {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
   Child(std::string_view id, Vec2 size = {}) noexcept
       : begun_(BeginChild(id, size)) {}
@@ -1082,6 +1160,7 @@ class ListBox {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
   explicit ListBox(std::string_view label, Vec2 size = {}) noexcept
       : opened_(BeginListBox(label, size)) {}

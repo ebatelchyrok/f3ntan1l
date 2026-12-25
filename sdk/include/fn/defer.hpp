@@ -38,12 +38,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr void Dismiss() noexcept { active_ = false; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool IsActive() const noexcept { return active_; }
 };
 
@@ -52,6 +54,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename FnT>
 Defer(FnT) -> Defer<FnT>;
 

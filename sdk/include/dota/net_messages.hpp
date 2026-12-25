@@ -29,6 +29,7 @@ struct MoveOrder {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   StructuredOrderAbi ToAbi() const noexcept {
     StructuredOrderAbi ord{};
     ord.order = Enum::UnitOrder::MoveToPosition;
@@ -46,6 +47,7 @@ struct MoveOrder {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Send() const noexcept {
     const CNPC npc{issuer};
     net::Issue(net::StructuredOrder{
@@ -69,6 +71,7 @@ struct CastTargetOrder {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   StructuredOrderAbi ToAbi() const noexcept {
     StructuredOrderAbi ord{};
     ord.order = Enum::UnitOrder::CastTarget;
@@ -88,6 +91,7 @@ struct CastTargetOrder {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Send() const noexcept {
     const CNPC npc{issuer};
     const CEntity tgt{target};
@@ -119,6 +123,7 @@ struct GcMessage {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Send() noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_RequestGC)
       return false;

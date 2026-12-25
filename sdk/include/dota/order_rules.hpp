@@ -62,6 +62,7 @@ enum class RuleAction : uint8_t {
 // Phase: —
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *Describe(RuleAction a) noexcept {
   switch (a) {
   case RuleAction::Reject:
@@ -97,6 +98,7 @@ enum class RuleCond : uint8_t {
 // Phase: —
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *Describe(RuleCond c) noexcept {
   switch (c) {
   case RuleCond::TargetImmune:
@@ -128,6 +130,7 @@ constexpr const char *Describe(RuleCond c) noexcept {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
   if (s == "reject")
     return fn::Option<RuleAction>{RuleAction::Reject};
@@ -147,6 +150,7 @@ constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 constexpr fn::Option<RuleCond> ParseCond(std::string_view s) noexcept {
   if (s == "target_immune")
     return fn::Option<RuleCond>{RuleCond::TargetImmune};
@@ -222,6 +226,7 @@ inline constexpr uint32_t kBuiltinRuleCount = 7u;
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline uint32_t BuiltinRules(PolicyRule *out, uint32_t cap) noexcept {
   if (out == nullptr || cap == 0)
     return 0;
@@ -378,6 +383,7 @@ struct PolicyVerdict {
 // Phase: —
 // Price: Cheap — O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
 // Source: —
+// Since: —
 template <size_t Cap>
 PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
                                const PolicyRule *rules, uint32_t n,
@@ -470,6 +476,7 @@ PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx,
 // Phase: —
 // Price: Cheap — O(n) + пробы; без аллокаций.
 // Source: —
+// Since: —
 template <size_t Cap>
 order_pipe::LinkFlow PolicyLinkStep(order_pipe::OrderCtx &ctx,
                                     order_pipe::Next<order_pipe::OrderCtx> next,
@@ -509,6 +516,7 @@ enum class RuleJsonError : uint8_t {
 // Phase: —
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr const char *Describe(RuleJsonError e) noexcept {
   switch (e) {
   case RuleJsonError::BadJson:
@@ -545,6 +553,7 @@ constexpr const char *Describe(RuleJsonError e) noexcept {
 // Phase: —
 // Price: Cheap — O(n + байты), без аллокаций.
 // Source: —
+// Since: —
 template <size_t N>
 bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
                    fn::StrBuf<N> &sb) noexcept {
@@ -596,6 +605,7 @@ bool EmitRulesJson(const PolicyRule *rules, uint32_t n,
 // Phase: owning thread (обычно загрузка, не тик).
 // Price: Cheap — O(байты + правила); без аллокаций (переполнение арены — BadJson, тесно в out/strs — TooMany).
 // Source: —
+// Since: —
 template <size_t Nodes, size_t Chars>
 fn::Result<uint32_t, RuleJsonError>
 ParseRulesJson(std::string_view text, fn::json::Doc<Nodes, Chars> &doc,

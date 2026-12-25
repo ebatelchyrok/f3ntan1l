@@ -126,8 +126,9 @@ struct SignalUntil : exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — none (Start parks).
+  // Price: none (Start parks).
   // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{sig, std::move(pred), timeout_ticks, std::move(rcvr)};
   }
@@ -138,8 +139,9 @@ struct SignalUntil : exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — none (Start parks).
+  // Price: none (Start parks).
   // Source: —
+  // Since: —
   template <typename Rcvr>
     requires std::is_copy_constructible_v<Pred>
   Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
@@ -173,8 +175,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — none.
+  // Price: none.
   // Source: —
+  // Since: —
   const T &Get() const noexcept { return value_; }
 
   // What: current value without notifying semantics (same bytes as Get;
@@ -185,8 +188,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — none.
+  // Price: none.
   // Source: —
+  // Since: —
   const T &Peek() const noexcept { return value_; }
 
   // What: monotonic version, bumped on every accepted Set.
@@ -196,8 +200,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — none.
+  // Price: none.
   // Source: —
+  // Since: —
   uint64_t Version() const noexcept { return version_; }
 
   // What: registration address of the version counter for Computed deps.
@@ -207,8 +212,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — none.
+  // Price: none.
   // Source: —
+  // Since: —
   const uint64_t *VersionSlot() const noexcept { return &version_; }
 
   // What: store a new value; equal values are a no-op (when T is == comparable)
@@ -221,6 +227,7 @@ public:
   // Phase: —
   // Price: Cheap — O(observers); no allocation, no locks.
   // Source: —
+  // Since: —
   bool Set(T next) {
     if constexpr (requires(const T &a, const T &b) { static_cast<bool>(a == b); }) {
       if (static_cast<bool>(value_ == next))
@@ -244,6 +251,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
+  // Since: —
   template <typename F> bool Subscribe(F &&f) {
     FN_ASSERT(count_ < kMaxObservers, "fn::Signal: observer table full");
     if (count_ >= kMaxObservers)
@@ -272,6 +280,7 @@ public:
   // Phase: постановка — игровой тик внутри Task; тик-бюджет 150 ≈ 5 с.
   // Price: Cheap — one dispatch per tick while parked; no allocation, no locks.
   // Source: —
+  // Since: —
   template <typename Pred> SignalUntil<T, Pred> Until(Pred pred,
                                                       uint32_t timeout_ticks = 150) noexcept(
       std::is_nothrow_move_constructible_v<Pred>) {
@@ -287,6 +296,7 @@ public:
   // Phase: —
   // Price: Cheap — O(observers); no allocation, no locks.
   // Source: —
+  // Since: —
   void UnsubscribeAll() noexcept {
     using Slot = Fn<void(const T &)>;
     for (uint8_t i = 0; i < count_; ++i) {
@@ -334,6 +344,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); no allocation, no locks.
   // Source: —
+  // Since: —
   template <typename U> Computed &DependsOn(const Signal<U> &sig) noexcept {
     FN_ASSERT(ndeps_ < kMaxDeps, "fn::rx::Computed: dependency table full");
     if (ndeps_ < kMaxDeps) {
@@ -354,6 +365,7 @@ public:
   // Phase: —
   // Price: Cheap — O(deps) when clean; evaluator cost on drift; no locks.
   // Source: —
+  // Since: —
   const T &Get() const {
     if (!has_) {
       cached_ = eval_();
@@ -380,8 +392,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — none.
+  // Price: none.
   // Source: —
+  // Since: —
   void Invalidate() noexcept { has_ = false; }
 
 private:

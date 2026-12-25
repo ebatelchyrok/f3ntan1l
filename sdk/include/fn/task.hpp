@@ -24,6 +24,7 @@ namespace fn {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void AssertNotMainThread(const char *op) noexcept {
   if (::dota::detail::g_Api && ::dota::detail::g_Api->Jobs_IsMainThread &&
       ::dota::detail::g_Api->Jobs_IsMainThread()) {
@@ -49,6 +50,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename Sender>
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
   bool Start(Sender &&sender) noexcept {
@@ -64,18 +66,21 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsStarted() const noexcept { return started_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsPending() const noexcept { return started_ && slot_.IsPending(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsReady() const noexcept { return started_ && slot_.IsReady(); }
 
   // Unit: —
@@ -83,6 +88,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Cancel() noexcept {
     cancelled_ = true;
     slot_.Cancel();
@@ -93,6 +99,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Option<Result<T, exec::ExecError>> TryJoin() noexcept {
     if (!started_)
       return {};
@@ -108,6 +115,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Result<T, exec::ExecError> Join(dota::Duration timeout) noexcept {
     if (!started_)
       return Result<T, exec::ExecError>::MakeErr(exec::ExecError::Failed);
@@ -148,6 +156,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Result<T, exec::ExecError> Join() noexcept {
     return Join(dota::Duration{30.0f});
   }
@@ -158,6 +167,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn> auto spawn(Fn &&fn) noexcept {
   auto sender = exec::Just() | exec::ContinuesOn(exec::WorkerPool()) |
                 exec::Then(std::forward<Fn>(fn));
@@ -186,6 +196,7 @@ class Scope {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static bool Ready(void *p) noexcept {
       return static_cast<Block *>(p)->slot.IsReady();
     }
@@ -194,6 +205,7 @@ class Scope {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Cancel(void *p) noexcept {
       static_cast<Block *>(p)->slot.Cancel();
     }
@@ -202,6 +214,7 @@ class Scope {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Destroy(void *p, size_t bytes, size_t align,
                         uint8_t kind) noexcept {
       auto *self = static_cast<Block *>(p);
@@ -221,6 +234,7 @@ class Scope {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void DestroyAt(uint8_t idx) noexcept {
     Entry &e = entries_[idx];
     if (e.ctx && e.destroy) {
@@ -243,6 +257,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint8_t ActiveCount() const noexcept { return count_; }
 
   // Unit: —
@@ -250,6 +265,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t PendingCount() const noexcept {
     size_t n = 0;
     for (uint8_t i = 0; i < count_; ++i) {
@@ -266,6 +282,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename Sender>
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
   bool Spawn(Sender &&sender) noexcept {
@@ -297,12 +314,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   StopToken Token() const noexcept { return stop_.token(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   StopSource &Stop() noexcept { return stop_; }
 
   // Unit: —
@@ -310,6 +329,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void CancelAll() noexcept {
     stop_.request_stop();
     for (uint8_t i = 0; i < count_; ++i) {
@@ -326,6 +346,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool PollReady() const noexcept { return PendingCount() == 0; }
 
   // Unit: —
@@ -333,6 +354,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool JoinAll(dota::Duration timeout) noexcept {
     AssertNotMainThread("fn::Scope::JoinAll must not run on main thread");
     const double t0 = exec::detail::ExecNowSec();
@@ -362,6 +384,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 
   // Cancel everything, drop results, reset the stop flag (reusable Scope).
@@ -370,6 +393,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept {
     CancelAll();
     stop_.reset();
@@ -405,6 +429,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Sender>
     requires exec::detail::IsSender<std::remove_cvref_t<Sender>>
     bool Spawn(Sender&& sender) noexcept {
@@ -416,12 +441,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void CancelAll() noexcept { inner_.CancelAll(); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool PollReady() const noexcept { return inner_.PollReady(); }
 
     // false = карантин хоста: unload запрещён, добей JoinAll/CancelByOwner.
@@ -430,6 +457,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool JoinAll(dota::Duration timeout) noexcept {
         AssertNotMainThread("fn::par::Scope::JoinAll must not run on main thread");
         const bool ok = inner_.JoinAll(timeout);
@@ -442,6 +470,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool JoinAll() noexcept { return JoinAll(dota::Duration{30.0f}); }
 
     // Unit: —
@@ -449,12 +478,14 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint64_t Owner() const noexcept { return owner_; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint64_t HostScope() const noexcept { return scope_; }
 
 // Unit: —
@@ -462,6 +493,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
     bool ExitHostScope() noexcept {
         if (scope_ == 0)

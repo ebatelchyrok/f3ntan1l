@@ -6,14 +6,14 @@
 constexpr void Invalidate() noexcept { id_ = 0; }
 ```
 
-- **What:** What: отметить ручку мёртвой без верба (свой one-shot уже сработал).
-- **Low-level:** Low-level: запись поля, ни во что не lowers.
+- **What:** отметить ручку мёртвой без верба (свой one-shot уже сработал).
+- **Low-level:** 
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — 0 байт в .obj; один регистр.
+- **Price:** 0 байт в .obj; один регистр.
 - **Source:** —
 - **Since:** —
 
@@ -23,8 +23,8 @@ constexpr void Invalidate() noexcept { id_ = 0; }
 bool Cancel() noexcept {
 ```
 
-- **What:** What: отменить таймер (повторная отмена — no-op, true).
-- **Low-level:** Low-level: один верб Timer_Cancel (ядро идемпотентно: нет id = true).
+- **What:** отменить таймер (повторная отмена — no-op, true).
+- **Low-level:** 
 - **Cost:** O(1) в ядерной таблице.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -40,14 +40,14 @@ bool Cancel() noexcept {
 inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: поставить одно-shot срабатывание на точку часов (тип точки = часы).
-- **Low-level:** Low-level: один верб Timer_Arm (задержка = точка минус сейчас, минимум 1).
+- **What:** поставить одно-shot срабатывание на точку часов (тип точки = часы).
+- **Low-level:** 
 - **Cost:** O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+- **Price:** O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx, uint64_t owner
 inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: поставить одно-shot срабатывание на тик (тип точки = часы Tick).
-- **Low-level:** Low-level: один верб Timer_Arm (задержка — в тиках, минимум 1).
+- **What:** поставить одно-shot срабатывание на тик (тип точки = часы Tick).
+- **Low-level:** 
 - **Cost:** O(1) в колесе; срабатывает на тике BeginTick.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе; срабатывает на тике BeginTick.
+- **Price:** O(1) в колесе; срабатывает на тике BeginTick.
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx, uint64_t owner = d
 inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: поставить одно-shot срабатывание на точку движка.
-- **Low-level:** Low-level: один верб Timer_Arm (задержка = точка минус сейчас, минимум тик).
+- **What:** поставить одно-shot срабатывание на точку движка.
+- **Low-level:** 
 - **Cost:** O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+- **Price:** O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx, uint64_t own
 inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: поставить одно-shot срабатывание на точку монотонных часов.
-- **Low-level:** Low-level: один верб Timer_Arm (задержка = точка минус сейчас, минимум тик).
+- **What:** поставить одно-shot срабатывание на точку монотонных часов.
+- **Low-level:** 
 - **Cost:** O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+- **Price:** O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx, uint64_t owner
 inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: задержка на игровых часах (точка = сейчас + d).
-- **Low-level:** Low-level: After(GameTime) поверх GameRules_GetGameTime.
+- **What:** задержка на игровых часах (точка = сейчас + d).
+- **Low-level:** 
 - **Cost:** O(1) в колесе.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе.
+- **Price:** O(1) в колесе.
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t ow
 inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: периодический таймер на игровых часах (первое срабатывание через d).
-- **Low-level:** Low-level: один верб Timer_Arm с периодом; остановка — Cancel/выгрузка.
+- **What:** периодический таймер на игровых часах (первое срабатывание через d).
+- **Low-level:** 
 - **Cost:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+- **Price:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t ow
 inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: задержка в тиках (точка = сейчас + d).
-- **Low-level:** Low-level: Timer_Arm на шкале Tick (минимум 1 тик).
+- **What:** задержка в тиках (точка = сейчас + d).
+- **Low-level:** 
 - **Cost:** O(1) в колесе.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе.
+- **Price:** O(1) в колесе.
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t ow
 inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: задержка на часах движка (точка = сейчас + d).
-- **Low-level:** Low-level: Timer_Arm на шкале Engine (идёт на паузе).
+- **What:** задержка на часах движка (точка = сейчас + d).
+- **Low-level:** 
 - **Cost:** O(1) в колесе.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе.
+- **Price:** O(1) в колесе.
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t 
 inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: задержка на монотонных часах (точка = сейчас + d).
-- **Low-level:** Low-level: Timer_Arm на шкале Wall.
+- **What:** задержка на монотонных часах (точка = сейчас + d).
+- **Low-level:** 
 - **Cost:** O(1) в колесе.
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) в колесе.
+- **Price:** O(1) в колесе.
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t ow
 inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: периодический таймер на тиках (первое срабатывание через d).
-- **Low-level:** Low-level: один верб Timer_Arm с периодом в тиках.
+- **What:** периодический таймер на тиках (первое срабатывание через d).
+- **Low-level:** 
 - **Cost:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+- **Price:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t ow
 inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: периодический таймер на часах движка (первое срабатывание через d).
-- **Low-level:** Low-level: один верб Timer_Arm с периодом в наносекундах.
+- **What:** периодический таймер на часах движка (первое срабатывание через d).
+- **Low-level:** 
 - **Cost:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+- **Price:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t 
 inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t owner = dota::detail::g_PluginOwnerToken, FireLevel level = FireLevel::Game) noexcept {
 ```
 
-- **What:** What: периодический таймер на монотонных часах (первое через d).
-- **Low-level:** Low-level: один верб Timer_Arm с периодом в наносекундах.
+- **What:** периодический таймер на монотонных часах (первое через d).
+- **Low-level:** 
 - **Cost:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Thread:** любой поток; колбэк — уровень level.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+- **Price:** O(1) на срабатывание; дрейф не копится (от огневого штампа).
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx, uint64_t ow
 inline uint32_t CancelByOwner(uint64_t owner) noexcept {
 ```
 
-- **What:** What: отменить все таймеры владельца (аварийный/тестовый путь выгрузки).
-- **Low-level:** Low-level: один верб Timer_CancelByOwner.
+- **What:** отменить все таймеры владельца (аварийный/тестовый путь выгрузки).
+- **Low-level:** 
 - **Cost:** O(n) отменённых.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(n) отменённых.
+- **Price:** O(n) отменённых.
 - **Source:** —
 - **Since:** —
 
@@ -261,16 +261,16 @@ inline uint32_t CancelByOwner(uint64_t owner) noexcept {
 inline uint32_t AliveCount(uint64_t owner) noexcept {
 ```
 
-- **What:** What: число живых таймеров владельца (гейт выгрузки: после unload — 0).
-- **Low-level:** Low-level: один верб Timer_AliveCount.
+- **What:** число живых таймеров владельца (гейт выгрузки: после unload — 0).
+- **Low-level:** 
 - **Cost:** O(1) счётчик реестра.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) счётчик реестра.
+- **Price:** O(1) счётчик реестра.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

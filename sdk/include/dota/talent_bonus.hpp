@@ -36,6 +36,7 @@ struct TalentBonus {
     // Phase: —
     // Price: Costly — two binary searches + O(1) samples; constant data.
     // Source: kv SpecialKey (npc_abilities.txt / npc_items.txt AbilitySpecial)
+    // Since: —
     float ValueAt(uint32_t level) const noexcept {
         return values::AtGains(ability, key, level, {.talent = true}) -
                values::At(ability, key, level);
@@ -53,8 +54,9 @@ struct TalentBonus {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(rows) once per call; constant data, thread-safe.
+// Price: O(rows) once per call; constant data, thread-safe.
 // Source: —
+// Since: —
 inline fn::SmallVec<TalentBonus, 8> TalentBonusesFor(AbilityId talent) noexcept {
     fn::SmallVec<TalentBonus, 8> out;
     const uint32_t want = static_cast<uint32_t>(talent);

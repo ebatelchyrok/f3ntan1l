@@ -61,6 +61,7 @@ public:
   // Phase: game thread (marks are tick-local plugin state).
   // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
+  // Since: —
   void Mark(CNPC target, T value, Duration ttl) noexcept {
     const float now = Now();
     const float expire = now + ttl.seconds;
@@ -99,6 +100,7 @@ public:
   // Phase: game thread (marks are tick-local plugin state).
   // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
+  // Since: —
   fn::Option<T> Get(CNPC target) noexcept {
     const float now = Now();
     for (size_t i = 0; i < Cap; ++i) {
@@ -122,6 +124,7 @@ public:
   // Phase: game thread (marks are tick-local plugin state).
   // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
+  // Since: —
   bool Has(CNPC target) noexcept { return Get(target).HasValue(); }
 
   // What: drop the mark on `target` (no-op when absent).
@@ -133,6 +136,7 @@ public:
   // Phase: game thread (marks are tick-local plugin state).
   // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
+  // Since: —
   void Clear(CNPC target) noexcept {
     for (size_t i = 0; i < Cap; ++i) {
       if (slots_[i].used && slots_[i].target == target.Id()) {
@@ -151,6 +155,7 @@ public:
   // Phase: game thread (marks are tick-local plugin state).
   // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
+  // Since: —
   void Sweep() noexcept {
     const float now = Now();
     for (size_t i = 0; i < Cap; ++i) {
@@ -168,6 +173,7 @@ public:
   // Phase: —
   // Price: Cheap — O(Cap) scan; no allocation, no locks.
   // Source: —
+  // Since: —
   size_t Size() const noexcept {
     size_t n = 0;
     for (size_t i = 0; i < Cap; ++i)
@@ -192,6 +198,7 @@ private:
   // Phase: game thread, any tick phase that may read entities.
   // Price: Cheap — one verb; no allocation, no locks.
   // Source: —
+  // Since: —
   static float Now() noexcept {
     return detail::g_Api && detail::g_Api->GameRules_GetGameTime
                ? detail::g_Api->GameRules_GetGameTime()

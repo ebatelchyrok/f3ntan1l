@@ -91,8 +91,8 @@ void Release() noexcept {
 inline SnapshotView SnapshotAcquire() noexcept {
 ```
 
-- **What:** What: захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён).
-- **Low-level:** Low-level: тик из GameRules_GetTick + читаемые SoA-колонки из World_GetSoAView;
+- **What:** захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён).
+- **Low-level:** 
 - **Cost:** один верб чтения колонок + инкремент счётчика; без аллокаций.
 - **Thread:** игровой поток (воркеры читают готовый вид через Snap-запросы).
 - **Unit:** —
@@ -108,8 +108,8 @@ inline SnapshotView SnapshotAcquire() noexcept {
 inline void SnapshotRelease(SnapshotView& snap) noexcept {
 ```
 
-- **What:** What: SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
-- **Low-level:** Low-level: тонкая обёртка над SnapshotView::Release (та же семантика 1:1).
+- **What:** SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
+- **Low-level:** 
 - **Cost:** один декремент счётчика; без аллокаций.
 - **Thread:** любой (обычно игровой поток, парой к SnapshotAcquire).
 - **Unit:** —
@@ -125,8 +125,8 @@ inline void SnapshotRelease(SnapshotView& snap) noexcept {
 inline void AssertSnapshotReadable(const char* op) noexcept {
 ```
 
-- **What:** What: запрет чтения мира с воркера вне снапшота.
-- **Low-level:** Low-level: вызывать из воркерного кода перед любым чтением колонок/грида;
+- **What:** запрет чтения мира с воркера вне снапшота.
+- **Low-level:** 
 - **Cost:** один atomic-load счётчика; без аллокаций.
 - **Thread:** любой (на игровом потоке — no-op).
 - **Unit:** —
@@ -159,8 +159,8 @@ inline SnapshotCost MeasureSnapshotCost(const SnapshotView& snap, size_t grid_ce
 inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noexcept {
 ```
 
-- **What:** What: раскладывает байты снимка по колонкам (для строки профиля на колонку).
-- **Low-level:** Low-level: чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
+- **What:** раскладывает байты снимка по колонкам (для строки профиля на колонку).
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** любой; вид должен быть валиден на вызывающем потоке.
 - **Unit:** —
@@ -176,8 +176,8 @@ inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noe
 double changed_fraction() const noexcept {
 ```
 
-- **What:** What: доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
-- **Low-level:** Low-level: чистое деление полей отчёта, вербов не вызывает.
+- **What:** доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** любой.
 - **Unit:** —
@@ -193,8 +193,8 @@ double changed_fraction() const noexcept {
 inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev, const SnapshotView& cur) noexcept {
 ```
 
-- **What:** What: считает изменившиеся ячейки между двумя видами (поэлементное !=).
-- **Low-level:** Low-level: прямое чтение SoA-буферов обоих видов, вербов не вызывает.
+- **What:** считает изменившиеся ячейки между двумя видами (поэлементное !=).
+- **Low-level:** 
 - **Cost:** O(rows) сравнений, без аллокаций и локов.
 - **Thread:** любой; оба вида должны быть валидны на вызывающем потоке.
 - **Unit:** —
@@ -210,8 +210,8 @@ inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev, const
 inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes, size_t chunk_bytes) noexcept {
 ```
 
-- **What:** What: считает куски/таблицу/фрагментацию для заданного размера куска.
-- **Low-level:** Low-level: чистая целочисленная арифметика, вербов не вызывает.
+- **What:** считает куски/таблицу/фрагментацию для заданного размера куска.
+- **Low-level:** 
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** любой.
 - **Unit:** —
@@ -477,4 +477,4 @@ uint32_t CellOf(float x, float y) const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -6,14 +6,14 @@
 template <typename T> constexpr void RequireDistance(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is dota::Distance.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, Distance>.
+- **What:** guard: fails compilation unless T is dota::Distance.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -23,14 +23,14 @@ template <typename T> constexpr void RequireDistance(const T &) noexcept {
 template <typename T> constexpr void RequireDuration(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is dota::Duration.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, Duration>.
+- **What:** guard: fails compilation unless T is dota::Duration.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ template <typename T> constexpr void RequireDuration(const T &) noexcept {
 template <typename A, typename B> constexpr void RequireSameUnits(const A &, const B &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation when A and B use different units.
-- **Low-level:** Low-level: static_assert over UnitQuantity<A/B> and same decayed type.
+- **What:** guard: fails compilation when A and B use different units.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ template <typename A, typename B> constexpr void RequireSameUnits(const A &, con
 template <typename T> constexpr void RequirePercent(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is dota::Percent.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, Percent>.
+- **What:** guard: fails compilation unless T is dota::Percent.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ template <typename T> constexpr void RequirePercent(const T &) noexcept {
 template <typename T> constexpr void RequireGold(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is dota::Gold.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, Gold>.
+- **What:** guard: fails compilation unless T is dota::Gold.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ template <typename T> constexpr void RequireGold(const T &) noexcept {
 template <typename T> constexpr void RequireAbilityId(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is a typed AbilityId.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, AbilityId>.
+- **What:** guard: fails compilation unless T is a typed AbilityId.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ template <typename T> constexpr void RequireAbilityId(const T &) noexcept {
 template <typename T> constexpr void RequireItemId(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is a typed ItemId.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, ItemId>.
+- **What:** guard: fails compilation unless T is a typed ItemId.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ template <typename T> constexpr void RequireItemId(const T &) noexcept {
 template <typename T> constexpr void RequireBuffId(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is a typed BuffId.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, BuffId>.
+- **What:** guard: fails compilation unless T is a typed BuffId.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ template <typename T> constexpr void RequireBuffId(const T &) noexcept {
 template <typename T> constexpr void RequireDomainId() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is a domain identifier.
-- **Low-level:** Low-level: static_assert over the DomainId<T> concept.
+- **What:** guard: fails compilation unless T is a domain identifier.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ template <typename T> constexpr void RequireDomainId() noexcept {
 template <typename A, typename B> constexpr void RequireSameDomainId(const A &, const B &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation when A and B are ids of different catalogs.
-- **Low-level:** Low-level: static_assert over DomainId<A/B> and same decayed type.
+- **What:** guard: fails compilation when A and B are ids of different catalogs.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ template <typename A, typename B> constexpr void RequireSameDomainId(const A &, 
 template <typename T> constexpr void RequireOrderTarget(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is an order target entity.
-- **Low-level:** Low-level: static_assert over the OrderTarget<T> concept.
+- **What:** guard: fails compilation unless T is an order target entity.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ template <typename T> constexpr void RequireOrderTarget(const T &) noexcept {
 template <typename Sched> constexpr void RequireGameThread() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless Sched can emit orders (game thread).
-- **Low-level:** Low-level: static_assert over the GameThreadScheduler<Sched> concept.
+- **What:** guard: fails compilation unless Sched can emit orders (game thread).
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any for the guard itself (constant-evaluated); the guarded verb needs a game-thread scheduler with kCanEmitOrders.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ template <typename Sched> constexpr void RequireGameThread() noexcept {
 template <typename P> constexpr void RequireVecPolicy() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless P is an fn::Vec memory policy.
-- **Low-level:** Low-level: static_assert over the VecMemPolicy<P> concept.
+- **What:** guard: fails compilation unless P is an fn::Vec memory policy.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ template <typename P> constexpr void RequireVecPolicy() noexcept {
 template <typename T> constexpr void RequireOwnedStorage() noexcept {
 ```
 
-- **What:** What: guard: fails compilation when T is a short-lived view.
-- **Low-level:** Low-level: static_assert over !ShortView<T>.
+- **What:** guard: fails compilation when T is a short-lived view.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ template <typename T> constexpr void RequireOwnedStorage() noexcept {
 template <typename T> constexpr void RequirePluginState() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is valid plugin state.
-- **Low-level:** Low-level: static_assert over the PluginState<T> concept.
+- **What:** guard: fails compilation unless T is valid plugin state.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ template <typename T> constexpr void RequirePluginState() noexcept {
 template <typename T> constexpr void RequireReloadableState() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T survives hot reload.
-- **Low-level:** Low-level: static_assert over the ReloadableState<T> concept.
+- **What:** guard: fails compilation unless T survives hot reload.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ template <typename T> constexpr void RequireReloadableState() noexcept {
 template <typename T> constexpr void RequireConfigField() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is a plugin config field.
-- **Low-level:** Low-level: static_assert over the ConfigField<T> concept.
+- **What:** guard: fails compilation unless T is a plugin config field.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ template <typename T> constexpr void RequireConfigField() noexcept {
 template <typename I> constexpr void RequirePriorityId() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless I is a domain identifier.
-- **Low-level:** Low-level: static_assert over DomainId<I>.
+- **What:** guard: fails compilation unless I is a domain identifier.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -312,14 +312,14 @@ template <typename I> constexpr void RequirePriorityId() noexcept {
 template <typename U> constexpr void RequireSliderUnit() noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless U is a slider unit.
-- **Low-level:** Low-level: static_assert over the SliderUnit<U> concept.
+- **What:** guard: fails compilation unless U is a slider unit.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -329,14 +329,14 @@ template <typename U> constexpr void RequireSliderUnit() noexcept {
 template <typename T> constexpr void RequireDamage(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is dota::Damage.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, Damage>.
+- **What:** guard: fails compilation unless T is dota::Damage.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
@@ -346,16 +346,16 @@ template <typename T> constexpr void RequireDamage(const T &) noexcept {
 template <typename T> constexpr void RequireSpeed(const T &) noexcept {
 ```
 
-- **What:** What: guard: fails compilation unless T is dota::Speed.
-- **Low-level:** Low-level: static_assert over std::is_same_v<T, Speed>.
+- **What:** guard: fails compilation unless T is dota::Speed.
+- **Low-level:** 
 - **Cost:** compile time only, no runtime code.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only, no runtime code.
+- **Price:** compile time only, no runtime code.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

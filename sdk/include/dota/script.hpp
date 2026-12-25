@@ -237,6 +237,7 @@ namespace dota::script {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Playing() noexcept { return Engine::IsInGame(); }
 
 // Unit: —
@@ -244,6 +245,7 @@ inline bool Playing() noexcept { return Engine::IsInGame(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 
 // Unit: —
@@ -251,6 +253,7 @@ inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Time() noexcept { return GameRules::GetDOTATime(false, true); }
 
 // Unit: Duration (тип возврата)
@@ -258,6 +261,7 @@ inline float Time() noexcept { return GameRules::GetDOTATime(false, true); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
 
 // Unit: —
@@ -265,6 +269,7 @@ inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
 
 // Unit: —
@@ -272,6 +277,7 @@ inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t EnemyHeroesNear(const CEntity &me, Distance radius) noexcept {
   return World::EnemyHeroesNearCount(me.Pos().ValueOr(Vector{}), me, radius);
 }
@@ -297,6 +303,7 @@ struct Every {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Spell, class Target>
 bool CastIfReady(
     const Spell &spell, const Target &target,
@@ -321,6 +328,7 @@ bool CastIfReady(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Spell>
 bool CastAtIfReady(
     const Spell &spell, WorldPos pos,
@@ -339,6 +347,7 @@ bool CastAtIfReady(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Spell> bool TriggerIfReady(const Spell &spell) noexcept {
   if (!static_cast<bool>(spell) || !spell.CanTrigger())
     return false;

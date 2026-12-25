@@ -1248,6 +1248,7 @@ using detail::Overflow;  // public policy enum (EventBuffer, tests)
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr detail::JustSender<void> Just() noexcept {
     return {};
 }
@@ -1257,6 +1258,7 @@ inline constexpr detail::JustSender<void> Just() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 constexpr auto Just(T&& val) noexcept {
     return detail::JustSender<std::decay_t<T>>{{}, std::forward<T>(val)};
@@ -1274,6 +1276,7 @@ constexpr auto Just(T0&& v0, T1&& v1, Rest&&... rest) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <::fn::Executor Sched>
 constexpr auto Schedule(Sched sched) noexcept {
     return detail::ScheduleSender<std::decay_t<Sched>>{{}, std::move(sched)};
@@ -1284,6 +1287,7 @@ constexpr auto Schedule(Sched sched) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <::fn::Executor Sched>
 constexpr auto ContinuesOn(Sched sched) noexcept {
     return detail::ContinuesOnClosure<std::decay_t<Sched>>{{}, std::move(sched)};
@@ -1294,6 +1298,7 @@ constexpr auto ContinuesOn(Sched sched) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, ::fn::Executor Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
@@ -1306,6 +1311,7 @@ constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto Then(Fn&& fn) noexcept {
     return detail::ThenClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
@@ -1316,6 +1322,7 @@ constexpr auto Then(Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Then(Sender&& s, Fn&& fn) noexcept {
@@ -1401,6 +1408,7 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWait(Sender&& s) noexcept
@@ -1419,6 +1427,7 @@ class AsyncSlot {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void ReleaseState() noexcept {
         if (state_) {
             auto* s = state_;
@@ -1455,6 +1464,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Sender>
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     bool Start(Sender&& sender) noexcept {
@@ -1466,6 +1476,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Sender>
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     bool Start(Sender&& sender, detail::Env env) noexcept {
@@ -1508,6 +1519,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsPending() const noexcept {
         return state_ != nullptr &&
                state_->status.load(std::memory_order_acquire) == static_cast<uint8_t>(detail::SlotStatus::Pending);
@@ -1518,6 +1530,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsReady() const noexcept {
         return state_ != nullptr &&
                state_->status.load(std::memory_order_acquire) == static_cast<uint8_t>(detail::SlotStatus::Ready);
@@ -1528,6 +1541,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Option<Result<T, E>> TakeResult() noexcept {
         if (!IsReady()) return {};
         Option<Result<T, E>> out(std::move(state_->result));
@@ -1541,6 +1555,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Cancel() noexcept {
         if (!state_) return;
         state_->cancelled.store(true, std::memory_order_release);
@@ -1975,6 +1990,7 @@ struct UponStoppedClosure : ClosureTag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename E>
 requires detail::IsWireError<E>
 inline constexpr auto JustError(E e) noexcept {
@@ -1986,6 +2002,7 @@ inline constexpr auto JustError(E e) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto JustStopped() noexcept {
     return detail::JustStoppedSender{};
 }
@@ -1995,6 +2012,7 @@ inline constexpr auto JustStopped() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Query>
 constexpr auto ReadEnv(Query&& q) noexcept {
     return detail::ReadEnvSender<std::decay_t<Query>>{{}, std::forward<Query>(q)};
@@ -2005,6 +2023,7 @@ constexpr auto ReadEnv(Query&& q) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto UponError(Fn&& fn) noexcept {
     return detail::UponErrorClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
@@ -2015,6 +2034,7 @@ constexpr auto UponError(Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto UponError(Sender&& s, Fn&& fn) noexcept {
@@ -2027,6 +2047,7 @@ constexpr auto UponError(Sender&& s, Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto UponStopped(Fn&& fn) noexcept {
     return detail::UponStoppedClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
@@ -2037,6 +2058,7 @@ constexpr auto UponStopped(Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto UponStopped(Sender&& s, Fn&& fn) noexcept {
@@ -2508,6 +2530,7 @@ struct LetStoppedClosure : ClosureTag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto LetValue(Fn&& fn) noexcept {
     return detail::LetValueClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
@@ -2518,6 +2541,7 @@ constexpr auto LetValue(Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto LetValue(Sender&& s, Fn&& fn) noexcept {
@@ -2530,6 +2554,7 @@ constexpr auto LetValue(Sender&& s, Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto LetError(Fn&& fn) noexcept {
     return detail::LetErrorClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
@@ -2540,6 +2565,7 @@ constexpr auto LetError(Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto LetError(Sender&& s, Fn&& fn) noexcept {
@@ -2552,6 +2578,7 @@ constexpr auto LetError(Sender&& s, Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto LetStopped(Fn&& fn) noexcept {
     return detail::LetStoppedClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
@@ -2562,6 +2589,7 @@ constexpr auto LetStopped(Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto LetStopped(Sender&& s, Fn&& fn) noexcept {
@@ -3098,6 +3126,7 @@ struct StoppedAsOptionalClosure : ClosureTag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sched>
 constexpr auto StartsOn(Sched sched) noexcept {
     return detail::StartsOnClosure<std::decay_t<Sched>>{{}, std::move(sched)};
@@ -3108,6 +3137,7 @@ constexpr auto StartsOn(Sched sched) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
@@ -3121,6 +3151,7 @@ constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sched, typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
@@ -3135,6 +3166,7 @@ constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sched, typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto On(Sched sched, Sender&& s) noexcept {
@@ -3147,6 +3179,7 @@ constexpr auto On(Sched sched, Sender&& s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto WithDeadline(dota::Duration d) noexcept {
     return detail::WithEnvClosure<detail::DeadlineSetter>{
         {}, detail::DeadlineSetter{static_cast<double>(d.seconds)}};
@@ -3157,6 +3190,7 @@ inline constexpr auto WithDeadline(dota::Duration d) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto WithDeadline(Sender&& s, dota::Duration d) noexcept {
@@ -3168,6 +3202,7 @@ constexpr auto WithDeadline(Sender&& s, dota::Duration d) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline auto WithTickQuantum(detail::TickQuantum& q) noexcept {
     return detail::WithEnvClosure<detail::QuantumSetter>{{},
                                                         detail::QuantumSetter{&q}};
@@ -3178,6 +3213,7 @@ inline auto WithTickQuantum(detail::TickQuantum& q) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto WithTickQuantum(Sender&& s, detail::TickQuantum& q) noexcept {
@@ -3189,6 +3225,7 @@ constexpr auto WithTickQuantum(Sender&& s, detail::TickQuantum& q) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto StoppedAsError() noexcept {
     return detail::StoppedAsErrorClosure{};
 }
@@ -3198,6 +3235,7 @@ inline constexpr auto StoppedAsError() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StoppedAsError(Sender&& s) noexcept {
@@ -3210,6 +3248,7 @@ constexpr auto StoppedAsError(Sender&& s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto StoppedAsOptional() noexcept {
     return detail::StoppedAsOptionalClosure{};
 }
@@ -3219,6 +3258,7 @@ inline constexpr auto StoppedAsOptional() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StoppedAsOptional(Sender&& s) noexcept {

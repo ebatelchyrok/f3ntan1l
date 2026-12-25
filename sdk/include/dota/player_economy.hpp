@@ -56,6 +56,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept { return econ_.player_id >= 0; }
   constexpr explicit operator bool() const noexcept { return IsValid(); }
 
@@ -64,24 +65,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t PlayerID() const noexcept { return econ_.player_id; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Enum::TeamNum Team() const noexcept { return econ_.team; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
-  // Source: offline FieldId::m_hAssignedHero (server)
+  // Source: —
+  // Since: —
   CHero AssignedHero() const noexcept { return CHero(econ_.hero); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const PlayerEconomyAbi &Abi() const noexcept { return econ_; }
 
   // Identity record for this player (team, name hash, SteamID64, bot/HLTV).
@@ -92,6 +97,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   PlayerInfoAbi Info() const noexcept {
     PlayerInfoAbi out{};
     if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetPlayerInfo)
@@ -105,6 +111,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   PlayerResourceStatsAbi ResourceStats() const noexcept {
     PlayerResourceStatsAbi out{};
     if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetResourceStats)
@@ -118,6 +125,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsTeamPlayer() const noexcept {
     return IsValid() && Team() != Enum::TeamNum::None;
   }
@@ -127,6 +135,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   std::string_view PlayerName() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -139,6 +148,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool FullyJoined() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -150,6 +160,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsFakeClient() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -161,6 +172,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsBroadcaster() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -172,6 +184,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint32_t BroadcasterChannel() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -184,6 +197,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint32_t BroadcasterChannelSlot() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -196,6 +210,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t ConnectionState() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -209,6 +224,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool CanRepick() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -220,6 +236,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool HasRandomed() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -231,6 +248,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold CustomBuybackCost() const noexcept {
     const auto stats = ResourceStats();
     return Gold{HasPlayerResourceStatValid(stats.valid_mask,
@@ -243,6 +261,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t SelectedHeroID() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -255,6 +274,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t TeamSlot() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -268,6 +288,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t LastHitStreak() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -280,6 +301,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t LastHitMultikill() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -292,6 +314,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t NearbyCreepDeaths() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -304,6 +327,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t ClaimedDenies() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -316,6 +340,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t ClaimedMisses() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -328,6 +353,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t Misses() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -341,6 +367,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Healing() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -353,6 +380,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Duration Stuns() const noexcept {
     const auto stats = ResourceStats();
     return Duration{HasPlayerResourceStatValid(stats.valid_mask,
@@ -365,6 +393,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t TowerKills() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -377,6 +406,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t RoshanKills() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -389,6 +419,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t RunePickups() const noexcept {
     const auto stats = ResourceStats();
     return HasPlayerResourceStatValid(stats.valid_mask,
@@ -402,6 +433,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold GoldSpentOnSupport() const noexcept {
     const auto stats = ResourceStats();
     return Gold{HasPlayerResourceStatValid(stats.valid_mask,
@@ -414,6 +446,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold GoldSpentOnConsumables() const noexcept {
     const auto stats = ResourceStats();
     return Gold{HasPlayerResourceStatValid(stats.valid_mask,
@@ -426,6 +459,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold GoldSpentOnItems() const noexcept {
     const auto stats = ResourceStats();
     return Gold{HasPlayerResourceStatValid(stats.valid_mask,
@@ -438,6 +472,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold GoldSpentOnBuybacks() const noexcept {
     const auto stats = ResourceStats();
     return Gold{HasPlayerResourceStatValid(stats.valid_mask,
@@ -450,6 +485,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold GoldLostToDeath() const noexcept {
     const auto stats = ResourceStats();
     return Gold{HasPlayerResourceStatValid(stats.valid_mask,
@@ -462,6 +498,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Gold TotalGoldSpent() const noexcept {
     const auto stats = ResourceStats();
     if (!HasPlayerResourceStatValid(stats.valid_mask,
@@ -475,6 +512,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Duration CustomBuybackCooldown() const noexcept {
     const auto stats = ResourceStats();
     return Duration{HasPlayerResourceStatValid(
@@ -488,6 +526,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   int32_t KillsDoneToHero(int32_t opposing_team_member) const noexcept {
     const auto stats = ResourceStats();
     if (!HasPlayerResourceStatValid(stats.valid_mask,
@@ -502,6 +541,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nSoleControllingPlayer (server)
+  // Since: —
   Handle CourierHandle() const noexcept {
     if (!IsValid() || !detail::g_Api || !detail::g_Api->World_GetCouriers)
       return {};
@@ -536,6 +576,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold ReliableGold() const noexcept {
     return Gold{econ_.reliable_gold};
   }
@@ -544,6 +585,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold UnreliableGold() const noexcept {
     return Gold{econ_.unreliable_gold};
   }
@@ -552,42 +594,49 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold TotalGold() const noexcept { return Gold{econ_.total_gold}; }
   // Unit: Gold (тип возврата)
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold NetWorth() const noexcept { return Gold{econ_.net_worth}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t Kills() const noexcept { return econ_.kills; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t Deaths() const noexcept { return econ_.deaths; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t Assists() const noexcept { return econ_.assists; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t LastHits() const noexcept { return econ_.last_hits; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t Denies() const noexcept { return econ_.denies; }
   constexpr float GPM() const noexcept { return econ_.gpm; }
   constexpr float XPM() const noexcept { return econ_.xpm; }
@@ -600,12 +649,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t ValidMask() const noexcept { return econ_.valid_mask; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool HasValid(EconomyValid bit) const noexcept {
     return HasEconomyValid(econ_.valid_mask, bit);
   }
@@ -614,18 +665,21 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t Level() const noexcept { return econ_.level; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t Streak() const noexcept { return econ_.streak; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t RespawnSeconds() const noexcept {
     return econ_.respawn_seconds;
   }
@@ -634,6 +688,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold TotalEarnedGold() const noexcept {
     return Gold{econ_.total_earned_gold};
   }
@@ -642,6 +697,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr int32_t TotalEarnedXP() const noexcept {
     return econ_.total_earned_xp;
   }
@@ -650,12 +706,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float HeroDamage() const noexcept { return econ_.hero_damage; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float TowerDamage() const noexcept { return econ_.tower_damage; }
 
   // Unit: Duration
@@ -663,6 +721,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flRespawnTime (server)
+  // Since: —
   Duration RespawnRemaining() const noexcept {
     if (!IsValid())
       return Duration{0.0f};
@@ -685,6 +744,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold BuybackCost() const noexcept {
     return Gold{econ_.buyback_cost};
   }
@@ -693,6 +753,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Duration BuybackCooldown() const noexcept {
     return Duration{econ_.buyback_cooldown > 0.0f ? econ_.buyback_cooldown
                                                   : 0.0f};
@@ -702,6 +763,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Gold BuybackSurplus() const noexcept {
     return Gold{econ_.total_gold - econ_.buyback_cost};
   }
@@ -710,6 +772,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool CanBuyback() const noexcept { return econ_.can_buyback; }
 
   // Unit: —
@@ -717,6 +780,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Buyback() const noexcept {
     if (!IsValid() || !detail::g_Api || !detail::g_Api->Order_Submit)
       return;
@@ -736,6 +800,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t QuickBuyItemsInto(std::span<ItemId> out) const noexcept {
     if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetQuickBuy ||
         out.empty())
@@ -757,6 +822,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Vec<ItemId, 16> QuickBuyItemsValue() const noexcept {
     fn::Vec<ItemId, 16> s;
     ItemId buf[16]{};
@@ -770,6 +836,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[deprecated("Use QuickBuyItemsInto(out) or QuickBuyItemsValue(): shared "
                "static buffer is racy under fn::par")]]
   std::span<const ItemId> QuickBuyItems() const noexcept {
@@ -785,6 +852,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   PlayerNeutralInfoAbi NeutralInfo() const noexcept {
     PlayerNeutralInfoAbi out{};
     if (!IsValid() || !detail::g_Api || !detail::g_Api->Player_GetNeutralInfo)
@@ -799,6 +867,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t NeutralTrinketsInto(std::span<ItemId> out) const noexcept {
     static_assert(sizeof(ItemId) == sizeof(Hash32));
     static_assert(alignof(ItemId) == alignof(Hash32));
@@ -819,6 +888,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t NeutralEnhancementsInto(std::span<ItemId> out) const noexcept {
     static_assert(sizeof(ItemId) == sizeof(Hash32));
     static_assert(alignof(ItemId) == alignof(Hash32));
@@ -839,6 +909,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t NeutralTierChoicesInto(std::span<ItemId> out) const noexcept {
     static_assert(sizeof(ItemId) == sizeof(Hash32));
     static_assert(alignof(ItemId) == alignof(Hash32));
@@ -860,6 +931,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Vec<ItemId, 5> NeutralTrinketsValue() const noexcept {
     fn::Vec<ItemId, 5> s;
     ItemId buf[5]{};
@@ -873,6 +945,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Vec<ItemId, 5> NeutralEnhancementsValue() const noexcept {
     fn::Vec<ItemId, 5> s;
     ItemId buf[5]{};
@@ -886,6 +959,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Vec<ItemId, 4> NeutralTierChoicesValue() const noexcept {
     fn::Vec<ItemId, 4> s;
     ItemId buf[4]{};
@@ -899,6 +973,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[deprecated("Use NeutralTrinketsInto(out) or NeutralTrinketsValue(): "
                "shared static buffer is racy under fn::par")]]
   std::span<const ItemId> NeutralTrinkets() const noexcept {
@@ -913,6 +988,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[deprecated("Use NeutralEnhancementsInto(out) or "
                "NeutralEnhancementsValue(): shared static buffer is racy "
                "under fn::par")]]
@@ -928,6 +1004,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[deprecated("Use NeutralTierChoicesInto(out) or "
                "NeutralTierChoicesValue(): shared static buffer is racy "
                "under fn::par")]]
@@ -944,6 +1021,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint8_t HighestNeutralTier() const noexcept {
     return NeutralInfo().highest_unlocked_tier;
   }
@@ -954,6 +1032,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t SelectedUnitsInto(std::span<CNPC> out) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Player_GetSelectedUnits ||
         out.empty())
@@ -974,12 +1053,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   UnitStream<CNPC, 64> SelectedUnitsStream() const noexcept;
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   [[deprecated("Use SelectedUnitsInto(out) or SelectedUnitsStream(): shared "
                "static buffer is racy under fn::par")]]
   std::span<const CNPC> SelectedUnits() const noexcept {
@@ -995,6 +1076,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void AddSelectedUnit(const CNPC &unit) const noexcept {
     if (detail::g_Api && detail::g_Api->Player_AddSelectedUnit &&
         unit.IsValid()) {
@@ -1007,6 +1089,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void ClearSelectedUnits() const noexcept {
     if (detail::g_Api && detail::g_Api->Player_ClearSelectedUnits) {
       detail::g_Api->Player_ClearSelectedUnits();
@@ -1018,6 +1101,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CNPC QueryUnit() const noexcept {
     return (detail::g_Api && detail::g_Api->Player_GetQueryUnit)
                ? CNPC(detail::g_Api->Player_GetQueryUnit())
@@ -1029,6 +1113,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void SetQueryUnit(const CNPC &unit) const noexcept {
     if (detail::g_Api && detail::g_Api->Player_SetQueryUnit) {
       detail::g_Api->Player_SetQueryUnit(unit.Id());
@@ -1046,6 +1131,7 @@ namespace Players {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline EconomyDiagnosticsAbi Diagnostics() noexcept {
   EconomyDiagnosticsAbi out{};
   if (!detail::g_Api || !detail::g_Api->Player_GetEconomyDiagnostics)
@@ -1059,6 +1145,7 @@ inline EconomyDiagnosticsAbi Diagnostics() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer ById(int32_t player_id) noexcept {
   if (player_id < 0 || !detail::g_Api || !detail::g_Api->Player_GetEconomy)
     return CPlayer{};
@@ -1076,6 +1163,7 @@ inline CPlayer ById(int32_t player_id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline PlayerInfoAbi Info(int32_t player_id) noexcept {
   PlayerInfoAbi out{};
   if (player_id < 0 || !detail::g_Api || !detail::g_Api->Player_GetPlayerInfo)
@@ -1089,6 +1177,7 @@ inline PlayerInfoAbi Info(int32_t player_id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer OfHero(CHero hero) noexcept {
   if (!hero.IsValid())
     return CPlayer{};
@@ -1100,6 +1189,7 @@ inline CPlayer OfHero(CHero hero) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer OfHero(CEntity hero) noexcept {
   return OfHero(CHero(hero.Id()));
 }
@@ -1109,6 +1199,7 @@ inline CPlayer OfHero(CEntity hero) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer Local() noexcept {
   if (!detail::g_Api)
     return CPlayer{};
@@ -1141,6 +1232,7 @@ inline CPlayer Local() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t AllInto(std::span<CPlayer> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->Player_GetAllEconomies || out.empty())
     return 0;
@@ -1162,6 +1254,7 @@ inline size_t AllInto(std::span<CPlayer> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<CPlayer, 24> AllStream() noexcept {
   fn::Vec<CPlayer, 24> s;
   CPlayer buf[24]{};
@@ -1176,6 +1269,7 @@ inline fn::Vec<CPlayer, 24> AllStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t AlliesInto(std::span<CPlayer> out) noexcept {
   Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
   if (my_team == Enum::TeamNum::None || out.empty())
@@ -1196,6 +1290,7 @@ inline size_t AlliesInto(std::span<CPlayer> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<CPlayer, 24> AlliesStream() noexcept {
   fn::Vec<CPlayer, 24> s;
   CPlayer buf[24]{};
@@ -1210,6 +1305,7 @@ inline fn::Vec<CPlayer, 24> AlliesStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t EnemiesInto(std::span<CPlayer> out) noexcept {
   Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
   if (my_team == Enum::TeamNum::None || out.empty())
@@ -1231,6 +1327,7 @@ inline size_t EnemiesInto(std::span<CPlayer> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
   fn::Vec<CPlayer, 24> s;
   CPlayer buf[24]{};
@@ -1245,6 +1342,7 @@ inline fn::Vec<CPlayer, 24> EnemiesStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Players::AllInto(out) or Players::AllStream(): shared "
              "static buffer is racy under fn::par")]]
 inline std::span<const CPlayer> All() noexcept {
@@ -1262,6 +1360,7 @@ inline std::span<const CPlayer> All() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Players::AlliesInto(out) or Players::AlliesStream(): shared "
              "static buffer is racy under fn::par")]]
 inline std::span<const CPlayer> Allies() noexcept {
@@ -1277,6 +1376,7 @@ inline std::span<const CPlayer> Allies() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Players::EnemiesInto(out) or Players::EnemiesStream(): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const CPlayer> Enemies() noexcept {
@@ -1297,18 +1397,21 @@ namespace Player {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer Local() noexcept { return Players::Local(); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer ById(int32_t id) noexcept { return Players::ById(id); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline PlayerNeutralInfoAbi GetNeutralInfo(const CPlayer &p) noexcept {
   return p.NeutralInfo();
 }
@@ -1318,6 +1421,7 @@ inline PlayerNeutralInfoAbi GetNeutralInfo(const CPlayer &p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t GetSelectedUnitsInto(std::span<CNPC> out) noexcept {
   return Players::Local().SelectedUnitsInto(out);
 }
@@ -1328,12 +1432,14 @@ inline size_t GetSelectedUnitsInto(std::span<CNPC> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UnitStream<CNPC, 64> GetSelectedUnitsStream() noexcept;
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Player::GetSelectedUnitsInto(out) or "
              "Player::GetSelectedUnitsStream(): shared static buffer is racy "
              "under fn::par")]]
@@ -1345,6 +1451,7 @@ inline std::span<const CNPC> GetSelectedUnits() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void AddSelectedUnit(const CNPC &unit) noexcept {
   Players::Local().AddSelectedUnit(unit);
 }
@@ -1353,6 +1460,7 @@ inline void AddSelectedUnit(const CNPC &unit) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void ClearSelectedUnits() noexcept {
   Players::Local().ClearSelectedUnits();
 }
@@ -1361,12 +1469,14 @@ inline void ClearSelectedUnits() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CNPC GetQueryUnit() noexcept { return Players::Local().QueryUnit(); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SetQueryUnit(const CNPC &unit) noexcept {
   Players::Local().SetQueryUnit(unit);
 }
@@ -1379,6 +1489,7 @@ namespace Shop {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Gold ItemCost(ItemId id) noexcept {
   if (!detail::g_Api || !detail::g_Api->Shop_GetItemCostById)
     return Gold{0};
@@ -1400,6 +1511,7 @@ inline bool CanPurchase(ItemId id, CNPC buyer = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline int32_t StockCount(ItemId id,
                           Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   if (!detail::g_Api || !detail::g_Api->Shop_GetStockCount)
@@ -1429,6 +1541,7 @@ inline bool Purchase(ItemId id, CNPC buyer = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool PurchaseQuickBuy() noexcept {
   CPlayer local = Players::Local();
   if (!local.IsValid())
@@ -1482,6 +1595,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_nCourierState (server)
+  // Since: —
   Enum::CourierState State() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
       return Enum::CourierState::Init;
@@ -1497,6 +1611,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_bFlyingCourier (server)
+  // Since: —
   bool IsFlying() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
       return false;
@@ -1511,6 +1626,7 @@ public:
   // Phase: —
   // Price: —
   // Source: offline FieldId::m_flRespawnTime (server)
+  // Since: —
   Duration RespawnRemaining() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
       return Duration{0.0f};
@@ -1534,6 +1650,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void DeliverItems(bool queue = false) const noexcept {
     CastCourierAbility(AbilityId::CourierTransferItems, queue,
                        AbilityId::CourierTakeStashAndTransferItems);
@@ -1543,6 +1660,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void GoToSecretShop(bool queue = false) const noexcept {
     CastCourierAbility(AbilityId::CourierGoToSecretshop, queue);
   }
@@ -1551,6 +1669,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void ReturnToBase(bool queue = false) const noexcept {
     CastCourierAbility(AbilityId::CourierReturnToBase, queue);
   }
@@ -1559,6 +1678,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Shield() const noexcept {
     CastCourierAbility(AbilityId::CourierShield, false);
   }
@@ -1567,6 +1687,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Burst() const noexcept {
     CastCourierAbility(AbilityId::CourierBurst, false);
   }
@@ -1580,6 +1701,7 @@ namespace Couriers {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t AllInto(std::span<CCourier> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->World_GetCouriers || out.empty())
     return 0;
@@ -1599,6 +1721,7 @@ inline size_t AllInto(std::span<CCourier> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<CCourier, 32> AllStream() noexcept {
   fn::Vec<CCourier, 32> s;
   CCourier buf[32]{};
@@ -1613,6 +1736,7 @@ inline fn::Vec<CCourier, 32> AllStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t AlliedInto(std::span<CCourier> out) noexcept {
   Enum::TeamNum my_team = detail_econ::ResolveTeam(Enum::TeamNum::None);
   if (my_team == Enum::TeamNum::None || out.empty())
@@ -1633,6 +1757,7 @@ inline size_t AlliedInto(std::span<CCourier> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<CCourier, 32> AlliedStream() noexcept {
   fn::Vec<CCourier, 32> s;
   CCourier buf[32]{};
@@ -1647,6 +1772,7 @@ inline fn::Vec<CCourier, 32> AlliedStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Couriers::AllInto(out) or Couriers::AllStream(): shared "
              "static buffer is racy under fn::par")]]
 inline std::span<const CCourier> All() noexcept {
@@ -1661,6 +1787,7 @@ inline std::span<const CCourier> All() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use Couriers::AlliedInto(out) or Couriers::AlliedStream(): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const CCourier> Allied() noexcept {
@@ -1676,6 +1803,7 @@ inline std::span<const CCourier> Allied() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CCourier Local() noexcept {
   CPlayer local = Players::Local();
   if (local.IsValid()) {
@@ -1711,6 +1839,7 @@ namespace TeamActions {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Duration
 GlyphCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetGlyphCooldown)
@@ -1725,6 +1854,7 @@ GlyphCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CanUseGlyph() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetGlyphCooldown)
     return false;
@@ -1736,6 +1866,7 @@ inline bool CanUseGlyph() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void UseGlyph() noexcept {
   if (!detail::g_Api || !detail::g_Api->Order_Submit)
     return;
@@ -1752,6 +1883,7 @@ inline void UseGlyph() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Duration
 ScanCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetScanCooldown)
@@ -1766,6 +1898,7 @@ ScanCooldown(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline int32_t ScanCharges(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetScanCharges)
     return 0;
@@ -1779,6 +1912,7 @@ inline int32_t ScanCharges(Enum::TeamNum team = Enum::TeamNum::None) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CanUseScan() noexcept {
   if (!detail::g_Api || !detail::g_Api->GameRules_GetScanCooldown ||
       !detail::g_Api->GameRules_GetScanCharges) {
@@ -1792,6 +1926,7 @@ inline bool CanUseScan() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void UseScan(WorldPos pos) noexcept {
   if (!detail::g_Api || !detail::g_Api->Order_Submit)
     return;

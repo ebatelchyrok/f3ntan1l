@@ -23,8 +23,8 @@ inline fn::Option<ComboPlan> PlanCombo(CHero me, CNPC target, std::span<const CA
 inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
 ```
 
-- **What:** What: сколько заклинаний пула готово без учёта цели (§24.12).
-- **Low-level:** Low-level: CAbility::Ready (State() уже включает проверку маны),
+- **What:** сколько заклинаний пула готово без учёта цели (§24.12).
+- **Low-level:** 
 - **Cost:** чтения состояния; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -137,4 +137,4 @@ bool Active() const noexcept { return armed; }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

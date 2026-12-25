@@ -6,8 +6,8 @@
 template <typename Pred, typename Apply> UnitStream &WhereTracked(Pred &&pred, Apply &&apply) noexcept {
 ```
 
-- **What:** What: records the FilterSpec projection while keeping the chain fused (plain Where() clears fusion).
-- **Low-level:** Low-level: Where() plus FilterSpec apply; flips fuse_ok_ back when it was set.
+- **What:** records the FilterSpec projection while keeping the chain fused (plain Where() clears fusion).
+- **Low-level:** 
 - **Cost:** O(1) bookkeeping, no allocation.
 - **Thread:** any; pure chain builder.
 - **Unit:** —
@@ -23,14 +23,14 @@ template <typename Pred, typename Apply> UnitStream &WhereTracked(Pred &&pred, A
 public: bool Fused() const noexcept { return fuse_ok_; }
 ```
 
-- **What:** What: reports whether the chain is still fully fused.
-- **Low-level:** Low-level: reads fuse_ok_.
+- **What:** reports whether the chain is still fully fused.
+- **Low-level:** 
 - **Cost:** O(1) field read.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) field read.
+- **Price:** O(1) field read.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ public: bool Fused() const noexcept { return fuse_ok_; }
 const FilterSpec &Spec() const noexcept { return spec_; }
 ```
 
-- **What:** What: returns the recorded filter projection for the fused path.
-- **Low-level:** Low-level: reads spec_.
+- **What:** returns the recorded filter projection for the fused path.
+- **Low-level:** 
 - **Cost:** O(1) field read.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) field read.
+- **Price:** O(1) field read.
 - **Source:** —
 - **Since:** —
 
@@ -57,8 +57,8 @@ const FilterSpec &Spec() const noexcept { return spec_; }
 size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows, size_t cap, const SpatialGrid *grid = nullptr) const noexcept {
 ```
 
-- **What:** What: runs one fused filter pass over snapshot SoA columns into row indices.
-- **Low-level:** Low-level: simd::SnapshotFilterRows (host AVX2/SSE2 verb, else grid, else SSE2).
+- **What:** runs one fused filter pass over snapshot SoA columns into row indices.
+- **Low-level:** 
 - **Cost:** no allocation; one pass over columns.
 - **Thread:** any; reads a tick snapshot, emits nothing.
 - **Unit:** —
@@ -74,8 +74,8 @@ size_t FilterSnapshotRows(const SoAEntityView &view, uint32_t *out_rows, size_t 
 fn::FrameSpan<uint32_t> FilterSnapshot(const SnapshotView &snap, std::span<uint32_t> out, const SpatialGrid *grid = nullptr) const noexcept {
 ```
 
-- **What:** What: same fused pass, result as tick-bound indices into the caller buffer.
-- **Low-level:** Low-level: FilterSnapshotRows plus tick-bound fn::FrameSpan.
+- **What:** same fused pass, result as tick-bound indices into the caller buffer.
+- **Low-level:** 
 - **Cost:** no allocation beyond the caller buffer.
 - **Thread:** tick-bound result; emits nothing.
 - **Unit:** —
@@ -1723,8 +1723,25 @@ inline float GetGameTime() noexcept {
 inline float EngineTime() noexcept {
 ```
 
-- **What:** What: engine (wall) clock for heartbeats and overlay pacing. Same null-safe
-- **Low-level:** Low-level: one Clock_GetEngineTime verb; 0.0f without API or verb.
+- **What:** engine (wall) clock for heartbeats and overlay pacing. Same null-safe shape as GetGameTime; plugins must not reach detail::g_Api->Clock_*.
+- **Low-level:** 
+- **Cost:** one verb, no allocation, no locks.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one verb, no allocation, no locks.
+- **Source:** —
+- **Since:** —
+
+## `dota::GameRules::GetEngineTime`
+
+```cpp
+[[deprecated()]] inline float GetEngineTime() noexcept {
+```
+
+- **What:** deprecated spelling of EngineTime (SAM-222 renamed the verb-mirror to match Clock_GetEngineTime; kept so external plugins keep compiling).
+- **Low-level:** 
 - **Cost:** one verb, no allocation, no locks.
 - **Thread:** any.
 - **Unit:** —
@@ -3061,4 +3078,4 @@ inline UnitStream<CNPC, 64> Player::GetSelectedUnitsStream() noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

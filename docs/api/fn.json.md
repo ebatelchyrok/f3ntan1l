@@ -6,8 +6,8 @@
 constexpr const char *Describe(Err e) noexcept {
 ```
 
-- **What:** What: текст ошибки парсера (статическая строка, never null).
-- **Low-level:** Low-level: чистый switch, ни во что не lowers.
+- **What:** текст ошибки парсера (статическая строка, never null).
+- **Low-level:** 
 - **Cost:** без аллокаций, constexpr.
 - **Thread:** any.
 - **Unit:** —
@@ -23,14 +23,14 @@ constexpr const char *Describe(Err e) noexcept {
 constexpr uint32_t HexVal(char c) noexcept {
 ```
 
-- **What:** What: значение hex-цифры (0xFF когда не hex).
-- **Low-level:** Low-level: сравнения, ни во что не lowers.
+- **What:** значение hex-цифры (0xFF когда не hex).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ constexpr uint32_t HexVal(char c) noexcept {
 inline uint32_t UnescapeTo(std::string_view raw, std::span<char> out) noexcept {
 ```
 
-- **What:** What: развернуть escapes JSON-строки в буфер вызывающего.
-- **Low-level:** Low-level: проход по срезу с записью, ни во что не lowers.
+- **What:** развернуть escapes JSON-строки в буфер вызывающего.
+- **Low-level:** 
 - **Cost:** O(n); пишет не более out.size(), возвращает нужную длину.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(n); пишет не более out.size(), возвращает нужную длину.
+- **Price:** O(n); пишет не более out.size(), возвращает нужную длину.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ inline uint32_t UnescapeTo(std::string_view raw, std::span<char> out) noexcept {
 inline uint32_t FormatDouble(double v, std::span<char> out, int digits = 17) noexcept {
 ```
 
-- **What:** What: записать double текстом с round-trip parse(write(x)) == x
-- **Low-level:** Low-level: ExactMantissa (точная целая арифметика) + FormatDec, одна
+- **What:** записать double текстом с round-trip parse(write(x)) == x (17 цифр по умолчанию; float-путь пишет 9 цифр — см. WriteInto).
+- **Low-level:** 
 - **Cost:** O(цифры + порядок); стек ~0.6 КБ.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(цифры + порядок); стек ~0.6 КБ.
+- **Price:** O(цифры + порядок); стек ~0.6 КБ.
 - **Source:** —
 - **Since:** —
 
@@ -74,8 +74,8 @@ inline uint32_t FormatDouble(double v, std::span<char> out, int digits = 17) noe
 template <typename Buf> void WriteDoubleRaw(::fn::JsonWriter<Buf> &w, double v, int digits = 17) noexcept {
 ```
 
-- **What:** What: записать число в JsonWriter через FormatDouble (round-trip).
-- **Low-level:** Low-level: FormatDouble в стек + raw, ни во что не lowers.
+- **What:** записать число в JsonWriter через FormatDouble (round-trip).
+- **Low-level:** 
 - **Cost:** O(цифры); без аллокаций (стек 40 байт).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -91,8 +91,8 @@ template <typename Buf> void WriteDoubleRaw(::fn::JsonWriter<Buf> &w, double v, 
 template <typename Handler> Error SaxParse(std::string_view text, Handler &h) noexcept {
 ```
 
-- **What:** What: разобрать JSON SAX-обработчиком без аллокаций.
-- **Low-level:** Low-level: один проход по срезу, вызовы H::On*, ни во что не lowers.
+- **What:** разобрать JSON SAX-обработчиком без аллокаций.
+- **Low-level:** 
 - **Cost:** O(n); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -108,8 +108,8 @@ template <typename Handler> Error SaxParse(std::string_view text, Handler &h) no
 Error Parse(std::string_view text) noexcept {
 ```
 
-- **What:** What: разобрать JSON-текст в дерево (узлы — в арене вызывающего).
-- **Low-level:** Low-level: SaxParse + DomBuilder, ни во что не lowers.
+- **What:** разобрать JSON-текст в дерево (узлы — в арене вызывающего).
+- **Low-level:** 
 - **Cost:** O(n + узлы); без аллокаций (переполнение -> Overflow).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -125,14 +125,14 @@ Error Parse(std::string_view text) noexcept {
 uint32_t Count() const noexcept { return nodes.Size(); }
 ```
 
-- **What:** What: число узлов в дереве.
-- **Low-level:** Low-level: чтение размера, ни во что не lowers.
+- **What:** число узлов в дереве.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ uint32_t Count() const noexcept { return nodes.Size(); }
 uint32_t Root() const noexcept { return root; }
 ```
 
-- **What:** What: корень документа (kNone когда пуст).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** корень документа (kNone когда пуст).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ uint32_t Root() const noexcept { return root; }
 const Node *At(uint32_t idx) const noexcept {
 ```
 
-- **What:** What: узел по индексу (nullptr вне диапазона).
-- **Low-level:** Low-level: проверка границ, ни во что не lowers.
+- **What:** узел по индексу (nullptr вне диапазона).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ const Node *At(uint32_t idx) const noexcept {
 uint32_t Children(uint32_t idx) const noexcept {
 ```
 
-- **What:** What: число прямых детей узла.
-- **Low-level:** Low-level: проход по next_sibling, ни во что не lowers.
+- **What:** число прямых детей узла.
+- **Low-level:** 
 - **Cost:** O(дети).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(дети).
+- **Price:** O(дети).
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ uint32_t Children(uint32_t idx) const noexcept {
 uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 ```
 
-- **What:** What: n-й прямой ребёнок узла (kNone когда нет).
-- **Low-level:** Low-level: проход по next_sibling, ни во что не lowers.
+- **What:** n-й прямой ребёнок узла (kNone когда нет).
+- **Low-level:** 
 - **Cost:** O(дети).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(дети).
+- **Price:** O(дети).
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 ::fn::Option<uint32_t> Find(uint32_t idx, std::string_view key) const noexcept {
 ```
 
-- **What:** What: ребёнок объекта по ключу (пусто когда нет).
-- **Low-level:** Low-level: линейный проход по детям, ни во что не lowers.
+- **What:** ребёнок объекта по ключу (пусто когда нет).
+- **Low-level:** 
 - **Cost:** O(дети x len).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(дети x len).
+- **Price:** O(дети x len).
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 ::fn::Option<uint32_t> AppendChild(uint32_t parent, Node n) noexcept {
 ```
 
-- **What:** What: добавить ребёнка к узлу (kNone = новый корень).
-- **Low-level:** Low-level: Push + сшивка sibling, ни во что не lowers.
+- **What:** добавить ребёнка к узлу (kNone = новый корень).
+- **Low-level:** 
 - **Cost:** O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
+- **Price:** O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 int64_t AsInt(uint32_t idx, int64_t fallback = 0) const noexcept {
 ```
 
-- **What:** What: целое значение узла (fallback когда не число/строка-число).
-- **Low-level:** Low-level: чтение поля или ScanMagnitude, ни во что не lowers.
+- **What:** целое значение узла (fallback когда не число/строка-число).
+- **Low-level:** 
 - **Cost:** O(len) для строк, O(1) иначе.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(len) для строк, O(1) иначе.
+- **Price:** O(len) для строк, O(1) иначе.
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ int64_t AsInt(uint32_t idx, int64_t fallback = 0) const noexcept {
 double AsDouble(uint32_t idx, double fallback = 0.0) const noexcept {
 ```
 
-- **What:** What: вещественное значение узла (fallback когда не число).
-- **Low-level:** Low-level: чтение поля или ScanFloat, ни во что не lowers.
+- **What:** вещественное значение узла (fallback когда не число).
+- **Low-level:** 
 - **Cost:** O(len) для строк, O(1) иначе.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(len) для строк, O(1) иначе.
+- **Price:** O(len) для строк, O(1) иначе.
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ double AsDouble(uint32_t idx, double fallback = 0.0) const noexcept {
 bool AsBool(uint32_t idx, bool fallback = false) const noexcept {
 ```
 
-- **What:** What: логическое значение узла (строки "true"/"false" тоже).
-- **Low-level:** Low-level: чтение поля или сравнение, ни во что не lowers.
+- **What:** логическое значение узла (строки "true"/"false" тоже).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -295,8 +295,8 @@ bool AsBool(uint32_t idx, bool fallback = false) const noexcept {
 template <typename T, std::size_t Cap, std::size_t StrCap> ::fn::Result<uint32_t, Error> Parse(const Doc<Cap, StrCap> &doc, T &out) noexcept {
 ```
 
-- **What:** What: разобрать готовое дерево в агрегат (неизвестные поля — счётчик).
-- **Low-level:** Low-level: ForEachField + Find по ключам, ни во что не lowers.
+- **What:** разобрать готовое дерево в агрегат (неизвестные поля — счётчик).
+- **Low-level:** 
 - **Cost:** O(поля x дети); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -312,8 +312,8 @@ template <typename T, std::size_t Cap, std::size_t StrCap> ::fn::Result<uint32_t
 template <typename Buf, typename T> void Write(::fn::JsonWriter<Buf> &w, const T &v) {
 ```
 
-- **What:** What: записать агрегат в JSON-строитель (аннотации пропускаются).
-- **Low-level:** Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
+- **What:** записать агрегат в JSON-строитель (аннотации пропускаются).
+- **Low-level:** 
 - **Cost:** O(поля); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
 - **Thread:** owning thread (строитель принадлежит вызывающему).
 - **Unit:** —
@@ -329,8 +329,8 @@ template <typename Buf, typename T> void Write(::fn::JsonWriter<Buf> &w, const T
 template <typename Buf, std::size_t Cap, std::size_t StrCap> void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap, StrCap> &doc, uint32_t node) {
 ```
 
-- **What:** What: записать готовое дерево как JSON (для снимков и KV3-тела).
-- **Low-level:** Low-level: только Append-вызовы JsonWriter, ни во что не lowers.
+- **What:** записать готовое дерево как JSON (для снимков и KV3-тела).
+- **Low-level:** 
 - **Cost:** O(узлы); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
 - **Thread:** owning thread.
 - **Unit:** —
@@ -341,4 +341,4 @@ template <typename Buf, std::size_t Cap, std::size_t StrCap> void WriteDoc(::fn:
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

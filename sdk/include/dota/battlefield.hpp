@@ -42,6 +42,7 @@ struct Cycle {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до четырёх вербов чтения; без аллокаций.
 // Source: db::HeroSpec
+// Since: —
 inline Cycle CycleOf(CNPC unit) noexcept {
   Cycle c{};
   if (!unit)
@@ -63,6 +64,7 @@ inline Cycle CycleOf(CNPC unit) noexcept {
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline Duration LandsAfter(const Cycle &c, Distance dist) noexcept {
   if (!c.ranged || c.projectile_speed <= 1.0f || dist.units <= 0.0f)
     return c.point;
@@ -82,6 +84,7 @@ namespace dota::vision {
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline bool SegmentBlockedByTree(Vector from, Vector to, Vector tree,
                                  float radius) noexcept {
   const float dx = to.x - from.x;
@@ -109,6 +112,7 @@ inline bool SegmentBlockedByTree(Vector from, Vector to, Vector tree,
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline bool CoveredByWard(Vector pos, Vector ward_pos,
                           Distance ward_range) noexcept {
   if (!(ward_range.units > 0.0f))
@@ -126,6 +130,7 @@ inline bool CoveredByWard(Vector pos, Vector ward_pos,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — один верб + скан до 64 вардов; без аллокаций.
 // Source: —
+// Since: —
 inline Distance TrueSightAt(Vector pos, Enum::TeamNum team) noexcept {
   float best = 0.0f;
   if (detail::g_Api && detail::g_Api->World_GetWards) {
@@ -154,6 +159,7 @@ inline Distance TrueSightAt(Vector pos, Enum::TeamNum team) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как IsPointVisible плюс один верб и скан до 64 вардов; без аллокаций.
 // Source: —
+// Since: —
 inline bool ObservedAt(Vector pos, Enum::TeamNum team) noexcept {
   if (World::IsPointVisible(pos, team))
     return true;
@@ -186,6 +192,7 @@ namespace dota::mapobj {
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline float SecondsIntoPeriod(float now_sec, float period_sec) noexcept {
   if (!(period_sec > 0.0f))
     return 0.0f;
@@ -204,6 +211,7 @@ inline float SecondsIntoPeriod(float now_sec, float period_sec) noexcept {
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline Duration NextWindowIn(float now_sec, float period_sec,
                              float phase_sec) noexcept {
   if (!(period_sec > 0.0f))
@@ -227,6 +235,7 @@ inline Duration NextWindowIn(float now_sec, float period_sec,
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline bool WindowOpen(float now_sec, float period_sec, float phase_sec,
                        float width_sec) noexcept {
   if (!(period_sec > 0.0f) || !(width_sec > 0.0f))
@@ -245,6 +254,7 @@ inline bool WindowOpen(float now_sec, float period_sec, float phase_sec,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — один верб + скан до 32 лагерей; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Option<monitors::CCamp> NearestCamp(Vector pos) noexcept {
   monitors::CCamp buf[32]{};
   const size_t n =
@@ -289,6 +299,7 @@ enum class Kind : uint8_t {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до четырёх чтений; без аллокаций.
 // Source: —
+// Since: —
 inline Kind KindOf(CNPC unit) noexcept {
   if (!unit)
     return Kind::Unknown;
@@ -313,6 +324,7 @@ inline Kind KindOf(CNPC unit) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до трёх вербов; без аллокаций.
 // Source: —
+// Since: —
 inline float OutgoingFactor(CNPC unit) noexcept {
   if (!unit)
     return 1.0f;
@@ -335,6 +347,7 @@ inline float OutgoingFactor(CNPC unit) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до двух вербов; без аллокаций.
 // Source: —
+// Since: —
 inline float IncomingFactor(CNPC unit) noexcept {
   if (!unit)
     return 1.0f;

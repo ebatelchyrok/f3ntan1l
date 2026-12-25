@@ -6,8 +6,8 @@
 inline uint32_t SiteHash(const std::source_location &loc) noexcept {
 ```
 
-- **What:** What: hash one allocation call site for the host leak ledger.
-- **Low-level:** Low-level: FNV-1a over the caller file name (same function as dota::Hash).
+- **What:** hash one allocation call site for the host leak ledger.
+- **Low-level:** 
 - **Cost:** one pass over the file-name string, heap-alloc paths only.
 - **Thread:** any thread holding the caller location.
 - **Unit:** —
@@ -23,14 +23,14 @@ inline uint32_t SiteHash(const std::source_location &loc) noexcept {
 inline void *PluginAlloc(size_t size, size_t align, uint32_t file_hash, uint32_t line) noexcept {
 ```
 
-- **What:** What: allocate `size` bytes for the plugin heap lifetime.
-- **Low-level:** Low-level: Mem_AllocTagged(class=Plugin) when the table is bound; the
+- **What:** allocate `size` bytes for the plugin heap lifetime.
+- **Low-level:** 
 - **Cost:** one bridge call + one filename hash; counted in the module quota.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bridge call + one filename hash; counted in the module quota.
+- **Price:** one bridge call + one filename hash; counted in the module quota.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ inline void *PluginAlloc(size_t size, size_t align, uint32_t file_hash, uint32_t
 inline void PluginFree(void *p) noexcept {
 ```
 
-- **What:** What: free a plugin-heap allocation (size is re-read from the ledger).
-- **Low-level:** Low-level: Mem_Free (host looks the record up, no caller header needed).
+- **What:** free a plugin-heap allocation (size is re-read from the ledger).
+- **Low-level:** 
 - **Cost:** one bridge call + map erase under the host lock.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bridge call + map erase under the host lock.
+- **Price:** one bridge call + map erase under the host lock.
 - **Source:** —
 - **Since:** —
 
@@ -57,8 +57,8 @@ inline void PluginFree(void *p) noexcept {
 inline void *ArenaAllocTagged(size_t size, size_t align, MemClass cls) noexcept {
 ```
 
-- **What:** What: allocate `size` bytes on a bump arena tagged with `cls`.
-- **Low-level:** Low-level: Arena_AllocTagged (double-buffered halves, no heap traffic).
+- **What:** allocate `size` bytes on a bump arena tagged with `cls`.
+- **Low-level:** 
 - **Cost:** bump pointer under one host lock; no per-allocation record.
 - **Thread:** game thread during the tick (workers use their scratch half).
 - **Unit:** —
@@ -74,14 +74,14 @@ inline void *ArenaAllocTagged(size_t size, size_t align, MemClass cls) noexcept 
 inline uint64_t OwnerToken() noexcept {
 ```
 
-- **What:** What: owning plugin token for every mem allocator below.
-- **Low-level:** Low-level: reads dota::detail::g_PluginOwnerToken, no bridge call.
+- **What:** owning plugin token for every mem allocator below.
+- **Low-level:** 
 - **Cost:** one relaxed load, free.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one relaxed load, free.
+- **Price:** one relaxed load, free.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ inline uint64_t OwnerToken() noexcept {
 static void *Alloc(size_t size, size_t align, const std::source_location &loc = std::source_location::current()) noexcept {
 ```
 
-- **What:** What: allocate `size` bytes, site captured from the caller.
-- **Low-level:** Low-level: Mem_AllocTagged; the source_location default argument is
+- **What:** allocate `size` bytes, site captured from the caller.
+- **Low-level:** 
 - **Cost:** one bridge call + one filename hash; counted in the module quota.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bridge call + one filename hash; counted in the module quota.
+- **Price:** one bridge call + one filename hash; counted in the module quota.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ static void *Alloc(size_t size, size_t align, const std::source_location &loc = 
 template <uint32_t FileHash, uint32_t Line> static void *AllocAt(size_t size, size_t align) noexcept {
 ```
 
-- **What:** What: allocate with a compile-time allocation site for the leak report.
-- **Low-level:** Low-level: Mem_AllocTagged; call as AllocAt<dota::Hash(__FILE__),
+- **What:** allocate with a compile-time allocation site for the leak report.
+- **Low-level:** 
 - **Cost:** one bridge call; counted in the module quota.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bridge call; counted in the module quota.
+- **Price:** one bridge call; counted in the module quota.
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ template <uint32_t FileHash, uint32_t Line> static void *AllocAt(size_t size, si
 static void Free(void *p, size_t , size_t ) noexcept {
 ```
 
-- **What:** What: free a BasicHeap block (size re-read from the host ledger).
-- **Low-level:** Low-level: Mem_Free (routes guarded blocks to their own span too).
+- **What:** free a BasicHeap block (size re-read from the host ledger).
+- **Low-level:** 
 - **Cost:** one bridge call + ledger erase.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bridge call + ledger erase.
+- **Price:** one bridge call + ledger erase.
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ static void Free(void *p, size_t , size_t ) noexcept {
 static uint64_t Owner() noexcept { return OwnerToken(); }
 ```
 
-- **What:** What: owning plugin token for quota attribution.
-- **Low-level:** Low-level: g_PluginOwnerToken, no bridge call.
+- **What:** owning plugin token for quota attribution.
+- **Low-level:** 
 - **Cost:** one relaxed load, free.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one relaxed load, free.
+- **Price:** one relaxed load, free.
 - **Source:** —
 - **Since:** —
 
@@ -159,8 +159,8 @@ static uint64_t Owner() noexcept { return OwnerToken(); }
 static void *Alloc(size_t size, size_t align, const std::source_location &loc = std::source_location::current()) noexcept {
 ```
 
-- **What:** What: allocate `size` bytes hugging a guard page, site from the caller.
-- **Low-level:** Low-level: Mem_AllocGuardedAt in dev; tagged heap in release.
+- **What:** allocate `size` bytes hugging a guard page, site from the caller.
+- **Low-level:** 
 - **Cost:** one VirtualAlloc span + ledger record (dev); one bridge call (release). Counted in the module quota on every path.
 - **Thread:** any plugin thread.
 - **Unit:** —
@@ -176,8 +176,8 @@ static void *Alloc(size_t size, size_t align, const std::source_location &loc = 
 template <uint32_t FileHash, uint32_t Line> static void *AllocAt(size_t size, size_t align) noexcept {
 ```
 
-- **What:** What: allocate with a compile-time allocation site for the leak report.
-- **Low-level:** Low-level: Mem_AllocGuardedAt in dev; tagged heap in release. Call as
+- **What:** allocate with a compile-time allocation site for the leak report.
+- **Low-level:** 
 - **Cost:** one VirtualAlloc span + ledger record (dev); one bridge call (release).
 - **Thread:** any plugin thread.
 - **Unit:** —
@@ -193,14 +193,14 @@ template <uint32_t FileHash, uint32_t Line> static void *AllocAt(size_t size, si
 static void Free(void *p, size_t , size_t ) noexcept {
 ```
 
-- **What:** What: free a guarded block (size re-read from the ledger).
-- **Low-level:** Low-level: Mem_Free (cross-guarded: the ledger owns the span release).
+- **What:** free a guarded block (size re-read from the ledger).
+- **Low-level:** 
 - **Cost:** one bridge call + ledger erase.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bridge call + ledger erase.
+- **Price:** one bridge call + ledger erase.
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ static void Free(void *p, size_t , size_t ) noexcept {
 static uint64_t Owner() noexcept { return OwnerToken(); }
 ```
 
-- **What:** What: owning plugin token for quota attribution.
-- **Low-level:** Low-level: g_PluginOwnerToken, no bridge call.
+- **What:** owning plugin token for quota attribution.
+- **Low-level:** 
 - **Cost:** one relaxed load, free.
 - **Thread:** any plugin thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one relaxed load, free.
+- **Price:** one relaxed load, free.
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ static uint64_t Owner() noexcept { return OwnerToken(); }
 static void *Alloc(size_t size, size_t align) noexcept {
 ```
 
-- **What:** What: bump `size` bytes on the arena half tagged with the class.
-- **Low-level:** Low-level: Arena_AllocTagged.
+- **What:** bump `size` bytes on the arena half tagged with the class.
+- **Low-level:** 
 - **Cost:** bump pointer under one host lock.
 - **Thread:** game thread during the tick.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread during the tick.
-- **Price:** Cheap — bump pointer under one host lock.
+- **Price:** bump pointer under one host lock.
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ static void *Alloc(size_t size, size_t align) noexcept {
 static void Free(void * , size_t , size_t ) noexcept {} static uint64_t Owner() noexcept { return OwnerToken(); }
 ```
 
-- **What:** What: release an arena block (no-op; the flip/reset reclaims it).
-- **Low-level:** Low-level: none, documents the bump lifetime in the type.
+- **What:** release an arena block (no-op; the flip/reset reclaims it).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any thread (nothing happens).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -261,16 +261,16 @@ static void Free(void * , size_t , size_t ) noexcept {} static uint64_t Owner() 
 static constexpr size_t Capacity() noexcept { return N; }
 ```
 
-- **What:** What: slot count (compile-time N).
-- **Low-level:** Low-level: constant.
+- **What:** slot count (compile-time N).
+- **Low-level:** 
 - **Cost:** free.
 - **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — free.
+- **Price:** free.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

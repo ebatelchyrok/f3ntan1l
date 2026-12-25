@@ -6,8 +6,8 @@
 inline float Dp(float dp) noexcept { return dp * DpiScale(); }
 ```
 
-- **What:** What: scale a dp/device-independent size to physical pixels.
-- **Low-level:** Low-level: hud_ui::DpiScale (Render_ScreenSize verb, 1.0 without host).
+- **What:** scale a dp/device-independent size to physical pixels.
+- **Low-level:** 
 - **Cost:** one verb when the host is present, else pure arithmetic.
 - **Thread:** any (draw thread for real sizes).
 - **Unit:** —
@@ -23,8 +23,8 @@ inline float Dp(float dp) noexcept { return dp * DpiScale(); }
 static Render::FontHandle Body() noexcept;
 ```
 
-- **What:** What: proportional UI font for labels and panels.
-- **Low-level:** Low-level: Render_LoadSystemFont(MuseoSansEx), cached in HotState.
+- **What:** proportional UI font for labels and panels.
+- **Low-level:** 
 - **Cost:** one verb on first call, cached afterwards.
 - **Thread:** any; 0 without host.
 - **Unit:** —
@@ -40,8 +40,8 @@ static Render::FontHandle Body() noexcept;
 static Render::FontHandle Mono() noexcept;
 ```
 
-- **What:** What: monospace font for numbers, timers and debug readouts.
-- **Low-level:** Low-level: Render_LoadFont("Consolas"), cached in HotState.
+- **What:** monospace font for numbers, timers and debug readouts.
+- **Low-level:** 
 - **Cost:** one verb on first call, cached afterwards.
 - **Thread:** any; 0 without host.
 - **Unit:** —
@@ -57,14 +57,14 @@ static Render::FontHandle Mono() noexcept;
 static constexpr dota::Color Danger() noexcept { return {255, 60, 70, 255}; }
 ```
 
-- **What:** What: enemy action / failure (kill window, incoming damage).
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** enemy action / failure (kill window, incoming damage).
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ static constexpr dota::Color Danger() noexcept { return {255, 60, 70, 255}; }
 static constexpr dota::Color Ally() noexcept { return {90, 220, 130, 255}; }
 ```
 
-- **What:** What: allied / safe action.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** allied / safe action.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ static constexpr dota::Color Ally() noexcept { return {90, 220, 130, 255}; }
 static constexpr dota::Color Enemy() noexcept { return {255, 90, 90, 255}; }
 ```
 
-- **What:** What: enemy unit or hostile intent marker.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** enemy unit or hostile intent marker.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ static constexpr dota::Color Enemy() noexcept { return {255, 90, 90, 255}; }
 static constexpr dota::Color Mana() noexcept { return {90, 160, 255, 255}; }
 ```
 
-- **What:** What: mana values and mana bars.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** mana values and mana bars.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ static constexpr dota::Color Mana() noexcept { return {90, 160, 255, 255}; }
 static constexpr dota::Color Hp() noexcept { return {90, 220, 110, 255}; }
 ```
 
-- **What:** What: health values and health bars.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** health values and health bars.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ static constexpr dota::Color Hp() noexcept { return {90, 220, 110, 255}; }
 static constexpr dota::Color Range() noexcept { return {120, 200, 255, 200}; }
 ```
 
-- **What:** What: range rings and reachable-zone outlines.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** range rings and reachable-zone outlines.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ static constexpr dota::Color Range() noexcept { return {120, 200, 255, 200}; }
 static constexpr dota::Color Gold() noexcept { return {255, 215, 0, 255}; }
 ```
 
-- **What:** What: gold / economy readouts.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** gold / economy readouts.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ static constexpr dota::Color Gold() noexcept { return {255, 215, 0, 255}; }
 static constexpr dota::Color Text() noexcept { return {235, 235, 235, 255}; }
 ```
 
-- **What:** What: primary text on panels.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** primary text on panels.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ static constexpr dota::Color Text() noexcept { return {235, 235, 235, 255}; }
 static constexpr dota::Color TextDim() noexcept {
 ```
 
-- **What:** What: secondary / dimmed text.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** secondary / dimmed text.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ static constexpr dota::Color TextDim() noexcept {
 static constexpr dota::Color PanelBg() noexcept {
 ```
 
-- **What:** What: panel background fill.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** panel background fill.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ static constexpr dota::Color PanelBg() noexcept {
 static constexpr dota::Color BarBg() noexcept { return {0, 0, 0, 160}; }
 ```
 
-- **What:** What: empty part of a bar behind the fill.
-- **Low-level:** Low-level: pure constexpr, no verbs.
+- **What:** empty part of a bar behind the fill.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -244,8 +244,8 @@ static constexpr dota::Color BarBg() noexcept { return {0, 0, 0, 160}; }
 inline Render::FontHandle Font::Body() noexcept {
 ```
 
-- **What:** What: load-once Body handle (definition; declared in ui::Font above).
-- **Low-level:** Low-level: HotState<int32_t> cache + Render_LoadSystemFont verb on miss.
+- **What:** load-once Body handle (definition; declared in ui::Font above).
+- **Low-level:** 
 - **Cost:** one verb on first call, cached afterwards.
 - **Thread:** any; 0 without host.
 - **Unit:** —
@@ -261,8 +261,8 @@ inline Render::FontHandle Font::Body() noexcept {
 inline Render::FontHandle Font::Mono() noexcept {
 ```
 
-- **What:** What: load-once Mono handle (definition; declared in ui::Font above).
-- **Low-level:** Low-level: HotState<int32_t> cache + Render_LoadFont verb on miss.
+- **What:** load-once Mono handle (definition; declared in ui::Font above).
+- **Low-level:** 
 - **Cost:** one verb on first call, cached afterwards.
 - **Thread:** any; 0 without host.
 - **Unit:** —
@@ -278,8 +278,8 @@ inline Render::FontHandle Font::Mono() noexcept {
 inline bool CanvasProject(Canvas c, Vec3 world, Vec2 &out) noexcept {
 ```
 
-- **What:** What: project a world point to surface pixels (false when not drawable).
-- **Low-level:** Low-level: WorldToScreen verb (World/Screen passthrough), Gui_WorldToMinimap.
+- **What:** project a world point to surface pixels (false when not drawable).
+- **Low-level:** 
 - **Cost:** one verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -295,8 +295,8 @@ inline bool CanvasProject(Canvas c, Vec3 world, Vec2 &out) noexcept {
 inline void CanvasDot(Canvas c, Vec3 world, Color col, float size_dp) noexcept {
 ```
 
-- **What:** What: filled dot at a world point (all surfaces, size in dp).
-- **Low-level:** Low-level: CanvasProject + Render_Circle2D (Screen passthrough keeps x/y).
+- **What:** filled dot at a world point (all surfaces, size in dp).
+- **Low-level:** 
 - **Cost:** one project verb + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -312,8 +312,8 @@ inline void CanvasDot(Canvas c, Vec3 world, Color col, float size_dp) noexcept {
 inline void CanvasText(Canvas c, Vec3 world, std::string_view text, Color col, float size_dp) noexcept {
 ```
 
-- **What:** What: text label at a world point (all surfaces, size in dp).
-- **Low-level:** Low-level: CanvasProject + Render_Text with the Body font.
+- **What:** text label at a world point (all surfaces, size in dp).
+- **Low-level:** 
 - **Cost:** one project verb + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -329,8 +329,8 @@ inline void CanvasText(Canvas c, Vec3 world, std::string_view text, Color col, f
 inline void CanvasCircle(Canvas c, Vec3 center, Distance radius, Color col, float thickness_dp) noexcept {
 ```
 
-- **What:** What: circle of game radius (all surfaces, thickness in dp).
-- **Low-level:** Low-level: Render_Circle3D on World; projected two-point radius + Circle2D
+- **What:** circle of game radius (all surfaces, thickness in dp).
+- **Low-level:** 
 - **Cost:** up to two project verbs + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -346,8 +346,8 @@ inline void CanvasCircle(Canvas c, Vec3 center, Distance radius, Color col, floa
 inline void CanvasLine(Canvas c, Vec3 a, Vec3 b, Color col, float thickness_dp) noexcept {
 ```
 
-- **What:** What: segment between two world points (all surfaces, thickness in dp).
-- **Low-level:** Low-level: Render_Line3D on World; projected Render_Line2D otherwise.
+- **What:** segment between two world points (all surfaces, thickness in dp).
+- **Low-level:** 
 - **Cost:** up to two project verbs + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -363,8 +363,8 @@ inline void CanvasLine(Canvas c, Vec3 a, Vec3 b, Color col, float thickness_dp) 
 inline void Panel(Vec2 pos_dp, Vec2 size_dp, std::string_view title, Color bg) noexcept {
 ```
 
-- **What:** What: titled panel: background fill plus a title line (golden component 1).
-- **Low-level:** Low-level: Render_FilledRect + Render_Text with the Body font; the DPI
+- **What:** titled panel: background fill plus a title line (golden component 1).
+- **Low-level:** 
 - **Cost:** one ScreenSize verb + two draw verbs.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -380,8 +380,8 @@ inline void Panel(Vec2 pos_dp, Vec2 size_dp, std::string_view title, Color bg) n
 inline void Bar(Vec2 pos_dp, float width_dp, float frac_0_to_1, Color fill, Color bg) noexcept {
 ```
 
-- **What:** What: horizontal fraction bar with background (golden component 2).
-- **Low-level:** Low-level: two Render_FilledRect verbs (bg, then clamped fill); the DPI
+- **What:** horizontal fraction bar with background (golden component 2).
+- **Low-level:** 
 - **Cost:** one ScreenSize verb + two draw verbs.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -397,8 +397,8 @@ inline void Bar(Vec2 pos_dp, float width_dp, float frac_0_to_1, Color fill, Colo
 inline void Label(Vec2 pos_dp, std::string_view text, Color col, float size_dp) noexcept {
 ```
 
-- **What:** What: screen-space text label (golden component 3).
-- **Low-level:** Low-level: Render_Text with the Body font; the DPI scale is read once.
+- **What:** screen-space text label (golden component 3).
+- **Low-level:** 
 - **Cost:** one ScreenSize verb + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -414,8 +414,8 @@ inline void Label(Vec2 pos_dp, std::string_view text, Color col, float size_dp) 
 inline void WorldRange(Vec3 center, Distance radius, Color col) noexcept {
 ```
 
-- **What:** What: range ring around a world point (golden component 4).
-- **Low-level:** Low-level: Render_Circle3D with token thickness; the DPI scale is read once.
+- **What:** range ring around a world point (golden component 4).
+- **Low-level:** 
 - **Cost:** one ScreenSize verb + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -431,8 +431,8 @@ inline void WorldRange(Vec3 center, Distance radius, Color col) noexcept {
 inline void MinimapDot(Vec3 world, Color col, float size_dp) noexcept {
 ```
 
-- **What:** What: minimap dot for a world point (golden component 5).
-- **Low-level:** Low-level: Gui_WorldToMinimap + Render_Circle2D with token diameter; the
+- **What:** minimap dot for a world point (golden component 5).
+- **Low-level:** 
 - **Cost:** one ScreenSize verb + one map verb + one draw verb.
 - **Thread:** draw thread.
 - **Unit:** —
@@ -448,8 +448,8 @@ inline void MinimapDot(Vec3 world, Color col, float size_dp) noexcept {
 inline uint64_t HashBytes(const void *p, size_t n) noexcept {
 ```
 
-- **What:** What: FNV-1a over raw bytes (Effect dependency hashing).
-- **Low-level:** Low-level: pure loop, no verbs.
+- **What:** FNV-1a over raw bytes (Effect dependency hashing).
+- **Low-level:** 
 - **Cost:** O(n) over the dependency snapshot.
 - **Thread:** any.
 - **Unit:** —
@@ -465,14 +465,14 @@ inline uint64_t HashBytes(const void *p, size_t n) noexcept {
 template <typename Deps, typename Fn> void Effect(std::string_view key, const Deps &deps, Fn &&fn) {
 ```
 
-- **What:** What: run fn once per dependency change, like a React effect (plan v3 A-14).
-- **Low-level:** Low-level: FNV of the trivially-copyable Deps bytes vs a HotState<uint64_t>
+- **What:** run fn once per dependency change, like a React effect (plan v3 A-14).
+- **Low-level:** 
 - **Cost:** one hash + one HotState bind; fn cost only on change.
 - **Thread:** any (draw thread for frame UI state).
 - **Unit:** —
 - **Thread level:** Draw
 - **Phase:** —
-- **Price:** Cheap — one hash + one HotState bind; fn cost only on change.
+- **Price:** one hash + one HotState bind; fn cost only on change.
 - **Source:** —
 - **Since:** —
 
@@ -482,14 +482,14 @@ template <typename Deps, typename Fn> void Effect(std::string_view key, const De
 template <fn::FixedString Name> constexpr uint32_t NameHash() noexcept {
 ```
 
-- **What:** What: hash a hotkey name at compile time (FNV-1a, matches dota::Hash).
-- **Low-level:** Low-level: pure constexpr loop, no verbs.
+- **What:** hash a hotkey name at compile time (FNV-1a, matches dota::Hash).
+- **Low-level:** 
 - **Cost:** compile time only.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only.
+- **Price:** compile time only.
 - **Source:** —
 - **Since:** —
 
@@ -499,14 +499,14 @@ template <fn::FixedString Name> constexpr uint32_t NameHash() noexcept {
 inline HotState<Board> SharedBoard() {
 ```
 
-- **What:** What: open the shared board cell (one bind per call).
-- **Low-level:** Low-level: HotState<Board> over "fentanyl.hotkey_board.v1".
+- **What:** open the shared board cell (one bind per call).
+- **Low-level:** 
 - **Cost:** one HotState bind per call.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one HotState bind per call.
+- **Price:** one HotState bind per call.
 - **Source:** —
 - **Since:** —
 
@@ -516,14 +516,14 @@ inline HotState<Board> SharedBoard() {
 inline uint64_t OwnerToken() noexcept {
 ```
 
-- **What:** What: owner id for board rows, stable across InitCompatHost.
-- **Low-level:** Low-level: the host token when set; before InitCompatHost (token is 0 for
+- **What:** owner id for board rows, stable across InitCompatHost.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -533,14 +533,14 @@ inline uint64_t OwnerToken() noexcept {
 inline uint32_t Register(uint64_t owner, uint32_t name, int32_t vk, uint8_t mode) noexcept {
 ```
 
-- **What:** What: publish (owner, name) -> (vk, mode); re-registration updates in place.
-- **Low-level:** Low-level: linear scan of the 24 shared slots, no verbs beyond the bind.
+- **What:** publish (owner, name) -> (vk, mode); re-registration updates in place. Returns the slot index, or Board::kCap when the 24-slot board is full — the binding is then NOT visible to ConflictsInto/ConflictCount (Held/Pressed keep polling the key directly). Callers must check for kCap (Hotkey keeps the outcome in Registered() and retries on Rebind).
+- **Low-level:** 
 - **Cost:** one bind + O(24) scan.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind + O(24) scan.
+- **Price:** one bind + O(24) scan.
 - **Source:** —
 - **Since:** —
 
@@ -550,14 +550,14 @@ inline uint32_t Register(uint64_t owner, uint32_t name, int32_t vk, uint8_t mode
 inline void Unregister(uint64_t owner, uint32_t name) noexcept {
 ```
 
-- **What:** What: withdraw a binding (RAII Hotkey dtor, plugin unload path).
-- **Low-level:** Low-level: linear scan of the 24 shared slots, no verbs beyond the bind.
+- **What:** withdraw a binding (RAII Hotkey dtor, plugin unload path).
+- **Low-level:** 
 - **Cost:** one bind + O(24) scan.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind + O(24) scan.
+- **Price:** one bind + O(24) scan.
 - **Source:** —
 - **Since:** —
 
@@ -567,14 +567,14 @@ inline void Unregister(uint64_t owner, uint32_t name) noexcept {
 inline uint32_t ConflictsInto(int32_t vk, Slot *out, uint32_t cap) noexcept {
 ```
 
-- **What:** What: copy every binding on vk into caller storage (conflict = >1 row, or
-- **Low-level:** Low-level: linear scan of the 24 shared slots, no verbs beyond the bind.
+- **What:** copy every binding on vk into caller storage (conflict = >1 row, or a row owned by someone else).
+- **Low-level:** 
 - **Cost:** one bind + O(24) scan.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind + O(24) scan.
+- **Price:** one bind + O(24) scan.
 - **Source:** —
 - **Since:** —
 
@@ -584,14 +584,14 @@ inline uint32_t ConflictsInto(int32_t vk, Slot *out, uint32_t cap) noexcept {
 inline uint32_t ConflictCount(int32_t vk) noexcept {
 ```
 
-- **What:** What: how many bindings claim vk (0/1 = free, >=2 = conflict to resolve in
-- **Low-level:** Low-level: full scan of the 24 shared slots, no verbs beyond the bind.
+- **What:** how many bindings claim vk (0/1 = free, >=2 = conflict to resolve in the menu, plan v3 A-16).
+- **Low-level:** 
 - **Cost:** one bind + O(24) scan.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind + O(24) scan.
+- **Price:** one bind + O(24) scan.
 - **Source:** —
 - **Since:** —
 
@@ -601,14 +601,14 @@ inline uint32_t ConflictCount(int32_t vk) noexcept {
 bool Registered() const noexcept { return registered_; }
 ```
 
-- **What:** What: true while the binding owns a visible row on the shared board.
-- **Low-level:** Low-level: plain field, no verbs.
+- **What:** true while the binding owns a visible row on the shared board. A false here after construction means the board was full (Register hit kCap): Held/Pressed still poll the key, but ConflictsInto cannot see it until a Rebind republishes.
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -618,8 +618,8 @@ bool Registered() const noexcept { return registered_; }
 bool Held() const noexcept {
 ```
 
-- **What:** What: true while the key is physically down.
-- **Low-level:** Low-level: Input_IsKeyDown verb.
+- **What:** true while the key is physically down.
+- **Low-level:** 
 - **Cost:** one verb.
 - **Thread:** game/draw tick.
 - **Unit:** —
@@ -635,8 +635,8 @@ bool Held() const noexcept {
 bool Pressed() const noexcept {
 ```
 
-- **What:** What: true on the tick the key went down (edge).
-- **Low-level:** Low-level: Input_WasKeyPressed verb.
+- **What:** true on the tick the key went down (edge).
+- **Low-level:** 
 - **Cost:** one verb.
 - **Thread:** game/draw tick.
 - **Unit:** —
@@ -652,14 +652,14 @@ bool Pressed() const noexcept {
 int32_t Vk() const noexcept { return vk_; }
 ```
 
-- **What:** What: live virtual-key code (menu remap target).
-- **Low-level:** Low-level: plain field, no verbs.
+- **What:** live virtual-key code (menu remap target).
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -669,14 +669,14 @@ int32_t Vk() const noexcept { return vk_; }
 uint8_t Mode() const noexcept { return mode_; }
 ```
 
-- **What:** What: live behavior kind (0 hold, 1 toggle).
-- **Low-level:** Low-level: plain field, no verbs.
+- **What:** live behavior kind (0 hold, 1 toggle).
+- **Low-level:** 
 - **Cost:** none.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — none.
+- **Price:** none.
 - **Source:** —
 - **Since:** —
 
@@ -686,14 +686,14 @@ uint8_t Mode() const noexcept { return mode_; }
 void Rebind(int32_t vk, uint8_t mode) noexcept {
 ```
 
-- **What:** What: rebind to another key/mode and republish (user resolution path for
-- **Low-level:** Low-level: hotkey::Register (in-place update), no draw verbs.
+- **What:** rebind to another key/mode and republish (user resolution path for a conflict the board surfaced; also retries a construction-time publish that hit a full board).
+- **Low-level:** 
 - **Cost:** one bind + O(24) scan.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind + O(24) scan.
+- **Price:** one bind + O(24) scan.
 - **Source:** —
 - **Since:** —
 
@@ -703,8 +703,8 @@ void Rebind(int32_t vk, uint8_t mode) noexcept {
 void Refresh(const fn::settings::Setting<fn::settings::Hotkey> &s) noexcept {
 ```
 
-- **What:** What: pull the live value from a menu hotkey Setting (kind 4 widget) and
-- **Low-level:** Low-level: Setting::Get (Menu_GetHotkeyVk/Mode when built) + Register.
+- **What:** pull the live value from a menu hotkey Setting (kind 4 widget) and republish when it changed (keys are settings, plan v3 A-16).
+- **Low-level:** 
 - **Cost:** up to two menu verbs + one bind + O(24) scan.
 - **Thread:** any (poll on tick after BuildMenu).
 - **Unit:** —
@@ -720,14 +720,14 @@ void Refresh(const fn::settings::Setting<fn::settings::Hotkey> &s) noexcept {
 inline HotState<StreamerState> StreamerCell() {
 ```
 
-- **What:** What: open the shared streamer cell (one bind per call).
-- **Low-level:** Low-level: HotState<StreamerState> over "fentanyl.streamer.v1".
+- **What:** open the shared streamer cell (one bind per call).
+- **Low-level:** 
 - **Cost:** one HotState bind per call.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one HotState bind per call.
+- **Price:** one HotState bind per call.
 - **Source:** —
 - **Since:** —
 
@@ -737,14 +737,14 @@ inline HotState<StreamerState> StreamerCell() {
 inline bool StreamerEnabled() noexcept { return StreamerCell().Get().enabled != 0; }
 ```
 
-- **What:** What: true while streamer mode hides selected layers (M-15).
-- **Low-level:** Low-level: HotState cell read, no draw verbs.
+- **What:** true while streamer mode hides selected layers (M-15).
+- **Low-level:** 
 - **Cost:** one bind.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind.
+- **Price:** one bind.
 - **Source:** —
 - **Since:** —
 
@@ -754,14 +754,14 @@ inline bool StreamerEnabled() noexcept { return StreamerCell().Get().enabled != 
 inline void SetStreamerEnabled(bool on) noexcept {
 ```
 
-- **What:** What: switch streamer mode on/off (menu toggle target).
-- **Low-level:** Low-level: HotState cell write, no draw verbs.
+- **What:** switch streamer mode on/off (menu toggle target).
+- **Low-level:** 
 - **Cost:** one bind + plain store.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind + plain store.
+- **Price:** one bind + plain store.
 - **Source:** —
 - **Since:** —
 
@@ -771,14 +771,14 @@ inline void SetStreamerEnabled(bool on) noexcept {
 inline bool LayerHidden(Layer l) noexcept {
 ```
 
-- **What:** What: true while the layer is hidden by streamer mode.
-- **Low-level:** Low-level: one HotState cell bind (no draw verbs); same one-bind-per-call
+- **What:** true while the layer is hidden by streamer mode.
+- **Low-level:** 
 - **Cost:** one bind.
 - **Thread:** draw thread (checked inside LayerScope).
 - **Unit:** —
 - **Thread level:** Draw
 - **Phase:** —
-- **Price:** Cheap — one bind.
+- **Price:** one bind.
 - **Source:** —
 - **Since:** —
 
@@ -788,14 +788,14 @@ inline bool LayerHidden(Layer l) noexcept {
 inline void SetLayerHidden(Layer l, bool hidden) noexcept {
 ```
 
-- **What:** What: hide/show one layer under streamer mode (menu toggle target).
-- **Low-level:** Low-level: HotState cell read-modify-write, no draw verbs.
+- **What:** hide/show one layer under streamer mode (menu toggle target).
+- **Low-level:** 
 - **Cost:** one bind.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one bind.
+- **Price:** one bind.
 - **Source:** —
 - **Since:** —
 
@@ -805,16 +805,16 @@ inline void SetLayerHidden(Layer l, bool hidden) noexcept {
 template <typename Fn> void LayerScope(Layer l, Fn &&fn) {
 ```
 
-- **What:** What: draw body unless streamer mode hides the layer (M-15 middleware:
-- **Low-level:** Low-level: LayerHidden check (one HotState bind, no draw verbs), then fn;
+- **What:** draw body unless streamer mode hides the layer (M-15 middleware:
+- **Low-level:** 
 - **Cost:** one bind per call; fn cost only when drawn.
 - **Thread:** draw thread.
 - **Unit:** —
 - **Thread level:** Draw
 - **Phase:** —
-- **Price:** Cheap — one bind per call; fn cost only when drawn.
+- **Price:** one bind per call; fn cost only when drawn.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

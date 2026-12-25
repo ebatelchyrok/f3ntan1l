@@ -15,6 +15,7 @@ namespace temporal_detail {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Now() noexcept {
   const CrtApi* crt = detail::LoadCrt();
   return (crt && crt->GameTime) ? crt->GameTime() : 0.0f;
@@ -34,6 +35,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Rising(bool v) noexcept {
     if (!armed_) {
       armed_ = true;
@@ -49,6 +51,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Falling(bool v) noexcept {
     if (!armed_) {
       armed_ = true;
@@ -64,6 +67,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Changed(bool v) noexcept {
     if (!armed_) {
       armed_ = true;
@@ -79,6 +83,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Reset() noexcept {
     armed_ = false;
     prev_ = false;
@@ -110,12 +115,14 @@ template <typename T> struct Hysteresis {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Reset() noexcept { active_ = false; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsActive() const noexcept { return active_; }
   constexpr explicit operator bool() const noexcept { return active_; }
 };
@@ -149,12 +156,14 @@ template <typename T> struct Latch {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Release() noexcept { has_ = false; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Has() const noexcept { return has_; }
   constexpr explicit operator bool() const noexcept { return has_; }
 };
@@ -184,12 +193,14 @@ struct StableFor {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Reset() noexcept { running_ = false; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Running() const noexcept { return running_; }
 };
 
@@ -207,6 +218,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Arm(dota::Duration window) noexcept {
     due_ = temporal_detail::Now() + window.seconds;
     armed_ = true;
@@ -216,6 +228,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename Pred>
   ConfirmState Poll(Pred &&verify) noexcept(std::is_nothrow_invocable_v<Pred>) {
     if (!armed_) {
@@ -236,12 +249,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Reset() noexcept { armed_ = false; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Armed() const noexcept { return armed_; }
   constexpr explicit operator bool() const noexcept { return armed_; }
 };

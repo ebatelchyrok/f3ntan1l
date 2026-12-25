@@ -23,8 +23,8 @@ constexpr size_t size() const noexcept { return n_; }
 constexpr size_t Len() const noexcept { return n_; }
 ```
 
-- **What:** What: live element count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** live element count, fn spelling.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -57,8 +57,8 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 Option<const T*> At(size_t i) const noexcept {
 ```
 
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked element access, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -193,8 +193,8 @@ constexpr size_t size() const noexcept { return n_; }
 constexpr size_t Len() const noexcept { return n_; }
 ```
 
-- **What:** What: live element count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** live element count, fn spelling.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -227,8 +227,8 @@ constexpr bool empty() const noexcept { return n_ == 0; }
 Option<T*> At(size_t i) const noexcept {
 ```
 
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked element access, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -414,14 +414,14 @@ static constexpr size_t size() noexcept { return N; }
 static constexpr size_t Len() noexcept { return N; }
 ```
 
-- **What:** What: slot count, fn spelling of size().
-- **Low-level:** Low-level: constant, no host verbs.
+- **What:** slot count, fn spelling of size().
+- **Low-level:** 
 - **Cost:** free.
 - **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — free.
+- **Price:** free.
 - **Source:** —
 - **Since:** —
 
@@ -448,8 +448,8 @@ static constexpr bool empty() noexcept { return false; }
 Option<T*> At(size_t i) noexcept {
 ```
 
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked element access, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -465,8 +465,8 @@ Option<T*> At(size_t i) noexcept {
 Option<const T*> At(size_t i) const noexcept {
 ```
 
-- **What:** What: checked const element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked const element access, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -664,4 +664,4 @@ constexpr void Fill(const T &v) noexcept( std::is_nothrow_copy_assignable_v<T>) 
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -24,12 +24,14 @@ template <size_t N> class FixedBitset {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t WordOf(size_t i) noexcept { return i / 64; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr uint64_t BitOf(size_t i) noexcept {
     return 1ULL << (i % 64);
   }
@@ -42,6 +44,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t Size() noexcept { return N; }
 
   // Unit: —
@@ -49,6 +52,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void Set(size_t i) noexcept {
     FN_ASSERT(i < N, "fn::FixedBitset::Set out of range");
     words_[WordOf(i)] |= BitOf(i);
@@ -59,6 +63,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void Clear(size_t i) noexcept {
     FN_ASSERT(i < N, "fn::FixedBitset::Clear out of range");
     words_[WordOf(i)] &= ~BitOf(i);
@@ -69,6 +74,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void Flip(size_t i) noexcept {
     FN_ASSERT(i < N, "fn::FixedBitset::Flip out of range");
     words_[WordOf(i)] ^= BitOf(i);
@@ -79,6 +85,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Test(size_t i) const noexcept {
     return i < N && (words_[WordOf(i)] & BitOf(i)) != 0;
   }
@@ -92,6 +99,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   Option<bool> At(size_t i) const noexcept {
     if (i >= N) return {};
     return Option<bool>{Test(i)};
@@ -104,8 +112,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — free.
+  // Price: free.
   // Source: —
+  // Since: —
   static constexpr size_t Len() noexcept { return N; }
 
   // Unit: —
@@ -113,6 +122,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void Reset() noexcept {
     for (size_t w = 0; w < kWords; ++w)
       words_[w] = 0;
@@ -123,6 +133,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void SetAll() noexcept {
     for (size_t w = 0; w < kWords; ++w)
       words_[w] = 0xFFFFFFFFFFFFFFFFULL;
@@ -134,6 +145,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Count() const noexcept {
     size_t n = 0;
     for (size_t w = 0; w < kWords; ++w)
@@ -146,6 +158,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Any() const noexcept {
     for (size_t w = 0; w < kWords; ++w) {
       if (words_[w] != 0)
@@ -159,6 +172,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool None() const noexcept { return !Any(); }
 
   // Unit: —
@@ -166,6 +180,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool All() const noexcept {
     for (size_t w = 0; w + 1 < kWords; ++w) {
       if (words_[w] != 0xFFFFFFFFFFFFFFFFULL)

@@ -67,6 +67,7 @@ struct Toggle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Set(bool v) noexcept {
     value = v;
     if (widget_ && detail::g_Api && detail::g_Api->Menu_SetBool)
@@ -79,6 +80,7 @@ struct Toggle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PullFromWidget() noexcept { value = Get(); }
 
   // Unit: —
@@ -86,12 +88,14 @@ struct Toggle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Snapshot() const noexcept { return Get(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Restore(bool v) noexcept { Set(v); }
 };
 
@@ -114,6 +118,7 @@ template <typename U> struct Slider {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static float ToFloat(const U &v) noexcept {
     if constexpr (std::is_same_v<U, float>) {
       return v;
@@ -135,6 +140,7 @@ template <typename U> struct Slider {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static U FromFloat(float f) noexcept {
     if constexpr (std::is_same_v<U, float>) {
       return f;
@@ -154,6 +160,7 @@ template <typename U> struct Slider {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   U Get() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetFloat)
       return FromFloat(detail::g_Api->Menu_GetFloat(widget_));
@@ -164,6 +171,7 @@ template <typename U> struct Slider {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Set(U v) noexcept {
     value = v;
     if (widget_ && detail::g_Api && detail::g_Api->Menu_SetFloat)
@@ -176,6 +184,7 @@ template <typename U> struct Slider {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PullFromWidget() noexcept { value = Get(); }
 
   struct Snap {
@@ -188,12 +197,14 @@ template <typename U> struct Slider {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Snap Snapshot() const noexcept { return {Get(), min_, max_}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Restore(Snap s) noexcept {
     min_ = s.min_;
     max_ = s.max_;
@@ -215,6 +226,7 @@ struct Key {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsActive() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetBool)
       return detail::g_Api->Menu_GetBool(widget_);
@@ -233,12 +245,14 @@ struct Key {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   State Snapshot() const noexcept { return {vk, mode}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Restore(State s) noexcept {
     vk = s.vk;
     mode = s.mode;
@@ -264,6 +278,7 @@ template <typename E> struct Choice {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   E Get() const noexcept {
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetInt) {
       const int32_t i = detail::g_Api->Menu_GetInt(widget_);
@@ -281,6 +296,7 @@ template <typename E> struct Choice {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Set(E v) noexcept {
     value = v;
     if (widget_ && detail::g_Api && detail::g_Api->Menu_SetInt)
@@ -293,6 +309,7 @@ template <typename E> struct Choice {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PullFromWidget() noexcept { value = Get(); }
 
   // Unit: —
@@ -300,12 +317,14 @@ template <typename E> struct Choice {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   E Snapshot() const noexcept { return Get(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Restore(E v) noexcept { Set(v); }
 };
 
@@ -333,6 +352,7 @@ template <typename Id, size_t N = 8> struct PriorityList {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   std::span<const Id> Order() const noexcept {
     return {ids_, count_ < N ? count_ : N};
   }
@@ -341,6 +361,7 @@ template <typename Id, size_t N = 8> struct PriorityList {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   size_t Size() const noexcept { return count_; }
 
   // Unit: —
@@ -348,6 +369,7 @@ template <typename Id, size_t N = 8> struct PriorityList {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PullFromWidget() noexcept {
     if (!widget_ || !detail::g_Api || !detail::g_Api->Menu_GetPriorityOrder)
       return;
@@ -363,6 +385,7 @@ template <typename Id, size_t N = 8> struct PriorityList {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PushToWidget() const noexcept {
     if (!widget_ || !detail::g_Api || !detail::g_Api->Menu_SetPriorityOrder)
       return;
@@ -383,6 +406,7 @@ template <typename Id, size_t N = 8> struct PriorityList {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Snap Snapshot() const noexcept {
     Snap s{};
     if (widget_ && detail::g_Api && detail::g_Api->Menu_GetPriorityOrder) {
@@ -403,6 +427,7 @@ template <typename Id, size_t N = 8> struct PriorityList {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Restore(Snap s) noexcept {
     count_ = s.count_ > N ? static_cast<uint8_t>(N) : s.count_;
     for (size_t i = 0; i < count_; ++i)
@@ -441,6 +466,7 @@ concept IsEntityHandle =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename F> Handle ToHandle(const F &f) noexcept {
   // SAM-114 E11: ручка или сущность с Id(), не число и не указатель.
   static_assert(IsEntityHandle<F>,
@@ -460,6 +486,7 @@ template <typename F> Handle ToHandle(const F &f) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void EmitLog(uint8_t level, const char *prefix, std::string_view name,
                     const char *suffix) noexcept {
   if (!prefix || !detail::g_Api || !detail::g_Api->Log_Write)
@@ -492,6 +519,7 @@ inline constexpr size_t kStashCap = 65536;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kConfigBlobSalt = Hash("fenv.config.blob.v1");
 
 struct Record {
@@ -511,6 +539,7 @@ struct Writer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Put(const void *p, size_t len) noexcept {
     if (out && p && len)
       for (size_t i = 0; i < len; ++i)
@@ -522,6 +551,7 @@ struct Writer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Put32(uint32_t v) noexcept {
     const uint8_t b[4] = {static_cast<uint8_t>(v),
                           static_cast<uint8_t>(v >> 8),
@@ -539,12 +569,14 @@ struct Writer {
   // Phase: —
   // Price: Cheap — 12 bytes, no allocations, no locks.
   // Source: —
+  // Since: —
   void PutHeader(uint32_t count) noexcept;
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void PutRecord(std::string_view name, uint32_t tag, const void *data,
                  size_t size) noexcept {
     ++records;
@@ -565,6 +597,7 @@ struct Writer {
 // Phase: —
 // Price: Cheap — 12 bytes, no allocations, no locks.
 // Source: —
+// Since: —
 inline void Writer::PutHeader(uint32_t count) noexcept {
   Put32(kBlobMagic);
   Put32(kBlobVersion);
@@ -576,6 +609,7 @@ inline void Writer::PutHeader(uint32_t count) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Read32(const uint8_t *&p, const uint8_t *end,
                    uint32_t &v) noexcept {
   if (end - p < 4)
@@ -592,6 +626,7 @@ inline bool Read32(const uint8_t *&p, const uint8_t *end,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t ParseBlob(const void *blob, size_t size, Record *out,
                         size_t cap) noexcept {
   if (!blob || !out || !cap)
@@ -629,6 +664,7 @@ inline size_t ParseBlob(const void *blob, size_t size, Record *out,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline const Record *FindRecord(const Record *recs, size_t n,
                                 std::string_view name) noexcept {
   for (size_t i = 0; i < n; ++i)
@@ -681,6 +717,7 @@ std::string_view AliasFor(const T &obj, std::string_view leaf) noexcept {
 // Phase: —
 // Price: Cheap — O(записи + поля родителя); нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 template <typename T>
 inline const Record *FindRecordAliased(const T &obj, const Record *recs,
                                        size_t n, std::string_view full,
@@ -717,6 +754,7 @@ inline const Record *FindRecordAliased(const T &obj, const Record *recs,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename F> auto SnapshotOf(const F &f) noexcept {
   return f.Snapshot(); // bool / Key::State / Slider<>::Snap / E / Prio::Snap
 }
@@ -731,6 +769,7 @@ using SnapshotT = decltype(SnapshotOf(std::declval<const F &>()));
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void StashOne(Writer &w, std::string_view path, uint32_t tag,
                      const void *data, size_t size) noexcept {
   if (path.size() > kMaxNameLen || size > kStashCap)
@@ -743,6 +782,7 @@ inline void StashOne(Writer &w, std::string_view path, uint32_t tag,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
                  const char *origin) noexcept {
@@ -790,6 +830,7 @@ void StashFields(const T &obj, Writer &w, char *path, size_t prefix,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename F>
 bool RestoreLeaf(F &field, const Record *r, std::string_view full,
                  const char *origin) noexcept {
@@ -857,6 +898,7 @@ bool RestoreLeaf(F &field, const Record *r, std::string_view full,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 void RestoreFields(T &obj, const Record *recs, size_t n, char *path,
                    size_t prefix, const char *origin) noexcept {
@@ -894,6 +936,7 @@ void RestoreFields(T &obj, const Record *recs, size_t n, char *path,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 void LogDropped(const T &obj, const Record *recs, size_t n,
                 const char *origin) noexcept {
@@ -945,6 +988,7 @@ inline constexpr std::string_view kPluginRecordName = "@plugin";
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 bool StashInstance(const T &obj, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
@@ -975,6 +1019,7 @@ bool StashInstance(const T &obj, std::string_view plugin) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 bool RestoreInstance(T &obj, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
@@ -1011,6 +1056,7 @@ bool RestoreInstance(T &obj, std::string_view plugin) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Hash32 BlobKey(std::string_view plugin) noexcept {
   return Hash(plugin) ^ kConfigBlobSalt;
 }
@@ -1020,6 +1066,7 @@ inline Hash32 BlobKey(std::string_view plugin) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Cfg> bool SavePersisted(const Cfg &cfg, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
   if (!detail::g_Api || !detail::g_Api->Storage_Set ||
@@ -1048,6 +1095,7 @@ template <typename Cfg> bool SavePersisted(const Cfg &cfg, std::string_view plug
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Cfg> bool LoadPersisted(Cfg &cfg, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
   if (!detail::g_Api || !detail::g_Api->Storage_Get ||
@@ -1080,6 +1128,7 @@ template <typename Cfg> bool LoadPersisted(Cfg &cfg, std::string_view plugin) no
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> bool SaveIfCfg(const T &obj, std::string_view plugin) noexcept {
   if constexpr (HasCfg<T>)
     return SavePersisted(obj.cfg, plugin);
@@ -1094,6 +1143,7 @@ template <typename T> bool SaveIfCfg(const T &obj, std::string_view plugin) noex
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Cfg>
 std::string_view FieldLabel(Cfg &cfg, std::string_view fname) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
@@ -1130,6 +1180,7 @@ std::string_view FieldLabel(Cfg &cfg, std::string_view fname) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void BuildField(uint64_t group, std::string_view label, Toggle &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
     return;
@@ -1143,6 +1194,7 @@ inline void BuildField(uint64_t group, std::string_view label, Toggle &f) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename U>
 void BuildField(uint64_t group, std::string_view label, Slider<U> &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -1158,6 +1210,7 @@ void BuildField(uint64_t group, std::string_view label, Slider<U> &f) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void BuildField(uint64_t group, std::string_view label, Key &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
     return;
@@ -1174,6 +1227,7 @@ inline void BuildField(uint64_t group, std::string_view label, Key &f) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename E>
 void BuildField(uint64_t group, std::string_view label, Choice<E> &f) {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateCombo)
@@ -1192,6 +1246,7 @@ void BuildField(uint64_t group, std::string_view label, Choice<E> &f) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Id, size_t N>
 void BuildField(uint64_t group, std::string_view label,
                 PriorityList<Id, N> &f) {
@@ -1211,6 +1266,7 @@ void BuildField(uint64_t group, std::string_view label,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Cfg>
 void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group) noexcept {
   static_assert(::fn::Reflectable<Cfg>);
@@ -1249,6 +1305,7 @@ void BuildFields(Cfg &cfg, uint64_t tab, uint64_t group) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Cfg> uint64_t BuildMenu(Cfg &cfg, std::string_view plugin) {
   static_assert(::fn::Reflectable<Cfg>);
   if (!detail::g_Api || !detail::g_Api->Menu_CreateTab ||
@@ -1274,6 +1331,7 @@ template <typename Cfg> uint64_t BuildMenu(Cfg &cfg, std::string_view plugin) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 void WirePluginConfig(T &inst, std::string_view plugin) {
   if constexpr (HasCfg<T>) {

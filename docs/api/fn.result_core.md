@@ -193,8 +193,8 @@ static Result MakeErr(E err, std::source_location = std::source_location::curren
 FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 ```
 
-- **What:** What: drain a Result coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **What:** drain a Result coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** 
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -635,14 +635,14 @@ template <typename FnT> Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_in
 template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const T&>) {
 ```
 
-- **What:** What: observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -652,14 +652,14 @@ template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_
 template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
 ```
 
-- **What:** What: observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe the value without changing it (Tap alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -669,14 +669,14 @@ template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
 ```
 
-- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -686,14 +686,14 @@ template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::
 template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
 ```
 
-- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -703,14 +703,14 @@ template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothro
 Option<T> Ok() const& { return OkOption(); }
 ```
 
-- **What:** What: value as Option (Some on Ok, empty on Err).
-- **Low-level:** Low-level: none (small copy/move).
+- **What:** value as Option (Some on Ok, empty on Err).
+- **Low-level:** 
 - **Cost:** one move/copy of T.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one move/copy of T.
+- **Price:** one move/copy of T.
 - **Source:** —
 - **Since:** —
 
@@ -720,14 +720,14 @@ Option<T> Ok() const& { return OkOption(); }
 Option<T> Ok() && { return std::move(*this).OkOption(); }
 ```
 
-- **What:** What: value as Option (Some on Ok, empty on Err).
-- **Low-level:** Low-level: none (small copy/move).
+- **What:** value as Option (Some on Ok, empty on Err).
+- **Low-level:** 
 - **Cost:** one move/copy of T.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one move/copy of T.
+- **Price:** one move/copy of T.
 - **Source:** —
 - **Since:** —
 
@@ -737,14 +737,14 @@ Option<T> Ok() && { return std::move(*this).OkOption(); }
 Option<E> Err() const& { return ErrOption(); }
 ```
 
-- **What:** What: error as Option (Some on Err, empty on Ok).
-- **Low-level:** Low-level: none (small copy/move).
+- **What:** error as Option (Some on Err, empty on Ok).
+- **Low-level:** 
 - **Cost:** one move/copy of E.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one move/copy of E.
+- **Price:** one move/copy of E.
 - **Source:** —
 - **Since:** —
 
@@ -754,14 +754,14 @@ Option<E> Err() const& { return ErrOption(); }
 Option<E> Err() && { return std::move(*this).ErrOption(); }
 ```
 
-- **What:** What: error as Option (Some on Err, empty on Ok).
-- **Low-level:** Low-level: none (small copy/move).
+- **What:** error as Option (Some on Err, empty on Ok).
+- **Low-level:** 
 - **Cost:** one move/copy of E.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one move/copy of E.
+- **Price:** one move/copy of E.
 - **Source:** —
 - **Since:** —
 
@@ -771,14 +771,14 @@ Option<E> Err() && { return std::move(*this).ErrOption(); }
 template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErrT&& make_err) const&;
 ```
 
-- **What:** What: keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
+- **Low-level:** 
 - **Cost:** one predicate + one error build on rejection.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one predicate + one error build on rejection.
+- **Price:** one predicate + one error build on rejection.
 - **Source:** —
 - **Since:** —
 
@@ -788,14 +788,14 @@ template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErr
 template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErrT&& make_err) &&;
 ```
 
-- **What:** What: keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
-- **Low-level:** Low-level: none (direct call). The predicate observes (const T&).
+- **What:** keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
+- **Low-level:** 
 - **Cost:** one predicate + one error build on rejection.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one predicate + one error build on rejection.
+- **Price:** one predicate + one error build on rejection.
 - **Source:** —
 - **Since:** —
 
@@ -805,14 +805,14 @@ template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErr
 detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::current()) const& noexcept;
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
@@ -822,14 +822,14 @@ detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::c
 detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::current()) & noexcept;
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
@@ -839,14 +839,14 @@ detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::cur
 detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::current()) && noexcept;
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
@@ -1026,8 +1026,8 @@ std::source_location where() const noexcept {
 FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexcept;
 ```
 
-- **What:** What: drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
+- **What:** drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
+- **Low-level:** 
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -1366,14 +1366,14 @@ template <typename FnT> Result&& TapErr(FnT&& fn) && noexcept(std::is_nothrow_in
 template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
 ```
 
-- **What:** What: observe success without changing it (Tap alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe success without changing it (Tap alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -1383,14 +1383,14 @@ template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_
 template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
 ```
 
-- **What:** What: observe success without changing it (Tap alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe success without changing it (Tap alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -1400,14 +1400,14 @@ template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
 ```
 
-- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -1417,14 +1417,14 @@ template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::
 template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
 ```
 
-- **What:** What: observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** Low-level: none (direct call).
+- **What:** observe the error without changing it (TapErr alias, SAM-184).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -1434,16 +1434,16 @@ template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothro
 detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::current()) const noexcept;
 ```
 
-- **What:** What: named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** Low-level: promise await_transform; appends loc to a Fault trace.
+- **What:** named early-exit point; co_await it to return the error (SAM-184).
+- **Low-level:** 
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero (one pointer + source_location).
+- **Price:** zero (one pointer + source_location).
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

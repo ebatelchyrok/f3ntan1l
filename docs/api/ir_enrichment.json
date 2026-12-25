@@ -115,30 +115,6 @@
           "unit": "Damage"
         },
         {
-          "name": "AoeRadius",
-          "type": "float",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "SpecialKey::AoeRadius",
-          "match": "dota::CAbilityBase::AoeRadius",
-          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
-          "doc": "backed by SpecialKey::AoeRadius in sdk/include/dota/core_entities.hpp",
-          "source": "kv",
-          "unit": "Distance"
-        },
-        {
-          "name": "AoeRadius",
-          "type": "float",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "SpecialKey::Radius",
-          "match": "dota::CAbilityBase::AoeRadius",
-          "module": "scripts/npc/npc_abilities.txt + npc_items.txt",
-          "doc": "backed by SpecialKey::Radius in sdk/include/dota/core_entities.hpp",
-          "source": "kv",
-          "unit": "Distance"
-        },
-        {
           "name": "ChannelTime",
           "type": "Duration",
           "offset": 0,
@@ -1482,17 +1458,6 @@
           "source": "offline"
         },
         {
-          "name": "AssignedHero",
-          "type": "CHero",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "FieldId::m_hAssignedHero",
-          "match": "dota::CPlayer::AssignedHero",
-          "module": "server",
-          "doc": "backed by FieldId::m_hAssignedHero in sdk/include/dota/player_economy.hpp",
-          "source": "offline"
-        },
-        {
           "name": "CourierHandle",
           "type": "Handle",
           "offset": 0,
@@ -2129,17 +2094,6 @@
           "match": "dota::World::VisionRangeOf",
           "module": "server",
           "doc": "backed by fields::NightVision in sdk/include/dota/query.hpp",
-          "source": "offline"
-        },
-        {
-          "name": "IsAncient",
-          "type": "bool",
-          "offset": 0,
-          "size": 0,
-          "game_ref": "FieldId::m_bIsAncient",
-          "match": "dota::monitors::CCamp::IsAncient",
-          "module": "server",
-          "doc": "backed by FieldId::m_bIsAncient in sdk/include/dota/monitors.hpp",
           "source": "offline"
         },
         {

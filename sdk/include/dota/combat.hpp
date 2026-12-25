@@ -86,6 +86,7 @@ inline float ScoreCandidate(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<CHero> SelectTarget(
     CHero self,
     Distance range,
@@ -122,6 +123,7 @@ inline fn::Option<CHero> SelectTarget(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryPopLinkens(
     CHero self,
     const CNPC& target,
@@ -154,6 +156,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     Action Step(CHero hero, CNPC target, WorldPos kite_pos) noexcept {
         if (!hero || !hero.CanAct() || !target || !target.IsAlive() || target.IsInvulnerable()) {
             return Action::None;
@@ -202,6 +205,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool CanMoveNow() const noexcept {
         return detail_combat::NowTime() >= attack_windup_until_;
     }
@@ -211,6 +215,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool CanAttackNow(const CHero& hero) const noexcept {
         if (!hero || !hero.CanAttack()) return false;
         const float now = detail_combat::NowTime();
@@ -227,6 +232,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reset() noexcept {
         last_attack_order_time_ = kUnsetTimeSec;
         last_move_order_time_   = kUnsetTimeSec;

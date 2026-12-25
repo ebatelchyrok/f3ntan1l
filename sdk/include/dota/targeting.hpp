@@ -162,6 +162,7 @@ inline kit::TargetStyle StyleFor(HuntRole role) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<TargetPick> BestTarget(CHero me, HuntRole role,
                                          TargetLock &lock) noexcept {
   if (!me || !me.IsAlive()) {
@@ -258,6 +259,7 @@ inline fn::Option<TargetPick> BestTarget(CHero me, HuntRole role,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Reset(TargetLock &lock) noexcept { lock = TargetLock{}; }
 
 } // namespace dota::targeting

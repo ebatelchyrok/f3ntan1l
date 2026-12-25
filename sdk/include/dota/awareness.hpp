@@ -29,18 +29,21 @@ struct LastSeenInfo {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr Duration TimeSinceSeen() const noexcept { return Duration{fow_duration}; }
     // Unit: Distance (тип возврата)
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr Distance MaxPossibleRadius() const noexcept { return Distance{max_reach_radius}; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr CHero Hero() const noexcept { return CHero(hero); }
     constexpr explicit operator bool() const noexcept { return is_valid; }
     constexpr bool operator==(const LastSeenInfo&) const noexcept = default;
@@ -51,6 +54,7 @@ struct LastSeenInfo {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<LastSeenInfo> LastSeen(CEntity hero) noexcept {
     if (!hero || !detail::g_Api || !detail::g_Api->Awareness_GetLastSeen) return {};
     LastSeenInfoAbi abi{};
@@ -74,6 +78,7 @@ inline fn::Option<LastSeenInfo> LastSeen(CEntity hero) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Duration EstimatedCooldown(CAbility abil) noexcept {
     if (!abil || !detail::g_Api || !detail::g_Api->Awareness_GetEstimatedCooldown) {
         return Duration{0.0f};
@@ -87,6 +92,7 @@ inline Duration EstimatedCooldown(CAbility abil) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsConfirmedRealHero(CEntity hero) noexcept {
     if (!hero || !detail::g_Api || !detail::g_Api->Awareness_IsConfirmedRealHero) return false;
     return detail::g_Api->Awareness_IsConfirmedRealHero(hero.Id());
@@ -97,6 +103,7 @@ inline bool IsConfirmedRealHero(CEntity hero) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsSuspectedIllusion(CEntity hero) noexcept {
     if (!hero) return false;
     if (detail::g_Api && detail::g_Api->NPC_IsIllusion && detail::g_Api->NPC_IsIllusion(hero.Id())) {
@@ -164,6 +171,7 @@ class HotState {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void EnsureBound() const noexcept {
         if (destroyed_ || bound_) return;
         if (!detail::g_Api || !detail::g_Api->HotState_GetOrCreate) return;
@@ -190,6 +198,7 @@ class HotState {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
     HotState(Hash64 key_hash, const T& default_val = T{}) noexcept
         : key_hash_(key_hash), default_val_(default_val), fallback_(default_val) {
@@ -209,6 +218,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T& Get() const noexcept {
         EnsureBound();
         return ptr_ ? *ptr_ : fallback_;
@@ -224,6 +234,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool RestoredFromHotReload() const noexcept {
         EnsureBound();
         return restored_;
@@ -246,6 +257,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void DestroyPersistent() noexcept {
         if (detail::g_Api && detail::g_Api->HotState_Remove) {
             detail::g_Api->HotState_Remove(key_hash_);
@@ -262,6 +274,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr Hash64 KeyHash() const noexcept { return key_hash_; }
 };
 

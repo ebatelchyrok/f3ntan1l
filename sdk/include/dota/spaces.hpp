@@ -23,6 +23,7 @@ namespace dota::Project {
 // Phase: —
 // Price: Cheap — один верб, без аллокаций и блокировок.
 // Source: —
+// Since: —
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Render_WorldToScreen) return std::nullopt;
     ScreenPoint sp = detail::g_Api->Render_WorldToScreen(Vec3{wp.x, wp.y, wp.z});
@@ -39,6 +40,7 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 // Phase: —
 // Price: Cheap — один верб, без аллокаций и блокировок.
 // Source: —
+// Since: —
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_MinimapToWorld) return {};
     Vec3 w = detail::g_Api->Gui_MinimapToWorld(Vec2{mp.x, mp.y});
@@ -54,6 +56,7 @@ inline WorldPos ToWorld(MinimapPos mp) noexcept {
 // Phase: —
 // Price: Cheap — один верб, без аллокаций и блокировок.
 // Source: —
+// Since: —
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap) return {};
     Vec2 m = detail::g_Api->Gui_WorldToMinimap(Vec3{wp.x, wp.y, wp.z});
@@ -103,6 +106,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; регистры.
     // Source: —
+    // Since: —
     constexpr float Dot(WorldVec o) const noexcept {
         return x * o.x + y * o.y;
     }
@@ -115,6 +119,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; регистры.
     // Source: —
+    // Since: —
     constexpr float Dot3D(WorldVec o) const noexcept {
         return x * o.x + y * o.y + z * o.z;
     }
@@ -128,6 +133,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; регистры.
     // Source: —
+    // Since: —
     constexpr float LengthSqr() const noexcept { return x * x + y * y; }
     // What: квадрат полной 3D-длины (с учётом высоты; LengthSqr3D ==
     // Length3D()²; для игровых дистанций используйте LengthSqr).
@@ -139,6 +145,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; регистры.
     // Source: —
+    // Since: —
     constexpr float LengthSqr3D() const noexcept {
         return x * x + y * y + z * z;
     }
@@ -152,6 +159,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; один корень.
     // Source: —
+    // Since: —
     Distance Length() const noexcept {
         return Distance{std::hypot(x, y)};
     }
@@ -164,6 +172,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; один корень.
     // Source: —
+    // Since: —
     Distance Length2D() const noexcept { return Length(); }
     // What: полная 3D-длина смещения (с учётом высоты; для игровых
     // дистанций используйте Length()).
@@ -175,6 +184,7 @@ struct WorldVec {
     // Phase: —
     // Price: Cheap — без аллокаций; один корень.
     // Source: —
+    // Since: —
     Distance Length3D() const noexcept {
         return Distance{std::hypot(x, y, z)};
     }
@@ -209,6 +219,7 @@ inline WorldPos ClosestOnSegment(WorldPos p, WorldPos a,
 // Phase: —
 // Price: Cheap — без аллокаций; регистры.
 // Source: —
+// Since: —
 inline WorldVec Delta(WorldPos a, WorldPos b) noexcept {
     return WorldVec{b.x - a.x, b.y - a.y, b.z - a.z};
 }
@@ -235,6 +246,7 @@ inline WorldPos operator-(WorldPos p, WorldVec v) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; один корень.
 // Source: —
+// Since: —
 inline Distance Dist(WorldPos a, WorldPos b) noexcept {
     return Distance{std::hypot(a.x - b.x, a.y - b.y)};
 }
@@ -247,6 +259,7 @@ inline Distance Dist(WorldPos a, WorldPos b) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; арифметика и один корень.
 // Source: —
+// Since: —
 inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
     return Dist(p, detail_geom::ClosestOnSegment(p, a, b));
 }
@@ -261,6 +274,7 @@ inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
 // Phase: —
 // Price: Cheap — без аллокаций; O(n) корней по числу сегментов.
 // Source: —
+// Since: —
 inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept {
     if (path.empty())
         return Distance{-1.0f};
@@ -284,6 +298,7 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
 // Phase: —
 // Price: Cheap — без аллокаций; только форматирование чисел.
 // Source: —
+// Since: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const WorldPos &p) {
@@ -304,6 +319,7 @@ void FnFormat(S &sb, int, const WorldPos &p) {
 // Phase: —
 // Price: Cheap — без аллокаций; только форматирование чисел.
 // Source: —
+// Since: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const WorldVec &v) {

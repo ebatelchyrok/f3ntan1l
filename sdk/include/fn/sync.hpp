@@ -54,6 +54,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void lock() noexcept {
         // Быстрый путь — однократный захват; медленный — пауза, затем yield.
         // YieldNow возвращает true, когда задаче пора сворачиваться (stop при
@@ -84,6 +85,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool try_lock() noexcept {
         return !flag_.test_and_set(std::memory_order_acquire);
     }
@@ -93,6 +95,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void unlock() noexcept { flag_.clear(std::memory_order_release); }
 };
 
@@ -117,6 +120,7 @@ private:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline WorkerTag OnWorker() noexcept {
     const auto* api = ::dota::detail::g_Api;
     if (api && api->Jobs_IsMainThread) {
@@ -161,8 +165,9 @@ class Mutex {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — один предикат + верб при захвате/освобождении, без локов и аллокаций.
+    // Price: один предикат + верб при захвате/освобождении, без локов и аллокаций.
     // Source: —
+    // Since: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;
         if (api && api->Jobs_CurrentTask)
@@ -180,6 +185,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Lock(WorkerTag) noexcept {
         // Тег можно пронести на игровой поток (он копируемый — захват
         // задачей), поэтому поток перепроверяется здесь, а не только в
@@ -260,6 +266,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool TryLock() noexcept {
         if (flag_.test_and_set(std::memory_order_acquire))
             return false;
@@ -272,6 +279,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Unlock() noexcept {
         // Держателя снимаем до флага: ждущий видит либо 0 (донация
         // пропускается), либо уже нового держателя — stale-донация
@@ -285,6 +293,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint64_t YieldCount() const noexcept {
         return yields_.load(std::memory_order_relaxed);
     }
@@ -333,6 +342,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     T Load() const noexcept {
         if constexpr (kNarrow) {
             return storage_.load(std::memory_order_acquire);
@@ -370,6 +380,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Store(T v) noexcept {
         if constexpr (kNarrow) {
             storage_.store(v, std::memory_order_release);
@@ -400,6 +411,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool CompareExchange(T& expected, T desired) noexcept {
         if constexpr (kNarrow) {
             return storage_.compare_exchange_strong(expected, desired, std::memory_order_acq_rel);
@@ -438,6 +450,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     volatile int64_t* WideDst() const noexcept {
         return reinterpret_cast<volatile int64_t*>(const_cast<unsigned char*>(storage_.bytes));
     }
@@ -447,6 +460,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     __int128* WideDst128() const noexcept {
         return reinterpret_cast<__int128*>(const_cast<unsigned char*>(storage_.bytes));
     }
@@ -479,6 +493,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Fn>
     bool CallOnce(Fn&& fn) noexcept {
         static_assert(std::is_nothrow_invocable_v<Fn&>,
@@ -516,6 +531,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Fn>
     bool TryCallOnce(Fn&& fn) noexcept {
         static_assert(std::is_nothrow_invocable_v<Fn&>,
@@ -535,6 +551,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsDone() const noexcept {
         return state_.load(std::memory_order_acquire) == 2;
     }

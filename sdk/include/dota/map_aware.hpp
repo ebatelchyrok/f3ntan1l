@@ -127,6 +127,7 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline DangerField PathDanger(Vector a, Vector b) noexcept {
   DangerField out{};
   out.safest = a;
@@ -167,6 +168,7 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
   constexpr float kRadii[2] = {350.0f, 700.0f};
   constexpr size_t kDirs = 8;
@@ -233,6 +235,7 @@ struct ObjectiveTimer {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   if (!me) {
     return {};

@@ -18,6 +18,7 @@ struct QuotaPolicy {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void* Alloc(size_t bytes, size_t align) {
         const CrtApi* crt = detail::LoadCrt();
         FN_ASSERT(crt && crt->QuotaAlloc, "fn::CrtApi::QuotaAlloc not initialized");
@@ -30,6 +31,7 @@ struct QuotaPolicy {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Free(void* p, size_t bytes, size_t align) noexcept {
         const CrtApi* crt = detail::LoadCrt();
         if (p && crt && crt->QuotaFree) {
@@ -44,6 +46,7 @@ struct ScratchPolicy {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void* Alloc(size_t bytes, size_t align) {
         const CrtApi* crt = detail::LoadCrt();
         FN_ASSERT(crt && crt->ScratchAlloc, "fn::CrtApi::ScratchAlloc not initialized");
@@ -56,6 +59,7 @@ struct ScratchPolicy {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Free(void*, size_t, size_t) noexcept {}
 };
 
@@ -194,12 +198,14 @@ struct Allocator {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr Allocator Quota() noexcept { return Allocator{nullptr, &kQuotaVTable}; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr Allocator Scratch() noexcept { return Allocator{nullptr, &kScratchVTable}; }
 
     // Unit: —
@@ -207,6 +213,7 @@ struct Allocator {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool IsValid() const noexcept { return vt != nullptr && vt->alloc != nullptr; }
     constexpr explicit operator bool() const noexcept { return IsValid(); }
 
@@ -215,6 +222,7 @@ struct Allocator {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void* Alloc(size_t sz, size_t al = alignof(std::max_align_t)) const noexcept {
         if (!vt || !vt->alloc) return nullptr;
         return vt->alloc(ctx, sz, al);
@@ -225,6 +233,7 @@ struct Allocator {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Free(void* p, size_t sz, size_t al = alignof(std::max_align_t)) const noexcept {
         if (p && vt && vt->free) {
             vt->free(ctx, p, sz, al);
@@ -236,6 +245,7 @@ struct Allocator {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename T, typename... Args>
     T* Create(Args&&... args) const noexcept {
         void* p = Alloc(sizeof(T), alignof(T));
@@ -248,6 +258,7 @@ struct Allocator {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename T>
     void Destroy(T* p) const noexcept {
         if (!p) return;
@@ -282,6 +293,7 @@ template <typename T, size_t N> class Slab {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   T *At(size_t i) noexcept {
     return reinterpret_cast<T *>(slots_[i].mem);
   }
@@ -303,6 +315,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Clear() noexcept {
     for (size_t i = 0; i < N; ++i) {
       if (used_[i]) {
@@ -320,6 +333,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename... Args>
   T *Emplace(Args &&...args) noexcept(
       std::is_nothrow_constructible_v<T, Args &&...>) {
@@ -339,6 +353,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Free(T *p) noexcept {
     FN_ASSERT(p != nullptr, "fn::Slab::Free on null");
     const uintptr_t base = reinterpret_cast<uintptr_t>(slots_);
@@ -361,24 +376,28 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return live_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t Capacity() noexcept { return N; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Empty() const noexcept { return live_ == 0; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Full() const noexcept { return live_ >= N; }
 };
 

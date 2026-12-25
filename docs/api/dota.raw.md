@@ -499,8 +499,8 @@ void Remove() noexcept {
 template <schema::FieldId Id, ReasonTag R, typename T = typename schema::FieldTrait<Id>::ValueType> requires std::is_trivially_copyable_v<T> fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod) noexcept {
 ```
 
-- **What:** What: сырое поле схемы по типизированному id — то же, что хост и так наблюдает.
-- **Low-level:** Low-level: Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos
+- **What:** сырое поле схемы по типизированному id — то же, что хост и так наблюдает. Поле — compile-time FNV-enum dota::schema::FieldId (никаких строк и сырых Hash32 в месте вызова); тип значения — FieldTrait<Id>::ValueType.
+- **Low-level:** 
 - **Cost:** один верб Guard + одно чтение поля, без аллокаций.
 - **Thread:** игровой поток (фаза тика), как любое чтение полей сущностей.
 - **Unit:** —
@@ -516,14 +516,14 @@ template <schema::FieldId Id, ReasonTag R, typename T = typename schema::FieldTr
 template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
 ```
 
-- **What:** What: ручной шаг задачи — продвинуть фрейм до следующего ожидания.
-- **Low-level:** Low-level: task.Step() внутри Unsafe_Guard-thunk (SEH-остров хоста +
+- **What:** ручной шаг задачи — продвинуть фрейм до следующего ожидания.
+- **Low-level:** 
 - **Cost:** один верб Guard сверх стоимости самого шага.
 - **Thread:** любой, где законен task.Step().
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — один верб Guard сверх стоимости самого шага.
+- **Price:** один верб Guard сверх стоимости самого шага.
 - **Source:** —
 - **Since:** —
 
@@ -533,14 +533,14 @@ template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept
 template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
 ```
 
-- **What:** What: ручная отмена задачи с размоткой Defer-цепочки.
-- **Low-level:** Low-level: task.Cancel() внутри Unsafe_Guard-thunk (SEH-остров хоста +
+- **What:** ручная отмена задачи с размоткой Defer-цепочки.
+- **Low-level:** 
 - **Cost:** один верб Guard сверх стоимости самой отмены.
 - **Thread:** любой, где законен task.Cancel().
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — один верб Guard сверх стоимости самой отмены.
+- **Price:** один верб Guard сверх стоимости самой отмены.
 - **Source:** —
 - **Since:** —
 
@@ -550,8 +550,8 @@ template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexce
 template <ReasonTag R> const dota::detail::CoreApiTable *Table(R) noexcept {
 ```
 
-- **What:** What: прямой доступ к X-таблице вербов — единственный легальный путь
-- **Low-level:** Low-level: указатель таблицы через Unsafe_Guard-thunk (причина в реестре,
+- **What:** прямой доступ к X-таблице вербов — единственный легальный путь вызывать вербы напрямую из плагина (план v3 §A-23).
+- **Low-level:** 
 - **Cost:** один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 - **Thread:** как у вызываемого верба.
 - **Unit:** —
@@ -596,4 +596,4 @@ inline ::fn::Option<LedgerEntry> At(size_t index) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

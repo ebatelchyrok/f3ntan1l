@@ -190,6 +190,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   constexpr bool InBounds(uint32_t x, uint32_t y) const noexcept {
     return x < w && y < h;
   }
@@ -205,6 +206,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   Cell &At(uint32_t x, uint32_t y) noexcept { return cells[y * w + x]; }
 
   // What: cell reference (const); caller must have checked InBounds.
@@ -216,6 +218,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   const Cell &At(uint32_t x, uint32_t y) const noexcept {
     return cells[y * w + x];
   }
@@ -229,6 +232,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation. Caller must have checked InBounds.
   // Source: —
+  // Since: —
   Vec3 CellToWorld(CellPos c) const noexcept {
     return Vec3{origin.x + (static_cast<float>(c.x) + 0.5f) * cell_world,
                 origin.y + (static_cast<float>(c.y) + 0.5f) * cell_world,
@@ -244,6 +248,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   fn::Option<CellPos> WorldToCell(Vec3 p) const noexcept {
     if (!(cell_world > 0.0f)) {
       return fn::Option<CellPos>{};
@@ -286,6 +291,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void MarkChanged() noexcept { ++version; }
 
   // What: set base walkability of one cell (O-15 tick updates).
@@ -297,6 +303,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetWalkable(uint32_t x, uint32_t y, bool v) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
       return;
@@ -320,6 +327,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetHeight(uint32_t x, uint32_t y, float z) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
       return;
@@ -337,6 +345,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetDanger(uint32_t x, uint32_t y, float d) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
       return;
@@ -354,6 +363,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetFog(uint32_t x, uint32_t y, float f) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
       return;
@@ -371,6 +381,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetZone(uint32_t x, uint32_t y, uint16_t z) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
       return;
@@ -388,6 +399,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetTree(uint32_t x, uint32_t y, TreeState s,
                uint32_t regrow_tick = 0) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
@@ -407,6 +419,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void SetBlocked(uint32_t x, uint32_t y, bool v) noexcept {
     if (cells == nullptr || !InBounds(x, y)) {
       return;
@@ -430,6 +443,7 @@ struct NavSnapshot {
   // Phase: —
   // Price: Cheap — O(cells), no allocation.
   // Source: —
+  // Since: —
   void ClearDynamic() noexcept {
     if (cells == nullptr) {
       return;
@@ -471,6 +485,7 @@ struct NavHostModel {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void Attach(Cell *cells, uint32_t w, uint32_t h, Vec3 origin,
               float cell_world) noexcept {
     view.cells = cells;
@@ -494,6 +509,7 @@ struct NavHostModel {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void AttachDouble(Cell *front, Cell *keep, uint32_t w, uint32_t h,
                     Vec3 origin, float cell_world) noexcept {
     Attach(front, w, h, origin, cell_world);
@@ -510,6 +526,7 @@ struct NavHostModel {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   NavSnapshot Pin() const noexcept { return view; }
 
   // What: refresh walkability from live GridNav into the back buffer (tick).
@@ -523,6 +540,7 @@ struct NavHostModel {
   // Phase: —
   // Price: Cheap — O(cells) IsTraversable probes, no allocation.
   // Source: —
+  // Since: —
   void RebuildFromLive() noexcept {
     if (view.cells == nullptr) {
       return;
@@ -566,6 +584,7 @@ struct NavHostModel {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   void Flip() noexcept {
     if (back == nullptr || view.cells == nullptr) {
       return;
@@ -588,6 +607,7 @@ struct NavHostModel {
   // Phase: —
   // Price: Cheap — O(cells), no allocation.
   // Source: —
+  // Since: —
   void ApplyTick(uint32_t now_tick) noexcept {
     tick_now = now_tick;
     if (view.cells == nullptr) {
@@ -623,6 +643,7 @@ struct NavHostModel {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline bool IsPassable(const NavSnapshot &s, uint32_t x, uint32_t y,
                        const UnitProfile &p) noexcept {
   if (s.cells == nullptr || !s.InBounds(x, y)) {
@@ -682,6 +703,7 @@ struct SolveScratch {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline size_t ScratchCells(const NavSnapshot &s) noexcept {
   return static_cast<size_t>(s.w) * static_cast<size_t>(s.h);
 }
@@ -943,8 +965,9 @@ fn::Result<float, fn::Fault> BuildPath(const NavSnapshot &s,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(visited log visited) time, four O(cells) scratch fills per call.
+// Price: O(visited log visited) time, four O(cells) scratch fills per call.
 // Source: —
+// Since: —
 template <size_t Cap>
 fn::Result<float, fn::Fault> Solve(const NavSnapshot &s, CellPos from,
                                    CellPos goal, const SolveOpts &o,
@@ -1049,6 +1072,7 @@ fn::Result<float, fn::Fault> Solve(const NavSnapshot &s, CellPos from,
 // Phase: —
 // Price: Cheap — O(cells along ray), no allocation.
 // Source: —
+// Since: —
 inline fn::Option<CellPos>
 RayLanding(const NavSnapshot &s, CellPos from, CellPos goal, Distance range,
            const UnitProfile &p) noexcept {
@@ -1115,6 +1139,7 @@ RayLanding(const NavSnapshot &s, CellPos from, CellPos goal, Distance range,
 // Phase: —
 // Price: Cheap — O(cells along ray) per probe, no allocation.
 // Source: —
+// Since: —
 inline uint32_t EdgeLandings(const NavSnapshot &s, CellPos from, CellPos goal,
                              Distance range, const UnitProfile &p, CellPos *out,
                              uint32_t cap) noexcept {
@@ -1160,6 +1185,7 @@ inline uint32_t EdgeLandings(const NavSnapshot &s, CellPos from, CellPos goal,
 // Phase: —
 // Price: Costly — 1 walk solve + up to 3 landing solves per ready ray edge + 1 tail solve per ready jump edge; single edge per route, chains via re-solve from the landing.
 // Source: —
+// Since: —
 template <size_t Cap>
 fn::Result<float, fn::Fault>
 SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
@@ -1284,8 +1310,9 @@ SolveWithEdges(const NavSnapshot &s, CellPos from, CellPos goal,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — coarse solve + one fine solve per leg; same scratch reused.
+// Price: coarse solve + one fine solve per leg; same scratch reused.
 // Source: —
+// Since: —
 template <size_t Cap>
 fn::Result<float, fn::Fault>
 SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
@@ -1510,8 +1537,9 @@ SolveHierarchical(const NavSnapshot &s, CellPos from, CellPos goal,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(visited log visited); writes up to cap cells into out.
+// Price: O(visited log visited); writes up to cap cells into out.
 // Source: —
+// Since: —
 inline uint32_t ReachableInto(const NavSnapshot &s, CellPos from,
                               Duration max_cost, const SolveOpts &o,
                               const SolveScratch &sc, CellPos *out,
@@ -1591,6 +1619,7 @@ inline uint32_t ReachableInto(const NavSnapshot &s, CellPos from,
 // Phase: —
 // Price: Cheap — O(visited log visited), no allocation.
 // Source: —
+// Since: —
 inline bool IsReachable(const NavSnapshot &s, CellPos from, CellPos goal,
                         Duration max_cost, const SolveOpts &o,
                         const SolveScratch &sc) noexcept {
@@ -1670,6 +1699,7 @@ inline bool IsReachable(const NavSnapshot &s, CellPos from, CellPos goal,
 // Phase: —
 // Price: Cheap — O(radius^2 / cell^2) worst case, no allocation.
 // Source: —
+// Since: —
 inline fn::Option<CellPos> NearestWalkable(const NavSnapshot &s, Vec3 p,
                                            Distance radius,
                                            const UnitProfile &prof) noexcept {
@@ -1777,6 +1807,7 @@ inline fn::Option<CellPos> NearestWalkable(const NavSnapshot &s, Vec3 p,
 // Phase: —
 // Price: Costly — O(radius^2 / cell^2) verb calls worst case, no allocation.
 // Source: —
+// Since: —
 inline fn::Option<Vec3> NearestWalkableLive(Vec3 p, Distance radius) noexcept {
   constexpr float kLiveStep = 64.0f;
   int32_t rr = static_cast<int32_t>(radius.units / kLiveStep);
@@ -1813,6 +1844,7 @@ inline fn::Option<Vec3> NearestWalkableLive(Vec3 p, Distance radius) noexcept {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline fn::Estimate<Duration> Eta(Distance dist, Speed speed,
                                   float danger) noexcept {
   const float t = speed.ups > 0.0f ? dist.units / speed.ups : 0.0f;
@@ -1831,6 +1863,7 @@ inline fn::Estimate<Duration> Eta(Distance dist, Speed speed,
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 fn::Estimate<Duration> EtaForRoute(const Path<Cap> &path, Speed speed,
                                    float danger) noexcept {
@@ -1877,6 +1910,7 @@ struct EtaSpread {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   constexpr Duration Quantile(float q) const noexcept {
     const float qc = q < 0.0f ? 0.0f : (q > 1.0f ? 1.0f : q);
     return min + (max - min) * qc;
@@ -1895,6 +1929,7 @@ struct EtaSpread {
 // Phase: —
 // Price: Cheap — O(n), no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 uint32_t CountTurns(const Path<Cap> &path) noexcept {
   if (path.n < 3) {
@@ -1930,6 +1965,7 @@ uint32_t CountTurns(const Path<Cap> &path) noexcept {
 // Phase: —
 // Price: Cheap — O(n) for the turn count, no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 EtaSpread EtaSpreadForRoute(const Path<Cap> &path,
                             const EtaFactors &f) noexcept {
@@ -1983,6 +2019,7 @@ EtaSpread EtaSpreadForRoute(const Path<Cap> &path,
 // Phase: —
 // Price: Cheap — O(n) for the turn count, no allocation.
 // Source: —
+// Since: —
 template <size_t Cap>
 fn::Distribution<Duration, 8> EtaDist(const Path<Cap> &path,
                                       const EtaFactors &f) noexcept {
@@ -2052,6 +2089,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   static constexpr Route Named(Hash32 h) noexcept {
     Route r{};
     r.name = h;
@@ -2067,6 +2105,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: —
   // Price: Cheap — O(1), no allocation.
   // Source: —
+  // Since: —
   constexpr bool Push(Vec3 p) noexcept {
     if (n >= Cap) {
       return false;
@@ -2084,6 +2123,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: —
   // Price: Cheap — O(waypoints), no allocation.
   // Source: —
+  // Since: —
   template <size_t C>
   uint32_t CopyFrom(const Path<C> &p) noexcept {
     n = 0;
@@ -2104,6 +2144,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: —
   // Price: Cheap — O(n), no allocation.
   // Source: —
+  // Since: —
   Distance Length() const noexcept {
     float acc = 0.0f;
     for (uint32_t i = 1; i < n; ++i) {
@@ -2124,6 +2165,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: —
   // Price: Cheap — O(n), no allocation.
   // Source: —
+  // Since: —
   fn::Option<RouteHit> Nearest(Vec3 p) const noexcept {
     if (n == 0) {
       return fn::Option<RouteHit>{};
@@ -2168,6 +2210,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: —
   // Price: Cheap — O(n - idx), no allocation.
   // Source: —
+  // Since: —
   bool BranchFrom(uint32_t idx, Route &out) const noexcept {
     if (idx >= n) {
       if (&out != this) {
@@ -2201,6 +2244,7 @@ template <size_t Cap = 32> struct Route {
   // Phase: game thread (draw phase).
   // Price: Costly — O(n) verb calls, no allocation.
   // Source: —
+  // Since: —
   void Draw(Color col, float thickness = 1.5f) const noexcept {
     for (uint32_t i = 1; i < n; ++i) {
       ::dota::Render::Line3D(pts[i - 1], pts[i], col, thickness);
@@ -2265,6 +2309,7 @@ struct RouteKey {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline uint64_t HashValue(const RouteKey &k) noexcept {
   uint64_t h = 14695981039346656037ULL;
   const auto mix = [&](uint64_t v) noexcept {
@@ -2308,6 +2353,7 @@ inline uint64_t HashValue(const RouteKey &k) noexcept {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline uint32_t HashOpts(const SolveOpts &o) noexcept {
   const auto q = [](float v, float k) noexcept {
     const float s = v * k;
@@ -2342,6 +2388,7 @@ inline uint32_t HashOpts(const SolveOpts &o) noexcept {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline uint32_t HashMobility(const Mobility &m) noexcept {
   const auto q = [](float v, float k) noexcept {
     const float s = v * k;
@@ -2390,6 +2437,7 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
   // Phase: —
   // Price: Cheap — O(1) on hit, one full solve on miss; no allocation.
   // Source: —
+  // Since: —
   fn::Result<float, fn::Fault> CachedSolve(const NavSnapshot &s, CellPos from,
                                            CellPos goal, const SolveOpts &o,
                                            const Mobility &m,
@@ -2436,6 +2484,7 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
   // Phase: —
   // Price: Cheap — O(N), no locks.
   // Source: —
+  // Since: —
   void Clear() noexcept {
     impl_.Clear();
     hits_ = 0;
@@ -2451,6 +2500,7 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   uint64_t Hits() const noexcept { return hits_; }
 
   // What: cache probe-miss count since construction/last Clear (every
@@ -2463,6 +2513,7 @@ template <size_t N = 16, size_t Cap = 256> struct RouteCache {
   // Phase: —
   // Price: Cheap — O(1), no locks.
   // Source: —
+  // Since: —
   uint64_t Misses() const noexcept { return misses_; }
 };
 

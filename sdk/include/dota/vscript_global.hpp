@@ -305,6 +305,7 @@ inline float ObbDistanceSqr(const Obb &a, const Obb &b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Quaternion AxisAngleToQuaternion(Vec3 axis, AngleDeg angle) noexcept {
   if (angle.degrees == 0.0f ||
       (axis.x == 0.0f && axis.y == 0.0f && axis.z == 0.0f))
@@ -321,6 +322,7 @@ inline Quaternion AxisAngleToQuaternion(Vec3 axis, AngleDeg angle) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Quaternion AxisAngleToQuaternion(Vec3 axis,
                                         float angle_degrees) noexcept {
   return AxisAngleToQuaternion(axis, AngleDeg{angle_degrees});
@@ -331,6 +333,7 @@ inline Quaternion AxisAngleToQuaternion(Vec3 axis,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Quaternion RotateQuaternionByAxisAngle(const Quaternion &orientation,
                                               Vec3 axis,
                                               AngleDeg angle) noexcept {
@@ -342,6 +345,7 @@ inline Quaternion RotateQuaternionByAxisAngle(const Quaternion &orientation,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Quaternion RotateQuaternionByAxisAngle(const Quaternion &orientation,
                                               Vec3 axis,
                                               float angle_degrees) noexcept {
@@ -354,6 +358,7 @@ inline Quaternion RotateQuaternionByAxisAngle(const Quaternion &orientation,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 SplineVectors(Vec3 from, Vec3 to, float t) noexcept {
   return from.Lerp(to, detail::SmoothStep01(t));
 }
@@ -363,6 +368,7 @@ inline Vec3 SplineVectors(Vec3 from, Vec3 to, float t) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Quaternion SplineQuaternions(const Quaternion &from,
                                     const Quaternion &to, float t) noexcept {
   float factor = detail::SmoothStep01(t);
@@ -376,6 +382,7 @@ inline Quaternion SplineQuaternions(const Quaternion &from,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float ExponentialDecay(float value, float scale,
                               float exponent) noexcept {
   // Verified against the VM helper: exp(log(value) / scale * exponent).
@@ -387,6 +394,7 @@ inline float ExponentialDecay(float value, float scale,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 RotatePosition(Vec3 position, QAngle angles, Vec3 pivot) noexcept {
   return pivot + detail::RotateVector(detail::QuaternionFromAngles(angles),
                                       position - pivot);
@@ -397,6 +405,7 @@ inline Vec3 RotatePosition(Vec3 position, QAngle angles, Vec3 pivot) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline QAngle RotateOrientation(QAngle orientation, QAngle rotation) noexcept {
   return detail::QuaternionToAngles(detail::QuaternionFromAngles(orientation) *
                                     detail::QuaternionFromAngles(rotation));
@@ -407,6 +416,7 @@ inline QAngle RotateOrientation(QAngle orientation, QAngle rotation) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline QAngle RotationDelta(QAngle from, QAngle to) noexcept {
   return detail::QuaternionToAngles(detail::RotationBetween(from, to));
 }
@@ -416,6 +426,7 @@ inline QAngle RotationDelta(QAngle from, QAngle to) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 RotationDeltaAsAngularVelocity(QAngle from, QAngle to) noexcept {
   const Quaternion delta = detail::RotationBetween(from, to);
   const float axis_len = std::hypot(delta.x, delta.y, delta.z);
@@ -434,6 +445,7 @@ inline Vec3 RotationDeltaAsAngularVelocity(QAngle from, QAngle to) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline QAngle VectorToAngles(Vec3 vector) noexcept {
   if (vector.x == 0.0f && vector.y == 0.0f)
     return {vector.z <= 0.0f ? 90.0f : 270.0f, 0.0f, 0.0f};
@@ -454,6 +466,7 @@ inline QAngle VectorToAngles(Vec3 vector) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CEntity EntIndexToHScript(int32_t index) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Entity_FromIndex)
     return {};
@@ -465,6 +478,7 @@ inline CEntity EntIndexToHScript(int32_t index) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsValidEntity(CEntity entity) noexcept {
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->Entity_FromIndex ||
       !::dota::detail::g_Api->Entity_GetIndex || !entity.IsValid())
@@ -479,6 +493,7 @@ inline bool IsValidEntity(CEntity entity) noexcept {
 // Phase: —
 // Price: —
 // Source: offline FieldId::m_vecAbsVelocity (server)
+// Since: —
 inline Vec3 GetPhysVelocity(CEntity entity) noexcept {
   return entity.ReadField<Vec3>(schema::FieldId::m_vecAbsVelocity, Vec3{});
 }
@@ -488,6 +503,7 @@ inline Vec3 GetPhysVelocity(CEntity entity) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 CalcClosestPointOnEntityOBB(CEntity entity, Vec3 point) noexcept {
   detail::Obb box{};
   if (!detail::ReadObb(entity, box))
@@ -506,6 +522,7 @@ inline Vec3 CalcClosestPointOnEntityOBB(CEntity entity, Vec3 point) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Distance CalcDistanceBetweenEntityOBB(CEntity a, CEntity b) noexcept {
   detail::Obb box_a{}, box_b{};
   if (!detail::ReadObb(a, box_a) || !detail::ReadObb(b, box_b))
@@ -522,18 +539,21 @@ inline Distance CalcDistanceBetweenEntityOBB(CEntity a, CEntity b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr bool IsClient() noexcept { return true; }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr bool IsServer() noexcept { return false; }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr bool IsDedicatedServer() noexcept { return false; }
 
 // ---- Debug output / immediate-mode overlay facade ------------------------
@@ -543,6 +563,7 @@ inline constexpr bool IsDedicatedServer() noexcept { return false; }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void PrintLinkedConsoleMessage(std::string_view message,
                                       std::string_view command) noexcept {
   fn::StrBuf<512> line{};
@@ -558,6 +579,7 @@ inline void PrintLinkedConsoleMessage(std::string_view message,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void DebugDrawBox(Vec3 origin, Vec3 mins, Vec3 maxs, int32_t r,
                          int32_t g, int32_t b, int32_t a,
                          Duration duration) noexcept {
@@ -576,6 +598,7 @@ inline void DebugDrawBox(Vec3 origin, Vec3 mins, Vec3 maxs, int32_t r,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void DebugDrawBox(Vec3 origin, Vec3 mins, Vec3 maxs, int32_t r,
                          int32_t g, int32_t b, int32_t a,
                          float duration_seconds) noexcept {
@@ -587,6 +610,7 @@ inline void DebugDrawBox(Vec3 origin, Vec3 mins, Vec3 maxs, int32_t r,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void DebugDrawBoxDirection(Vec3 center, Vec3 mins, Vec3 maxs,
                                   Vec3 forward, Vec3 rgb, float alpha,
                                   Duration duration) noexcept {
@@ -612,6 +636,7 @@ inline void DebugDrawBoxDirection(Vec3 center, Vec3 mins, Vec3 maxs,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void DebugDrawBoxDirection(Vec3 center, Vec3 mins, Vec3 maxs,
                                   Vec3 forward, Vec3 rgb, float alpha,
                                   float duration_seconds) noexcept {
@@ -624,6 +649,7 @@ inline void DebugDrawBoxDirection(Vec3 center, Vec3 mins, Vec3 maxs,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void DebugDrawText(Vec3 origin, std::string_view text, bool view_check,
                           Duration duration) noexcept {
   (void)duration;
@@ -638,6 +664,7 @@ inline void DebugDrawText(Vec3 origin, std::string_view text, bool view_check,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void DebugDrawText(Vec3 origin, std::string_view text, bool view_check,
                           float duration_seconds) noexcept {
   DebugDrawText(origin, text, view_check, Duration{duration_seconds});

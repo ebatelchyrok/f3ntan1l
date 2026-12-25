@@ -113,6 +113,7 @@ struct Radians {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr Hash32 Hash(std::string_view s) noexcept {
   Hash32 h = 2166136261u;
   for (char c : s) {
@@ -127,6 +128,7 @@ constexpr Hash32 Hash(std::string_view s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr Hash64 Hash64Str(std::string_view s) noexcept {
   Hash64 h = 14695981039346656037ULL;
   for (char c : s) {
@@ -144,24 +146,28 @@ namespace schema_class {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kBaseEntity = Hash("C_BaseEntity");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kBaseNPC = Hash("C_DOTA_BaseNPC");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kBaseAbility = Hash("C_DOTABaseAbility");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kPlayerController = Hash("C_DOTAPlayerController");
 } // namespace schema_class
 
@@ -172,6 +178,7 @@ struct Handle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept { return raw != 0; }
   constexpr explicit operator bool() const noexcept { return raw != 0; }
   constexpr bool operator==(const Handle &) const noexcept = default;
@@ -180,6 +187,7 @@ struct Handle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t Index() const noexcept {
     return static_cast<uint32_t>(raw & 0x7FFFULL);
   }
@@ -188,6 +196,7 @@ struct Handle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t Serial() const noexcept {
     return static_cast<uint32_t>((raw >> 32) & 0xFFFFFFFFULL);
   }
@@ -245,18 +254,21 @@ struct Vec2 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Length() const noexcept { return std::hypot(x, y); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Dist(Vec2 o) const noexcept { return std::hypot(x - o.x, y - o.y); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float DistSqr(Vec2 o) const noexcept {
     float dx = x - o.x, dy = y - o.y;
     return dx * dx + dy * dy;
@@ -266,6 +278,7 @@ struct Vec2 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 Lerp(Vec2 to, float t) const noexcept {
     return {x + (to.x - x) * t, y + (to.y - y) * t};
   }
@@ -286,24 +299,28 @@ struct Rect {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 TopRight() const noexcept { return {max.x, min.y}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 BottomLeft() const noexcept { return {min.x, max.y}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 BottomRight() const noexcept { return max; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 Center() const noexcept {
     return {(min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f};
   }
@@ -312,24 +329,28 @@ struct Rect {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float Width() const noexcept { return max.x - min.x; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float Height() const noexcept { return max.y - min.y; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 Size() const noexcept { return {Width(), Height()}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Contains(Vec2 pt) const noexcept {
     return pt.x >= min.x && pt.x <= max.x && pt.y >= min.y && pt.y <= max.y;
   }
@@ -338,6 +359,7 @@ struct Rect {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept {
     return Width() > 0.0f && Height() > 0.0f;
   }
@@ -346,6 +368,7 @@ struct Rect {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Rect Expand(float pad) const noexcept {
     return {{min.x - pad, min.y - pad}, {max.x + pad, max.y + pad}};
   }
@@ -354,12 +377,14 @@ struct Rect {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Rect Shrink(float pad) const noexcept { return Expand(-pad); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Rect Offset(Vec2 delta) const noexcept {
     return {min + delta, max + delta};
   }
@@ -368,6 +393,7 @@ struct Rect {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 LerpPoint(float u, float v) const noexcept {
     return {min.x + (max.x - min.x) * u, min.y + (max.y - min.y) * v};
   }
@@ -427,18 +453,21 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float length_sqr() const noexcept { return x * x + y * y + z * z; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float length_2d_sqr() const noexcept { return x * x + y * y; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float Dot(const Vec3 &o) const noexcept {
     return x * o.x + y * o.y + z * o.z;
   }
@@ -447,6 +476,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float Dot2D(const Vec3 &o) const noexcept {
     return x * o.x + y * o.y;
   }
@@ -455,6 +485,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec3 Cross(const Vec3 &o) const noexcept {
     return {y * o.z - z * o.y, z * o.x - x * o.z, x * o.y - y * o.x};
   }
@@ -464,24 +495,28 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Length() const noexcept { return std::sqrt(length_sqr()); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Length2D() const noexcept { return std::hypot(x, y); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Dist3D(const Vec3 &o) const noexcept { return (*this - o).Length(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Dist2D(const Vec3 &o) const noexcept {
     return std::hypot(x - o.x, y - o.y);
   }
@@ -490,12 +525,14 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float Distance2D(const Vec3 &o) const noexcept { return Dist2D(o); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float DistanceSqr2D(const Vec3 &o) const noexcept {
     float dx = x - o.x, dy = y - o.y;
     return dx * dx + dy * dy;
@@ -505,6 +542,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsInRange2D(const Vec3 &o, float range) const noexcept {
     return DistanceSqr2D(o) <= range * range;
   }
@@ -513,6 +551,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec3 Lerp(const Vec3 &to, float t) const noexcept {
     return {x + (to.x - x) * t, y + (to.y - y) * t, z + (to.z - z) * t};
   }
@@ -521,12 +560,14 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec3 WithZ(float new_z) const noexcept { return {x, y, new_z}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Vec2 To2D() const noexcept { return {x, y}; }
 
   // Unit: —
@@ -534,6 +575,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Vec3 Normalized() const noexcept {
     float l = std::hypot(x, y, z);
     return l > 1e-5f ? Vec3{x / l, y / l, z / l} : Vec3{};
@@ -544,6 +586,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Vec3 DirTo2D(const Vec3 &target) const noexcept {
     float dx = target.x - x, dy = target.y - y;
     float l = std::hypot(dx, dy);
@@ -555,6 +598,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Vec3 Extend2D(const Vec3 &target, float dist) const noexcept {
     float dx = target.x - x, dy = target.y - y;
     float l = std::hypot(dx, dy);
@@ -566,6 +610,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Vec3 MoveTowards2D(const Vec3 &target, float max_step) const noexcept {
     if (max_step <= 0.0f)
       return *this;
@@ -581,6 +626,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   float AngleTo2D(const Vec3 &target) const noexcept {
     return std::atan2(target.y - y, target.x - x) *
            (180.0f / 3.14159265358979323846f);
@@ -591,6 +637,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Vec3 RotatedAround(const Vec3 &center, float deg) const noexcept {
     float rad = deg * (3.14159265358979323846f / 180.0f);
     float c = std::cos(rad), s = std::sin(rad);
@@ -603,6 +650,7 @@ struct Vec3 {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   inline ScreenPoint ToScreen() const noexcept;
 };
 
@@ -653,6 +701,7 @@ struct Quaternion {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Quaternion Conjugated() const noexcept { return {-x, -y, -z, w}; }
 
   // Unit: —
@@ -660,6 +709,7 @@ struct Quaternion {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float Dot(const Quaternion &other) const noexcept {
     return x * other.x + y * other.y + z * other.z + w * other.w;
   }
@@ -684,6 +734,7 @@ struct Quaternion {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Quaternion Normalized() const noexcept {
     const float norm_sqr = Dot(*this);
     if (!(norm_sqr > 1e-12f))
@@ -725,6 +776,7 @@ struct Color {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Color AlphaModulate(float alpha_0_1) const noexcept {
     return {r, g, b, static_cast<uint8_t>(alpha_0_1 * 255.0f)};
   }
@@ -733,6 +785,7 @@ struct Color {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Color WithAlpha(uint8_t new_a) const noexcept {
     return {r, g, b, new_a};
   }
@@ -741,6 +794,7 @@ struct Color {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Color Lerp(Color to, float t) const noexcept {
     float ct = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
     auto mix = [ct](uint8_t ca, uint8_t cb) constexpr noexcept -> uint8_t {
@@ -756,6 +810,7 @@ struct Color {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Hex(uint32_t rgba) noexcept {
     return {static_cast<uint8_t>((rgba >> 24) & 0xFF),
             static_cast<uint8_t>((rgba >> 16) & 0xFF),
@@ -768,114 +823,133 @@ struct Color {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color White() noexcept { return {255, 255, 255, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Black() noexcept { return {0, 0, 0, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Red() noexcept { return {255, 0, 0, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Green() noexcept { return {0, 255, 0, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Blue() noexcept { return {0, 0, 255, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Yellow() noexcept { return {255, 255, 0, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Cyan() noexcept { return {0, 255, 255, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Orange() noexcept { return {255, 165, 0, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Purple() noexcept { return {128, 0, 128, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Gold() noexcept { return {255, 215, 0, 255}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color Transparent() noexcept { return {0, 0, 0, 0}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color ReadyGreen() noexcept { return {40, 180, 90, 190}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color CooldownRed() noexcept { return {180, 50, 60, 190}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color DangerOutline() noexcept { return {255, 50, 70, 220}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color DangerFill() noexcept { return {255, 50, 70, 45}; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color TinkerGreen() noexcept { return Hex(0x3CE678FFu); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color TinkerCyan() noexcept { return Hex(0x78C8FFAAu); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color TinkerText() noexcept { return Hex(0x78FF96FFu); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr Color AccentPink() noexcept { return {255, 85, 110, 230}; }
 };
 
@@ -890,6 +964,7 @@ struct CHandle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool is_valid() const noexcept {
     return value != 0xFFFFFFFFu && value != 0u;
   }
@@ -898,24 +973,28 @@ struct CHandle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept { return is_valid(); }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t index() const noexcept { return value & 0x7FFFu; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr uint32_t serial() const noexcept { return value >> 15; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Handle to_handle() const noexcept {
     if (!is_valid())
       return {};
@@ -930,6 +1009,7 @@ struct CHandle {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr CHandle FromHandle(Handle h) noexcept {
     if (!h.IsValid())
       return {};
@@ -964,6 +1044,7 @@ enum class ChatChannel : uint8_t {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr std::string_view ChatChannelName(ChatChannel c) noexcept {
   switch (c) {
   case ChatChannel::Team:
@@ -1591,6 +1672,7 @@ template <BitmaskEnum E> constexpr E &operator&=(E &a, E b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <BitmaskEnum E> constexpr bool HasFlag(E value, E flag) noexcept {
   using U = std::underlying_type_t<E>;
   return (static_cast<U>(value) & static_cast<U>(flag)) != 0;
@@ -1703,6 +1785,7 @@ struct HeroInfo {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float HealthPct() const noexcept {
     return max_hp > 0.0f ? (hp / max_hp) : 0.0f;
   }
@@ -1711,6 +1794,7 @@ struct HeroInfo {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr float ManaPct() const noexcept {
     return max_mana > 0.0f ? (mana / max_mana) : 0.0f;
   }
@@ -1719,6 +1803,7 @@ struct HeroInfo {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool HasState(Enum::UnitState st) const noexcept {
     return Enum::HasFlag(states, st);
   }
@@ -1748,6 +1833,7 @@ struct VitalDerived {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr VitalDerived DeriveVitals(const HeroInfo *snap) noexcept {
   VitalDerived d{};
   if (!snap)
@@ -1790,6 +1876,7 @@ struct ActionInfo {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool HasBehavior(Enum::AbilityBehavior b) const noexcept {
     return Enum::HasFlag(behavior, b);
   }
@@ -1798,6 +1885,7 @@ struct ActionInfo {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool IsItem() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::Item);
   }
@@ -1862,6 +1950,7 @@ struct CUserCmd {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool HasButton(Enum::InButton btn) const noexcept {
     return (buttons & static_cast<uint64_t>(btn)) != 0;
   }
@@ -1870,6 +1959,7 @@ struct CUserCmd {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void PressButton(Enum::InButton btn) noexcept {
     buttons |= static_cast<uint64_t>(btn);
   }
@@ -1878,6 +1968,7 @@ struct CUserCmd {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void ReleaseButton(Enum::InButton btn) noexcept {
     buttons &= ~static_cast<uint64_t>(btn);
   }
@@ -1949,6 +2040,7 @@ struct SemVer {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Satisfies(SemVer req) const noexcept {
     if (major != req.major)
       return false;
@@ -2040,6 +2132,7 @@ enum class EconomyValid : uint32_t {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr bool HasEconomyValid(uint32_t mask,
                                       EconomyValid bit) noexcept {
   return (mask & static_cast<uint32_t>(bit)) != 0u;
@@ -2056,6 +2149,7 @@ constexpr EconomyValid operator|(EconomyValid a, EconomyValid b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t Mask(EconomyValid bits) noexcept {
   return static_cast<uint32_t>(bits);
 }
@@ -2111,6 +2205,7 @@ constexpr TeamStatField operator|(TeamStatField a, TeamStatField b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint8_t Mask(TeamStatField bits) noexcept {
   return static_cast<uint8_t>(bits);
 }

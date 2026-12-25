@@ -6,8 +6,8 @@
 constexpr const char* Describe(ExecError e) noexcept {
 ```
 
-- **What:** What: human-readable text for the error value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the error value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -23,8 +23,8 @@ constexpr const char* Describe(ExecError e) noexcept {
 constexpr const char* Describe(CastError e) noexcept {
 ```
 
-- **What:** What: human-readable text for the error value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the error value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -40,8 +40,8 @@ constexpr const char* Describe(CastError e) noexcept {
 constexpr const char* Describe(OrderError e) noexcept {
 ```
 
-- **What:** What: human-readable text for the error value (static string, never null).
-- **Low-level:** Low-level: pure switch, no host verbs.
+- **What:** human-readable text for the error value (static string, never null).
+- **Low-level:** 
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -363,8 +363,8 @@ constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 ```
 
-- **What:** What: run fn(ctx) on the calling thread, synchronously.
-- **Low-level:** Low-level: direct call, no host verb.
+- **What:** run fn(ctx) on the calling thread, synchronously.
+- **Low-level:** 
 - **Cost:** one call, no allocations, no locks.
 - **Thread:** caller thread, any tick phase.
 - **Unit:** —
@@ -380,8 +380,8 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t) noexcept {
 ```
 
-- **What:** What: owner-token overload; the token is ignored, dispatch stays inline.
-- **Low-level:** Low-level: direct call, no host verb.
+- **What:** owner-token overload; the token is ignored, dispatch stays inline.
+- **Low-level:** 
 - **Cost:** one call, no allocations, no locks.
 - **Thread:** caller thread, any tick phase.
 - **Unit:** —
@@ -397,8 +397,8 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t) noexce
 void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 ```
 
-- **What:** What: append fn(ctx) to the queue; inline fallback when storage is
-- **Low-level:** Low-level: masked-index stores on the shared word, no host verb.
+- **What:** append fn(ctx) to the queue; inline fallback when storage is missing or full, so a task is never dropped.
+- **Low-level:** 
 - **Cost:** O(1), no allocations, no locks.
 - **Thread:** the single enqueuer thread; never concurrent with another Enqueue or with Drain.
 - **Unit:** —
@@ -414,8 +414,8 @@ void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 uint32_t Drain() noexcept {
 ```
 
-- **What:** What: run queued continuations FIFO, including arrivals during the
-- **Low-level:** Low-level: plain loads/stores on the shared word, no host verb.
+- **What:** run queued continuations FIFO, including arrivals during the drain itself; resets the queue and returns the count that ran. NOT
+- **Low-level:** 
 - **Cost:** O(n) in queued tasks, no allocations, no locks.
 - **Thread:** the single drainer thread; never concurrent with Enqueue.
 - **Unit:** —
@@ -426,4 +426,4 @@ uint32_t Drain() noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

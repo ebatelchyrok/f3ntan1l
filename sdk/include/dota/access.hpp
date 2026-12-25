@@ -37,6 +37,7 @@ enum class ColorBlind : uint8_t { None = 0, Deuteranopia = 1, Protanopia = 2, Tr
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr std::string_view ColorBlindKey(ColorBlind m) noexcept {
   switch (m) {
   case ColorBlind::None:
@@ -75,8 +76,9 @@ struct AccessSettings {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr float ClampFontScale(float v) noexcept {
   if (v < 1.0f)
     return 1.0f;
@@ -92,8 +94,9 @@ constexpr float ClampFontScale(float v) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
   return base_px * ClampFontScale(s.font_scale);
 }
@@ -111,6 +114,7 @@ constexpr float FontSizePx(float base_px, const AccessSettings &s) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline float LinearChannel(uint8_t c) noexcept {
   // Точный sRGB EOTF^-1 в точках i/16 (linear(0.5)=0.2140 и т.д.).
   static constexpr float kTable[17] = {
@@ -136,6 +140,7 @@ inline float LinearChannel(uint8_t c) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline float ContrastRatio(Color fg, Color bg) noexcept {
   const float lum_fg = 0.2126f * LinearChannel(fg.r) +
                        0.7152f * LinearChannel(fg.g) +
@@ -158,6 +163,7 @@ inline float ContrastRatio(Color fg, Color bg) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
   return ContrastRatio(fg, bg) >= (large_text ? 3.0f : 4.5f);
 }
@@ -172,6 +178,7 @@ inline bool MeetsContrast(Color fg, Color bg, bool large_text) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
   if (MeetsContrast(fg, bg, large_text))
     return fg;
@@ -191,6 +198,7 @@ inline Color EnsureContrast(Color fg, Color bg, bool large_text) noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
   if (m == ColorBlind::None)
     return c;
@@ -230,6 +238,7 @@ constexpr Color RemapForColorBlind(Color c, ColorBlind m) noexcept {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count,
                                int step) noexcept {
   if (count == 0)
@@ -250,8 +259,9 @@ constexpr uint32_t AdvanceFocus(uint32_t current, uint32_t count,
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr std::string_view HintFocusKey() noexcept {
   return "a11y.hint.focus";
 }
@@ -263,8 +273,9 @@ constexpr std::string_view HintFocusKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr std::string_view HintTimerKey() noexcept {
   return "a11y.hint.timer";
 }
@@ -276,8 +287,9 @@ constexpr std::string_view HintTimerKey() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: любой поток, любая фаза тика.
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr std::string_view HintConflictKey() noexcept {
   return "a11y.hint.conflict";
 }
@@ -292,6 +304,7 @@ constexpr std::string_view HintConflictKey() noexcept {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — O(N), без аллокаций.
 // Source: —
+// Since: —
 inline locale::Resolved HintText(std::string_view key, const locale::Entry *table,
                                 size_t n, const locale::Entry *fallback_table,
                                 size_t fallback_n) noexcept {

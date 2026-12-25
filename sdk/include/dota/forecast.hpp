@@ -22,8 +22,9 @@ namespace dota::predict {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelLinear = Hash("predict.linear");
 
 // What: модель оценки по статическим формулам, а не по позиции:
@@ -35,8 +36,9 @@ inline constexpr uint32_t kModelLinear = Hash("predict.linear");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelFormula = Hash("predict.formula");
 
 // What: модель прогноза вдоль навигационного пути (GridNav/Nav-вербы,
@@ -47,8 +49,9 @@ inline constexpr uint32_t kModelFormula = Hash("predict.formula");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelPath = Hash("predict.path");
 
 // What: линейная модель со скидкой доверия при развороте цели
@@ -59,8 +62,9 @@ inline constexpr uint32_t kModelPath = Hash("predict.path");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelTurn = Hash("predict.turn");
 
 // What: пользовательская модель прогноза: (цель, горизонт) -> точка с доверием.
@@ -83,6 +87,7 @@ concept PredictModel =
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до четырёх вербов; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<WorldPos> Linear(const CNPC &target,
                                      Duration ahead) noexcept {
   return target.PosIn(ahead);
@@ -162,6 +167,7 @@ Intercept(const CNPC &caster, const CNPC &target, Speed speed, Duration delay,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Costly — два верба + проход по вейпоинтам; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<WorldPos> AlongPath(const CNPC &target,
                                         Duration ahead) noexcept {
   constexpr float kPathConfidenceScale = 0.8f;
@@ -220,6 +226,7 @@ inline fn::Estimate<WorldPos> AlongPath(const CNPC &target,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как Linear плюс два чтения полей; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<WorldPos> WithTurn(const CNPC &target,
                                        Duration ahead) noexcept {
   constexpr float kMinMoveSpeed = 25.0f;

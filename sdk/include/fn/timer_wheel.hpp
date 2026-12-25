@@ -47,8 +47,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1) field read.
+  // Price: O(1) field read.
   // Source: —
+  // Since: —
   uint64_t Now() const noexcept { return now_; }
   // What: number of armed timers.
   // Low-level: reads pending_.
@@ -57,8 +58,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1) field read.
+  // Price: O(1) field read.
   // Source: —
+  // Since: —
   uint32_t Pending() const noexcept { return pending_; }
   // What: timers scanned since the last ResetStats.
   // Low-level: reads visited_.
@@ -67,8 +69,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1) field read.
+  // Price: O(1) field read.
   // Source: —
+  // Since: —
   uint64_t Visited() const noexcept { return visited_; }
   // What: zeroes the visited scan counter.
   // Low-level: visited_ = 0.
@@ -77,8 +80,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void ResetStats() noexcept { visited_ = 0; }
 
   // Arm (re-arms linked nodes); false = null/quota.
@@ -89,8 +93,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1) amortized; no heap.
+  // Price: O(1) amortized; no heap.
   // Source: —
+  // Since: —
   bool Schedule(TimerNode* n, uint64_t at, void* ctx,
                 void (*fire)(void*) noexcept) noexcept {
     if (n == nullptr || fire == nullptr) return false;
@@ -113,8 +118,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Cancel(TimerNode* n) noexcept { Unlink(n); }
 
   // Rebase after a backward clock jump (new match: GameTime/Tick reset to
@@ -127,8 +133,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(pending).
+  // Price: O(pending).
   // Source: —
+  // Since: —
   void Rebase(uint64_t now) noexcept {
     if (now >= now_) return;
     const uint64_t old = now_;
@@ -151,8 +158,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(fired + levels).
+  // Price: O(fired + levels).
   // Source: —
+  // Since: —
   uint32_t Advance(uint64_t now) noexcept {
     if (now <= now_) return 0;
     const uint64_t from = now_;
@@ -178,8 +186,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1) ascending, O(n) worst case.
+  // Price: O(1) ascending, O(n) worst case.
   // Source: —
+  // Since: —
   static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
     n->head_ = head;
     if (*head == nullptr) {
@@ -218,8 +227,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   static void PopHead(TimerNode** head, TimerNode* n) noexcept {
     if (n->next_ == n)
       *head = nullptr;
@@ -240,8 +250,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   static TimerNode* Detach(TimerNode*& slot) noexcept {
     TimerNode* h = slot;
     slot = nullptr;
@@ -256,8 +267,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(slots); no node visits.
+  // Price: O(slots); no node visits.
   // Source: —
+  // Since: —
   TimerNode* GrabAll() noexcept {
     TimerNode* all = nullptr;
     auto grab = [&](TimerNode*& slot) {
@@ -280,8 +292,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Unlink(TimerNode* n) noexcept {
     if (n == nullptr || n->head_ == nullptr || n->wheel_ != this) return;
     PopHead(n->head_, n);
@@ -296,8 +309,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Place(TimerNode* n) noexcept {
     n->wheel_ = this;
     const uint64_t d = n->at_ - now_;
@@ -318,8 +332,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(moved).
+  // Price: O(moved).
   // Source: —
+  // Since: —
   void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
     for (;;) {
       TimerNode* h = overflow_;
@@ -342,8 +357,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(chain length).
+  // Price: O(chain length).
   // Source: —
+  // Since: —
   void DrainChain(TimerNode* h, TimerNode** due) noexcept {
     for (TimerNode* n = h; n != nullptr;) {
       TimerNode* nx = n->next_;
@@ -367,8 +383,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(cascaded nodes).
+  // Price: O(cascaded nodes).
   // Source: —
+  // Since: —
   void CascadeRange(unsigned lvl, uint64_t from, uint64_t now,
                     TimerNode** due) noexcept {
     const uint64_t fb = from >> (lvl * Bits);
@@ -390,8 +407,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(fired slots).
+  // Price: O(fired slots).
   // Source: —
+  // Since: —
   void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
     const unsigned fb = static_cast<unsigned>(from & kMask);
     const unsigned nb = static_cast<unsigned>(now & kMask);
@@ -412,8 +430,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(chain length).
+  // Price: O(chain length).
   // Source: —
+  // Since: —
   void RebaseChain(TimerNode* h, uint64_t old, uint64_t now) noexcept {
     for (TimerNode* n = h; n != nullptr;) {
       TimerNode* nx = n->next_;
@@ -435,8 +454,9 @@ class TimerWheel {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(fired).
+  // Price: O(fired).
   // Source: —
+  // Since: —
   uint32_t FireDue(TimerNode** due) noexcept {
     uint32_t fired = 0;
     for (;;) {
@@ -480,8 +500,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: game thread; call once per tick.
-  // Price: Cheap — O(fired).
+  // Price: O(fired).
   // Source: —
+  // Since: —
   void PumpTick() noexcept {
     ++tick_now;
     ticks.Advance(tick_now);
@@ -493,8 +514,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(fired).
+  // Price: O(fired).
   // Source: —
+  // Since: —
   void PumpGameNs(uint64_t now_ns) noexcept {
     if (now_ns > game_ns_now) game_ns_now = now_ns;
     nanos.Advance(now_ns);
@@ -506,8 +528,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   uint32_t Pending() const noexcept {
     return ticks.Pending() + nanos.Pending();
   }
@@ -522,8 +545,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool ClockRewound(uint64_t now_ns) const noexcept {
     return now_ns < nanos.Now();
   }
@@ -535,8 +559,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Cancel(TimerNode* n) noexcept {
     ticks.Cancel(n);
     nanos.Cancel(n);
@@ -548,8 +573,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1) field read.
+  // Price: O(1) field read.
   // Source: —
+  // Since: —
   bool pump_armed() const noexcept { return pump_armed_; }
   // What: marks the GameTick pump dispatch armed.
   // Low-level: pump_armed_ = true.
@@ -558,8 +584,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void ArmPump() noexcept { pump_armed_ = true; }
   // What: marks the GameTick pump dispatch disarmed.
   // Low-level: pump_armed_ = false.
@@ -568,8 +595,9 @@ struct TimerHub {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void DisarmPump() noexcept { pump_armed_ = false; }
 
  private:
@@ -584,8 +612,9 @@ struct TimerHub {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: Cheap — none per call after the first.
+// Price: none per call after the first.
 // Source: —
+// Since: —
 inline TimerHub& DefaultTimerHub() noexcept {
   static TimerHub hub;
   return hub;

@@ -31,6 +31,7 @@ class Interner {
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     bool Eq(const Span& s, std::string_view v) const noexcept {
         if (s.len != v.size()) return false;
         for (uint32_t i = 0; i < s.len; ++i)
@@ -46,6 +47,7 @@ class Interner {
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     void Rehash(size_t cap) {
         Vec<uint32_t, 64> nt;
         for (size_t i = 0; i < cap; ++i) nt.Push(0u);
@@ -70,6 +72,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     uint32_t Intern(std::string_view v) {
         if (table_.size() == 0) Rehash(64);
         const uint32_t h = Fnv1a32(v);
@@ -97,6 +100,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     uint32_t Find(std::string_view v) const noexcept {
         if (table_.size() == 0) return kNone;
         const uint32_t h = Fnv1a32(v);
@@ -117,6 +121,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     std::string_view Name(uint32_t id) const noexcept {
         if (id == kNone || id > spans_.size()) return {};
         const Span& s = spans_[id - 1];
@@ -131,6 +136,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     size_t Size() const noexcept { return spans_.size(); }
 };
 

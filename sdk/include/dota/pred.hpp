@@ -115,6 +115,7 @@ concept OrderedExpr = AnyExpr<T> && (std::remove_cvref_t<T>::kKind == Kind::Pct 
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr bool IsOrderedKind(Kind k) noexcept {
   return k == Kind::Pct || k == Kind::Dist || k == Kind::Hp || k == Kind::Mp;
 }
@@ -152,24 +153,28 @@ concept StrongValue = ValueKindOf<std::remove_cvref_t<T>>::kIs;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr float ScoreOf(float v) noexcept { return v; }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr float ScoreOf(Percent v) noexcept { return v.value; }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr float ScoreOf(Distance v) noexcept { return v.units; }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr float ScoreOf(Health v) noexcept {
   return static_cast<float>(v.value);
 }
@@ -178,6 +183,7 @@ constexpr float ScoreOf(Health v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr float ScoreOf(Mana v) noexcept { return v.value; }
 
 // Ленивый адаптер проекции к скору: BestBy(hp_pct) и арифметика работают,
@@ -293,6 +299,7 @@ struct DistToPos {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Expr<Kind::Dist, DistToUnit> dist(CEntity anchor) noexcept {
   return Expr<Kind::Dist, DistToUnit>{DistToUnit{anchor}};
 }
@@ -301,6 +308,7 @@ inline Expr<Kind::Dist, DistToUnit> dist(CEntity anchor) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Expr<Kind::Dist, DistToPos> dist(WorldPos anchor) noexcept {
   return Expr<Kind::Dist, DistToPos>{DistToPos{Vector{anchor}}};
 }
@@ -312,6 +320,7 @@ inline Expr<Kind::Dist, DistToPos> dist(WorldPos anchor) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UnitStream<CHero, 32> Enemies(CEntity me, Distance radius) noexcept {
   return ::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(me, radius);
 }
@@ -417,6 +426,7 @@ constexpr Expr<Kind::Bool, NotFn<E>> operator!(E e) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename X, typename U>
 constexpr auto EvalSide(const X &x, const U &u) noexcept {
   if constexpr (AnyExpr<X>) {
@@ -531,6 +541,7 @@ concept Numable = NumExpr<T> || OrderedExpr<T> || std::is_arithmetic_v<T>;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename X, typename U> constexpr float NumSide(const X &x,
                                                           const U &u) noexcept {
   if constexpr (AnyExpr<X>) {

@@ -516,8 +516,8 @@ void Put32(uint32_t v) noexcept {
 void PutHeader(uint32_t count) noexcept;
 ```
 
-- **What:** What: writes the blob header ParseBlob expects (magic, version, count).
-- **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
+- **What:** writes the blob header ParseBlob expects (magic, version, count).
+- **Low-level:** 
 - **Cost:** 12 bytes, no allocations, no locks.
 - **Thread:** any thread; single-threaded blob assembly (dry run, then fill).
 - **Unit:** —
@@ -550,8 +550,8 @@ void PutRecord(std::string_view name, uint32_t tag, const void *data, size_t siz
 inline void Writer::PutHeader(uint32_t count) noexcept {
 ```
 
-- **What:** What: writes the blob header ParseBlob expects (magic, version, count).
-- **Low-level:** Low-level: three Put32 calls (kBlobMagic, kBlobVersion, count).
+- **What:** writes the blob header ParseBlob expects (magic, version, count).
+- **Low-level:** 
 - **Cost:** 12 bytes, no allocations, no locks.
 - **Thread:** any thread; single-threaded blob assembly (dry run, then fill).
 - **Unit:** —
@@ -618,8 +618,8 @@ inline const Record *FindRecord(const Record *recs, size_t n, std::string_view n
 template <typename T> inline const Record *FindRecordAliased(const T &obj, const Record *recs, size_t n, std::string_view full, std::string_view leaf, size_t prefix) noexcept {
 ```
 
-- **What:** What: запись блоба по текущему имени, иначе по старому имени из маркера
-- **Low-level:** Low-level: два линейных поиска по записям, без вербов хоста.
+- **What:** запись блоба по текущему имени, иначе по старому имени из маркера RenamedFrom (переименование без смены версии, K-14); иначе null.
+- **Low-level:** 
 - **Cost:** O(записи + поля родителя); нет аллокаций, нет блокировок.
 - **Thread:** any.
 - **Unit:** —
@@ -987,4 +987,4 @@ template <typename T> void WirePluginConfig(T &inst, std::string_view plugin) {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

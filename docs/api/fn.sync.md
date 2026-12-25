@@ -74,14 +74,14 @@ inline WorkerTag OnWorker() noexcept {
 static uint64_t CurrentTask() noexcept {
 ```
 
-- **What:** What: handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
-- **Low-level:** Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
+- **What:** handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
+- **Low-level:** 
 - **Cost:** один предикат + верб при захвате/освобождении, без локов и аллокаций.
 - **Thread:** воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — один предикат + верб при захвате/освобождении, без локов и аллокаций.
+- **Price:** один предикат + верб при захвате/освобождении, без локов и аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -290,4 +290,4 @@ bool IsDone() const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

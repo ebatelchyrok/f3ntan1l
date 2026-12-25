@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import functools
 import importlib
 import json
 import os
@@ -162,37 +163,68 @@ _STR_CALL = (
 # SAM-222 (plan_v3 U-13): каждый пример из документации — тест.
 # Баланс скобок и запреты AGENTS.md §2/§3 (те же паттерны, что _preflight
 # для плагинов) гоняются по всем пользовательским docs/*.md с cpp-блоками;
-# docs/errors/*.md намеренно показывают нарушения и не гейтуются.
-# Каждый ```cpp блок из DOCS_EXAMPLE_FILES — рабочий пример (не псевдокод):
-# баланс, запреты, строка-в-число, разрешение каждого вызываемого /
-# квалифицированного имени, каждого вызываемого члена (me.Foo()/p->Foo()),
-# каждого типа и каждого голого имени против символов реального SDK
-# (см. _check_names) ПЛЮС сверка с настоящими сигнатурами из заголовков
-# (арность вызова против числа параметров с учётом defaults/variadic,
-# строковый литерал в не-строковый параметр/переменную) и синтаксические
-# классы ошибок компилятора (`= ;` без выражения, повисший бинарный оператор
-# перед `;`). Неизвестное имя, неверная арность, строковый литерал не в
-# строку и синтаксис, который не съест компилятор, роняют гейт так же, как
-# несобирающийся пример. Сниппеты — фрагменты, поэтому уже объявленные
-# в блоке имена и слова из заголовков SDK (me/pos/snap — контекст автора)
-# не проверяются; вызовы шаблонов с явными аргументами (`GetAbility<T>()`),
-# конструкторы и неизвестные SDK словарику вызовы сверке арности не подлежат
-# (нет сигнатуры — нет проверки, существование проверяется как раньше).
-# Полные TU плагинов собирает build-test в CI.
+# docs/errors/*.md намеренно показывают нарушения и не гейтуются,
+# docs/api/*.md генерируются (их свежесть гейтит api_docs).
+# Каждый ```cpp блок — рабочий пример (не псевдокод): баланс, запреты,
+# строка-в-число, разрешение каждого вызываемого / квалифицированного
+# имени, каждого вызываемого члена (me.Foo()/p->Foo()), каждого типа и
+# каждого голого имени против символов реального SDK (см. _check_names)
+# ПЛЮС сверка с настоящими сигнатурами из заголовков (арность вызова
+# против числа параметров с учётом defaults/variadic, строковый литерал
+# в не-строковый параметр/переменную, числовой литерал в параметр строгого
+# типа — единица/класс/enum, несоответствие типа инициализатора и типа
+# возврата вызова объявленному типу переменной) и синтаксические классы
+# ошибок компилятора (`= ;` без выражения, повисший бинарный оператор
+# перед `;`, пропущенная `;` между объявлениями в строке, два литерала
+# подряд, унарная `*` перед литералом, `...`-плейсхолдер в инициализаторе,
+# co_await/co_return/co_yield вне корутины). Неизвестное имя, неверная
+# арность, строковый литерал не в строку и синтаксис, который не съест
+# компилятор, роняют гейт так же, как несобирающийся пример. Сниппеты —
+# фрагменты, поэтому уже объявленные в блоке имена и слова из заголовков
+# SDK (me/pos/snap — контекст автора) не проверяются; вызовы с явными
+# шаблонными аргументами (`GetAbility<T>()`) сверяются по арности, когда
+# сигнатура известна, а конструкторы — только по существованию имени
+# (карты конструкторов в индексе нет). Полные TU плагинов собирает
+# build-test в CI.
 # Эскизы проектного/будущего API, который ещё не существует и потому не
 # может компилироваться, — это НЕ примеры: они fence'ятся как ```c++ и
 # получают только баланс/запреты/строку-в-число (см. _docs_examples).
-# Исключений для ```cpp нет: ни по файлам, ни по info-строкам.
+# Конвенция fence'ов описана в docs/plan_v3.md (U-13). Исключений для
+# ```cpp нет: ни по файлам, ни по info-строкам.
 DOCS_EXAMPLE_FILES = (
     "docs/SDK-DESIGN-RU.md", "docs/codegen_v4.md", "docs/cookbook.md",
     "docs/core-objects.md", "docs/dx_quickstart.md", "docs/fn_runtime.md",
-    "docs/migration_live.md", "docs/paradigms.md", "docs/plan_v3.md",
-    "docs/plugin-authoring.md", "docs/sdk_ideal_gap.md",
+    "docs/migrate.md", "docs/migration_live.md", "docs/paradigms.md",
+    "docs/plan_v3.md", "docs/plugin-authoring.md", "docs/sdk_ideal_gap.md",
     "docs/sdk_improvement_plan.md", "docs/sdk_native_api_design.md",
     "docs/sdk_v4_runtime_and_dx.md", "docs/systems_graph.md",
     "docs/value_kinds.md",
 )
 
+
+def _docs_example_files(root: Path) -> list[str]:
+    """Проверяемые docs-файлы: кортеж плюс любой новый docs/*.md на диске.
+
+    Жёсткий список один пропущенный файл (исторически — docs/migrate.md)
+    уже оставлял вне гейта; любой новый документ с примерами пропускался
+    бы так же. Discovery чинит оба случая: кортеж задаёт порядок и ловит
+    удалённые файлы (missing-находка), glob — новые.
+    """
+    names = list(DOCS_EXAMPLE_FILES)
+    try:
+        extra = sorted("docs/" + p.name
+                       for p in (root / "docs").glob("*.md")
+                       if "docs/" + p.name not in DOCS_EXAMPLE_FILES)
+    except OSError:
+        extra = []
+    return names + extra
+
+# Единицы измерения со строгими типами (explicit-конструкторы, AGENTS.md §4):
+# голый числовой литерал или чужая единица на их месте не компилируется.
+_UNITS = frozenset({
+    "Distance", "Duration", "Damage", "Mana", "Health", "Gold", "Percent",
+    "Speed", "Angle", "AngleDeg",
+})
 # Слова, не являющиеся именами для _check_names.
 _NAME_KEYWORDS = frozenset({
     "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor",
@@ -253,23 +285,37 @@ _NAME_FUNC_PREFIX_RE = re.compile(
     r"(?:\s*<[^;{}()<>]*>)?\s*[*&]*\s*)$")
 
 
+@functools.lru_cache(maxsize=1)
 def _sdk_names():
     """Словарь имён и сигнатур SDK для проверки примеров.
 
     quals — полные пути функций из api_docs.collect (+ все хвостовые
     суффиксы: `dx::InGame` резолвится как хвост `dota::dx::InGame`);
     types/types_ns — классы/структуры/enum/алиасы с неймспейсами;
+    enums — только enum-имена (числовой литерал в enum-параметр и
+    присваивание enum в число компилируются, в класс — нет);
     остальное — все идентификаторы заголовков sdk/include + host/include
     (включая generated/ и detail/: примеры вправе их использовать).
     sigs — сверка с настоящими сигнатурами (U-13: существование мало,
     нужна проверка арности и типов литералов): by_qual/by_short отображают
     имя в список (min_args, max_args|None-инф-для-variadic, has_string_param)
-    из того же collect(), что кормит кодоген страниц API.
+    из того же collect(), что кормит кодоген страниц API; rets_by_* —
+    множество типов возврата тех же сигнатур (несоответствие объявленному
+    типу переменной тоже не компилируется), pk_by_* — виды типов
+    параметров по позициям (числовой литерал в единицу/класс/enum ловится
+    здесь, а не только строковый).
+    Кеш на процесс: индекс читает только заголовки дерева, временные
+    каталоги проб self-test его не меняют; исключения не кешируются,
+    гейт остаётся fail closed.
     """
     import api_docs as _ad
     quals, qsuffix = set(), set()
     by_qual: dict[str, list] = {}
     by_short: dict[str, list] = {}
+    rets_by_qual: dict[str, set] = {}
+    rets_by_short: dict[str, set] = {}
+    pk_by_qual: dict[str, list] = {}
+    pk_by_short: dict[str, list] = {}
 
     def _take(funcs):
         for _f in funcs:
@@ -278,14 +324,21 @@ def _sdk_names():
             for _k in range(len(_segs)):
                 qsuffix.add("::".join(_segs[_k:]))
             _arity = _parse_sig_params(_f["sig"])
+            _kinds = _parse_sig_param_kinds(_f["sig"])
+            _ret = _ret_head(_f["sig"])
             if _arity is not None:
                 by_qual.setdefault(_f["qual"], [])
                 if _arity not in by_qual[_f["qual"]]:
                     by_qual[_f["qual"]].append(_arity)
+                    pk_by_qual.setdefault(_f["qual"], []).append(_kinds)
                 _short = _f["qual"].split("::")[-1]
                 by_short.setdefault(_short, [])
                 if _arity not in by_short[_short]:
                     by_short[_short].append(_arity)
+                    pk_by_short.setdefault(_short, []).append(_kinds)
+            rets_by_qual.setdefault(_f["qual"], set()).add(_ret)
+            rets_by_short.setdefault(
+                _f["qual"].split("::")[-1], set()).add(_ret)
 
     for _rel, funcs in _ad.collect().items():
         _take(funcs)
@@ -304,6 +357,7 @@ def _sdk_names():
             except (OSError, UnicodeDecodeError):
                 continue
     types, types_ns, macros, idents = set(), set(), set(), set()
+    enums: set[str] = set()
     for base in (REPO / "sdk" / "include", REPO / "host" / "include"):
         if not base.exists():
             continue
@@ -325,17 +379,20 @@ def _sdk_names():
                             ns_stack.append((seg, depth))
                 else:
                     for m in re.finditer(
-                            r"(?:class|struct|enum(?:\s+class|\s+struct)?|"
+                            r"(class|struct|enum(?:\s+class|\s+struct)?|"
                             r"union)\s+(\w+)", code):
+                        kind, name = m.group(1), m.group(2)
                         # `friend class X;` — не вложение X в текущий класс,
                         # такое имя пропускаем. `template <...> class X`
                         # парсим: TYPE_RE уже отделяет шаблонный префикс,
                         # а у шаблонных функций слова class/struct нет.
                         if code.lstrip().startswith("friend"):
                             continue
-                        types.add(m.group(1))
+                        types.add(name)
                         types_ns.add("::".join(
-                            [n for n, _ in ns_stack] + [m.group(1)]))
+                            [n for n, _ in ns_stack] + [name]))
+                        if kind.startswith("enum"):
+                            enums.add(name)
                     for m in re.finditer(r"using\s+(\w+)\s*=", code):
                         types.add(m.group(1))
                         types_ns.add("::".join(
@@ -365,8 +422,13 @@ def _sdk_names():
                     idents.add(m.group(0))
     return {"quals": quals, "qsuffix": qsuffix, "types": types,
             "types_ns": types_ns, "macros": macros, "idents": idents,
+            "enums": enums,
             "bare_fns": {q.split("::")[-1] for q in quals},
-            "sigs": {"by_qual": by_qual, "by_short": by_short}}
+            "sigs": {"by_qual": by_qual, "by_short": by_short,
+                     "rets_by_qual": rets_by_qual,
+                     "rets_by_short": rets_by_short,
+                     "pk_by_qual": pk_by_qual,
+                     "pk_by_short": pk_by_short}}
 
 
 # Параметр со строковым типом: вызов со строковым литералом в такую
@@ -376,6 +438,38 @@ _STRING_PARAM_RE = re.compile(
 # Классы ошибок, которые ловит настоящий компилятор, а словарь имён — нет.
 _MISSING_INIT_RE = re.compile(r"=\s*;")
 _DANGLING_OP_RE = re.compile(r"(?<![-+*/%&|^!~,])[-+*/%&|^!~,]\s*;")
+# Пропущенная `;` между объявлениями в одной строке (`int x = 1 int y = 2;`):
+# после `=` идёт выражение, а затем снова тип + имя + (`=`/`;`/`(`).
+_MISSING_SEMI_RE = re.compile(
+    r"=[^;{}()]*?\b(?:int|float|double|bool|char|auto|unsigned|long|short|"
+    r"size_t|u?int\d+_t|Distance|Duration|Damage|Mana|Health|Gold|Percent|"
+    r"Speed|Angle|AngleDeg)\s+[A-Za-z_]\w*\s*[=;(]")
+# Два литерала подряд (`int x = 1 2;`): после `=` число, затем снова
+# число/имя без оператора — компилятор здесь ждёт `;`/оператор.
+_STACKED_LIT_RE = re.compile(r"=[^;{}()]*?\b\d[\w'.]*\s+(?=\d|[A-Za-z_])")
+# Унарная `*` перед литералом (`1 + * 2`): разыменовать число нельзя.
+# Проверяется только позиция унарного оператора (после другого оператора,
+# `(`, `,` или `=`), поэтому `5 * 2` молчит, а `+ * 2` — находка.
+_BAD_DEREF_RE = re.compile(
+    r"(?m)(?:^|[+\-*/%&|^!(,=<>?])\s*\*\s*(?:0x[\da-fA-F']+|\d[\w'.]*)")
+# `...`-плейсхолдер в инициализаторе (`{..., .edition = 2}`): валиден
+# только в паке (`args...`), первым элементом списка он не бывает.
+_ELLIPSIS_INIT_RE = re.compile(r"\{\s*\.\.\.|,\s*\.\.\.\s*,")
+# Корутинные await/return/yield: вне корутины (нет `Task<` в блоке) —
+# не компилируются.
+_CORO_RE = re.compile(r"\bco_(?:await|return|yield)\b")
+# Вызов с явными шаблонными аргументами (`GetAbility<T>(...)`): обычная
+# _NAME_CALL_RE его не видит (между именем и `(` стоят `<...>`).
+# Член (`me.GetAbility<T>(`) обслуживает _TMPL_MEMBER_RE: здесь вызов
+# после `.`/`->` исключён, чтобы не двоить находку.
+_TMPL_CALL_RE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)\s*<([^;{}()<>]*?)>\s*\(")
+_TMPL_MEMBER_RE = re.compile(
+    r"(?:(?<=[A-Za-z0-9_)\]}'])\s*\.\s*|->\s*)([A-Za-z_]\w*)\s*"
+    r"<([^;{}()<>]*?)>\s*\(")
+# Голый числовой литерал (целый, дробный, hex): кандидат в неверный
+# аргумент строгого параметра.
+_NUM_LIT_RE = re.compile(
+    r"^[+-]?(?:0x[\da-fA-F']+|\d[\w'.]*)$")
 def _split_top(body):
     """Сплит по запятым верхнего уровня (вложенность и кавычки — атомы).
 
@@ -490,6 +584,72 @@ def _parse_sig_params(sig):
     return (lo, len(parts), has_str)
 
 
+def _ret_head(sig):
+    """Тип возврата сигнатуры collect() ('' — не разобран).
+
+    Токены до `(` без атрибутов и квалификаторов, минус имя функции:
+    `Damage ProbeValue(...) const noexcept` -> `Damage`. У конструктора
+    единственный токен — имя класса (`CHero(...)` -> `CHero`), что для
+    сверки присваивания тоже верно.
+    """
+    head = re.sub(r"\[\[.*?\]\]", "", sig.split("(", 1)[0])
+    toks = re.findall(r"[A-Za-z_][A-Za-z_0-9:]*|\*", head)
+    skip = {"static", "constexpr", "const", "inline", "virtual",
+            "friend", "explicit", "noexcept", "typename",
+            "nodiscard", "namespace", "template", "concept", "requires",
+            "decltype"}
+    toks = [t for t in toks if t not in skip]
+    if len(toks) >= 2:
+        toks = toks[:-1]  # последний токен головы — имя функции
+    return " ".join(toks)
+
+
+def _parse_sig_param_kinds(sig):
+    """Вид типа каждого параметра сигнатуры ('' — неизвестен).
+
+    Первый типоподобный токен параметра: `const Vector pos` -> `Vector`,
+    `Enum::OrderPriority prio = ...` -> `Enum::OrderPriority`. Нужен, чтобы
+    отличать числовой литерал в строгий тип (`MoveTo(900)` при
+    `Vector pos`) от легального (`SetLevel(2)` при `int32_t`).
+    """
+    i = sig.find("(")
+    if i < 0:
+        return []
+    depth, j, n, quote = 0, i, len(sig), None
+    while j < n:
+        ch = sig[j]
+        if quote:
+            if ch == "\\":
+                j += 1
+            elif ch == quote:
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    if j >= n or depth != 0:
+        return []
+    parts = _split_top(sig[i + 1:j])
+    if len(parts) == 1 and parts[0].strip() in ("", "void"):
+        return []
+    kinds = []
+    for p in parts:
+        ps = p.strip()
+        if not ps or ps == "..." or ps.endswith("..."):
+            kinds.append("")
+            continue
+        m = re.match(r"(?:(?:const|constexpr|volatile|unsigned|signed|"
+                     r"long|short|struct|class|enum)\s+)*"
+                     r"([A-Za-z_][A-Za-z_0-9:]*)", ps)
+        kinds.append(m.group(1) if m else "")
+    return kinds
+
+
 def _call_args_at(text, open_idx):
     """(args_text, end_idx): сбалансированный захват с `(` на open_idx.
 
@@ -516,8 +676,8 @@ def _arity_findings(label, name, args_text, args_raw, cands):
         return []
     argc = 0 if not args_text.strip() else len(_split_top(args_text))
     if not any(lo <= argc and (hi is None or argc <= hi)
-               for lo, hi, _ in cands):
-        want = sorted({(lo, hi) for lo, hi, _ in cands},
+               for lo, hi, *_ in cands):
+        want = sorted({(lo, hi) for lo, hi, *_ in cands},
                       key=lambda t: (t[0], t[1] is None, t[1] or 0))
         exp = ", ".join("≥%d" % lo if hi is None else
                         ("%d" % lo if lo == hi else "%d..%d" % (lo, hi))
@@ -526,11 +686,56 @@ def _arity_findings(label, name, args_text, args_raw, cands):
     if args_raw is not None:
         for part in _split_top(args_raw):
             if part.strip().startswith('"'):
-                if not any(s for _, _, s in cands):
+                if not any(s for *_, s in cands):
                     return [f"{label}: `{name}` takes no string "
                             "parameter, got a string literal"]
                 break
     return []
+
+
+def _numeric_arg_findings(label, name, args_raw, cands, kind_lists, idx):
+    """Числовой литерал в параметр строгого типа (не компилируется).
+
+    cands — (min, max, has_string[, kinds]) как в by_short/by_qual;
+    kind_lists — параллельный список видов типов параметров (см. pk_by_*).
+    Находка — только когда позиция покрыта арностью и КАЖДЫЙ покрывающий
+    кандидат ждёт строгий тип (единица/класс/enum): `MoveTo(900)` при
+    `Vector pos` роняет, `SetLevel(2)` при `int32_t` — нет.
+    """
+    if args_raw is None or not args_raw.strip():
+        return []
+    if not kind_lists:
+        return []
+    args = _split_top(args_raw)
+    out = []
+    for i, arg in enumerate(args):
+        arg = arg.strip()
+        if not _NUM_LIT_RE.match(arg):
+            continue
+        if re.search(r"_[A-Za-z]", arg):
+            continue  # UDL (`600_u`, `50_ms`): литерал уже нужного типа
+        kinds = set()
+        for cand, kl in zip(cands, kind_lists):
+            lo, hi = cand[0], cand[1]
+            if not (lo <= len(args) and (hi is None or len(args) <= hi)):
+                continue
+            if i < len(kl):
+                kinds.add(_kind_of(_short_type(kl[i]), idx))
+        kinds.discard("")
+        if kinds and kinds <= {"unit", "class", "enum"}:
+            want = sorted(kinds)
+            out.append(
+                f"{label}: `{name}` takes {', '.join(want)} at "
+                f"position {i + 1}, got numeric literal `{arg.strip()}` "
+                "(does not compile)")
+    return out
+
+
+def _single_ret(name, rets):
+    """Единственный тип возврата имени (короткий) или '' (неоднозначно)."""
+    if not rets or len(rets) != 1:
+        return ""
+    return _short_type(next(iter(rets)))
 
 
 def _block_text(code):
@@ -633,18 +838,81 @@ def _scan_decls(text, idx):
     return declared, local_types
 
 
+def _short_type(base):
+    """Короткое имя типа (`dota::CHero` -> `CHero`, `Task<void>` -> `Task`)."""
+    return base.split("<")[0].strip().split("::")[-1].strip()
+
+
+def _scan_var_types(text, idx):
+    """{имя: короткое имя типа} для объявлений `T name = ...` в тексте.
+
+    Тот же критерий объявления, что в _scan_decls (тип известен SDK или
+    локален, не вызов): вызывающий объединяет по файлу, чтобы `int x = me`
+    ловилось и когда `CHero me` объявлен в соседнем фрагменте.
+    """
+    types, idents = idx["types"], idx["idents"]
+    local_types = set(re.findall(
+        r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
+        r"union)\s+(\w+)", text))
+    local_types.update(re.findall(r"(?:^|[\s;{}])using\s+(\w+)\s*=", text))
+    out: dict[str, str] = {}
+    for m in _NAME_VAR_RE.finditer(text):
+        typ, nm = m.group(1), m.group(3)
+        if nm in _NAME_KEYWORDS:
+            continue
+        base = typ.split("<")[0].strip()  # `Task<void>` -> `Task`
+        segs = base.split("::")
+        if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
+            continue
+        if re.match(r"\s*\(", text[m.end(1):]):
+            continue  # `Foo(bar)` — вызов, типовая позиция мнимая
+        if any(s not in _NAME_FUND and s not in types
+               and s not in local_types and s not in idents
+               and s not in _NAME_KEYWORDS for s in segs):
+            continue
+        out.setdefault(nm, _short_type(base))
+    return out
+
+
+def _kind_of(short, idx):
+    """Вид типа для сверки литералов: unit/fund/enum/class/'' (неизвестен)."""
+    if not short:
+        return ""
+    # Параметр шаблона (`T`, `U`, `EnumT`, `AbilityT`): вид зависит от
+    # подстановки в вызове, по объявлению неизвестен — не строгий.
+    if re.fullmatch(r"[A-Z]", short) or re.fullmatch(
+            r"[A-Z][A-Za-z0-9]*[a-z]T", short):
+        return ""
+    if short in _UNITS:
+        return "unit"
+    if short in _NAME_FUND or short in ("unsigned", "signed", "long",
+                                       "short"):
+        return "fund"
+    if short in idx.get("enums", ()):
+        return "enum"
+    # Только types: idents — любые слова заголовков (`span`, `U`), классом
+    # они не являются, а строгий вид из них фабрикует ложные находки.
+    if short in idx["types"]:
+        return "class"
+    return ""
+
+
 def _check_names(code, label, idx, extra_declared=frozenset(),
-                 extra_types=frozenset()):
+                 extra_types=frozenset(), extra_var_types=None):
     """Проверка примера как компилируемого фрагмента (пусто = соберётся).
 
-    extra_declared/extra_types — объявления из соседних блоков того же
-    файла (общий повествовательный контекст сниппетов).
+    extra_declared/extra_types/extra_var_types — объявления из соседних
+    блоков того же файла (общий повествовательный контекст сниппетов).
     Существование имён (вызовы/члены/квалифайры/типы/голые использования)
     сверяется со словарём SDK, а сверх того — с настоящими сигнатурами
     из заголовков (тот же collect(), что кормит кодоген): неверная арность,
-    строковый литерал в не-строковый параметр и строковый литерал
-    в нетипизированную-строкой переменную роняют гейт; плюс синтаксические
-    классы ошибок компилятора (`= ;`, повисший оператор перед `;`).
+    строковый литерал в не-строковый параметр, числовой литерал в параметр
+    строгого типа (единица/класс/enum), несоответствие объявленному типу
+    переменной (инициализатор-конструктор чужого типа, чужой тип возврата
+    вызова; строковый литерал в нетипизированную-строкой переменную)
+    роняют гейт; плюс синтаксические классы ошибок компилятора (`= ;`,
+    повисший оператор/операнд перед `;`, пропущенная `;` между
+    объявлениями, `...`-плейсхолдер, co_* вне корутины).
     """
     quals, qsuffix = idx["quals"], idx["qsuffix"]
     types, types_ns = idx["types"], idx["types_ns"]
@@ -653,6 +921,10 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
     sigs = idx.get("sigs") if isinstance(idx, dict) else None
     by_short = (sigs or {}).get("by_short") or {}
     by_qual = (sigs or {}).get("by_qual") or {}
+    rets_by_short = (sigs or {}).get("rets_by_short") or {}
+    rets_by_qual = (sigs or {}).get("rets_by_qual") or {}
+    pk_by_short = (sigs or {}).get("pk_by_short") or {}
+    pk_by_qual = (sigs or {}).get("pk_by_qual") or {}
     findings = []
     text = _block_text(code)
     # Тот же текст, но с литералами (комментарии и директивы вычищены
@@ -663,6 +935,11 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
     declared, local_types = _scan_decls(text, idx)
     declared |= set(extra_declared)
     local_types |= set(extra_types)
+    var_types = _scan_var_types(text, idx)
+    if extra_var_types:
+        merged = dict(extra_var_types)
+        merged.update(var_types)
+        var_types = merged
 
     def _args(open_idx):
         """(args_text, args_raw): срезы аргументов вызова на open_idx.
@@ -678,12 +955,129 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
         a_raw = raw[open_idx + 1:end - 1]
         return a_raw, a_raw
 
-    def _cands_for_qual(chain):
-        """Сигнатуры функций за квалифицированным именем (точное + хвосты)."""
-        out = list(by_qual.get(chain, ()))
-        for q, es in by_qual.items():
+    def _init_after(pos):
+        """Инициализатор после `=` на pos (до `;` верхнего уровня)."""
+        i = pos
+        while i < len(text) and text[i] in " \t\n":
+            i += 1
+        if i >= len(text) or text[i] != "=":
+            return None
+        i += 1
+        depth, j = 0, i
+        while j < len(text):
+            ch = text[j]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth = max(0, depth - 1)
+            elif ch == ";" and depth == 0:
+                return text[i:j].strip()
+            j += 1
+        return None
+
+    def _rets_for_qual(chain):
+        """Объединение типов возврата за квалифицированным именем."""
+        out: set = set()
+        out |= rets_by_qual.get(chain, set())
+        for q, rs in rets_by_qual.items():
             if q.endswith("::" + chain) and q != chain:
-                out.extend(e for e in es if e not in out)
+                out |= rs
+        return out
+
+    def _check_init_type(t_short, init, what):
+        """Несоответствие инициализатора объявленному типу (не компилируется).
+
+        what — строка для сообщения (обычно `T v`). Конструкторы
+        пользовательских классов не сверяются (карты конструкторов нет);
+        строгие типы сверяются всегда: единица/фундамент/класс/enum.
+        """
+        if not t_short or t_short == "auto" or not init:
+            return []
+        t_kind = _kind_of(t_short, idx)
+        if not t_kind:
+            return []
+        m_ctor = re.match(r"^([A-Za-z_][\w:]*)\s*[{]",
+                          init, re.S)
+        m_paren = re.match(r"^([A-Za-z_][\w:]*)\s*\((.*)\)\s*$",
+                           init, re.S)
+        if m_ctor or (m_paren and _short_type(m_paren.group(1)) in types
+                      and m_paren.group(1) not in declared):
+            # Явное конструирование `Other{...}` / `Other(...)`.
+            o_short = _short_type((m_ctor or m_paren).group(1))
+            if t_kind == "unit" and o_short != t_short:
+                return [f"{label}: {what} builds `{o_short}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
+            if t_kind == "fund" and _kind_of(o_short, idx) == "unit":
+                return [f"{label}: {what} builds unit `{o_short}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
+            return []
+        if _NUM_LIT_RE.match(init):
+            if t_kind == "unit":
+                return [f"{label}: {what} from numeric literal `{init}` "
+                        f"(does not compile: use `{t_short}`{{...}})"]
+            return []
+        if re.fullmatch(r"[A-Za-z_]\w*", init):
+            # Голое имя: тип известен из соседних объявлений.
+            v_short = var_types.get(init)
+            if not v_short:
+                return []
+            v_kind = _kind_of(v_short, idx)
+            if t_kind == "unit" and v_short != t_short and v_kind in (
+                    "unit", "fund", "class"):
+                return [f"{label}: {what} from `{v_short} {init}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
+            if t_kind == "fund" and v_kind in ("unit", "class"):
+                return [f"{label}: {what} from `{v_short} {init}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
+            return []
+        m_call = re.match(r"^(?:[A-Za-z_][\w:]*\s*(?:\.|->)\s*)?"
+                          r"([A-Za-z_]\w*)\s*\(.*\)\s*$", init, re.S)
+        m_qcall = re.match(r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w*)+)\s*"
+                           r"\(.*\)\s*$", init, re.S)
+        ret = ""
+        if m_qcall:
+            ret = _single_ret(m_qcall.group(1),
+                              _rets_for_qual(m_qcall.group(1)))
+        elif m_call:
+            callee = m_call.group(1)
+            if callee in types or callee in local_types:
+                return []  # конструирование (карты конструкторов нет)
+            if callee not in declared:
+                ret = _single_ret(callee,
+                                  rets_by_short.get(callee, set()))
+        if not ret or _short_type(ret) == t_short:
+            return []
+        r_kind = _kind_of(_short_type(ret), idx)
+        if t_kind == "unit":
+            return [f"{label}: {what} from call returning "
+                    f"`{_short_type(ret)}`, cannot convert to `{t_short}` "
+                    "(does not compile)"]
+        if t_kind == "fund" and r_kind in ("unit", "class"):
+            return [f"{label}: {what} from call returning "
+                    f"`{_short_type(ret)}`, cannot convert to `{t_short}` "
+                    "(does not compile)"]
+        return []
+
+    def _cands_for_qual(chain):
+        """(arity, kinds) за квалифицированным именем (точное + хвосты).
+
+        Пары идут из pk_by_qual параллельно by_qual: та же дедупликация
+        по арности, чтобы сверка литералов не разъехалась с арностью.
+        """
+        out: list[tuple] = []
+
+        def _add(qual):
+            es = by_qual.get(qual, ())
+            ks = pk_by_qual.get(qual, ())
+            for pos, e in enumerate(es):
+                if all(e != have for have, _ in out):
+                    k = ks[pos] if pos < len(ks) else []
+                    out.append((e, k))
+
+        _add(chain)
+        for q in by_qual:
+            if q.endswith("::" + chain) and q != chain:
+                _add(q)
         return out
 
     for m in _NAME_VAR_RE.finditer(text):
@@ -709,6 +1103,10 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
         # находки на валидном коде. Звуковое подмножество (фундаментальные
         # типы и единицы измерения без строковых конструкторов) покрывает
         # статический _STR_ASSIGN_RE ниже.
+        init = _init_after(m.end())
+        if init is not None:
+            findings.extend(_check_init_type(_short_type(base), init,
+                                             f"`{base.strip()} {nm}`"))
     for m in _NAME_CALL_RE.finditer(text):
         name = m.group(1)
         if name in _NAME_KEYWORDS or name in declared or name in macros:
@@ -747,6 +1145,34 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
             a_text, a_raw = _args(m.end() - 1)
             findings.extend(
                 _arity_findings(label, name, a_text, a_raw, cands))
+            findings.extend(
+                _numeric_arg_findings(label, name, a_raw, cands,
+                                      pk_by_short.get(name, []), idx))
+    # Вызовы с явными шаблонными аргументами (`GetAbility<T>(...)`):
+    # арность сверяется как у обычных вызовов, когда сигнатура известна
+    # (ресивер фрагмента нетипизирован — та же консервативность, что ниже).
+    for tmpl_re, dot in ((_TMPL_CALL_RE, ""),
+                         (_TMPL_MEMBER_RE, ".")):
+        for m in tmpl_re.finditer(text):
+            name = m.group(1)
+            if name in _NAME_KEYWORDS or name in declared \
+                    or name in macros:
+                continue
+            if not dot and text[max(0, m.start() - 5):m.start()] \
+                    .endswith("std::"):
+                continue  # `std::span<T>(...)`: не символ SDK
+            if name not in idents and name not in bare_fns:
+                findings.append(
+                    f"{label}: unknown call `{dot}{name}`")
+                continue
+            if name in types or name in local_types:
+                continue
+            cands = by_short.get(name)
+            if cands:
+                a_text, a_raw = _args(m.end() - 1)
+                findings.extend(
+                    _arity_findings(label, dot + name + "<...>",
+                                    a_text, a_raw, cands))
     for m in _NAME_QUAL_RE.finditer(text):
         chain = m.group(1)
         if chain in quals or chain in qsuffix:
@@ -757,9 +1183,14 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
                 if stripped_q.startswith("("):
                     open_idx = m.end() + (len(rest_q) - len(stripped_q))
                     a_text, a_raw = _args(open_idx)
+                    pairs = _cands_for_qual(chain)
                     findings.extend(
                         _arity_findings(label, chain, a_text, a_raw,
-                                        _cands_for_qual(chain)))
+                                        [a for a, _ in pairs]))
+                    findings.extend(
+                        _numeric_arg_findings(label, chain, a_raw,
+                                              [a for a, _ in pairs],
+                                              [k for _, k in pairs], idx))
             continue
         segs = chain.split("::")
         if segs[0] in declared or segs[0] in local_types:
@@ -826,6 +1257,9 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
             a_text, a_raw = _args(m.end() - 1)
             findings.extend(
                 _arity_findings(label, "." + name, a_text, a_raw, cands))
+            findings.extend(
+                _numeric_arg_findings(label, "." + name, a_raw, cands,
+                                      pk_by_short.get(name, []), idx))
     # Голые использования (`return x;`, `x + 1`): имя обязано быть объявлено
     # в блоке, словом SDK, макросом или типом; иначе пример не соберётся.
     for m in _BARE_USE_RE.finditer(text):
@@ -842,6 +1276,30 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
     for m in _DANGLING_OP_RE.finditer(text):
         findings.append(f"{label}: dangling operator before `;` "
                         "(does not compile)")
+    for line in text.splitlines():
+        if _MISSING_SEMI_RE.search(line):
+            findings.append(f"{label}: missing `;` between declarations "
+                            "(does not compile)")
+            break
+    for line in text.splitlines():
+        if _STACKED_LIT_RE.search(line):
+            findings.append(f"{label}: stacked literals without an operator "
+                            "(does not compile)")
+            break
+    if _BAD_DEREF_RE.search(text):
+        findings.append(f"{label}: unary `*` before a numeric literal "
+                        "(does not compile)")
+    if _ELLIPSIS_INIT_RE.search(text):
+        findings.append(f"{label}: `...` placeholder in an initializer "
+                        "(does not compile: fill it in or sketch "
+                        "it as ```c++)")
+    if _CORO_RE.search(text) and "Task<" not in text and re.search(
+            r"\)\s*(?:const\s*)?(?:noexcept\s*)?\{", text):
+        # Только когда блок показывает целую функцию (есть `) {` тела):
+        # фрагмент-выдержка без определения может быть телом корутины,
+        # а целая функция без Task< — точно нет.
+        findings.append(f"{label}: co_await/co_return/co_yield outside "
+                        "a coroutine (does not compile)")
     # Статический гейт строки-в-число — тоже здесь, чтобы прямые пробы
     # _check_names ловили `Health h = "hello"` без обёртки _check_docs_dir
     # (в _check_docs_dir для примеров он не дублируется).
@@ -901,7 +1359,8 @@ def _docs_examples(root: Path
     """(examples, illustrations, unreadable-file/stale-fence findings).
 
     examples — каждый ```cpp блок (ровно этот fence, без info-строки) из
-    DOCS_EXAMPLE_FILES: компилируемый пример, полный гейт (_check_names).
+    каждого docs/*.md (_docs_example_files: кортеж + discovery новых
+    файлов): компилируемый пример, полный гейт (_check_names).
     illustrations — каждый ```c++ блок из тех же файлов: эскиз
     проектного/будущего API, который ещё не существует и потому не может
     компилироваться; это НЕ пример — только баланс, запреты и
@@ -912,7 +1371,7 @@ def _docs_examples(root: Path
     examples: list[tuple[str, int, str]] = []
     illustrations: list[tuple[str, int, str]] = []
     missing: list[str] = []
-    for name in DOCS_EXAMPLE_FILES:
+    for name in _docs_example_files(root):
         try:
             text = (root / name).read_text(encoding="utf-8")
         except OSError as e:
@@ -936,13 +1395,14 @@ def _docs_examples(root: Path
 def _check_docs_dir(root: Path) -> list[str]:
     """Example findings under root (no page-freshness; see cmd_docs).
 
-    Every ```cpp block in DOCS_EXAMPLE_FILES is a compiling example:
-    balance + bans + the string-into-number check + full _check_names
-    (names against the SDK index, arity/literal types against real
-    signatures, compiler-grade syntax classes). Every ```c++ block is a
-    future-API illustration, not an example: balance + bans +
-    string-into-number only. The SDK name/signature index is built once,
-    fail closed when unreadable. No per-file or per-block exemptions.
+    Every ```cpp block in every docs/*.md (_docs_example_files) is a
+    compiling example: balance + bans + the string-into-number check +
+    full _check_names (names against the SDK index, arity/literal types
+    against real signatures, compiler-grade syntax classes). Every
+    ```c++ block is a future-API illustration, not an example: balance
+    + bans + string-into-number only. The SDK name/signature index is
+    built once and cached, fail closed when unreadable. No per-file or
+    per-block exemptions.
     """
     findings: list[str] = []
     examples, illustrations, missing = _docs_examples(root)
@@ -963,21 +1423,21 @@ def _check_docs_dir(root: Path) -> list[str]:
     except Exception as e:  # noqa: BLE001 — fail closed, not traceback
         findings.append(f"docs: SDK name index unreadable ({e})")
         return findings
-    for rel in DOCS_EXAMPLE_FILES:
-        if rel not in by_file:
-            continue
-        strict = by_file[rel]
+    for rel, strict in by_file.items():
         # Общий контекст файла: сниппеты одного документа делят героев,
         # конфиги и хелперы (`lion`, `cfg`, `TryHex` из соседнего фрагмента).
         file_declared: set[str] = set()
         file_types: set[str] = set()
+        file_vars: dict[str, str] = {}
         for _, code in strict:
             d, t = _scan_decls(_block_text(code), idx)
             file_declared |= d
             file_types |= t
+            file_vars.update(_scan_var_types(_block_text(code), idx))
         for first, code in strict:
             findings.extend(_check_names(code, f"{rel}:{first}", idx,
-                                         file_declared, file_types))
+                                         file_declared, file_types,
+                                         file_vars))
     return findings
 
 
@@ -994,19 +1454,24 @@ def cmd_docs(args: argparse.Namespace) -> int:
                             "run python tools/api_docs.py --gen")
     except Exception as e:  # noqa: BLE001 — битый IR/JSON тоже находка
         findings.append(f"docs/api: freshness unreadable ({e})")
+    examples, illustrations, _ = _docs_examples(REPO)
+    scope = f"{len(examples)} examples, {len(illustrations)} illustrations"
     if findings:
         if as_json:
-            _emit({"ok": False, "findings": findings}, True)
+            _emit({"ok": False, "findings": findings, "scope": scope},
+                  True)
         else:
-            print(f"f3n docs --check FAIL: {len(findings)} finding(s):")
+            print(f"f3n docs --check FAIL: {len(findings)} finding(s) "
+                  f"({scope}):")
             for f in findings:
                 print("  " + f)
         return 1
     if as_json:
-        _emit({"ok": True,
+        _emit({"ok": True, "scope": scope,
                "hint": "examples canonical, api pages fresh"}, True)
     else:
-        print("ok f3n docs --check: examples canonical, api pages fresh")
+        print(f"ok f3n docs --check: examples canonical, api pages fresh "
+              f"({scope})")
     return 0
 
 
@@ -1437,11 +1902,8 @@ def _tier_pins() -> tuple[int, int, int]:
     except (OSError, ValueError, KeyError, TypeError):
         # shortcut: копия пинов на случай нечитаемого JSON (fn_tier_size.py
         # --check держит JSON свежим; при расхождении обновить и фолбэк).
-        # SAM-222 review fix 3: доки completeness-гейта нарастили fn/*.hpp.
-        # Merge SAM-222 + dev (SAM-230/SAM-236/SAM-216, union): T0 lean
-        # 109769 / T1 349003 both sides exact, all 1676495 + 3319
-        # (SAM-230 manifest.hpp) = 1679814; re-pinned to fact.
-        return (109769, 349003, 1679814)
+        # Факт docs/fn_tiers.json: T0 lean 109769 / T1 349003 / all 1680104.
+        return (109769, 349003, 1680104)
 
 
 def _image_tier(size: int) -> str:
@@ -3456,6 +3918,56 @@ def self_test() -> int:
             "bad\n```cpp\nvoid f(CHero me) { me.Health(); + ; }\n```\n",
             encoding="utf-8")
         check("docs-dangling-op", _check_docs_dir(droo) != [])
+        # Round-4 probes (review rounds 1-7): compiler-grade classes the
+        # name/arity lint used to miss must all fail the gate.
+        sem.write_text(
+            "bad\n```cpp\nint x = 1 int y = 2;\n```\n", encoding="utf-8")
+        check("docs-missing-semi", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nint x = 1 2;\n```\n", encoding="utf-8")
+        check("docs-stacked-lit", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nint x = 1 + * 2;\n```\n", encoding="utf-8")
+        check("docs-bad-deref", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nfn::Manifest m{..., .edition = 2};\n```\n",
+            encoding="utf-8")
+        check("docs-ellipsis-init", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nDistance d = Duration{1.0f};\n```\n",
+            encoding="utf-8")
+        check("docs-unit-ctor-mismatch", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nvoid f(CHero me) { int x = me; }\n```\n",
+            encoding="utf-8")
+        check("docs-fund-from-class", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nvoid Tick(dota::CHero me) {\n"
+            "  me.MoveTo(900);\n"
+            "  dota::Health h = me.DistanceTo(me);\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-review-probe", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:4]))
+        sem.write_text(
+            "bad\n```cpp\nint f() { co_return 1; }\n```\n",
+            encoding="utf-8")
+        check("docs-coro-outside", _check_docs_dir(droo) != [])
+        sem.write_text(
+            "bad\n```cpp\nvoid f(CHero me) {\n"
+            "  auto x = me.GetAbility<int>(1, 2);\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-template-arity", _check_docs_dir(droo) != [])
+        sem.write_text("", encoding="utf-8")
+        # Discovery, not a hard list: a brand-new docs file with a broken
+        # example fails too (historically docs/migrate.md slipped through).
+        newf = droo / "docs" / "extra_probe.md"
+        newf.write_text(
+            "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-newfile-covered", _check_docs_dir(droo) != [])
+        newf.unlink()
         sem.write_text(
             "ok\n```cpp\nvoid f(CHero me) {\n"
             "  auto hp = me.Health();\n"

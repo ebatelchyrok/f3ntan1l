@@ -26,6 +26,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: —
     // Price: Cheap — no allocation; one verb call.
     // Source: Data_FindItemSpec
+    // Since: —
     static Gold Cost() noexcept { return Gold{host_data::ItemCost(Id)}; }
     // What: Recipe components of the first recipe alternative of this item type.
     // Low-level: host_data::ComponentsOf over the Data_RecipesFor verb; span into host .rdata.
@@ -36,6 +37,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: —
     // Price: Cheap — no allocation; one verb call.
     // Source: Data_RecipesFor
+    // Since: —
     static std::span<const ItemId> Components() noexcept { return host_data::ComponentsOf(Id); }
     // What: Neutral-item tier of this item type (0 when not a neutral item).
     // Low-level: host_data::NeutralTier, one Data_FindItemSpec verb.
@@ -46,6 +48,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: —
     // Price: Cheap — no allocation; one verb call.
     // Source: Data_FindItemSpec
+    // Since: —
     static uint8_t NeutralTierOf() noexcept { return host_data::NeutralTier(Id); }
     using Base = AbilityOf<ItemOf<Derived, Id, T>, T>;
     using Base::Base;
@@ -62,6 +65,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: —
     // Price: Cheap — no allocation; handle copy.
     // Source: —
+    // Since: —
     CItem AsItem() const noexcept { return CItem(this->h_); }
     // What: Returns the current charges of this item instance.
     // Low-level: CItem::Charges schema read.
@@ -72,6 +76,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Costly — no allocation; one schema read.
     // Source: —
+    // Since: —
     int32_t Charges() const noexcept { return CItem(this->h_).Charges(); }
     // What: Returns the inventory slot index holding this item.
     // Low-level: CItem::Slot schema read.
@@ -82,6 +87,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Costly — no allocation; one schema read.
     // Source: —
+    // Since: —
     int32_t Slot() const noexcept { return CItem(this->h_).Slot(); }
     // What: True when the item sits in one of the six active slots.
     // Low-level: CItem::InActiveSlot (slot index check).
@@ -92,6 +98,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Costly — no allocation; one schema read.
     // Source: —
+    // Since: —
     bool InActiveSlot() const noexcept { return CItem(this->h_).InActiveSlot(); }
     // What: True when the item sits in one of the three backpack slots.
     // Low-level: CItem::InBackpack (slot index check).
@@ -102,6 +109,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Costly — no allocation; one schema read.
     // Source: —
+    // Since: —
     bool InBackpack() const noexcept { return CItem(this->h_).InBackpack(); }
     // What: True when the item sits in one of the six stash slots.
     // Low-level: CItem::InStash (slot index check).
@@ -112,6 +120,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Costly — no allocation; one schema read.
     // Source: —
+    // Since: —
     bool InStash() const noexcept { return CItem(this->h_).InStash(); }
     // What: Typed usability (cooldown elapsed, no post-damage block).
     // Low-level: CItem::IsCastable (raw host usability: off-cooldown,
@@ -125,6 +134,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Cheap — no allocation; one verb read.
     // Source: —
+    // Since: —
     bool Ready() const noexcept { return CItem(this->h_).IsCastable(); }
     // What: Returns the gold cost of this item.
     // Low-level: CItem::GetCost schema/table read.
@@ -135,6 +145,7 @@ struct ItemOf : AbilityOf<ItemOf<Derived, Id, T>, T> {
     // Phase: game thread, tick phase that may read entities.
     // Price: Cheap — no allocation; one read.
     // Source: —
+    // Since: —
     int32_t GetCost() const noexcept { return CItem(this->h_).GetCost(); }
 };
 

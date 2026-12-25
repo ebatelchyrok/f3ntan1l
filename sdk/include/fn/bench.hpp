@@ -61,6 +61,7 @@ struct Result {
 // Phase: —
 // Price: Cheap — один вызов на границу замера.
 // Source: —
+// Since: —
 using ClockFn = double (*)() noexcept; // наносекунды, монотонные
 
 namespace detail {
@@ -74,8 +75,9 @@ inline ClockFn g_clock = nullptr;
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — один указатель; ноль в замере.
+// Price: один указатель; ноль в замере.
 // Source: —
+// Since: —
 inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 
 // What: текущее время в наносекундах (часы теста, CrtApi::NanoTime, иначе 0).
@@ -87,6 +89,7 @@ inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 // Phase: —
 // Price: Cheap — один вызов верба.
 // Source: —
+// Since: —
 inline double NowNs() noexcept {
   if (detail::g_clock != nullptr)
     return detail::g_clock();
@@ -103,8 +106,9 @@ inline double NowNs() noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль в замере.
+// Price: ноль в замере.
 // Source: —
+// Since: —
 inline bool HasClock() noexcept {
   if (detail::g_clock != nullptr)
     return true;
@@ -199,8 +203,9 @@ struct Entry {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(число сценариев).
+// Price: O(число сценариев).
 // Source: —
+// Since: —
 template <size_t N>
 void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> entries,
                       double regression_threshold_pct = 20.0) {
@@ -259,8 +264,9 @@ void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> entries,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 constexpr bool IsRegression(double base_ns, double cur_ns,
                             double threshold_pct) noexcept {
   if (!(base_ns > 0.0))

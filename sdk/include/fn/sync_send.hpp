@@ -25,6 +25,7 @@ class Guard {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
     void Enter() const noexcept {
         while (flag_.test_and_set(std::memory_order_acquire)) {
@@ -36,6 +37,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Exit() const noexcept { flag_.clear(std::memory_order_release); }
 };
 
@@ -70,6 +72,7 @@ struct WaitQueue {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Link(WaiterLink* w) noexcept {
         w->next   = nullptr;
         w->prev   = tail_;
@@ -87,6 +90,7 @@ struct WaitQueue {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Unlink(WaiterLink* w) noexcept {
         if (!w->linked) {
             return;
@@ -111,6 +115,7 @@ struct WaitQueue {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     WaiterLink* PopOne() noexcept {
         WaiterLink* w = head_;
         if (w) {
@@ -132,6 +137,7 @@ struct WaitQueue {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     WaiterLink* StealAll() noexcept {
         WaiterLink* h = head_;
         for (WaiterLink* c = h; c; c = c->next) {
@@ -229,8 +235,9 @@ public:
         // Unit: —
         // Thread level: Game
         // Phase: —
-        // Price: Cheap — один предикат + верб, без локов и аллокаций.
+        // Price: один предикат + верб, без локов и аллокаций.
         // Source: —
+        // Since: —
         static void Undonate(uint64_t holder) noexcept {
             if (holder == 0)
                 return;
@@ -244,6 +251,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         static void Dispatch(void* ctx) noexcept {
             auto* self = static_cast<RecvOp*>(ctx);
             // Доставка (значением, закрытием либо stop): эпизод ожидания
@@ -273,6 +281,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         static void EnqueueLink(sync_detail::WaiterLink* w) noexcept {
             auto* node = static_cast<WaiterNode*>(w);
             Sched sched{};
@@ -284,6 +293,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         void Start() noexcept {
             if (exec::detail::IsStopRequested(env_)) {
                 rcvr_.SetStopped();
@@ -370,6 +380,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         template <typename Rcvr>
         RecvOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return RecvOp<Sched, Rcvr>{ch_, std::move(rcvr)};
@@ -380,6 +391,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         template <typename Rcvr>
         RecvOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
             return RecvOp<Sched, Rcvr>{ch_, std::move(rcvr)};
@@ -400,6 +412,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool TrySend(const T& v) noexcept
         requires std::is_nothrow_copy_constructible_v<T> {
         return PushImpl(v);
@@ -410,6 +423,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool TrySend(T&& v) noexcept
         requires std::is_nothrow_move_constructible_v<T> {
         return PushImpl(std::move(v));
@@ -429,6 +443,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     auto Recv() noexcept { return RecvSender(); }
 
     // Закрытие: новые TrySend — false; ждущие будятся stopped (ровно по
@@ -440,6 +455,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Close() noexcept {
         sync_detail::WaiterLink* stolen = nullptr;
         guard_.Enter();
@@ -460,6 +476,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsClosed() const noexcept {
         guard_.Enter();
         const bool c = closed_;
@@ -472,6 +489,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
     // Перекладка stack-temp в занятый слот (только под guard): выбор —
     // по трейтам T, обе ветви nothrow (гарантия — в requires на TrySend).
@@ -492,6 +510,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static T TakeFrom(exec::detail::ValueSlot<T>& src) noexcept {
         if constexpr (std::is_nothrow_move_constructible_v<T>) {
             return src.Take();
@@ -505,6 +524,7 @@ private:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename U>
     bool PushImpl(U&& u) noexcept {
         // Пользовательский ctor (копия/перемещение из аргумента) работает
@@ -551,8 +571,9 @@ private:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — один предикат + верб на успешный push, без локов и аллокаций.
+    // Price: один предикат + верб на успешный push, без локов и аллокаций.
     // Source: —
+    // Since: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;
         if (api && api->Jobs_CurrentTask)
@@ -653,6 +674,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return WaitOp<Sched, Rcvr>{ev_, std::move(rcvr)};
@@ -663,6 +685,7 @@ public:
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
             return WaitOp<Sched, Rcvr>{ev_, std::move(rcvr)};
@@ -680,6 +703,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Fire() noexcept {
         sync_detail::WaiterLink* stolen = nullptr;
         guard_.Enter();
@@ -705,6 +729,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool IsSet() const noexcept {
         guard_.Enter();
         const bool s = set_;
@@ -801,6 +826,7 @@ public:
         // Phase: —
         // Price: Cheap — no allocation; Links the waiter node under the guard on Start.
         // Source: —
+        // Since: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
             return WaitOp<Sched, Rcvr>{latch_, std::move(rcvr)};
@@ -815,6 +841,7 @@ public:
         // Phase: —
         // Price: Cheap — no allocation; Links the waiter node under the guard on Start.
         // Source: —
+        // Since: —
         template <typename Rcvr>
         WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept {
             return WaitOp<Sched, Rcvr>{latch_, std::move(rcvr)};
@@ -836,6 +863,7 @@ public:
     // Phase: —
     // Price: Cheap — no allocation; one guard spin, dispatches run on waiters' schedulers.
     // Source: —
+    // Since: —
     void CountDown() noexcept {
         sync_detail::WaiterLink* stolen = nullptr;
         guard_.Enter();
@@ -864,6 +892,7 @@ public:
     // Phase: —
     // Price: Cheap — no allocation; one guard acquire/release pair.
     // Source: —
+    // Since: —
     uint32_t Count() const noexcept {
         guard_.Enter();
         const uint32_t c = count_;

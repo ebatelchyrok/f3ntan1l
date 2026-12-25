@@ -64,6 +64,7 @@ enum class TickPhase : uint8_t {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок.
 // Source: —
+// Since: —
 constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
     switch (p) {
     case TickPhase::Unknown: return "unknown";
@@ -104,6 +105,7 @@ struct TickLate {
     // Phase: игровой поток, фаза Decide.
     // Price: Cheap — нет аллокаций, нет блокировок.
     // Source: —
+    // Since: —
     constexpr uint32_t LateByTicks(uint32_t now_tick) const noexcept {
         return now_tick >= from_tick ? now_tick - from_tick : 0;
     }
@@ -137,6 +139,7 @@ class PhaseBeacon {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
     static TickPhase Current() noexcept { return s_phase_; }
     // Unit: —
@@ -144,6 +147,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void SetCurrent(TickPhase p) noexcept { s_phase_ = p; }
 
 private:
@@ -292,6 +296,7 @@ struct PhaseScheduler {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (!fn)
             return;
@@ -326,6 +331,7 @@ static_assert(!PhaseScheduler<TickPhase::Think>::kCanEmitOrders,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <TickPhase P>
 constexpr PhaseScheduler<P> Phase() noexcept {
     return {};
@@ -342,6 +348,7 @@ class PhaseGate {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
     template <typename PendingVec>
     static bool SubmitPhased(const OrderEvent& ev, PendingVec& pending,
@@ -362,6 +369,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename PendingVec>
     static size_t FlushPhased(PendingVec& pending, int32_t priority = 0,
                               uint32_t ttl_ms = 500) noexcept {
@@ -381,6 +389,7 @@ public:
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
     static void Emit(const OrderEvent& ev, int32_t priority, uint32_t ttl_ms) noexcept {
         if (::dota::detail::g_Api && ::dota::detail::g_Api->Order_Submit)

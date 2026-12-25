@@ -107,8 +107,9 @@ enum class ReloadStep : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — none at runtime (constexpr string_view data).
+// Price: none at runtime (constexpr string_view data).
 // Source: —
+// Since: —
 constexpr std::string_view ReloadStepName(ReloadStep s) noexcept {
   switch (s) {
   case ReloadStep::Prepare:
@@ -142,8 +143,9 @@ enum class BranchFate : uint8_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — none at runtime.
+// Price: none at runtime.
 // Source: —
+// Since: —
 constexpr BranchFate DecideBranchFate(uint32_t saved_version,
                                        uint32_t current_version) noexcept {
   return saved_version == current_version ? BranchFate::Carried
@@ -171,8 +173,9 @@ struct BranchAnchor {
 // Unit: —
 // Thread level: Game
 // Phase: game thread on the transfer step (new generation, before first tick). A carried anchor must be re-anchored from its base epoch, never resumed blindly; a recomputed one restarts from the same base (Z-07 p.3).
-// Price: Cheap — one log write on the reload path.
+// Price: one log write on the reload path.
 // Source: —
+// Since: —
 inline BranchFate CarryBranch(const BranchAnchor& saved,
                               uint32_t current_version,
                               std::string_view label) noexcept {
@@ -255,6 +258,7 @@ uint32_t CarryAnchorsImpl(const T& obj, uint32_t current,
 // Phase: load path only (new generation, before the first tick).
 // Price: Cheap — O(fields); no allocations.
 // Source: —
+// Since: —
 template <typename T>
 uint32_t CarryStashedBranches(const T& state, uint32_t current_version,
                               std::string_view plugin) noexcept {
@@ -485,6 +489,7 @@ inline uint32_t LoadLe32(const uint8_t* p) noexcept {
 // Phase: —
 // Price: Heavy — two passes over the fields (dry count, then fill), one host alloc.
 // Source: —
+// Since: —
 template <typename T>
 bool StashStateVersioned(const T& obj, std::string_view plugin,
                          uint32_t version) noexcept {
@@ -607,6 +612,7 @@ bool RestageAccumulator(const T& staged, uint8_t*& stage_buf,
 // Phase: game thread on the transfer step (new generation, before first tick).
 // Price: Heavy — one blob parse + one field pass; one host alloc, freed before return.
 // Source: —
+// Since: —
 template <typename T, uint32_t kCurV, uint32_t... kFromVs>
 StateRestore RestoreMigrated(T& to, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
@@ -806,8 +812,9 @@ StateRestore RestoreWithFromsImpl(T& t, std::string_view plugin,
 // Unit: —
 // Thread level: Game
 // Phase: game thread on the transfer step (new generation, before first tick).
-// Price: Cheap — one stash take; freed or put back before return.
+// Price: one stash take; freed or put back before return.
 // Source: —
+// Since: —
 template <typename T>
 StateRestore RestoreWithFroms(T& t, std::string_view plugin) noexcept {
   if constexpr (HasStateFrom<T>) {
@@ -829,8 +836,9 @@ StateRestore RestoreWithFroms(T& t, std::string_view plugin) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: game thread on load (new generation, before the first tick).
-// Price: Cheap — one stash take; freed or put back before return.
+// Price: one stash take; freed or put back before return.
 // Source: —
+// Since: —
 template <typename T>
 StateRestore RestoreReloadedState(T& inst, std::string_view plugin,
                                   ReloadInfo& info) noexcept {
@@ -868,8 +876,9 @@ StateRestore RestoreReloadedState(T& inst, std::string_view plugin,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — none at runtime.
+// Price: none at runtime.
 // Source: —
+// Since: —
 constexpr bool ReloadEntryMayProceed(StateRestore::Status s) noexcept {
   return s != StateRestore::kNoRoute && s != StateRestore::kFieldMismatch;
 }
@@ -884,6 +893,7 @@ constexpr bool ReloadEntryMayProceed(StateRestore::Status s) noexcept {
 // Phase: —
 // Price: Cheap — two field passes; no allocations beyond the stash blob.
 // Source: —
+// Since: —
 template <typename T>
 bool StashReloadedState(const T& obj, std::string_view plugin) noexcept {
   static_assert(::fn::Reflectable<T>);
@@ -912,6 +922,7 @@ bool StashReloadedState(const T& obj, std::string_view plugin) noexcept {
 // Phase: —
 // Price: Cheap — one stash take plus menu verbs on first build.
 // Source: —
+// Since: —
 template <typename T>
 StateRestore WireReloadedState(T& inst, std::string_view plugin) {
   StateRestore rep{};
@@ -979,8 +990,9 @@ StateRestore WireReloadedState(T& inst, std::string_view plugin) {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — one stash take when versioned, none otherwise.
+// Price: one stash take when versioned, none otherwise.
 // Source: —
+// Since: —
 template <typename T>
 StateRestore WireScriptReload(T& inst, std::string_view plugin) {
   StateRestore rep{};

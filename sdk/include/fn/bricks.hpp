@@ -36,6 +36,7 @@ enum class BrickStatus : uint8_t {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — нет аллокаций, нет блокировок, constexpr.
 // Source: —
+// Since: —
 constexpr const char *Describe(BrickStatus s) noexcept {
   switch (s) {
   case BrickStatus::Idle: return "idle";
@@ -54,8 +55,9 @@ constexpr const char *Describe(BrickStatus s) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 constexpr bool IsTerminal(BrickStatus s) noexcept {
   return s == BrickStatus::Success || s == BrickStatus::Failure ||
          s == BrickStatus::Cancelled;
@@ -108,8 +110,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint64_t Name() const noexcept { return name_; }
 
   // What: текущий статус узла.
@@ -119,8 +122,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   BrickStatus Status() const noexcept { return status_; }
 
   // What: терминален ли узел (Success/Failure/Cancelled).
@@ -130,8 +134,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   bool IsTerminal() const noexcept { return ::fn::IsTerminal(status_); }
 
   // What: смена статуса + запись в кольцо трассы.
@@ -143,6 +148,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1), без аллокаций и блокировок.
   // Source: —
+  // Since: —
   void SetStatus(BrickStatus s, uint64_t input, uint64_t output,
                  float time_sec, uint64_t reason) noexcept {
     status_ = s;
@@ -170,8 +176,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Complete(uint64_t output, float time_sec,
                 uint64_t reason = 0) noexcept {
     SetStatus(BrickStatus::Success, 0, output, time_sec, reason);
@@ -184,8 +191,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Fail(uint64_t reason, float time_sec) noexcept {
     SetStatus(BrickStatus::Failure, 0, 0, time_sec, reason);
   }
@@ -197,8 +205,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Cancel(uint64_t reason, float time_sec) noexcept {
     SetStatus(BrickStatus::Cancelled, 0, 0, time_sec, reason);
   }
@@ -210,8 +219,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint8_t TraceSize() const noexcept { return count_; }
 
   // What: всего записей за жизнь узла (кольцо хранит последние).
@@ -221,8 +231,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   uint32_t TraceTotal() const noexcept { return total_; }
 
   // What: i-я запись от старой к новой (i < TraceSize; инспектор U).
@@ -232,8 +243,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   const NodeTrace &TraceAt(uint8_t i) const noexcept {
     FN_ASSERT(i < count_, "fn::Node::TraceAt out of range");
     return ring_[(head_ + (i < count_ ? i : 0)) % kTraceCap];
@@ -247,8 +259,9 @@ public:
   // Unit: —
   // Thread level: Game
   // Phase: постановка — игровой тик внутри Task.
-  // Price: Cheap — ноль до постановки; диспетч на тик пока Running/Idle.
+  // Price: ноль до постановки; диспетч на тик пока Running/Idle.
   // Source: —
+  // Since: —
   NodeDone Done(uint32_t timeout_ticks = 150) noexcept;
 
 private:
@@ -294,8 +307,9 @@ struct NodeDone : exec::detail::SenderTag {
     // Unit: —
     // Thread level: Game
     // Phase: игровой тик.
-    // Price: Cheap — O(1) + диспетч на тик пока не терминален.
+    // Price: O(1) + диспетч на тик пока не терминален.
     // Source: —
+    // Since: —
     void Start() noexcept {
       if (node == nullptr) {
         rcvr.SetError(exec::ExecError::InvalidArg);
@@ -321,8 +335,9 @@ struct NodeDone : exec::detail::SenderTag {
     // Unit: —
     // Thread level: Game
     // Phase: игровой тик.
-    // Price: Cheap — O(1) на диспетч.
+    // Price: O(1) на диспетч.
     // Source: —
+    // Since: —
     static void Dispatch(void *ctx) noexcept {
       auto *self = static_cast<Op *>(ctx);
       if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
@@ -355,8 +370,9 @@ struct NodeDone : exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — ноль (постановка — в Start).
+  // Price: ноль (постановка — в Start).
   // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) &&noexcept {
     return Op<Rcvr>{node, timeout_ticks, std::move(rcvr)};
   }
@@ -367,8 +383,9 @@ struct NodeDone : exec::detail::SenderTag {
   // Unit: —
   // Thread level: Game
   // Phase: —
-  // Price: Cheap — ноль (постановка — в Start).
+  // Price: ноль (постановка — в Start).
   // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
     return Op<Rcvr>{node, timeout_ticks, std::move(rcvr)};
   }
@@ -381,8 +398,9 @@ struct NodeDone : exec::detail::SenderTag {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — ноль.
+// Price: ноль.
 // Source: —
+// Since: —
 inline NodeDone Node::Done(uint32_t timeout_ticks) noexcept {
   return NodeDone{{}, this, timeout_ticks};
 }

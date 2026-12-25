@@ -203,6 +203,7 @@ template <typename Derived, game_events::GameEventId kId> struct EventOf {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Valid() const noexcept {
     return raw_ != nullptr && raw_->name == static_cast<uint32_t>(kId);
   }
@@ -211,6 +212,7 @@ template <typename Derived, game_events::GameEventId kId> struct EventOf {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Handle Entity() const noexcept {
     return raw_ != nullptr ? raw_->entity : Handle{};
   }
@@ -219,6 +221,7 @@ template <typename Derived, game_events::GameEventId kId> struct EventOf {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const GameEventExAbi *Raw() const noexcept { return raw_; }
 };
 
@@ -234,6 +237,7 @@ struct EntityHurt
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CNPC Victim() const noexcept {
     return detail::RequiredNpc(raw_, game_events::GameEventKey::EntindexKilled);
   }
@@ -243,6 +247,7 @@ struct EntityHurt
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<CNPC> Attacker() const noexcept {
     return detail::OptionalNpc(raw_,
                                game_events::GameEventKey::EntindexAttacker);
@@ -254,6 +259,7 @@ struct EntityHurt
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<CEntity> Inflictor() const noexcept {
     return detail::OptionalEntity(raw_,
                                   game_events::GameEventKey::EntindexInflictor);
@@ -264,6 +270,7 @@ struct EntityHurt
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   Damage Amount() const noexcept {
     return detail::RequiredDamage(raw_, game_events::GameEventKey::Damage);
   }
@@ -273,6 +280,7 @@ struct EntityHurt
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   DamageFlags Flags() const noexcept {
     return detail::RequiredFlags(raw_, game_events::GameEventKey::Damagebits);
   }
@@ -290,6 +298,7 @@ struct LastHit : EventOf<LastHit, game_events::GameEventId::LastHit> {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CNPC Victim() const noexcept {
     return detail::RequiredNpc(raw_, game_events::GameEventKey::EntKilled);
   }
@@ -299,6 +308,7 @@ struct LastHit : EventOf<LastHit, game_events::GameEventId::LastHit> {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CPlayer Killer() const noexcept {
     return detail::RequiredPlayer(raw_, game_events::GameEventKey::PlayerID);
   }
@@ -308,6 +318,7 @@ struct LastHit : EventOf<LastHit, game_events::GameEventId::LastHit> {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<bool> TowerKill() const noexcept {
     return payload::detail::ReadBool(raw_, game_events::GameEventKey::TowerKill);
   }
@@ -317,6 +328,7 @@ struct LastHit : EventOf<LastHit, game_events::GameEventId::LastHit> {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<bool> HeroKill() const noexcept {
     return payload::detail::ReadBool(raw_, game_events::GameEventKey::HeroKill);
   }
@@ -326,6 +338,7 @@ struct LastHit : EventOf<LastHit, game_events::GameEventId::LastHit> {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<bool> FirstBlood() const noexcept {
     return payload::detail::ReadBool(raw_, game_events::GameEventKey::FirstBlood);
   }
@@ -345,6 +358,7 @@ struct DotaItemPurchased
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   ItemId Item() const noexcept {
     return detail::RequiredItem(raw_, game_events::GameEventKey::Itemname);
   }
@@ -354,6 +368,7 @@ struct DotaItemPurchased
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CPlayer Buyer() const noexcept {
     return detail::RequiredPlayer(raw_, game_events::GameEventKey::PlayerID);
   }
@@ -363,6 +378,7 @@ struct DotaItemPurchased
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Option<Gold> Cost() const noexcept {
     const auto slot =
         payload::detail::ReadInt(raw_, game_events::GameEventKey::Itemcost);

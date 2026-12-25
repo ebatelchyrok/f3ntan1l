@@ -6,8 +6,8 @@
 constexpr void Apply(Range<T> r) noexcept {
 ```
 
-- **What:** What: применить одну аннотацию (часть fold в конструкторе выше).
-- **Low-level:** Low-level: чистое присваивание полей, без вербов хоста.
+- **What:** применить одну аннотацию (часть fold в конструкторе выше).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -23,8 +23,8 @@ constexpr void Apply(Range<T> r) noexcept {
 constexpr void Apply(Step<T> s) noexcept {
 ```
 
-- **What:** What: применить шаг ползунка (часть fold в конструкторе выше).
-- **Low-level:** Low-level: чистое присваивание полей, без вербов хоста.
+- **What:** применить шаг ползунка (часть fold в конструкторе выше).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -40,8 +40,8 @@ constexpr void Apply(Step<T> s) noexcept {
 constexpr void Apply(Group g) noexcept { group = g.name; }
 ```
 
-- **What:** What: применить группу экрана (часть fold в конструкторе выше).
-- **Low-level:** Low-level: чистое присваивание полей, без вербов хоста.
+- **What:** применить группу экрана (часть fold в конструкторе выше).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -57,8 +57,8 @@ constexpr void Apply(Group g) noexcept { group = g.name; }
 constexpr void Apply(Advanced) noexcept { advanced = true; }
 ```
 
-- **What:** What: скрыть поле в простом режиме (часть fold в конструкторе выше).
-- **Low-level:** Low-level: чистое присваивание полей, без вербов хоста.
+- **What:** скрыть поле в простом режиме (часть fold в конструкторе выше).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -74,8 +74,8 @@ constexpr void Apply(Advanced) noexcept { advanced = true; }
 T Get() const noexcept {
 ```
 
-- **What:** What: живое значение (виджет меню, когда построен, иначе локальное поле).
-- **Low-level:** Low-level: один верб Menu_Get* при построенном виджете.
+- **What:** живое значение (виджет меню, когда построен, иначе локальное поле).
+- **Low-level:** 
 - **Cost:** нет аллокаций; без виджета — чтение поля.
 - **Thread:** любой поток; виджет — игровой тик.
 - **Unit:** —
@@ -91,8 +91,8 @@ T Get() const noexcept {
 void Set(T v) noexcept {
 ```
 
-- **What:** What: записать значение (в поле и, когда построен, в виджет меню).
-- **Low-level:** Low-level: один верб Menu_Set* при построенном виджете.
+- **What:** записать значение (в поле и, когда построен, в виджет меню).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток; виджет — игровой тик.
 - **Unit:** —
@@ -108,8 +108,8 @@ void Set(T v) noexcept {
 void PullFromWidget() noexcept { value = ClampRaw(Get()); }
 ```
 
-- **What:** What: подтянуть локальное поле из виджета (перед Save без чтения Get).
-- **Low-level:** Low-level: один верб Menu_Get* при построенном виджете.
+- **What:** подтянуть локальное поле из виджета (перед Save без чтения Get).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток; виджет — игровой тик.
 - **Unit:** —
@@ -125,8 +125,8 @@ void PullFromWidget() noexcept { value = ClampRaw(Get()); }
 constexpr T ClampRaw(T v) const noexcept {
 ```
 
-- **What:** What: привести значение к диапазону и шагу (no-op без Range/Step).
-- **Low-level:** Low-level: чистое сравнение + квантование, без вербов хоста.
+- **What:** привести значение к диапазону и шагу (no-op без Range/Step).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -142,8 +142,8 @@ constexpr T ClampRaw(T v) const noexcept {
 static constexpr float ToFloat(T v) noexcept {
 ```
 
-- **What:** What: значение во float для виджета-слайдера.
-- **Low-level:** Low-level: чистое чтение поля (.Raw для единиц), без вербов хоста.
+- **What:** значение во float для виджета-слайдера.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -159,8 +159,8 @@ static constexpr float ToFloat(T v) noexcept {
 static constexpr T FromFloat(float f) noexcept {
 ```
 
-- **What:** What: float виджета обратно в единицу.
-- **Low-level:** Low-level: чистый explicit-конструктор, без вербов хоста.
+- **What:** float виджета обратно в единицу.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -171,4 +171,4 @@ static constexpr T FromFloat(float f) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

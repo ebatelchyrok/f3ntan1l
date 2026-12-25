@@ -105,6 +105,7 @@ struct Timers {
   // Phase: game thread, любая фаза чтения сущностей.
   // Price: Cheap — до двух вербов; без аллокаций и блокировок.
   // Source: —
+  // Since: —
   template <typename Tag> Duration Next() const noexcept {
     if constexpr (std::is_same_v<Tag, PowerRune>)
       return GameRules::NextPowerRuneIn();

@@ -72,8 +72,9 @@ struct Timer {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — 0 байт в .obj; один регистр.
+  // Price: 0 байт в .obj; один регистр.
   // Source: —
+  // Since: —
   constexpr void Invalidate() noexcept { id_ = 0; }
 
   // What: отменить таймер (повторная отмена — no-op, true).
@@ -85,6 +86,7 @@ struct Timer {
   // Phase: —
   // Price: Costly — O(1) в ядерной таблице.
   // Source: —
+  // Since: —
   bool Cancel() noexcept {
     if (id_ == 0)
       return true;
@@ -104,8 +106,9 @@ struct Timer {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+// Price: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 // Source: —
+// Since: —
 inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
                    FireLevel level = FireLevel::Game) noexcept {
@@ -131,8 +134,9 @@ inline Timer After(GameTime at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе; срабатывает на тике BeginTick.
+// Price: O(1) в колесе; срабатывает на тике BeginTick.
 // Source: —
+// Since: —
 inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
                    FireLevel level = FireLevel::Game) noexcept {
@@ -158,8 +162,9 @@ inline Timer After(Tick at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+// Price: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 // Source: —
+// Since: —
 inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
                    FireLevel level = FireLevel::Game) noexcept {
@@ -185,8 +190,9 @@ inline Timer After(EngineTime at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
+// Price: O(1) в колесе; будильник срабатывает на ближайшем игровом тике.
 // Source: —
+// Since: —
 inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx,
                    uint64_t owner = dota::detail::g_PluginOwnerToken,
                    FireLevel level = FireLevel::Game) noexcept {
@@ -212,8 +218,9 @@ inline Timer After(WallTime at, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе.
+// Price: O(1) в колесе.
 // Source: —
+// Since: —
 inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
                        FireLevel level = FireLevel::Game) noexcept {
@@ -233,8 +240,9 @@ inline Timer AfterGame(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
+// Since: —
 inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
                        FireLevel level = FireLevel::Game) noexcept {
@@ -256,8 +264,9 @@ inline Timer EveryGame(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе.
+// Price: O(1) в колесе.
 // Source: —
+// Since: —
 inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
                        FireLevel level = FireLevel::Game) noexcept {
@@ -278,8 +287,9 @@ inline Timer AfterTick(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе.
+// Price: O(1) в колесе.
 // Source: —
+// Since: —
 inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx,
                          uint64_t owner = dota::detail::g_PluginOwnerToken,
                          FireLevel level = FireLevel::Game) noexcept {
@@ -299,8 +309,9 @@ inline Timer AfterEngine(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) в колесе.
+// Price: O(1) в колесе.
 // Source: —
+// Since: —
 inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
                        FireLevel level = FireLevel::Game) noexcept {
@@ -320,8 +331,9 @@ inline Timer AfterWall(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
+// Since: —
 inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
                        FireLevel level = FireLevel::Game) noexcept {
@@ -343,8 +355,9 @@ inline Timer EveryTick(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
+// Since: —
 inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx,
                          uint64_t owner = dota::detail::g_PluginOwnerToken,
                          FireLevel level = FireLevel::Game) noexcept {
@@ -366,8 +379,9 @@ inline Timer EveryEngine(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) на срабатывание; дрейф не копится (от огневого штампа).
+// Price: O(1) на срабатывание; дрейф не копится (от огневого штампа).
 // Source: —
+// Since: —
 inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx,
                        uint64_t owner = dota::detail::g_PluginOwnerToken,
                        FireLevel level = FireLevel::Game) noexcept {
@@ -389,8 +403,9 @@ inline Timer EveryWall(Duration d, void (*fn)(void *ctx), void *ctx,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(n) отменённых.
+// Price: O(n) отменённых.
 // Source: —
+// Since: —
 inline uint32_t CancelByOwner(uint64_t owner) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_CancelByOwner)
     return 0;
@@ -404,8 +419,9 @@ inline uint32_t CancelByOwner(uint64_t owner) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1) счётчик реестра.
+// Price: O(1) счётчик реестра.
 // Source: —
+// Since: —
 inline uint32_t AliveCount(uint64_t owner) noexcept {
   if (!dota::detail::g_Api || !dota::detail::g_Api->Timer_AliveCount)
     return 0;

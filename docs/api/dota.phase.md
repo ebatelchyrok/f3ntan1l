@@ -6,8 +6,8 @@
 constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
 ```
 
-- **What:** What: имя фазы тика; оно же полоса профиля и подпись в журнале ядра.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** имя фазы тика; оно же полоса профиля и подпись в журнале ядра.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -23,8 +23,8 @@ constexpr std::string_view TickPhaseName(TickPhase p) noexcept {
 constexpr uint32_t LateByTicks(uint32_t now_tick) const noexcept {
 ```
 
-- **What:** What: сколько тиков прошло с откладывания (0 — успели в свой тик).
-- **Low-level:** Low-level: вычитание номеров тиков, без вербов хоста.
+- **What:** сколько тиков прошло с откладывания (0 — успели в свой тик).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** игровой поток, фаза Decide.
 - **Unit:** —
@@ -154,4 +154,4 @@ private: static void Emit(const OrderEvent& ev, int32_t priority, uint32_t ttl_m
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

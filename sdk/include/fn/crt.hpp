@@ -127,6 +127,7 @@ namespace detail {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void InitCrt(const CrtApi* crt) noexcept {
     detail::g_Crt.store(crt, std::memory_order_release);
 }
@@ -137,6 +138,7 @@ inline void InitCrt(const CrtApi* crt) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
 
 #define FN_ASSERT(cond, msg) \
@@ -162,6 +164,7 @@ inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[noreturn]] inline void Crash(const char* msg, const char* file, int32_t line) noexcept {
     detail::PanicAbort(msg, file, line);
 }
@@ -176,6 +179,7 @@ enum class LogLevel : uint8_t { Debug = 0, Info = 1, Warn = 2, Error = 3 };
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Log(LogLevel level, std::string_view msg) noexcept {
     const CrtApi* crt = detail::LoadCrt();
     if (crt && crt->Log) {

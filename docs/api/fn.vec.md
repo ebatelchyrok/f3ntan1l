@@ -23,8 +23,8 @@ bool IsInline() const noexcept { return data_ == reinterpret_cast<const T*>(inli
 void Bump() noexcept { ++mut_; }
 ```
 
-- **What:** What: bump the mutation generation after a mutating op.
-- **Low-level:** Low-level: counter increment, no host verbs.
+- **What:** bump the mutation generation after a mutating op.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -346,8 +346,8 @@ const T& Back() const noexcept { FN_ASSERT(size_ > 0, ); return data_[size_ - 1]
 uint32_t Len() const noexcept { return size_; }
 ```
 
-- **What:** What: live element count, fn spelling.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** live element count, fn spelling.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -363,8 +363,8 @@ uint32_t Len() const noexcept { return size_; }
 Option<T*> At(size_t i) noexcept {
 ```
 
-- **What:** What: checked element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked element access, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -380,8 +380,8 @@ Option<T*> At(size_t i) noexcept {
 Option<const T*> At(size_t i) const noexcept {
 ```
 
-- **What:** What: checked const element access, empty Option when out of range.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked const element access, empty Option when out of range.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread while the vector is not mutated.
 - **Unit:** —
@@ -397,8 +397,8 @@ Option<const T*> At(size_t i) const noexcept {
 void push_back(const T& v) { Push(v); }
 ```
 
-- **What:** What: std spelling of Push by copy.
-- **Low-level:** Low-level: forwards to Push, no host verbs.
+- **What:** std spelling of Push by copy.
+- **Low-level:** 
 - **Cost:** amortized O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -414,8 +414,8 @@ void push_back(const T& v) { Push(v); }
 void push_back(T&& v) { Push(std::move(v)); }
 ```
 
-- **What:** What: std spelling of Push by move.
-- **Low-level:** Low-level: forwards to Push, no host verbs.
+- **What:** std spelling of Push by move.
+- **Low-level:** 
 - **Cost:** amortized O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -431,8 +431,8 @@ void push_back(T&& v) { Push(std::move(v)); }
 T* data() noexcept { return data_; }
 ```
 
-- **What:** What: raw pointer to the live range for C interop.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** raw pointer to the live range for C interop.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -448,8 +448,8 @@ T* data() noexcept { return data_; }
 const T* data() const noexcept { return data_; }
 ```
 
-- **What:** What: const raw pointer to the live range for C interop.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** const raw pointer to the live range for C interop.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread while the vector is not mutated.
 - **Unit:** —
@@ -465,8 +465,8 @@ const T* data() const noexcept { return data_; }
 uint32_t Mutation() const noexcept { return mut_; }
 ```
 
-- **What:** What: mutation generation, bumps on every mutating op.
-- **Low-level:** Low-level: header load, no host verbs.
+- **What:** mutation generation, bumps on every mutating op.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -482,8 +482,8 @@ uint32_t Mutation() const noexcept { return mut_; }
 Result<void, CapacityError> Insert(size_t i, const T& v) requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
 ```
 
-- **What:** What: insert a copy at index shifting the tail right, OutOfRange on bad index.
-- **Low-level:** Low-level: Reserve plus move-shift inline, no host verbs.
+- **What:** insert a copy at index shifting the tail right, OutOfRange on bad index.
+- **Low-level:** 
 - **Cost:** O(size - i) moves, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -499,8 +499,8 @@ Result<void, CapacityError> Insert(size_t i, const T& v) requires std::is_copy_c
 Result<void, CapacityError> RemoveSwap(size_t i) noexcept( std::is_nothrow_move_assignable_v<T> || std::is_nothrow_move_constructible_v<T>) {
 ```
 
-- **What:** What: remove index i by moving the last element over it, order not kept.
-- **Low-level:** Low-level: one MoveSlot inline, no host verbs.
+- **What:** remove index i by moving the last element over it, order not kept.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -516,8 +516,8 @@ Result<void, CapacityError> RemoveSwap(size_t i) noexcept( std::is_nothrow_move_
 template <typename U> void ExtendFrom(U&& src) requires std::is_copy_constructible_v<T> {
 ```
 
-- **What:** What: append every element of a range (must not alias this vector).
-- **Low-level:** Low-level: Push loop, no host verbs.
+- **What:** append every element of a range (must not alias this vector).
+- **Low-level:** 
 - **Cost:** O(n) pushes, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -533,8 +533,8 @@ template <typename U> void ExtendFrom(U&& src) requires std::is_copy_constructib
 template <typename Pred> uint32_t RetainIf(Pred&& pred) noexcept( std::is_nothrow_invocable_v<Pred, T&> && noexcept(MoveSlot(data_[0], data_[0]))) {
 ```
 
-- **What:** What: keep elements matching pred, drop the rest in place, returns kept count.
-- **Low-level:** Low-level: predicate sweep with move-compact, no host verbs.
+- **What:** keep elements matching pred, drop the rest in place, returns kept count.
+- **Low-level:** 
 - **Cost:** O(size) predicate calls plus moves, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -975,8 +975,8 @@ template <typename ScoreFn> Option<T> MaxBy(ScoreFn&& score_fn) const {
 void Check() const noexcept {
 ```
 
-- **What:** What: trap on use after the vector was mutated.
-- **Low-level:** Low-level: generation compare, no host verbs.
+- **What:** trap on use after the vector was mutated.
+- **Low-level:** 
 - **Cost:** one branch, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -992,8 +992,8 @@ void Check() const noexcept {
 CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
 ```
 
-- **What:** What: checked forward iterator trapping use after mutation.
-- **Low-level:** Low-level: index walk with a generation snapshot, no host verbs.
+- **What:** checked forward iterator trapping use after mutation.
+- **Low-level:** 
 - **Cost:** O(1) per step plus one generation compare, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -1009,8 +1009,8 @@ CheckedIter CheckedBegin() noexcept { return CheckedIter(this, 0); }
 CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
 ```
 
-- **What:** What: end sentinel matching CheckedBegin().
-- **Low-level:** Low-level: constant, no host verbs.
+- **What:** end sentinel matching CheckedBegin().
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -1026,8 +1026,8 @@ CheckedIter CheckedEnd() noexcept { return CheckedIter(this, size_); }
 CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0); }
 ```
 
-- **What:** What: checked const forward iterator trapping use after mutation.
-- **Low-level:** Low-level: index walk with a generation snapshot, no host verbs.
+- **What:** checked const forward iterator trapping use after mutation.
+- **Low-level:** 
 - **Cost:** O(1) per step plus one generation compare, no locks.
 - **Thread:** any thread while the vector is not mutated.
 - **Unit:** —
@@ -1043,8 +1043,8 @@ CheckedConstIter CheckedBegin() const noexcept { return CheckedConstIter(this, 0
 CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, size_); }
 ```
 
-- **What:** What: const end sentinel matching CheckedBegin().
-- **Low-level:** Low-level: constant, no host verbs.
+- **What:** const end sentinel matching CheckedBegin().
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -1055,4 +1055,4 @@ CheckedConstIter CheckedEnd() const noexcept { return CheckedConstIter(this, siz
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

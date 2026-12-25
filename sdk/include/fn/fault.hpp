@@ -46,8 +46,9 @@ enum class FaultCode : uint32_t {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — zero (compile-time).
+// Price: zero (compile-time).
 // Source: —
+// Since: —
 constexpr std::string_view FaultName(FaultCode c) noexcept {
     switch (c) {
     case FaultCode::Generic: return "generic";
@@ -71,8 +72,9 @@ constexpr std::string_view FaultName(FaultCode c) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — zero (compile-time).
+// Price: zero (compile-time).
 // Source: —
+// Since: —
 constexpr std::string_view FaultECode(FaultCode c) noexcept {
     switch (c) {
     case FaultCode::Generic: return "E2001";
@@ -153,8 +155,9 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero (one small struct).
+    // Price: zero (one small struct).
     // Source: —
+    // Since: —
     static constexpr Fault Make(FaultCode c, const char* m,
         std::source_location loc = std::source_location::current()) noexcept {
         Fault f{};
@@ -172,8 +175,9 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1).
+    // Price: O(1).
     // Source: —
+    // Since: —
     constexpr void TracePush(const char* f, uint32_t l) noexcept {
         if (depth < kMaxTrace) {
             trace[depth] = FaultFrame{f != nullptr ? f : "", l};
@@ -190,8 +194,9 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1).
+    // Price: O(1).
     // Source: —
+    // Since: —
     constexpr Fault At(std::source_location loc = std::source_location::current()) const noexcept {
         Fault out = *this;
         out.TracePush(loc.file_name(), loc.line());
@@ -209,8 +214,9 @@ struct Fault {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(kMaxTrace).
+    // Price: O(kMaxTrace).
     // Source: —
+    // Since: —
     constexpr Fault Because(const Fault& inner) const noexcept {
         Fault out = *this;
         out.cause = inner.code;
@@ -243,6 +249,7 @@ struct Fault {
 // Phase: —
 // Price: Cheap — O(message), no allocation.
 // Source: —
+// Since: —
 template <typename Sink>
 void AppendFaultUserLine(Sink& out, const Fault& f) {
     out.Append(FaultECode(f.code));
@@ -267,6 +274,7 @@ void AppendFaultUserLine(Sink& out, const Fault& f) {
 // Phase: —
 // Price: Cheap — O(message + depth), no allocation.
 // Source: —
+// Since: —
 template <typename Sink>
 void AppendFaultAuthorReport(Sink& out, const Fault& f) {
     out.Append(FaultECode(f.code));
@@ -314,8 +322,9 @@ struct ErrorTraits<Fault> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero.
+    // Price: zero.
     // Source: —
+    // Since: —
     static constexpr Fault EmptyOption() noexcept {
         Fault f{};
         f.code = FaultCode::EmptyOption;
@@ -329,8 +338,9 @@ struct ErrorTraits<Fault> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — zero.
+    // Price: zero.
     // Source: —
+    // Since: —
     static constexpr Fault OutOfMemory() noexcept {
         Fault f{};
         f.code = FaultCode::OutOfMemory;

@@ -117,6 +117,7 @@ inline int EvalMask4(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t FilterRowsScalar(
     const SoAEntityView& view,
     const FilterSpec&    spec,
@@ -152,6 +153,7 @@ inline size_t FilterRowsScalar(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t FilterRows(
     const SoAEntityView& view,
     const FilterSpec&    spec,
@@ -219,6 +221,7 @@ inline size_t FilterRows(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t SnapshotFilterRows(
     const SoAEntityView& view,
     const FilterSpec&    spec,
@@ -258,6 +261,7 @@ inline size_t SnapshotFilterRows(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t CountInRadius2D(
     const SoAEntityView& view,
     WorldPos             center,
@@ -311,6 +315,7 @@ inline size_t CountInRadius2D(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t CollectInRadius2D(
     const SoAEntityView& view,
     WorldPos             center,

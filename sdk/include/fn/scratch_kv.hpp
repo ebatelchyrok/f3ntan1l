@@ -21,6 +21,7 @@ struct KvNode {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const KvNode* Get(std::string_view k) const noexcept {
         for (size_t i = 0; i < child_count; ++i) {
             if (children[i].key == k) return &children[i];
@@ -37,6 +38,7 @@ struct KvNode {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     int64_t AsInt(int64_t fallback = 0) const noexcept {
         if (val.empty()) return fallback;
         int64_t res = 0;
@@ -56,6 +58,7 @@ struct KvNode {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     float AsFloat(float fallback = 0.0f) const noexcept {
         if (val.empty()) return fallback;
         bool neg = (val[0] == '-');
@@ -157,6 +160,7 @@ inline void ParseBlock(std::string_view s, size_t& i, KvNode& out_parent) {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline KvNode* ParseKvOrJson(std::string_view text) {
     KvNode* root = static_cast<KvNode*>(ScratchPolicy::Alloc(sizeof(KvNode), alignof(KvNode)));
     *root = KvNode{};

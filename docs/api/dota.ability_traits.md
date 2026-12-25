@@ -6,14 +6,14 @@
 constexpr Target TargetOf(Enum::AbilityBehavior behavior) noexcept {
 ```
 
-- **What:** What: map behavior flags to the targeting kind (mirrors the K6 generator rule).
-- **Low-level:** Low-level: none (pure over Enum::AbilityBehavior bits).
+- **What:** map behavior flags to the targeting kind (mirrors the K6 generator rule).
+- **Low-level:** 
 - **Cost:** O(1) bit tests; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1) bit tests; free at runtime after const-eval.
+- **Price:** Free — O(1) bit tests; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -23,14 +23,14 @@ constexpr Target TargetOf(Enum::AbilityBehavior behavior) noexcept {
 constexpr const db::AbilitySpec* SpecOf(AbilityId id) noexcept {
 ```
 
-- **What:** What: generated spec row for an ability, nullptr when unknown.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** generated spec row for an ability, nullptr when unknown.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** db::AbilitySpec
 - **Since:** —
 
@@ -40,14 +40,14 @@ constexpr const db::AbilitySpec* SpecOf(AbilityId id) noexcept {
 constexpr Target TargetOfAbility(AbilityId id) noexcept {
 ```
 
-- **What:** What: targeting kind of an ability; unknown ids read as Passive.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** targeting kind of an ability; unknown ids read as Passive.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ constexpr Target TargetOfAbility(AbilityId id) noexcept {
 constexpr Target TargetOfItem(ItemId id) noexcept {
 ```
 
-- **What:** What: targeting kind of an item; unknown ids read as Passive.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** targeting kind of an item; unknown ids read as Passive.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ constexpr Target TargetOfItem(ItemId id) noexcept {
 constexpr bool AcceptsUnitTarget(Enum::AbilityBehavior behavior) noexcept {
 ```
 
-- **What:** What: true when the behavior flags accept a unit target.
-- **Low-level:** Low-level: none (pure over Enum::AbilityBehavior bits).
+- **What:** true when the behavior flags accept a unit target.
+- **Low-level:** 
 - **Cost:** O(1); free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1); free at runtime after const-eval.
+- **Price:** Free — O(1); free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ constexpr bool AcceptsUnitTarget(Enum::AbilityBehavior behavior) noexcept {
 constexpr bool AcceptsPointTarget(Enum::AbilityBehavior behavior) noexcept {
 ```
 
-- **What:** What: true when the behavior flags accept a point target.
-- **Low-level:** Low-level: none (pure over Enum::AbilityBehavior bits).
+- **What:** true when the behavior flags accept a point target.
+- **Low-level:** 
 - **Cost:** O(1); free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1); free at runtime after const-eval.
+- **Price:** Free — O(1); free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ constexpr bool AcceptsPointTarget(Enum::AbilityBehavior behavior) noexcept {
 constexpr Enum::DamageType DamageTypeOf(AbilityId id) noexcept {
 ```
 
-- **What:** What: damage type of an ability; unknown ids read as zero (no damage).
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** damage type of an ability; unknown ids read as zero (no damage).
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** offline fields::DamageType
 - **Since:** —
 
@@ -125,14 +125,14 @@ constexpr Enum::DamageType DamageTypeOf(AbilityId id) noexcept {
 constexpr bool PiercesImmunityOf(AbilityId id) noexcept {
 ```
 
-- **What:** What: true when the ability pierces spell immunity; false when unknown.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** true when the ability pierces spell immunity; false when unknown.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ constexpr bool PiercesImmunityOf(AbilityId id) noexcept {
 constexpr bool IsChannelledAbility(AbilityId id) noexcept {
 ```
 
-- **What:** What: true when the ability is channelled; false when unknown.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** true when the ability is channelled; false when unknown.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ constexpr bool IsChannelledAbility(AbilityId id) noexcept {
 constexpr bool HasScepterUpgradeOf(AbilityId id) noexcept {
 ```
 
-- **What:** What: true when the ability has an Aghanim's Scepter upgrade; false when unknown.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** true when the ability has an Aghanim's Scepter upgrade; false when unknown.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ constexpr bool HasScepterUpgradeOf(AbilityId id) noexcept {
 constexpr bool HasShardUpgradeOf(AbilityId id) noexcept {
 ```
 
-- **What:** What: true when the ability has an Aghanim's Shard upgrade; false when unknown.
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** true when the ability has an Aghanim's Shard upgrade; false when unknown.
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
@@ -193,16 +193,16 @@ constexpr bool HasShardUpgradeOf(AbilityId id) noexcept {
 constexpr bool ItemSavesAs(ItemId id, Enum::SaveKind kind) noexcept {
 ```
 
-- **What:** What: true when the item carries the given save kind (dispel/reflect/immune).
-- **Low-level:** Low-level: none (pure over generated constexpr table).
+- **What:** true when the item carries the given save kind (dispel/reflect/immune).
+- **Low-level:** 
 - **Cost:** one constexpr binary search; free at runtime after const-eval.
 - **Thread:** any (no shared state).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — one constexpr binary search; free at runtime after const-eval.
+- **Price:** Free — one constexpr binary search; free at runtime after const-eval.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

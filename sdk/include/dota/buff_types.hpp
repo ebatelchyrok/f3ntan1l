@@ -232,6 +232,7 @@ inline constexpr StateSourceRow kStateSources[] = {
 // Phase: any thread, any tick phase.
 // Price: Costly — no allocation, no verbs, no locks; O(rows) comparisons.
 // Source: —
+// Since: —
 inline constexpr const StateSourceRow *FindStateSource(BuffId id) noexcept {
   for (const auto &row : kStateSources) {
     if (row.id == id)
@@ -249,6 +250,7 @@ inline constexpr const StateSourceRow *FindStateSource(BuffId id) noexcept {
 // Phase: any thread, any tick phase.
 // Price: Costly — no allocation, no verbs, no locks.
 // Source: —
+// Since: —
 inline constexpr StateSet SourceStates(BuffId id) noexcept {
   const StateSourceRow *row = FindStateSource(id);
   return row ? row->states : StateSet{};

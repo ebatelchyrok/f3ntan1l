@@ -374,48 +374,56 @@ namespace Topic {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnUpdate = Hash64Str("OnUpdate");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnDraw = Hash64Str("OnDraw");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnModifierCreate = Hash64Str("OnModifierCreate");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnModifierDestroy = Hash64Str("OnModifierDestroy");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnParticleCreate = Hash64Str("OnParticleCreate");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnPrepareUnitOrders = Hash64Str("OnPrepareUnitOrders");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnOrderIntercept = Hash64Str("OnOrderIntercept");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnPrepareStructuredOrder =
     Hash64Str("OnPrepareStructuredOrder");
 // Unit: —
@@ -423,30 +431,35 @@ inline constexpr TopicId OnPrepareStructuredOrder =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnTeleportChanged = Hash64Str("OnTeleportChanged");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnRoshanChanged = Hash64Str("OnRoshanChanged");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnFocusFire = Hash64Str("OnFocusFire");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnFoWCampActivity = Hash64Str("OnFoWCampActivity");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnLinearProjectileCreate =
     Hash64Str("OnLinearProjectileCreate");
 // Unit: —
@@ -454,6 +467,7 @@ inline constexpr TopicId OnLinearProjectileCreate =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnLinearProjectileDestroy =
     Hash64Str("OnLinearProjectileDestroy");
 // Unit: —
@@ -461,6 +475,7 @@ inline constexpr TopicId OnLinearProjectileDestroy =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnTrackingProjectile =
     Hash64Str("OnTrackingProjectile");
 // Unit: —
@@ -468,126 +483,147 @@ inline constexpr TopicId OnTrackingProjectile =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnAttackStart = Hash64Str("OnAttackStart");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnEntityCreate = Hash64Str("OnEntityCreate");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnEntityDestroy = Hash64Str("OnEntityDestroy");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnGameSound = Hash64Str("OnGameSound");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnGameStateChange = Hash64Str("OnGameStateChange");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnFrame = Hash64Str("OnFrame");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnUpdateEx = Hash64Str("OnUpdateEx");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnNpcSpawned = Hash64Str("OnNpcSpawned");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnNpcDying = Hash64Str("OnNpcDying");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnSetDormant = Hash64Str("OnSetDormant");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnUnitAnimation = Hash64Str("OnUnitAnimation");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnUnitAnimationEnd = Hash64Str("OnUnitAnimationEnd");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnUnitAddGesture = Hash64Str("OnUnitAddGesture");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnModifierUpdate = Hash64Str("OnModifierUpdate");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnEntityHurt = Hash64Str("OnEntityHurt");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnEntityKilled = Hash64Str("OnEntityKilled");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnParticleUpdate = Hash64Str("OnParticleUpdate");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnParticleDestroy = Hash64Str("OnParticleDestroy");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnKeyEvent = Hash64Str("OnKeyEvent");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnGameEnd = Hash64Str("OnGameEnd");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnUnitInventoryUpdated =
     Hash64Str("OnUnitInventoryUpdated");
 // Unit: —
@@ -595,30 +631,35 @@ inline constexpr TopicId OnUnitInventoryUpdated =
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnChat = Hash64Str("OnChat");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnOverhead = Hash64Str("OnOverhead");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnTextInput = Hash64Str("OnTextInput");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnGameEvent = Hash64Str("OnGameEvent");
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnGameEventEx = Hash64Str("OnGameEventEx");
 // SAM-178 (plan_v3 K-15): смена режима хоста. Публикует ядро из SetHostMode;
 // приостановленные сменой плагины в этот момент уже Suspended.
@@ -627,6 +668,7 @@ inline constexpr TopicId OnGameEventEx = Hash64Str("OnGameEventEx");
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnModeChanged = Hash64Str("OnModeChanged");
 // SAM-178 (plan_v3 K-11): поставщик сервиса выгружен или упал. Публикует
 // ядро при стирании сервисов владельца; повторный Query вернёт nullptr.
@@ -635,6 +677,7 @@ inline constexpr TopicId OnModeChanged = Hash64Str("OnModeChanged");
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 
 // SAM-175: host-to-plugin lifecycle broadcasts (AutoWireCallbacks subscribes
@@ -655,6 +698,7 @@ inline constexpr TopicId OnServiceLost = Hash64Str("OnServiceLost");
 // Phase: any thread, any tick phase; no shared state.
 // Price: Cheap — O(1) compares; no allocation, no locks, constexpr-evaluable.
 // Source: —
+// Since: —
 constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
   return topic == OnUpdate || topic == OnDraw || topic == OnFrame ||
          topic == OnUpdateEx || topic == OnModeChanged ||
@@ -710,6 +754,7 @@ public:
   // Phase: game tick; do not call from worker threads.
   // Price: Cheap — one host verb per call; no allocations, no locks.
   // Source: —
+  // Since: —
   void Set(ValT v) noexcept {
     if (!detail::g_Api || !widget_id_)
       return;
@@ -753,6 +798,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Set(EnumT v) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_SetInt || !widget_id_)
       return;
@@ -776,6 +822,7 @@ class CMenuMultiSelect
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
   constexpr CMenuMultiSelect(uint64_t id = 0,
                              std::span<const IdT> item_ids = {}) noexcept
@@ -792,6 +839,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Mask() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_GetMultiSelectMask ||
         !widget_id_)
@@ -804,6 +852,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void SetMask(uint64_t mask) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_SetMultiSelectMask ||
         !widget_id_)
@@ -816,6 +865,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsSelectedIndex(size_t idx) const noexcept {
     if (idx >= count_ || idx >= 64)
       return false;
@@ -827,6 +877,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool IsSelected(IdT id) const noexcept {
     for (size_t i = 0; i < count_; ++i) {
       if (item_ids_[i] == id) {
@@ -841,6 +892,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void SetSelectedIndex(size_t idx, bool on) noexcept {
     if (idx >= count_ || idx >= 64)
       return;
@@ -855,6 +907,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void SetSelected(IdT id, bool on) noexcept {
     for (size_t i = 0; i < count_; ++i) {
       if (item_ids_[i] == id) {
@@ -869,12 +922,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Count() const noexcept { return count_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr std::span<const IdT> Items() const noexcept {
     return {item_ids_.data(), count_};
   }
@@ -911,6 +966,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   fn::Vec<IdT, 64> Order() const noexcept {
     fn::Vec<IdT, 64> out;
     IdT buf[64]{};
@@ -926,6 +982,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void SetOrder(std::span<const IdT> order) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_SetPriorityOrder || !widget_id_)
       return;
@@ -940,6 +997,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void SetOrder(std::initializer_list<IdT> order) noexcept {
     SetOrder(std::span<const IdT>(order.begin(), order.size()));
   }
@@ -966,6 +1024,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Set(std::string_view text) noexcept {
     if (detail::g_Api && detail::g_Api->Menu_SetText && this->Id())
       detail::g_Api->Menu_SetText(this->Id(), text);
@@ -976,6 +1035,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Matches() const noexcept {
     return detail::g_Api && detail::g_Api->Menu_WidgetMatches && this->Id() &&
            detail::g_Api->Menu_WidgetMatches(this->Id());
@@ -1053,6 +1113,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Follow(const DstW &dst, const SrcW &src, bool invert = false) noexcept {
     if (count_ >= kMaxRules || dst.Id() == 0 || src.Id() == 0)
       return false;
@@ -1065,6 +1126,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Refresh() noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_GetBool ||
         !detail::g_Api->Menu_SetWidgetMeta)
@@ -1082,12 +1144,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint8_t Size() const noexcept { return count_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Empty() const noexcept { return count_ == 0; }
 };
 
@@ -1114,6 +1178,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuSliderInt Slider(std::string_view name, int32_t min_v, int32_t max_v,
                         int32_t def) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -1130,6 +1195,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuSliderFloat Slider(std::string_view name, float min_v, float max_v,
                           float def) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -1146,6 +1212,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuSliderFloat SliderDistance(std::string_view name, Distance min_v,
                                   Distance max_v, Distance def) noexcept {
     return Slider(name, min_v.units, max_v.units, def.units);
@@ -1156,6 +1223,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuSliderFloat SliderDuration(std::string_view name, Duration min_v,
                                   Duration max_v, Duration def) noexcept {
     return Slider(name, min_v.seconds, max_v.seconds, def.seconds);
@@ -1166,6 +1234,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuColorPicker ColorPicker(std::string_view name, Color def,
                                std::string_view icon = "") noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateWidget)
@@ -1201,6 +1270,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename IdT = uint32_t>
   CMenuMultiSelect<IdT> MultiSelect(std::string_view name,
                                     std::span<const IdT> item_ids,
@@ -1219,6 +1289,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename IdT = uint32_t>
   CMenuMultiSelect<IdT> MultiSelect(std::string_view name,
                                     std::initializer_list<IdT> item_ids,
@@ -1246,6 +1317,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename IdT = uint32_t>
   CMenuPriorityList<IdT>
   PriorityList(std::string_view name,
@@ -1263,6 +1335,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename IdT = uint32_t>
   CMenuPriorityList<IdT>
   PriorityList(std::string_view name,
@@ -1294,6 +1367,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void Filter(std::string_view query) noexcept {
     if (detail::g_Api && detail::g_Api->Menu_SetSearch)
       detail::g_Api->Menu_SetSearch(group_id_, query);
@@ -1304,6 +1378,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuButton Button(std::string_view name) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateButton)
       return {};
@@ -1330,6 +1405,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuTab Create(std::string_view sub_tab) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateSubTab)
       return {};
@@ -1341,6 +1417,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   CMenuGroup CreateGroup(std::string_view group_name) noexcept {
     if (!detail::g_Api || !detail::g_Api->Menu_CreateGroup)
       return {};
@@ -1355,6 +1432,7 @@ namespace Menu {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CMenuTab Create(std::string_view first_tab, std::string_view section,
                        std::string_view second_tab) noexcept {
   if (!detail::g_Api || !detail::g_Api->Menu_CreateTab)
@@ -1368,6 +1446,7 @@ inline CMenuTab Create(std::string_view first_tab, std::string_view section,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void SetTheme(ThemeSlot slot, Color color) noexcept {
   if (detail::g_Api && detail::g_Api->Menu_SetThemeColor)
     detail::g_Api->Menu_SetThemeColor(static_cast<uint8_t>(slot), color);
@@ -1378,6 +1457,7 @@ inline void SetTheme(ThemeSlot slot, Color color) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Color Theme(ThemeSlot slot) noexcept {
   if (!detail::g_Api || !detail::g_Api->Menu_GetThemeColor)
     return {};
@@ -1396,6 +1476,7 @@ namespace Config {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kConfigProfileStorageSalt = Hash("fenv.config.profile");
 
 // Unit: —
@@ -1403,6 +1484,7 @@ inline constexpr Hash32 kConfigProfileStorageSalt = Hash("fenv.config.profile");
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr Hash32 StorageKey(std::string_view profile) noexcept {
   return Hash(profile) ^ kConfigProfileStorageSalt;
 }
@@ -1412,6 +1494,7 @@ constexpr Hash32 StorageKey(std::string_view profile) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Save(std::string_view profile = "default") noexcept {
   return (detail::g_Api && detail::g_Api->Config_SaveProfile)
              ? detail::g_Api->Config_SaveProfile(profile)
@@ -1423,6 +1506,7 @@ inline bool Save(std::string_view profile = "default") noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Load(std::string_view profile = "default") noexcept {
   return (detail::g_Api && detail::g_Api->Config_LoadProfile)
              ? detail::g_Api->Config_LoadProfile(profile)
@@ -1434,6 +1518,7 @@ inline bool Load(std::string_view profile = "default") noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr Hash32 kConfigKeySalt = Hash("fenv.config.key");
 
 // Unit: —
@@ -1441,6 +1526,7 @@ inline constexpr Hash32 kConfigKeySalt = Hash("fenv.config.key");
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline bool Read(Hash32 key, T &out) noexcept {
   static_assert(std::is_trivially_copyable_v<T>);
@@ -1452,6 +1538,7 @@ inline bool Read(Hash32 key, T &out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline bool Write(Hash32 key, const T &value) noexcept {
   static_assert(std::is_trivially_copyable_v<T>);
@@ -1476,6 +1563,7 @@ template <typename T> class Var {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void EnsureInit() const noexcept {
     if (id_ != 0 || !detail::g_Api || !detail::g_Api->Menu_CreateWidget)
       return;
@@ -1499,6 +1587,7 @@ template <typename T> class Var {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
   constexpr Var(std::string_view path, T def, T min_v = T{},
                 T max_v = T{}) noexcept
@@ -1525,6 +1614,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   uint64_t Id() const noexcept {
     EnsureInit();
     return id_;
@@ -1544,6 +1634,7 @@ class KeyBind {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void EnsureInit() const noexcept {
     if (id_ != 0 || !detail::g_Api || !detail::g_Api->Menu_CreateWidget)
       return;
@@ -1624,6 +1715,7 @@ struct SoundEvent {
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — ноль, без аллокаций.
 // Source: —
+// Since: —
 inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float radius_units) noexcept {
   const float dx = ev.pos.x - listener_pos.x;
   const float dy = ev.pos.y - listener_pos.y;
@@ -1640,6 +1732,7 @@ inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float rad
 // Phase: любой поток, любая фаза тика.
 // Price: Cheap — ноль, без аллокаций.
 // Source: —
+// Since: —
 inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius_units) noexcept {
   SoundEventAbi abi{};
   abi.sound_hash = ev.sound_hash;
@@ -1713,6 +1806,7 @@ class PluginBase {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
   bool OnLoad() { return true; }
   // Unit: —
@@ -1720,6 +1814,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   void OnUnload() {}
 };
 

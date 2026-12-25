@@ -6,14 +6,14 @@
 inline constexpr uint32_t kModelLinear = Hash();
 ```
 
-- **What:** What: идентификатор линейной модели прогноза (скорость × время).
-- **Low-level:** Low-level: константа dota::Hash("predict.linear"); та же, что в CNPC::PosIn.
+- **What:** идентификатор линейной модели прогноза (скорость × время).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -23,14 +23,14 @@ inline constexpr uint32_t kModelLinear = Hash();
 inline constexpr uint32_t kModelFormula = Hash();
 ```
 
-- **What:** What: модель оценки по статическим формулам, а не по позиции:
-- **Low-level:** Low-level: константа dota::Hash("predict.formula").
+- **What:** модель оценки по статическим формулам, а не по позиции: урон/лечение из спец-значений (dmg::Predict/PredictHeal). Точке в поле model нельзя врать про позиционный трекинг — отдельная provenance.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ inline constexpr uint32_t kModelFormula = Hash();
 inline constexpr uint32_t kModelPath = Hash();
 ```
 
-- **What:** What: модель прогноза вдоль навигационного пути (GridNav/Nav-вербы,
-- **Low-level:** Low-level: константа dota::Hash("predict.path").
+- **What:** модель прогноза вдоль навигационного пути (GridNav/Nav-вербы, обход препятствий) вместо прямой.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ inline constexpr uint32_t kModelPath = Hash();
 inline constexpr uint32_t kModelTurn = Hash();
 ```
 
-- **What:** What: линейная модель со скидкой доверия при развороте цели
-- **Low-level:** Low-level: константа dota::Hash("predict.turn").
+- **What:** линейная модель со скидкой доверия при развороте цели (рыскание отличается от курса: цель меняет направление).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -74,8 +74,8 @@ inline constexpr uint32_t kModelTurn = Hash();
 inline fn::Estimate<WorldPos> Linear(const CNPC &target, Duration ahead) noexcept {
 ```
 
-- **What:** What: линейный прогноз позиции цели (скорость × время, по следу пути нет
-- **Low-level:** Low-level: CNPC::PosIn (NPC_PredictPos + Velocity/IsDormant/Pos).
+- **What:** линейный прогноз позиции цели (скорость × время, по следу пути нет данных — см. PredictModel для своих моделей).
+- **Low-level:** 
 - **Cost:** до четырёх вербов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -91,8 +91,8 @@ inline fn::Estimate<WorldPos> Linear(const CNPC &target, Duration ahead) noexcep
 inline fn::Estimate<WorldPos> AlongPath(const CNPC &target, Duration ahead) noexcept {
 ```
 
-- **What:** What: прогноз вдоль навигационного пути, а не по прямой: линейная цель
-- **Low-level:** Low-level: NPC_PredictPos(clamp) + Nav_FindSafePath, без новых вербов.
+- **What:** прогноз вдоль навигационного пути, а не по прямой: линейная цель обрезается в Nav_FindSafePath, дальше идём по ломаной на speed·ahead. Без верба/пути — честный fallback на Linear (та же точка, та же модель).
+- **Low-level:** 
 - **Cost:** два верба + проход по вейпоинтам; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline fn::Estimate<WorldPos> AlongPath(const CNPC &target, Duration ahead) noex
 inline fn::Estimate<WorldPos> WithTurn(const CNPC &target, Duration ahead) noexcept {
 ```
 
-- **What:** What: линейный прогноз со скидкой доверия, когда цель в развороте:
-- **Low-level:** Low-level: PosIn + Velocity/Yaw, без новых вербов.
+- **What:** линейный прогноз со скидкой доверия, когда цель в развороте: курс скорости отличается от рыскания больше kTurnMisalignDeg — направление вот-вот сменится, точке верить меньше. Точка та же, что у Linear (хост уже учитывает clamp), меняются confidence и model.
+- **Low-level:** 
 - **Cost:** как Linear плюс два чтения полей; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -120,4 +120,4 @@ inline fn::Estimate<WorldPos> WithTurn(const CNPC &target, Duration ahead) noexc
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

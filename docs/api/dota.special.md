@@ -6,8 +6,8 @@
 constexpr const SpecialData* Data() const noexcept { return data_; }
 ```
 
-- **What:** What: сырой указатель на строку таблицы спешлов этого умения.
-- **Low-level:** Low-level: чтение поля, без вербов и разыменования.
+- **What:** сырой указатель на строку таблицы спешлов этого умения.
+- **Low-level:** 
 - **Cost:** без аллокаций; чтение поля.
 - **Thread:** any.
 - **Unit:** —
@@ -23,8 +23,8 @@ constexpr const SpecialData* Data() const noexcept { return data_; }
 T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, n); }
 ```
 
-- **What:** What: base table value at level `n` (`0` clamps to 1).
-- **Low-level:** Low-level: выборка constexpr-таблицы через sample(); без вербов.
+- **What:** base table value at level `n` (`0` clamps to 1).
+- **Low-level:** 
 - **Cost:** без аллокаций; чтение таблицы.
 - **Thread:** any.
 - **Unit:** —
@@ -40,8 +40,8 @@ T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : Speci
 T Base() const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, level()); }
 ```
 
-- **What:** What: base table value at the current ability level, no upgrades.
-- **Low-level:** Low-level: верб Ability_GetLevel через level() + выборка таблицы.
+- **What:** base table value at the current ability level, no upgrades.
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -57,8 +57,8 @@ T Base() const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, lev
 fn::Option<T> Scepter() const noexcept {
 ```
 
-- **What:** What: base + scepter delta at the current level; empty when the data has
-- **Low-level:** Low-level: верб Ability_GetLevel через level() + add() по двум таблицам.
+- **What:** base + scepter delta at the current level; empty when the data has no scepter upgrade for this special.
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -74,8 +74,8 @@ fn::Option<T> Scepter() const noexcept {
 fn::Option<T> Shard() const noexcept {
 ```
 
-- **What:** What: base + shard delta at the current level; empty when the data has no
-- **Low-level:** Low-level: верб Ability_GetLevel через level() + add() по двум таблицам.
+- **What:** base + shard delta at the current level; empty when the data has no shard upgrade for this special.
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -91,8 +91,8 @@ fn::Option<T> Shard() const noexcept {
 T WithTalent() const noexcept {
 ```
 
-- **What:** What: base + linked-talent delta ("as if learned"); plain `Base()` when no
-- **Low-level:** Low-level: верб Ability_GetLevel через level() + add() по двум таблицам.
+- **What:** base + linked-talent delta ("as if learned"); plain `Base()` when no talent is linked in the data.
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -108,8 +108,8 @@ T WithTalent() const noexcept {
 private: static T sample(SpecialSpan s, uint32_t n) noexcept {
 ```
 
-- **What:** What: выборка значения из спана таблицы с клампом индекса.
-- **Low-level:** Low-level: чистая арифметика индексов; без вербов.
+- **What:** выборка значения из спана таблицы с клампом индекса.
+- **Low-level:** 
 - **Cost:** без аллокаций; чтение таблицы.
 - **Thread:** any.
 - **Unit:** —
@@ -125,8 +125,8 @@ private: static T sample(SpecialSpan s, uint32_t n) noexcept {
 static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
 ```
 
-- **What:** What: сумма base + delta спанов на уровне `lvl` с клампом индекса.
-- **Low-level:** Low-level: чистая арифметика; без вербов.
+- **What:** сумма base + delta спанов на уровне `lvl` с клампом индекса.
+- **Low-level:** 
 - **Cost:** без аллокаций; чтение таблиц.
 - **Thread:** any.
 - **Unit:** —
@@ -142,8 +142,8 @@ static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
 uint32_t level() const noexcept {
 ```
 
-- **What:** What: текущий уровень способности (1 при невалидной ручке или без верба).
-- **Low-level:** Low-level: один верб Ability_GetLevel; 1u без API, верба или ручки.
+- **What:** текущий уровень способности (1 при невалидной ручке или без верба).
+- **Low-level:** 
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -159,8 +159,8 @@ uint32_t level() const noexcept {
 constexpr bool HasScepterData(AbilityId id) noexcept {
 ```
 
-- **What:** What: true when the generated specials table carries a scepter delta for `id`.
-- **Low-level:** Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
+- **What:** true when the generated specials table carries a scepter delta for `id`.
+- **Low-level:** 
 - **Cost:** O(row count), no allocation, no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -176,8 +176,8 @@ constexpr bool HasScepterData(AbilityId id) noexcept {
 constexpr bool HasShardData(AbilityId id) noexcept {
 ```
 
-- **What:** What: true when the generated specials table carries a shard delta for `id`.
-- **Low-level:** Low-level: linear scan of ability_specials::kAbilitySpecialRows; no verbs.
+- **What:** true when the generated specials table carries a shard delta for `id`.
+- **Low-level:** 
 - **Cost:** O(row count), no allocation, no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -193,8 +193,8 @@ constexpr bool HasShardData(AbilityId id) noexcept {
 constexpr AbilityId Id() const noexcept { return id_; }
 ```
 
-- **What:** What: ability id carried by this upgrade view.
-- **Low-level:** Low-level: field read; no verbs.
+- **What:** ability id carried by this upgrade view.
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -210,8 +210,8 @@ constexpr AbilityId Id() const noexcept { return id_; }
 constexpr bool UsesScepter() const noexcept { return scepter_; }
 ```
 
-- **What:** What: whether this view applies the scepter gain.
-- **Low-level:** Low-level: field read; no verbs.
+- **What:** whether this view applies the scepter gain.
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -227,8 +227,8 @@ constexpr bool UsesScepter() const noexcept { return scepter_; }
 constexpr bool UsesShard() const noexcept { return shard_; }
 ```
 
-- **What:** What: whether this view applies the shard gain.
-- **Low-level:** Low-level: field read; no verbs.
+- **What:** whether this view applies the shard gain.
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -244,8 +244,8 @@ constexpr bool UsesShard() const noexcept { return shard_; }
 constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
 ```
 
-- **What:** What: table value of one special at 1-based `level` with the view's gains.
-- **Low-level:** Low-level: values::AtGains over the generated specials table; no verbs.
+- **What:** table value of one special at 1-based `level` with the view's gains.
+- **Low-level:** 
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -261,8 +261,8 @@ constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
 template <SpecialKey Key> constexpr SpecialType<Key> Special(uint32_t level) const noexcept {
 ```
 
-- **What:** What: typed table value of one special at 1-based `level` with the view's gains.
-- **Low-level:** Low-level: SpecialRaw plus SpecialFromFloat conversion; no verbs.
+- **What:** typed table value of one special at 1-based `level` with the view's gains.
+- **Low-level:** 
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -278,8 +278,8 @@ template <SpecialKey Key> constexpr SpecialType<Key> Special(uint32_t level) con
 constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
 ```
 
-- **What:** What: table value of one special at 1-based `level` with the view's gains.
-- **Low-level:** Low-level: SpecialRaw over the generated specials table; no verbs.
+- **What:** table value of one special at 1-based `level` with the view's gains.
+- **Low-level:** 
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -295,8 +295,8 @@ constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
 constexpr Duration Cooldown(uint32_t level) const noexcept {
 ```
 
-- **What:** What: table cooldown at 1-based `level` with the view's gains.
-- **Low-level:** Low-level: SpecialRaw on the AbilityCooldown special; no verbs.
+- **What:** table cooldown at 1-based `level` with the view's gains.
+- **Low-level:** 
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** Duration
@@ -312,8 +312,8 @@ constexpr Duration Cooldown(uint32_t level) const noexcept {
 bool Upgraded() const noexcept {
 ```
 
-- **What:** What: whether the owner currently carries the matching scepter/shard upgrade.
-- **Low-level:** Low-level: Ability_GetOwnerNPC plus NPC_HasScepter/NPC_HasShard verbs.
+- **What:** whether the owner currently carries the matching scepter/shard upgrade.
+- **Low-level:** 
 - **Cost:** up to three verbs, no allocation.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -324,4 +324,4 @@ bool Upgraded() const noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

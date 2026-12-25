@@ -42,6 +42,7 @@ static_assert(std::is_trivially_copyable_v<AsyncFrame>,
 // Phase: —
 // Price: Cheap — O(глубина), без аллокаций и блокировок.
 // Source: —
+// Since: —
 inline size_t AsyncDepth(const AsyncFrame *f) noexcept {
   size_t n = 0;
   while (f != nullptr) {
@@ -60,6 +61,7 @@ inline size_t AsyncDepth(const AsyncFrame *f) noexcept {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
   return f.file != nullptr ? std::string_view{f.file} : std::string_view{};
 }
@@ -73,6 +75,7 @@ inline std::string_view AsyncFile(const AsyncFrame &f) noexcept {
 // Phase: —
 // Price: Cheap — O(1), без аллокаций.
 // Source: —
+// Since: —
 inline uint32_t AsyncLine(const AsyncFrame &f) noexcept { return f.line; }
 
 // Ленивый синхронный генератор: `co_yield v;`, обход через Next()/range-for.
@@ -245,8 +248,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool HasFrame() const noexcept { return static_cast<bool>(h_); }
   // What: шагнуть к следующему co_yield (false = конец).
   // Low-level: resume кадра, ни во что не lowers.
@@ -255,8 +259,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — тело до следующего yield.
+  // Price: тело до следующего yield.
   // Source: —
+  // Since: —
   bool MoveNext() noexcept {
     if (!h_ || h_.done())
       return false;
@@ -271,8 +276,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool HasValue() const noexcept {
     return static_cast<bool>(h_) && !h_.done() && h_.promise().has_;
   }
@@ -284,8 +290,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   const T *Current() const noexcept {
     if (!HasValue())
       return nullptr;
@@ -323,8 +330,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — тело до первого yield.
+  // Price: тело до первого yield.
   // Source: —
+  // Since: —
   Iter begin() noexcept {
     if (!MoveNext())
       return {nullptr};
@@ -337,8 +345,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   End end() noexcept { return {}; }
 
 private:
@@ -351,8 +360,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — destroy кадра.
+  // Price: destroy кадра.
   // Source: —
+  // Since: —
   void Reset() noexcept {
     if (h_) {
       h_.destroy();
@@ -462,8 +472,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — один move T; один resume при ожидании.
+  // Price: один move T; один resume при ожидании.
   // Source: —
+  // Since: —
   bool Push(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (has_ || closed_)
       return false;
@@ -479,8 +490,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Close() noexcept {
     closed_ = true;
     Wake();
@@ -492,8 +504,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1) при готовности, иначе до Push/Close.
+  // Price: O(1) при готовности, иначе до Push/Close.
   // Source: —
+  // Since: —
   NextAwaiter Next() noexcept { return NextAwaiter{this}; }
   // What: есть ли непрочитанное значение в слоте.
   // Low-level: чтение флага, ни во что не lowers.
@@ -502,8 +515,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool HasValue() const noexcept { return has_; }
   // What: закрыт ли поток производителем.
   // Low-level: чтение флага, ни во что не lowers.
@@ -512,8 +526,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   bool IsClosed() const noexcept { return closed_; }
 
 private:
@@ -532,8 +547,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   void Wake() noexcept {
     if (waiter_) {
       if (parked_flag_ != nullptr) {
@@ -553,8 +569,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   T *Slot() noexcept { return reinterpret_cast<T *>(buf_); }
   // What: адрес слота потока, const-вид.
   // Low-level: арифметика указателей, ни во что не lowers.
@@ -563,8 +580,9 @@ private:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — O(1).
+  // Price: O(1).
   // Source: —
+  // Since: —
   const T *Slot() const noexcept {
     return reinterpret_cast<const T *>(buf_);
   }

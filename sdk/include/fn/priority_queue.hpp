@@ -32,6 +32,7 @@ class PriorityQueue {
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     void SiftUp(size_t i) {
         while (i > 0) {
             const size_t p = (i - 1) / D;
@@ -49,6 +50,7 @@ class PriorityQueue {
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     void SiftDown(size_t i) {
         const size_t n = h_.size();
         for (;;) {
@@ -76,6 +78,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     size_t Size() const noexcept { return h_.size(); }
     // What: remove all elements.
     // Low-level: pure header code, no host verbs.
@@ -86,6 +89,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     void Clear() { while (h_.size()) h_.Pop(); }
 
     // What: insert an element.
@@ -97,6 +101,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     void Push(T v) {
         h_.Push(std::move(v));
         SiftUp(h_.size() - 1);
@@ -111,6 +116,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     const T& Top() const noexcept {
         FN_ASSERT(h_.size() > 0, "fn::PriorityQueue::Top on empty queue");
         return h_[0];
@@ -124,6 +130,7 @@ public:
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations beyond the container policy, no locks.
     // Source: —
+    // Since: —
     Option<T> Pop() {
         if (h_.size() == 0) return {};
         T out = std::move(h_[0]);

@@ -39,6 +39,7 @@ namespace dota::lane {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как PredictClash (скан крипов + кластеризация); без аллокаций.
 // Source: —
+// Since: —
 inline Vector Meet(Enum::LaneId lane) noexcept {
   return PredictClash(lane).clash_pos;
 }
@@ -52,6 +53,7 @@ inline Vector Meet(Enum::LaneId lane) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как PredictClash (скан крипов + кластеризация); без аллокаций.
 // Source: —
+// Since: —
 inline LaneClashPredictionAbi Equilibrium(Enum::LaneId lane) noexcept {
   return PredictClash(lane);
 }
@@ -80,6 +82,7 @@ static constexpr float kKillWindowConfidence = 0.9f;
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения урона/здоровья/регена плюс трекеры входящего; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Duration> KillWindow(CNPC me, CNPC creep) noexcept {
   const Duration wait = HealthPrediction::OptimalAttackWaitTime(me, creep);
   if (wait.seconds < 0.0f) {
@@ -107,6 +110,7 @@ namespace dota::stack {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения двух позиций и скорости; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Duration> PullTime(CNPC me, CCampBox camp,
                                        float danger = 0.0f) noexcept {
   if (!me || !camp || !me.IsAlive()) {
@@ -139,6 +143,7 @@ namespace dota::courier {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения двух позиций и скорости; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Duration> DeliveryEta(CCourier c, Vector dest,
                                           float danger = 0.0f) noexcept {
   if (!c) {
@@ -171,6 +176,7 @@ namespace dota::runes {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — как NextObjective (скан рун, иначе три верба таймеров); без аллокаций.
 // Source: —
+// Since: —
 inline fn::Option<map_aware::ObjectiveTimer> Next(CHero me) noexcept {
   return map_aware::NextObjective(me);
 }

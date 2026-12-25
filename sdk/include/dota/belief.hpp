@@ -42,8 +42,9 @@ namespace dota::belief {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelGhost = Hash("belief.ghost");
 // What: provenance-метка намерений (источник смеси правил, не трекинга).
 // Low-level: константа dota::Hash("belief.intent"), ни во что не lowers.
@@ -52,8 +53,9 @@ inline constexpr uint32_t kModelGhost = Hash("belief.ghost");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelIntent = Hash("belief.intent");
 // What: provenance-метка предсказанных таймеров (наблюдение + период).
 // Low-level: константа dota::Hash("belief.timer"), ни во что не lowers.
@@ -62,8 +64,9 @@ inline constexpr uint32_t kModelIntent = Hash("belief.intent");
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline constexpr uint32_t kModelTimer = Hash("belief.timer");
 
 namespace detail_belief {
@@ -146,8 +149,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr bool Has() const noexcept { return has_; }
 
   // What: возраст убеждения в секундах (0 без наблюдений и при сбросе часов).
@@ -159,6 +163,7 @@ public:
   // Phase: —
   // Price: Cheap — регистры; без аллокаций.
   // Source: —
+  // Since: —
   constexpr Duration Age(float now) const noexcept {
     if (!has_)
       return Duration{0.0f};
@@ -174,6 +179,7 @@ public:
   // Phase: —
   // Price: Cheap — одна копия T; без аллокаций.
   // Source: —
+  // Since: —
   constexpr void Observe(const T &v, float now, float conf) noexcept {
     anchor_ = v;
     drift_ = WorldVec{};
@@ -298,8 +304,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void Clear() noexcept { has_ = false; }
 
   constexpr bool operator==(const Ghost &) const noexcept = default;
@@ -333,6 +340,7 @@ struct ScalarWindow {
 // Phase: —
 // Price: Cheap — O(1); без аллокаций.
 // Source: —
+// Since: —
 template <typename T>
 requires ScalarBelief<T>
 inline ScalarWindow<T> GhostInterval(const Ghost<T> &g, float now, T tol,
@@ -354,6 +362,7 @@ inline ScalarWindow<T> GhostInterval(const Ghost<T> &g, float now, T tol,
 // Phase: —
 // Price: Cheap — O(1); без аллокаций.
 // Source: —
+// Since: —
 template <typename T>
 requires ScalarBelief<T>
 inline T GhostSample(const Ghost<T> &g, fn::Pcg32 &rng, float now, T tol,
@@ -465,6 +474,7 @@ struct IntentScores {
 // Phase: —
 // Price: Cheap — O(намерений); без аллокаций.
 // Source: —
+// Since: —
 constexpr Intent BestIntent(const IntentScores &s) noexcept {
   size_t best = 0;
   for (size_t i = 1; i < kIntentCount; ++i) {
@@ -549,8 +559,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr bool Has() const noexcept { return has_; }
 
   // What: подмешать новое наблюдение (alpha — вес нового, 0..1 с зажимом).
@@ -562,6 +573,7 @@ public:
   // Phase: —
   // Price: Cheap — O(намерений); без аллокаций.
   // Source: —
+  // Since: —
   constexpr void Update(const IntentScores &obs, float alpha) noexcept {
     const float a =
         alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha);
@@ -581,8 +593,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — копия 6 чисел.
+  // Price: копия 6 чисел.
   // Source: —
+  // Since: —
   IntentScores Scores() const noexcept { return cur_; }
 
   // What: лидирующее намерение сглаженной истории.
@@ -594,6 +607,7 @@ public:
   // Phase: —
   // Price: Cheap — O(намерений); без аллокаций.
   // Source: —
+  // Since: —
   Intent Best() const noexcept { return BestIntent(cur_); }
 
   // What: отрыв лидера от второго (мера уверенности модели, I-14:
@@ -606,6 +620,7 @@ public:
   // Phase: —
   // Price: Cheap — O(намерений); без аллокаций.
   // Source: —
+  // Since: —
   float Margin() const noexcept {
     float top = 0.0f;
     float second = 0.0f;
@@ -628,8 +643,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void Clear() noexcept {
     has_ = false;
     cur_ = IntentScores{};
@@ -674,8 +690,9 @@ struct PredictedTimer {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — нет.
+// Price: нет.
 // Source: —
+// Since: —
 inline PredictedTimer UnknownTimer() noexcept {
   PredictedTimer t{};
   t.remaining = fn::Estimate<Duration>{Duration{-1.0f}, 0.0f, kModelTimer};
@@ -706,8 +723,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr bool Has() const noexcept { return has_; }
 
   // What: записать видимый каст (момент + полный откат из спец-значений).
@@ -717,8 +735,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void ObserveCast(float now, Duration cd_total) noexcept {
     cast_at_ = now;
     cd_total_ = cd_total.seconds > 0.0f ? cd_total.seconds : 0.0f;
@@ -735,6 +754,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   PredictedTimer Predict(float now) const noexcept {
     if (!has_)
       return UnknownTimer();
@@ -763,8 +783,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void Clear() noexcept { has_ = false; }
 
   constexpr bool operator==(const CooldownBelief &) const noexcept = default;
@@ -796,8 +817,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr bool Has() const noexcept { return has_; }
 
   // What: записать видимую смерть (момент + длительность возрождения).
@@ -807,8 +829,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void ObserveDeath(float now, Duration respawn_len) noexcept {
     died_at_ = now;
     respawn_len_ = respawn_len.seconds > 0.0f ? respawn_len.seconds : 0.0f;
@@ -825,6 +848,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   PredictedTimer Predict(float now) const noexcept {
     if (!has_)
       return UnknownTimer();
@@ -853,8 +877,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void Clear() noexcept { has_ = false; }
 
   constexpr bool operator==(const RespawnBelief &) const noexcept = default;
@@ -886,8 +911,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr bool Has() const noexcept { return has_; }
 
   // What: задать период спавна (типизированный; <= 0 — «период неизвестен»).
@@ -897,8 +923,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void SetPeriod(Duration period) noexcept {
     period_ = period.seconds > 0.0f ? period.seconds : 0.0f;
   }
@@ -910,8 +937,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void ObserveEvent(float now) noexcept {
     last_at_ = now;
     has_ = true;
@@ -927,6 +955,7 @@ public:
   // Phase: —
   // Price: Cheap — O(1); без аллокаций.
   // Source: —
+  // Since: —
   PredictedTimer Predict(float now) const noexcept {
     if (!has_ || !(period_ > 0.0f))
       return UnknownTimer();
@@ -955,8 +984,9 @@ public:
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — нет.
+  // Price: нет.
   // Source: —
+  // Since: —
   constexpr void Clear() noexcept { has_ = false; }
 
   constexpr bool operator==(const EventTimer &) const noexcept = default;

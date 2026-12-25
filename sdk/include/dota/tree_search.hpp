@@ -538,6 +538,7 @@ struct TreeSearchDetailSync;
 // Phase: —
 // Price: Cheap — копия корня (8 КиБ) + O(ветви), без аллокаций и локов.
 // Source: —
+// Since: —
 inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
                      const sim::SearchConfig &cfg, const TreeCfg &tcfg) noexcept {
   Mcts st{};
@@ -584,6 +585,7 @@ inline Mcts InitMcts(const sim::World &root, const sim::SearchParams &p,
 // Phase: —
 // Price: Free — O(budget x (строки + strikes)) на промахах кэша, без аллокаций и локов.
 // Source: —
+// Since: —
 inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
   if (!st.started || st.arm_count == 0u || st.cfg.max_nodes == 0u)
     return false;
@@ -746,6 +748,7 @@ inline bool MctsStep(Mcts &st, uint32_t budget_nodes) noexcept {
 // Phase: —
 // Price: Cheap — копия плана (~100 Б), без аллокаций и локов.
 // Source: —
+// Since: —
 inline TreeBest MctsBest(const Mcts &st) noexcept {
   TreeBest b{};
   b.has = st.has_best;
@@ -767,6 +770,7 @@ inline TreeBest MctsBest(const Mcts &st) noexcept {
 // Phase: —
 // Price: Cheap — копия корня, без аллокаций и локов.
 // Source: —
+// Since: —
 inline void MctsNextTick(Mcts &st, const sim::World &fresh) noexcept {
   if (!st.started)
     return;
@@ -792,6 +796,7 @@ inline void MctsNextTick(Mcts &st, const sim::World &fresh) noexcept {
 // Phase: —
 // Price: Cheap — копия корня (8 КиБ) + O(own_count), без аллокаций и локов.
 // Source: —
+// Since: —
 inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
                            const sim::SearchConfig &cfg, const TreeCfg &tcfg) noexcept {
   Minimax st{};
@@ -846,6 +851,7 @@ inline Minimax InitMinimax(const sim::World &root, const sim::SearchParams &p,
 // Phase: —
 // Price: Cheap — O(промахов ≤ budget x (строки + strikes)) + рекурсия глубины ≤ 4, без аллокаций; хиты бесплатны — шаг с одними хитами обходит дерево целиком.
 // Source: —
+// Since: —
 inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
   if (!st.started || st.combos == 0u || st.cfg.max_nodes == 0u || budget_nodes == 0u)
     return false;
@@ -911,6 +917,7 @@ inline bool MinimaxStep(Minimax &st, uint32_t budget_nodes) noexcept {
 // Phase: —
 // Price: Cheap — копия плана (~100 Б), без аллокаций и локов.
 // Source: —
+// Since: —
 inline TreeBest MinimaxBest(const Minimax &st) noexcept {
   TreeBest b{};
   b.has = st.has_best;
@@ -933,6 +940,7 @@ inline TreeBest MinimaxBest(const Minimax &st) noexcept {
 // Phase: —
 // Price: Cheap — копия корня, без аллокаций и локов.
 // Source: —
+// Since: —
 inline void MinimaxNextTick(Minimax &st, const sim::World &fresh) noexcept {
   if (!st.started)
     return;

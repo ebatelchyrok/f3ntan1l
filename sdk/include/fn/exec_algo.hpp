@@ -408,6 +408,7 @@ struct WhenAllSender : SenderTag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Fn>
 constexpr auto Bulk(size_t count, size_t min_batch, Fn&& fn) noexcept {
     return detail::BulkClosure<std::decay_t<Fn>>{{}, count, min_batch, std::forward<Fn>(fn)};
@@ -425,6 +426,7 @@ constexpr auto Bulk(size_t count, Fn&& fn) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Bulk(Sender&& s, size_t count, size_t min_batch, Fn&& fn) noexcept {
@@ -482,6 +484,7 @@ constexpr auto WhenAll(S1&& s1, S2&& s2, Rest&&... rest) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto WithStop(::fn::StopToken tok) noexcept {
     return detail::WithEnvClosure<detail::StopSetter>{{}, detail::StopSetter{tok}};
 }
@@ -491,6 +494,7 @@ inline constexpr auto WithStop(::fn::StopToken tok) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto WithStop(Sender&& s, ::fn::StopToken tok) noexcept {
@@ -810,6 +814,7 @@ struct AsIdempotentClosure : ClosureTag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto Timeout(dota::Duration d) noexcept {
     return detail::TimeoutClosure{{}, static_cast<double>(d.seconds)};
 }
@@ -819,6 +824,7 @@ inline constexpr auto Timeout(dota::Duration d) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Timeout(Sender&& s, dota::Duration d) noexcept {
@@ -831,6 +837,7 @@ constexpr auto Timeout(Sender&& s, dota::Duration d) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender, typename Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Timeout(Sender&& s, dota::Duration d, Sched sched) noexcept {
@@ -853,6 +860,7 @@ constexpr auto Retry(Sender&& s, detail::RetryPolicy pol = {}) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr auto AsIdempotent() noexcept {
     return detail::AsIdempotentClosure{};
 }
@@ -862,6 +870,7 @@ inline constexpr auto AsIdempotent() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto AsIdempotent(Sender&& s) noexcept {
@@ -2039,6 +2048,7 @@ class AnySender : detail::SenderTag {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Reset() noexcept {
         if (box_) {
             vt_->destroy_box(box_);
@@ -2055,6 +2065,7 @@ class AnySender : detail::SenderTag {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) && noexcept {
         // Transfer box ownership into the op: after Connect the sender is
@@ -2077,6 +2088,7 @@ class AnySender : detail::SenderTag {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Rcvr>
     auto Connect(Rcvr rcvr) const& noexcept {
         return detail::AnySenderOp<T, E, Rcvr>(box_, vt_, bytes_, align_, kind_,
@@ -2181,6 +2193,7 @@ struct DetachedBlock {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 bool StartDetached(Sender&& s, uint64_t owner = 0) noexcept {
@@ -2262,6 +2275,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Lock() const noexcept {
         while (lock_.test_and_set(std::memory_order_acquire)) {
             _mm_pause();
@@ -2273,6 +2287,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Unlock() const noexcept { lock_.clear(std::memory_order_release); }
 
     // Unit: —
@@ -2280,6 +2295,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void ClearLocked() noexcept {
         for (size_t i = 0; i < count_; ++i) {
             detail::EventDestroyAt(buf_, (head_ + i) % cap_);
@@ -2293,6 +2309,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void FreeLocked() noexcept {
         ClearLocked();
         detail::ExecFree(buf_, bytes_, align_, kind_);
@@ -2350,6 +2367,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         Lock();
         FreeLocked();
@@ -2386,6 +2404,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Push(T v) noexcept {
         Lock();
         if (!buf_) {
@@ -2429,6 +2448,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Pop(T& out) noexcept {
         Lock();
         if (count_ == 0) {
@@ -2448,6 +2468,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     ::fn::Option<T> TryPop() noexcept {
         Lock();
         if (count_ == 0) {
@@ -2467,6 +2488,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Clear() noexcept {
         Lock();
         ClearLocked();
@@ -2478,6 +2500,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Size() const noexcept {
         Lock();
         const size_t n = count_;
@@ -2489,6 +2512,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Capacity() const noexcept {
         Lock();
         const size_t n = cap_;
@@ -2500,6 +2524,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Dropped() const noexcept {
         Lock();
         const size_t n = dropped_;
@@ -2511,6 +2536,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     ExecError LastError() const noexcept {
         Lock();
         const ExecError e = last_;
@@ -2522,6 +2548,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     detail::Overflow Policy() const noexcept {
         Lock();
         const detail::Overflow p = pol_;
@@ -2533,6 +2560,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Empty() const noexcept {
         Lock();
         const bool e = count_ == 0;
@@ -2544,6 +2572,7 @@ class EventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Full() const noexcept {
         Lock();
         const bool f = cap_ > 0 && count_ >= cap_;
@@ -2589,6 +2618,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Lock() const noexcept {
         while (lock_.test_and_set(std::memory_order_acquire)) {
             _mm_pause();
@@ -2600,6 +2630,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Unlock() const noexcept { lock_.clear(std::memory_order_release); }
 
     // Unit: —
@@ -2607,6 +2638,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void ClearLocked() noexcept {
         for (size_t i = 0; i < count_; ++i) {
             buf_[i].~Entry();
@@ -2642,6 +2674,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Init(size_t cap, detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
         if (cap == 0 || buf_ != nullptr) return buf_ != nullptr && cap > 0;
         pol_ = pol;
@@ -2670,6 +2703,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Push(T v) noexcept {
         Lock();
         if (!buf_) {
@@ -2724,6 +2758,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Pop(T& out) noexcept {
         Lock();
         if (count_ == 0) {
@@ -2747,6 +2782,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Clear() noexcept {
         Lock();
         ClearLocked();
@@ -2758,6 +2794,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Size() const noexcept {
         Lock();
         const size_t n = count_;
@@ -2769,6 +2806,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Capacity() const noexcept {
         Lock();
         const size_t n = cap_;
@@ -2780,6 +2818,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     size_t Dropped() const noexcept {
         Lock();
         const size_t n = dropped_;
@@ -2791,6 +2830,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     ExecError LastError() const noexcept {
         Lock();
         const ExecError e = last_;
@@ -2802,6 +2842,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Empty() const noexcept {
         Lock();
         const bool e = count_ == 0;
@@ -2813,6 +2854,7 @@ class KeyedEventBuffer {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     bool Full() const noexcept {
         Lock();
         const bool f = cap_ > 0 && count_ >= cap_;
@@ -2826,6 +2868,7 @@ class KeyedEventBuffer {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline EventBuffer<T> MakeEventBuffer(size_t cap,
                                       detail::Overflow pol = detail::Overflow::DropOldest) noexcept {
@@ -2837,6 +2880,7 @@ inline EventBuffer<T> MakeEventBuffer(size_t cap,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T, typename Key, typename KeyFn>
 inline KeyedEventBuffer<T, Key, KeyFn>
 MakeKeyedEventBuffer(size_t cap, KeyFn keyfn,

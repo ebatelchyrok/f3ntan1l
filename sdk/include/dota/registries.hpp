@@ -49,6 +49,7 @@ using GlobalSpec = globals::GlobalSpec;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
   return host_data::FindGlobal(static_cast<std::uint32_t>(name_hash));
 }
@@ -58,6 +59,7 @@ inline const GlobalSpec* FindGlobal(Hash32 name_hash) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline std::size_t GlobalCount() noexcept {
   return host_data::GlobalCount();
 }
@@ -77,6 +79,7 @@ using EntityClassSpec = entities::EntityClassSpec;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const EntityClassSpec*
 FindEntityClass(Hash32 name_hash) noexcept {
   return entities::FindEntityClass(static_cast<std::uint32_t>(name_hash));
@@ -87,6 +90,7 @@ FindEntityClass(Hash32 name_hash) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t EntityClassCount() noexcept {
   return entities::kEntityClassCount;
 }
@@ -96,6 +100,7 @@ inline constexpr std::size_t EntityClassCount() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr bool EntityRoleAllowsKind(EntityRole role,
                                            EntityKind kind) noexcept {
   return entities::EntityRoleAllowsKind(role, kind);
@@ -116,6 +121,7 @@ using WireShape = players::WireShape;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const PlayerTeamFieldSpec*
 FindPlayerTeamField(Hash32 class_hash, Hash32 field_hash) noexcept {
   return players::FindPlayerTeamField(static_cast<std::uint32_t>(class_hash),
@@ -127,6 +133,7 @@ FindPlayerTeamField(Hash32 class_hash, Hash32 field_hash) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr const PlayerTeamFieldSpec*
 FindPlayerTeamFieldByPath(Hash32 path_hash) noexcept {
   return players::FindPlayerTeamFieldByPath(
@@ -138,6 +145,7 @@ FindPlayerTeamFieldByPath(Hash32 path_hash) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t PlayerTeamFieldCount() noexcept {
   return players::kPlayerTeamFieldCount;
 }
@@ -147,6 +155,7 @@ inline constexpr std::size_t PlayerTeamFieldCount() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t PlayerTeamClassCount() noexcept {
   return players::kPlayerTeamClassCount;
 }
@@ -166,6 +175,7 @@ using ScriptApiSpec = script::ScriptApiSpec;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t ScriptVmCount() noexcept {
   return script::kScriptVmIdentityCount;
 }
@@ -175,6 +185,7 @@ inline constexpr std::size_t ScriptVmCount() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t ScriptBindingRoleCount() noexcept {
   return script::kScriptBindingRoleCount;
 }
@@ -184,6 +195,7 @@ inline constexpr std::size_t ScriptBindingRoleCount() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t ScriptParamCodeCount() noexcept {
   return script::kScriptParamCodeCount;
 }
@@ -193,6 +205,7 @@ inline constexpr std::size_t ScriptParamCodeCount() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline constexpr std::size_t ScriptApiNameCount() noexcept {
   return script::kScriptApiNameCount;
 }

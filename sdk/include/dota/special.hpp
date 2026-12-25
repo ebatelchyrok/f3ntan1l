@@ -95,6 +95,7 @@ public:
     // Phase: —
     // Price: Cheap — без аллокаций; чтение поля.
     // Source: —
+    // Since: —
     constexpr const SpecialData* Data() const noexcept { return data_; }
 
     // Live final value (host verb: current level + talents + scepter/shard).
@@ -117,6 +118,7 @@ public:
     // Phase: —
     // Price: Costly — без аллокаций; чтение таблицы.
     // Source: —
+    // Since: —
     T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, n); }
 
     // What: base table value at the current ability level, no upgrades.
@@ -128,6 +130,7 @@ public:
     // Phase: —
     // Price: Cheap — один верб, без аллокаций.
     // Source: —
+    // Since: —
     T Base() const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, level()); }
 
     // What: base + scepter delta at the current level; empty when the data has
@@ -140,6 +143,7 @@ public:
     // Phase: —
     // Price: Cheap — один верб, без аллокаций.
     // Source: —
+    // Since: —
     fn::Option<T> Scepter() const noexcept {
         if (!data_ || data_->scepter.count == 0 || data_->scepter.values == nullptr)
             return fn::Option<T>{};
@@ -156,6 +160,7 @@ public:
     // Phase: —
     // Price: Cheap — один верб, без аллокаций.
     // Source: —
+    // Since: —
     fn::Option<T> Shard() const noexcept {
         if (!data_ || data_->shard.count == 0 || data_->shard.values == nullptr)
             return fn::Option<T>{};
@@ -172,6 +177,7 @@ public:
     // Phase: —
     // Price: Cheap — один верб, без аллокаций.
     // Source: —
+    // Since: —
     T WithTalent() const noexcept {
         if (!data_ || data_->talent.count == 0 || data_->talent.values == nullptr)
             return Base();
@@ -187,6 +193,7 @@ public:
 // Phase: —
 // Price: Costly — без аллокаций; чтение таблицы.
 // Source: —
+// Since: —
 private:
     static T sample(SpecialSpan s, uint32_t n) noexcept {
         if (s.values == nullptr || s.count == 0)
@@ -204,6 +211,7 @@ private:
     // Phase: —
     // Price: Costly — без аллокаций; чтение таблиц.
     // Source: —
+    // Since: —
     static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
         const uint32_t i = lvl == 0 ? 0u : lvl - 1u;
         float b = 0.0f;
@@ -224,6 +232,7 @@ private:
     // Phase: —
     // Price: Cheap — один верб, без аллокаций.
     // Source: —
+    // Since: —
     uint32_t level() const noexcept {
         if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Ability_GetLevel)
             return 1u;
@@ -253,6 +262,7 @@ static_assert(std::is_trivially_copyable_v<Special<float>>,
 // Phase: —
 // Price: Cheap — O(row count), no allocation, no locks.
 // Source: —
+// Since: —
 constexpr bool HasScepterData(AbilityId id) noexcept {
     const uint32_t want = static_cast<uint32_t>(id);
     for (size_t i = 0; i < ability_specials::kAbilitySpecialRowCount; ++i) {
@@ -273,6 +283,7 @@ constexpr bool HasScepterData(AbilityId id) noexcept {
 // Phase: —
 // Price: Cheap — O(row count), no allocation, no locks.
 // Source: —
+// Since: —
 constexpr bool HasShardData(AbilityId id) noexcept {
     const uint32_t want = static_cast<uint32_t>(id);
     for (size_t i = 0; i < ability_specials::kAbilitySpecialRowCount; ++i) {
@@ -314,6 +325,7 @@ public:
     // Phase: —
     // Price: Cheap — no allocation; constant data.
     // Source: —
+    // Since: —
     constexpr AbilityId Id() const noexcept { return id_; }
     // What: whether this view applies the scepter gain.
     // Low-level: field read; no verbs.
@@ -324,6 +336,7 @@ public:
     // Phase: —
     // Price: Cheap — no allocation; constant data.
     // Source: —
+    // Since: —
     constexpr bool UsesScepter() const noexcept { return scepter_; }
     // What: whether this view applies the shard gain.
     // Low-level: field read; no verbs.
@@ -334,6 +347,7 @@ public:
     // Phase: —
     // Price: Cheap — no allocation; constant data.
     // Source: —
+    // Since: —
     constexpr bool UsesShard() const noexcept { return shard_; }
 
     // Table value of one special at 1-based `level` with the view's gains.
@@ -346,6 +360,7 @@ public:
     // Phase: —
     // Price: Cheap — O(row scan), no allocation.
     // Source: —
+    // Since: —
     constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
         return values::AtGains(id_, key, level,
                                {.scepter = scepter_, .shard = shard_});
@@ -360,6 +375,7 @@ public:
     // Phase: —
     // Price: Cheap — O(row scan), no allocation.
     // Source: —
+    // Since: —
     template <SpecialKey Key>
     constexpr SpecialType<Key> Special(uint32_t level) const noexcept {
         return detail::SpecialFromFloat<SpecialType<Key>>(SpecialRaw(Key, level));
@@ -375,6 +391,7 @@ public:
     // Phase: —
     // Price: Cheap — O(row scan), no allocation.
     // Source: —
+    // Since: —
     constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
         return SpecialRaw(key, level);
     }
@@ -389,6 +406,7 @@ public:
     // Phase: —
     // Price: Cheap — O(row scan), no allocation.
     // Source: kv SpecialKey::AbilityCooldown (scripts/npc/npc_abilities.txt + npc_items.txt)
+    // Since: —
     constexpr Duration Cooldown(uint32_t level) const noexcept {
         return Duration{SpecialRaw(SpecialKey::AbilityCooldown, level)};
     }
@@ -403,6 +421,7 @@ public:
     // Phase: any tick phase that may read entities.
     // Price: Costly — up to three verbs, no allocation.
     // Source: —
+    // Since: —
     bool Upgraded() const noexcept {
         if (!h_.IsValid() || !detail::g_Api) return false;
         const bool want_scepter = scepter_ && HasScepterData(id_);

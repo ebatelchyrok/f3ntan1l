@@ -6,14 +6,14 @@
 constexpr std::string_view SafeStr(const char *s) noexcept {
 ```
 
-- **What:** What: nullptr-безопасная строка для прямой вставки в StrBuf
-- **Low-level:** Low-level: тернарник, без вербов хоста.
+- **What:** nullptr-безопасная строка для прямой вставки в StrBuf (конструирование string_view из nullptr — UB, прячем за хелпером).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -23,8 +23,8 @@ constexpr std::string_view SafeStr(const char *s) noexcept {
 template <size_t N> void AppendJsonStr(::fn::StrBuf<N> &out, std::string_view v) noexcept {
 ```
 
-- **What:** What: JSON-строка с экранированием: имя из манифеста может содержать
-- **Low-level:** Low-level: посимвольный проход, без вербов хоста.
+- **What:** JSON-строка с экранированием: имя из манифеста может содержать кавычку, неэкранированная вставка ломает JSON или подделывает поля.
+- **Low-level:** 
 - **Cost:** O(байты), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -40,8 +40,8 @@ template <size_t N> void AppendJsonStr(::fn::StrBuf<N> &out, std::string_view v)
 constexpr std::string_view CapKey(uint64_t cap) noexcept {
 ```
 
-- **What:** What: ключ локализации одного права для файлов перевода пакета (U-24).
-- **Low-level:** Low-level: чистый switch по биту права, без вербов хоста.
+- **What:** ключ локализации одного права для файлов перевода пакета (U-24).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -57,8 +57,8 @@ constexpr std::string_view CapKey(uint64_t cap) noexcept {
 constexpr std::string_view CapText(uint64_t cap, Lang lang) noexcept {
 ```
 
-- **What:** What: что право значит простыми словами (карточка U-16, kCapOrders:
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** что право значит простыми словами (карточка U-16, kCapOrders: «может отдавать приказы вашему герою»).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -74,8 +74,8 @@ constexpr std::string_view CapText(uint64_t cap, Lang lang) noexcept {
 constexpr std::string_view TrustKey(TrustLevel t) noexcept {
 ```
 
-- **What:** What: ключ локализации уровня доверия.
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** ключ локализации уровня доверия.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -91,8 +91,8 @@ constexpr std::string_view TrustKey(TrustLevel t) noexcept {
 constexpr std::string_view TrustText(TrustLevel t, Lang lang) noexcept {
 ```
 
-- **What:** What: уровень доверия простыми словами (подпись/хеш, K-18).
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** уровень доверия простыми словами (подпись/хеш, K-18).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -108,8 +108,8 @@ constexpr std::string_view TrustText(TrustLevel t, Lang lang) noexcept {
 constexpr CapRow RowFor(uint64_t cap, uint64_t required, uint64_t optional, uint64_t granted) noexcept {
 ```
 
-- **What:** What: строка карточки для одного бита права.
-- **Low-level:** Low-level: битовые маски манифеста, без вербов хоста.
+- **What:** строка карточки для одного бита права.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -125,8 +125,8 @@ constexpr CapRow RowFor(uint64_t cap, uint64_t required, uint64_t optional, uint
 constexpr CardVerdict DecideCard(uint64_t required, uint64_t optional, uint64_t granted) noexcept {
 ```
 
-- **What:** What: решение по карточке (U-16): отказ в необязательном праве —
-- **Low-level:** Low-level: битовые маски, без вербов хоста.
+- **What:** решение по карточке (U-16): отказ в необязательном праве — сокращённый режим, отказ в обязательном — плагин не грузится с понятным текстом. Инвариант optional ⊆ required держит CheckManifest.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -142,8 +142,8 @@ constexpr CardVerdict DecideCard(uint64_t required, uint64_t optional, uint64_t 
 constexpr Compat CheckCompat(uint32_t host_version, uint32_t plugin_version) noexcept {
 ```
 
-- **What:** What: совместимость плагина с хостом (V-17: считается автоматически,
-- **Low-level:** Low-level: AbiMajor обеих версий, без вербов хоста.
+- **What:** совместимость плагина с хостом (V-17: считается автоматически, не со слов автора). Чужой мажор — отказ с командой миграции; погрупповой гейт по abi_requires остаётся в загрузчике (DecideTableLoad).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -159,8 +159,8 @@ constexpr Compat CheckCompat(uint32_t host_version, uint32_t plugin_version) noe
 inline Compat CheckCompat(uint32_t host_version, uint32_t plugin_version, std::string_view abi_requires) noexcept {
 ```
 
-- **What:** What: совместимость с учётом манифеста abi_requires: тот же мажор, но
-- **Low-level:** Low-level: CheckRequires по индекс-группе ABI, без вербов хоста.
+- **What:** совместимость с учётом манифеста abi_requires: тот же мажор, но группа новее хоста (например "Net>=29.1") — host_ok=false, как у загрузчика (DecideTableLoad); пустое поле — legacy, грузится тот же мажор.
+- **Low-level:** 
 - **Cost:** разбор короткой строки, без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -176,8 +176,8 @@ inline Compat CheckCompat(uint32_t host_version, uint32_t plugin_version, std::s
 constexpr std::string_view StateKey(PluginState s) noexcept {
 ```
 
-- **What:** What: ключ локализации состояния плагина (U-24).
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** ключ локализации состояния плагина (U-24).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -193,8 +193,8 @@ constexpr std::string_view StateKey(PluginState s) noexcept {
 constexpr std::string_view StateName(PluginState s) noexcept {
 ```
 
-- **What:** What: короткое имя состояния для JSON панели (рядом с флагом observe).
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** короткое имя состояния для JSON панели (рядом с флагом observe).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -210,14 +210,14 @@ constexpr std::string_view StateName(PluginState s) noexcept {
 constexpr bool IsObserved(const PluginRow &r) noexcept {
 ```
 
-- **What:** What: единый предикат/сеттер Observe (M-20): state и флаг не расходятся —
-- **Low-level:** Low-level: два поля, без вербов хоста.
+- **What:** единый предикат/сеттер Observe (M-20): state и флаг не расходятся — JSON и `f3n ps` смотрят через IsObserved, включают через NoteObserve.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ constexpr bool IsObserved(const PluginRow &r) noexcept {
 inline void NoteObserve(PluginRow &r, bool on) noexcept {
 ```
 
-- **What:** What: включить/выключить Observe одним вызовом (держит state и флаг
-- **Low-level:** Low-level: два поля, без вербов хоста.
+- **What:** включить/выключить Observe одним вызовом (держит state и флаг в согласии; выключение Observed возвращает Running, чужие состояния не трогает).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -244,8 +244,8 @@ inline void NoteObserve(PluginRow &r, bool on) noexcept {
 inline PluginRow *FindRow(PanelSnapshot &s, uint32_t id) noexcept {
 ```
 
-- **What:** What: найти строку по id плагина (для счётчиков перебиваний).
-- **Low-level:** Low-level: линейный поиск по ≤16 строкам, без вербов хоста.
+- **What:** найти строку по id плагина (для счётчиков перебиваний).
+- **Low-level:** 
 - **Cost:** O(16), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -261,8 +261,8 @@ inline PluginRow *FindRow(PanelSnapshot &s, uint32_t id) noexcept {
 inline void UpdateRow(PanelSnapshot &s, const PluginRow &row) noexcept {
 ```
 
-- **What:** What: добавить или заменить строку плагина (по id).
-- **Low-level:** Low-level: линейный поиск + копия, без вербов хоста.
+- **What:** добавить или заменить строку плагина (по id).
+- **Low-level:** 
 - **Cost:** O(16), без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -278,8 +278,8 @@ inline void UpdateRow(PanelSnapshot &s, const PluginRow &row) noexcept {
 inline void ApplyConflict(PanelSnapshot &s, const order_pipe::Conflict &c) noexcept {
 ```
 
-- **What:** What: записать бой из арбитража в панель (U-19): журнал + счётчики
-- **Low-level:** Low-level: кольцо конфликтов + счётчики строк, без вербов хоста.
+- **What:** записать бой из арбитража в панель (U-19): журнал + счётчики «кто кого перебил» (решение Q: смена приоритета/выключение — из панели).
+- **Low-level:** 
 - **Cost:** O(16), без аллокаций.
 - **Thread:** игровой поток, фаза Commit.
 - **Unit:** —
@@ -295,14 +295,14 @@ inline void ApplyConflict(PanelSnapshot &s, const order_pipe::Conflict &c) noexc
 constexpr std::string_view ConflictKey() noexcept { return ; }
 ```
 
-- **What:** What: ключ локализации строки конфликта (U-24, B4-7).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ локализации строки конфликта (U-24, B4-7).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -312,8 +312,8 @@ constexpr std::string_view ConflictKey() noexcept { return ; }
 template <size_t N> void ConflictLine(const order_pipe::Conflict &c, const char *winner_name, const char *loser_name, ::fn::StrBuf<N> &out, Lang lang = Lang::En) noexcept {
 ```
 
-- **What:** What: строка конфликта человеческим языком (U-18: «кто кого перебивает
-- **Low-level:** Low-level: StrBuf-конкатенация, без вербов хоста.
+- **What:** строка конфликта человеческим языком (U-18: «кто кого перебивает и по какому приоритету»). Имена — статические строки вызывающего.
+- **Low-level:** 
 - **Cost:** без аллокаций (вместимость буфера вызывающего).
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -329,8 +329,8 @@ template <size_t N> void ConflictLine(const order_pipe::Conflict &c, const char 
 template <size_t N> void RenderJson(const PanelSnapshot &s, ::fn::StrBuf<N> &out) noexcept {
 ```
 
-- **What:** What: снимок панели в JSON (тест данных панели, U-18/U-19). Строки
-- **Low-level:** Low-level: StrBuf-конкатенация, без вербов хоста.
+- **What:** снимок панели в JSON (тест данных панели, U-18/U-19). Строки экранируются (AppendJsonStr), состояние плагина — полем "state".
+- **Low-level:** 
 - **Cost:** без аллокаций (вместимость буфера вызывающего).
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -346,8 +346,8 @@ template <size_t N> void RenderJson(const PanelSnapshot &s, ::fn::StrBuf<N> &out
 constexpr std::string_view ModeKey(ControlMode m) noexcept {
 ```
 
-- **What:** What: ключ локализации режима управления.
-- **Low-level:** Low-level: чистый switch, без вербов хоста.
+- **What:** ключ локализации режима управления.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -363,14 +363,14 @@ constexpr std::string_view ModeKey(ControlMode m) noexcept {
 inline void EngageGlobal(KillSwitch &k) noexcept { k.global_halt = true; }
 ```
 
-- **What:** What: включить глобальный выключатель приказов.
-- **Low-level:** Low-level: флаг, без вербов хоста.
+- **What:** включить глобальный выключатель приказов.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** игровой поток.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -380,14 +380,14 @@ inline void EngageGlobal(KillSwitch &k) noexcept { k.global_halt = true; }
 inline void ReleaseGlobal(KillSwitch &k) noexcept { k.global_halt = false; }
 ```
 
-- **What:** What: снять глобальный выключатель приказов.
-- **Low-level:** Low-level: флаг, без вербов хоста.
+- **What:** снять глобальный выключатель приказов.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** игровой поток.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -397,14 +397,14 @@ inline void ReleaseGlobal(KillSwitch &k) noexcept { k.global_halt = false; }
 inline bool HaltPlugin(KillSwitch &k, uint32_t id) noexcept {
 ```
 
-- **What:** What: выключить приказы одного плагина (id < kMaxPanelPlugins).
-- **Low-level:** Low-level: флаг, без вербов хоста.
+- **What:** выключить приказы одного плагина (id < kMaxPanelPlugins). Возвращает false, если выключатель не защёлкнулся (чужой id).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** игровой поток.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -414,14 +414,14 @@ inline bool HaltPlugin(KillSwitch &k, uint32_t id) noexcept {
 inline bool UnhaltPlugin(KillSwitch &k, uint32_t id) noexcept {
 ```
 
-- **What:** What: вернуть приказы одного плагина. Возвращает false при чужом id.
-- **Low-level:** Low-level: флаг, без вербов хоста.
+- **What:** вернуть приказы одного плагина. Возвращает false при чужом id.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** игровой поток.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -431,14 +431,14 @@ inline bool UnhaltPlugin(KillSwitch &k, uint32_t id) noexcept {
 constexpr ControlMode ControlModeOf(const KillSwitch &k) noexcept {
 ```
 
-- **What:** What: режим панели из выключателей (связывает ControlMode с KillSwitch:
-- **Low-level:** Low-level: чтение флагов, без вербов хоста.
+- **What:** режим панели из выключателей (связывает ControlMode с KillSwitch: safe mode и глобальный стоп видны как режимы, точечный стоп — флагом).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -448,14 +448,14 @@ constexpr ControlMode ControlModeOf(const KillSwitch &k) noexcept {
 inline bool IsBlocked(const KillSwitch &k, uint32_t id) noexcept {
 ```
 
-- **What:** What: заблокированы ли приказы плагина (глобально/точечно/safe mode).
-- **Low-level:** Low-level: чтение флагов, без вербов хоста.
+- **What:** заблокированы ли приказы плагина (глобально/точечно/safe mode).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -465,8 +465,8 @@ inline bool IsBlocked(const KillSwitch &k, uint32_t id) noexcept {
 inline SafeFailure FromFault(const char *plugin, const ::fn::Fault &f) noexcept {
 ```
 
-- **What:** What: собрать карточку сбоя из Fault (стек и файл намеренно не копируем).
-- **Low-level:** Low-level: два поля Fault, без вербов хоста.
+- **What:** собрать карточку сбоя из Fault (стек и файл намеренно не копируем).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -482,14 +482,14 @@ inline SafeFailure FromFault(const char *plugin, const ::fn::Fault &f) noexcept 
 constexpr std::string_view FailureKey() noexcept { return ; }
 ```
 
-- **What:** What: ключ локализации карточки сбоя (U-24, B4-7).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ локализации карточки сбоя (U-24, B4-7).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -499,8 +499,8 @@ constexpr std::string_view FailureKey() noexcept { return ; }
 template <size_t N> void FailureLine(const SafeFailure &s, ::fn::StrBuf<N> &out, Lang lang = Lang::En) noexcept {
 ```
 
-- **What:** What: короткий текст сбоя в буфер («плагин выключен: причина»)
-- **Low-level:** Low-level: StrBuf-конкатенация, без вербов хоста.
+- **What:** короткий текст сбоя в буфер («плагин выключен: причина») с доступными действиями из лестницы восстановления.
+- **Low-level:** 
 - **Cost:** без аллокаций (вместимость буфера вызывающего).
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -516,14 +516,14 @@ template <size_t N> void FailureLine(const SafeFailure &s, ::fn::StrBuf<N> &out,
 constexpr int CmpVersions(::fn::ManifestVersion a, ::fn::ManifestVersion b) noexcept {
 ```
 
-- **What:** What: сравнение версий манифеста (major.minor.patch, покомпонентно).
-- **Low-level:** Low-level: три сравнения, без вербов хоста.
+- **What:** сравнение версий манифеста (major.minor.patch, покомпонентно).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -533,14 +533,14 @@ constexpr int CmpVersions(::fn::ManifestVersion a, ::fn::ManifestVersion b) noex
 constexpr bool NeedsUpdate(::fn::ManifestVersion cur, ::fn::ManifestVersion avail) noexcept {
 ```
 
-- **What:** What: есть ли обновление новее текущей версии.
-- **Low-level:** Low-level: CmpVersions, без вербов хоста.
+- **What:** есть ли обновление новее текущей версии.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -550,14 +550,14 @@ constexpr bool NeedsUpdate(::fn::ManifestVersion cur, ::fn::ManifestVersion avai
 constexpr std::string_view UpdateKey() noexcept { return ; }
 ```
 
-- **What:** What: ключ локализации строки обновления (U-24, B4-7).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ локализации строки обновления (U-24, B4-7).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** любой поток, любая фаза тика.
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -567,8 +567,8 @@ constexpr std::string_view UpdateKey() noexcept { return ; }
 template <size_t N> void UpdateLine(const UpdateOffer &u, ::fn::StrBuf<N> &out, Lang lang = Lang::En) noexcept {
 ```
 
-- **What:** What: строка обновления в буфер («плагин: a.b.c → x.y.z») с ключом
-- **Low-level:** Low-level: StrBuf-конкатенация, без вербов хоста.
+- **What:** строка обновления в буфер («плагин: a.b.c → x.y.z») с ключом списка изменений и версией отката, когда они заданы.
+- **Low-level:** 
 - **Cost:** без аллокаций (вместимость буфера вызывающего).
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -584,14 +584,14 @@ template <size_t N> void UpdateLine(const UpdateOffer &u, ::fn::StrBuf<N> &out, 
 inline void SetReportVersions(ProblemReport &r, uint32_t host_version, ::fn::ManifestVersion plugin_version) noexcept {
 ```
 
-- **What:** What: зафиксировать версии хоста и плагина в отчёте.
-- **Low-level:** Low-level: копия полей, без вербов хоста.
+- **What:** зафиксировать версии хоста и плагина в отчёте.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -601,8 +601,8 @@ inline void SetReportVersions(ProblemReport &r, uint32_t host_version, ::fn::Man
 inline void SetReportFault(ProblemReport &r, const char *plugin, const ::fn::Fault &f) noexcept {
 ```
 
-- **What:** What: указать плагин и сбой отчёта.
-- **Low-level:** Low-level: копия полей, без вербов хоста.
+- **What:** указать плагин и сбой отчёта.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -618,14 +618,14 @@ inline void SetReportFault(ProblemReport &r, const char *plugin, const ::fn::Fau
 inline void IncludeMatchRecording(ProblemReport &r) noexcept {
 ```
 
-- **What:** What: явно приложить запись матча (по умолчанию её нет и она остаётся
-- **Low-level:** Low-level: флаг, без вербов хоста.
+- **What:** явно приложить запись матча (по умолчанию её нет и она остаётся на диске пользователя, U-22). Единственный путь включить матч в пакет.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -635,14 +635,14 @@ inline void IncludeMatchRecording(ProblemReport &r) noexcept {
 inline void ConfirmReport(ProblemReport &r) noexcept { r.confirmed = true; }
 ```
 
-- **What:** What: пользователь просмотрел Preview и согласился (без этого пакет
-- **Low-level:** Low-level: флаг, без вербов хоста.
+- **What:** пользователь просмотрел Preview и согласился (без этого пакет никуда не уходит, U-26). Единственный путь подтвердить отправку.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -652,14 +652,14 @@ inline void ConfirmReport(ProblemReport &r) noexcept { r.confirmed = true; }
 constexpr std::string_view ReportKey() noexcept { return ; }
 ```
 
-- **What:** What: ключ локализации просмотра отчёта (U-24, B4-7).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ локализации просмотра отчёта (U-24, B4-7).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -669,8 +669,8 @@ constexpr std::string_view ReportKey() noexcept { return ; }
 template <size_t N> void PreviewReport(const ProblemReport &r, ::fn::StrBuf<N> &out, Lang lang = Lang::En) noexcept {
 ```
 
-- **What:** What: содержимое пакета для просмотра перед отправкой (U-22): версии,
-- **Low-level:** Low-level: StrBuf-конкатенация, без вербов хоста.
+- **What:** содержимое пакета для просмотра перед отправкой (U-22): версии, что внутри и правда ли приложена запись матча.
+- **Low-level:** 
 - **Cost:** без аллокаций (вместимость буфера вызывающего).
 - **Thread:** любой поток.
 - **Unit:** —
@@ -686,8 +686,8 @@ template <size_t N> void PreviewReport(const ProblemReport &r, ::fn::StrBuf<N> &
 inline ::fn::Result<bool, ::fn::Fault> SealForSend(const ProblemReport &r) noexcept {
 ```
 
-- **What:** What: запечатать пакет для отправки: успех только после ConfirmReport
-- **Low-level:** Low-level: проверка флагов, без вербов хоста.
+- **What:** запечатать пакет для отправки: успех только после ConfirmReport и при заданном сбое, иначе Fault (ничего никуда не уходит молча).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -703,14 +703,14 @@ inline ::fn::Result<bool, ::fn::Fault> SealForSend(const ProblemReport &r) noexc
 constexpr bool TelemetryCanSend(const TelemetryGate &g) noexcept {
 ```
 
-- **What:** What: можно ли отправлять: оба флага затвора подняты.
-- **Low-level:** Low-level: конъюнкция флагов, без вербов хоста.
+- **What:** можно ли отправлять: оба флага затвора подняты.
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -720,14 +720,14 @@ constexpr bool TelemetryCanSend(const TelemetryGate &g) noexcept {
 constexpr std::string_view TelemetryPreviewKey() noexcept {
 ```
 
-- **What:** What: ключ локализации заголовка просмотра телеметрии (U-24, B4-7).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ локализации заголовка просмотра телеметрии (U-24, B4-7).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -737,14 +737,14 @@ constexpr std::string_view TelemetryPreviewKey() noexcept {
 constexpr std::string_view TelemetryConsentKey() noexcept {
 ```
 
-- **What:** What: ключ локализации строки согласия (U-24, B4-7).
-- **Low-level:** Low-level: константа, без вербов хоста.
+- **What:** ключ локализации строки согласия (U-24, B4-7).
+- **Low-level:** 
 - **Cost:** ноль.
 - **Thread:** любой поток.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — ноль.
+- **Price:** ноль.
 - **Source:** —
 - **Since:** —
 
@@ -754,8 +754,8 @@ constexpr std::string_view TelemetryConsentKey() noexcept {
 template <size_t N> void PreviewTelemetry(const TelemetryEvent &e, const TelemetryGate &g, ::fn::StrBuf<N> &out, Lang lang = Lang::En) noexcept {
 ```
 
-- **What:** What: содержимое телеметрии для просмотра перед отправкой (U-26):
-- **Low-level:** Low-level: StrBuf-конкатенация, без вербов хоста.
+- **What:** содержимое телеметрии для просмотра перед отправкой (U-26): категория, деталь, есть ли чужие данные, состояние согласия.
+- **Low-level:** 
 - **Cost:** без аллокаций (вместимость буфера вызывающего).
 - **Thread:** любой поток.
 - **Unit:** —
@@ -771,8 +771,8 @@ template <size_t N> void PreviewTelemetry(const TelemetryEvent &e, const Telemet
 inline ::fn::Result<bool, ::fn::Fault> SealTelemetry(const TelemetryGate &g, const TelemetryEvent &e) noexcept {
 ```
 
-- **What:** What: запечатать телеметрию для отправки: отказ без затвора согласия
-- **Low-level:** Low-level: проверка флагов, без вербов хоста.
+- **What:** запечатать телеметрию для отправки: отказ без затвора согласия и всегда отказ при чужих данных (U-26). Сети здесь нет — отправка идёт через Http с kCapNet только после успеха Seal.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -783,4 +783,4 @@ inline ::fn::Result<bool, ::fn::Fault> SealTelemetry(const TelemetryGate &g, con
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

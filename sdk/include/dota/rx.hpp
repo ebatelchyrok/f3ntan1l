@@ -125,6 +125,7 @@ class Signal {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 public:
     explicit Signal(T initial = T{}) noexcept
         : slot_(detail_rx::g_NextSignalId++ % detail_rx::kMaxSignalSlots), value_(std::move(initial)) {
@@ -138,6 +139,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T& Get() const noexcept {
         detail_rx::RecordRead(slot_);
         return value_;
@@ -148,6 +150,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     const T& Peek() const noexcept { return value_; }
 
     // Unit: —
@@ -155,6 +158,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Set(T new_value) noexcept {
         if constexpr (requires(const T& a, const T& b) { a == b; }) {
             if (value_ == new_value) return;
@@ -168,6 +172,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     uint64_t Version() const noexcept { return detail_rx::g_SignalVersions[slot_]; }
     operator const T&() const noexcept { return Get(); }
 };
@@ -206,6 +211,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Invalidate() noexcept { evaluated_ = false; }
     operator const T&() const noexcept { return Get(); }
 };
@@ -229,6 +235,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void Invalidate() noexcept {
         has_baked_ = false;
         surf_.Invalidate();
@@ -239,6 +246,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename BakeFn>
     void Render(ScreenPos pos, BakeFn&& bake_commands, float opacity = 1.0f) noexcept {
         if (!has_baked_ || deps_.IsAnyDirty()) {
@@ -269,6 +277,7 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     void ApplyGaussianBlur(float radius) noexcept {
         surf_.ApplyGaussianBlur(radius);
     }
@@ -299,6 +308,7 @@ struct ChangedSender : fn::exec::detail::SenderTag {
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         void Start() noexcept {
             fn::exec::GameTick().Enqueue(&Dispatch, this);
         }
@@ -308,6 +318,7 @@ struct ChangedSender : fn::exec::detail::SenderTag {
         // Phase: —
         // Price: —
         // Source: —
+        // Since: —
         static void Dispatch(void* ctx) noexcept {
             auto* self = static_cast<Op*>(ctx);
             if constexpr (requires(const Rcvr& r) { r.Abandoned(); }) {
@@ -329,6 +340,7 @@ struct ChangedSender : fn::exec::detail::SenderTag {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
         return Op<Rcvr>{sig, seen, std::move(rcvr)};
@@ -338,6 +350,7 @@ struct ChangedSender : fn::exec::detail::SenderTag {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     template <typename Rcvr>
     Op<Rcvr> Connect(Rcvr rcvr) const& noexcept {
         return Op<Rcvr>{sig, seen, std::move(rcvr)};
@@ -349,6 +362,7 @@ struct ChangedSender : fn::exec::detail::SenderTag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T>
 inline ChangedSender<T> WhenChanged(const Signal<T>& sig) noexcept {
     return ChangedSender<T>{{}, &sig, sig.Version()};

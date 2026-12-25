@@ -38,6 +38,7 @@ namespace dota::gank {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения позиции и скорости; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest,
                                     float danger = 0.0f) noexcept {
   if (!me || !me.IsAlive()) {
@@ -64,6 +65,7 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest,
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения двух позиций и скорости; без аллокаций.
 // Source: —
+// Since: —
 inline fn::Estimate<Duration> EtaTo(CNPC me, CHero target,
                                     float danger = 0.0f) noexcept {
   if (!target || !target.IsAlive()) {
@@ -93,6 +95,7 @@ namespace dota::death {
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline bool KeepsBuyback(CPlayer me, Gold cost) noexcept {
   if (!me.IsValid()) {
     return false;
@@ -113,6 +116,7 @@ namespace dota::economy {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — один верб economies + скан до 24 записей; без аллокаций.
 // Source: —
+// Since: —
 inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
   if (team == Enum::TeamNum::None) {
     return Gold{0};
@@ -138,6 +142,7 @@ inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — два скана economies; без аллокаций.
 // Source: —
+// Since: —
 inline Gold Lead() noexcept {
   const Gold radiant = TeamNetWorth(Enum::TeamNum::Radiant);
   const Gold dire = TeamNetWorth(Enum::TeamNum::Dire);
@@ -160,6 +165,7 @@ namespace dota::draft {
 // Phase: —
 // Price: Costly — один поиск по таблице; без аллокаций.
 // Source: db::HeroSpec
+// Since: —
 inline const db::HeroSpec *SpecOf(HeroId hero) noexcept {
   return host_data::FindHero(hero);
 }
@@ -179,6 +185,7 @@ namespace dota::push {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — скан героев + фильтры; без аллокаций.
 // Source: —
+// Since: —
 inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
   const CHero me = ::dota::Heroes::GetLocal();
   if (!me) {

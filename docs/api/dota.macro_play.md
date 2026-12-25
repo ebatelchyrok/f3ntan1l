@@ -6,8 +6,8 @@
 inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest, float danger = 0.0f) noexcept {
 ```
 
-- **What:** What: время подхода героя к точке (геометрия, без магии).
-- **Low-level:** Low-level: nav::Eta по дистанции до точки на моей скорости; опасность —
+- **What:** время подхода героя к точке (геометрия, без магии).
+- **Low-level:** 
 - **Cost:** чтения позиции и скорости; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Duration (тип возврата)
@@ -23,8 +23,8 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest, float danger = 0.0f) n
 inline fn::Estimate<Duration> EtaTo(CNPC me, CHero target, float danger = 0.0f) noexcept {
 ```
 
-- **What:** What: время подхода героя к цели ганка (позиция цели, без предсказания).
-- **Low-level:** Low-level: EtaTo до позиции цели; пустая/мёртвая цель — доверие 0.
+- **What:** время подхода героя к цели ганка (позиция цели, без предсказания).
+- **Low-level:** 
 - **Cost:** чтения двух позиций и скорости; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Duration (тип возврата)
@@ -40,8 +40,8 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, CHero target, float danger = 0.0f) 
 inline bool KeepsBuyback(CPlayer me, Gold cost) noexcept {
 ```
 
-- **What:** What: останется ли выкуп после покупки на сумму cost (план §24.18).
-- **Low-level:** Low-level: чистая арифметика над CPlayer::TotalGold/BuybackCost.
+- **What:** останется ли выкуп после покупки на сумму cost (план §24.18).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -57,8 +57,8 @@ inline bool KeepsBuyback(CPlayer me, Gold cost) noexcept {
 inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
 ```
 
-- **What:** What: суммарный нетворс команды (план §24.20, разница сетей).
-- **Low-level:** Low-level: Players::AllInto со стековым буфером, сумма NetWorth по команде.
+- **What:** суммарный нетворс команды (план §24.20, разница сетей).
+- **Low-level:** 
 - **Cost:** один верб economies + скан до 24 записей; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Gold (тип возврата)
@@ -74,8 +74,8 @@ inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
 inline Gold Lead() noexcept {
 ```
 
-- **What:** What: лидерство по нетворсу (Radiant минус Dire, план §24.20).
-- **Low-level:** Low-level: два TeamNetWorth; прогноз графика — на вызывающей стороне.
+- **What:** лидерство по нетворсу (Radiant минус Dire, план §24.20).
+- **Low-level:** 
 - **Cost:** два скана economies; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Gold (тип возврата)
@@ -91,8 +91,8 @@ inline Gold Lead() noexcept {
 inline const db::HeroSpec *SpecOf(HeroId hero) noexcept {
 ```
 
-- **What:** What: статическая строка героя для оценки состава (план §24.21).
-- **Low-level:** Low-level: host_data::FindHero, без новых вербов; null когда нет.
+- **What:** статическая строка героя для оценки состава (план §24.21).
+- **Low-level:** 
 - **Cost:** один поиск по таблице; без аллокаций.
 - **Thread:** any; строки хоста иммутабельны.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline const db::HeroSpec *SpecOf(HeroId hero) noexcept {
 inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
 ```
 
-- **What:** What: сколько живых видимых врагов рядом с точкой пуша (план §24.23).
-- **Low-level:** Low-level: World::EnemyHeroesNearCount от локального героя; без него — 0.
+- **What:** сколько живых видимых врагов рядом с точкой пуша (план §24.23).
+- **Low-level:** 
 - **Cost:** скан героев + фильтры; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -120,4 +120,4 @@ inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -312,14 +312,14 @@ template <typename T, typename U, typename Op> constexpr U Accumulate(std::span<
 template <typename T, typename U, typename Op> constexpr U Fold(std::span<const T> s, U init, Op &&op) noexcept(std::is_nothrow_invocable_v<Op, U, const T &>) {
 ```
 
-- **What:** What: fold left with op, same engine as Accumulate (F-08 name).
-- **Low-level:** Low-level: none (plain loop).
+- **What:** fold left with op, same engine as Accumulate (F-08 name).
+- **Low-level:** 
 - **Cost:** one op call per element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one op call per element.
+- **Price:** one op call per element.
 - **Source:** —
 - **Since:** —
 
@@ -329,14 +329,14 @@ template <typename T, typename U, typename Op> constexpr U Fold(std::span<const 
 template <typename T, typename Pred> constexpr size_t Filter(std::span<const T> in, std::span<T> out, Pred &&pred) noexcept( std::is_nothrow_invocable_v<Pred, const T &> && std::is_nothrow_copy_assignable_v<T>) {
 ```
 
-- **What:** What: copy matching elements into out; safe in place (SAM-184).
-- **Low-level:** Low-level: none (plain loop).
+- **What:** copy matching elements into out; safe in place (SAM-184).
+- **Low-level:** 
 - **Cost:** one predicate call per readable element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one predicate call per readable element.
+- **Price:** one predicate call per readable element.
 - **Source:** —
 - **Since:** —
 
@@ -346,14 +346,14 @@ template <typename T, typename Pred> constexpr size_t Filter(std::span<const T> 
 template <typename T> constexpr std::span<T> Take(std::span<T> s, size_t n) noexcept {
 ```
 
-- **What:** What: first n elements as a span (eager O(1) slice, no allocation).
-- **Low-level:** Low-level: none (pointer arithmetic).
+- **What:** first n elements as a span (eager O(1) slice, no allocation).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -363,14 +363,14 @@ template <typename T> constexpr std::span<T> Take(std::span<T> s, size_t n) noex
 template <typename T> constexpr std::span<T> Skip(std::span<T> s, size_t n) noexcept {
 ```
 
-- **What:** What: drop the first n elements, rest as a span (eager O(1) slice).
-- **Low-level:** Low-level: none (pointer arithmetic).
+- **What:** drop the first n elements, rest as a span (eager O(1) slice).
+- **Low-level:** 
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — zero.
+- **Price:** zero.
 - **Source:** —
 - **Since:** —
 
@@ -414,14 +414,14 @@ template <typename T, typename F> constexpr void Transform(std::span<T> s, F &&f
 template <typename T, typename U, typename F> constexpr size_t Map(std::span<const T> src, std::span<U> dst, F &&f) noexcept(std::is_nothrow_invocable_v<F, const T &>) {
 ```
 
-- **What:** What: eager transform into out (F-08 Map over spans, no lazy views).
-- **Low-level:** Low-level: none (plain loop, same engine as Transform).
+- **What:** eager transform into out (F-08 Map over spans, no lazy views).
+- **Low-level:** 
 - **Cost:** one fn call per written element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one fn call per written element.
+- **Price:** one fn call per written element.
 - **Source:** —
 - **Since:** —
 
@@ -516,14 +516,14 @@ template <typename T> constexpr T *MaxElement(std::span<T> s) noexcept(noexcept(
 template <typename T> constexpr void Rotate(std::span<T> s, size_t mid) noexcept(std::is_nothrow_move_assignable_v<T>) {
 ```
 
-- **What:** What: rotate left by mid ([0,mid) moves to the end, in place).
-- **Low-level:** Low-level: none (three Reverse passes).
+- **What:** rotate left by mid ([0,mid) moves to the end, in place).
+- **Low-level:** 
 - **Cost:** one move per element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one move per element.
+- **Price:** one move per element.
 - **Source:** —
 - **Since:** —
 
@@ -533,14 +533,14 @@ template <typename T> constexpr void Rotate(std::span<T> s, size_t mid) noexcept
 template <typename T, typename Eq> constexpr size_t GroupBy(std::span<const T> s, std::span<size_t> bounds, Eq &&eq) noexcept( std::is_nothrow_invocable_v<Eq, const T &, const T &>) {
 ```
 
-- **What:** What: start offsets of consecutive-equal runs; returns the group count.
-- **Low-level:** Low-level: none (plain loop).
+- **What:** start offsets of consecutive-equal runs; returns the group count.
+- **Low-level:** 
 - **Cost:** one eq call per adjacent pair.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one eq call per adjacent pair.
+- **Price:** one eq call per adjacent pair.
 - **Source:** —
 - **Since:** —
 
@@ -635,14 +635,14 @@ template <typename T, typename ScoreFn> constexpr const T *MinOf(std::span<const
 template <typename T, typename Proj> constexpr const T *MinBy(std::span<const T> s, Proj &&proj) noexcept( std::is_nothrow_invocable_v<Proj, const T &>) {
 ```
 
-- **What:** What: element with the smallest projection (member pointer or scorer).
-- **Low-level:** Low-level: none (plain loop; NaN scores never win, like MinOf).
+- **What:** element with the smallest projection (member pointer or scorer).
+- **Low-level:** 
 - **Cost:** one projection call per element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one projection call per element.
+- **Price:** one projection call per element.
 - **Source:** —
 - **Since:** —
 
@@ -652,14 +652,14 @@ template <typename T, typename Proj> constexpr const T *MinBy(std::span<const T>
 template <typename T, typename Proj> constexpr const T *MaxBy(std::span<const T> s, Proj &&proj) noexcept( std::is_nothrow_invocable_v<Proj, const T &>) {
 ```
 
-- **What:** What: element with the largest projection (member pointer or scorer).
-- **Low-level:** Low-level: none (plain loop; NaN scores never win, like MaxOf).
+- **What:** element with the largest projection (member pointer or scorer).
+- **Low-level:** 
 - **Cost:** one projection call per element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one projection call per element.
+- **Price:** one projection call per element.
 - **Source:** —
 - **Since:** —
 
@@ -669,16 +669,16 @@ template <typename T, typename Proj> constexpr const T *MaxBy(std::span<const T>
 template <typename T, typename Proj> constexpr auto SumBy(std::span<const T> s, Proj &&proj) noexcept( std::is_nothrow_invocable_v<Proj, const T &>) {
 ```
 
-- **What:** What: sum of projections (member pointer or scorer); S{} when empty.
-- **Low-level:** Low-level: none (plain loop).
+- **What:** sum of projections (member pointer or scorer); S{} when empty.
+- **Low-level:** 
 - **Cost:** one projection call per element.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — one projection call per element.
+- **Price:** one projection call per element.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

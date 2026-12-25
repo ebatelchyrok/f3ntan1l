@@ -6,8 +6,8 @@
 inline bool CanSwap(CNPC me, CItem item, Enum::InventorySlot to) noexcept {
 ```
 
-- **What:** What: можно ли переложить предмет (валиден, лежит у me, слот отличается).
-- **Low-level:** Low-level: CItem::Slot + CNPC::GetItemInSlot, без новых вербов.
+- **What:** можно ли переложить предмет (валиден, лежит у me, слот отличается).
+- **Low-level:** 
 - **Cost:** до двух чтений инвентаря; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -23,8 +23,8 @@ inline bool CanSwap(CNPC me, CItem item, Enum::InventorySlot to) noexcept {
 inline bool Swap(CNPC me, Enum::InventorySlot from, Enum::InventorySlot to) noexcept {
 ```
 
-- **What:** What: переложить предмет из слота в слот (профиль раскладки, kCapOrders).
-- **Low-level:** Low-level: CanSwap-гарда, затем CNPC::SwapItems (MoveItem-ордер).
+- **What:** переложить предмет из слота в слот (профиль раскладки, kCapOrders).
+- **Low-level:** 
 - **Cost:** гвард плюс один ордер; без аллокаций.
 - **Thread:** game thread, фаза приказов; правило «не парковать нужный в бою предмет в рюкзак» — на вызывающей стороне (см. страницу области 24.6).
 - **Unit:** —
@@ -40,8 +40,8 @@ inline bool Swap(CNPC me, Enum::InventorySlot from, Enum::InventorySlot to) noex
 inline float Threat(CHero me, CNPC enemy) noexcept {
 ```
 
-- **What:** What: угроза врага для выбора цели (больше — опаснее, план §24.11).
-- **Low-level:** Low-level: combat::detail_combat::ScoreCandidate с HighestThreat,
+- **What:** угроза врага для выбора цели (больше — опаснее, план §24.11).
+- **Low-level:** 
 - **Cost:** чтения урона/уровня/позиций; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -57,8 +57,8 @@ inline float Threat(CHero me, CNPC enemy) noexcept {
 inline float Value(CNPC target, Enum::DamageType type = Enum::DamageType::Physical) noexcept {
 ```
 
-- **What:** What: оценка убиваемости цели (меньше — легче убить, план §24.11).
-- **Low-level:** Low-level: CNPC::EffectiveHP, без новых вербов; тип урона выбирает
+- **What:** оценка убиваемости цели (меньше — легче убить, план §24.11).
+- **Low-level:** 
 - **Cost:** одно чтение; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -74,8 +74,8 @@ inline float Value(CNPC target, Enum::DamageType type = Enum::DamageType::Physic
 inline size_t IncomingCount(CNPC me, Duration within) noexcept {
 ```
 
-- **What:** What: число угроз, попадающих в меня за окно (снаряды + атаки, §24.13).
-- **Low-level:** Low-level: Projectiles::IncomingToStream +
+- **What:** число угроз, попадающих в меня за окно (снаряды + атаки, §24.13).
+- **Low-level:** 
 - **Cost:** два верба со стековыми буферами до 64 записей; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -91,8 +91,8 @@ inline size_t IncomingCount(CNPC me, Duration within) noexcept {
 inline bool WorthDodging(Damage estimate, Health max_hp, float frac) noexcept {
 ```
 
-- **What:** What: стоит ли тратить средство уклонения (порог — доля max HP, §24.13).
-- **Low-level:** Low-level: чистая арифметика над аргументами, ни во что не lowers.
+- **What:** стоит ли тратить средство уклонения (порог — доля max HP, §24.13).
+- **Low-level:** 
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -108,8 +108,8 @@ inline bool WorthDodging(Damage estimate, Health max_hp, float frac) noexcept {
 inline bool IsControlledBy(CNPC unit, CHero owner) noexcept {
 ```
 
-- **What:** What: подконтролен ли юнит владельцу (иллюзии/призывы, план §24.15).
-- **Low-level:** Low-level: CEntity::Owner (Entity_GetOwner), сравнение handle.
+- **What:** подконтролен ли юнит владельцу (иллюзии/призывы, план §24.15).
+- **Low-level:** 
 - **Cost:** один верб; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -125,8 +125,8 @@ inline bool IsControlledBy(CNPC unit, CHero owner) noexcept {
 inline bool WillSurvive(CNPC me, Duration window) noexcept {
 ```
 
-- **What:** What: проживу ли под этим уроном окно (план §24.24).
-- **Low-level:** Low-level: HealthPrediction::PredictHP, без новых вербов; подсказка
+- **What:** проживу ли под этим уроном окно (план §24.24).
+- **Low-level:** 
 - **Cost:** трекеры снарядов/атак; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -137,4 +137,4 @@ inline bool WillSurvive(CNPC me, Duration window) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

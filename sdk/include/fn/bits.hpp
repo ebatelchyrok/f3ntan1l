@@ -22,6 +22,7 @@ template <typename T> constexpr int BitWidth() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> constexpr int PopCount(T v) noexcept {
   static_assert(std::is_unsigned_v<T>,
                 "fn::PopCount requires an unsigned integer");
@@ -67,6 +68,7 @@ template <typename T> constexpr int CTZ(T v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> constexpr T Rotl(T v, int s) noexcept {
   static_assert(std::is_unsigned_v<T>, "fn::Rotl requires an unsigned integer");
   constexpr int kW = detail_bits::BitWidth<T>();
@@ -85,6 +87,7 @@ template <typename T> constexpr T Rotl(T v, int s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> constexpr T Rotr(T v, int s) noexcept {
   static_assert(std::is_unsigned_v<T>, "fn::Rotr requires an unsigned integer");
   constexpr int kW = detail_bits::BitWidth<T>();
@@ -101,6 +104,7 @@ template <typename T> constexpr T Rotr(T v, int s) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint16_t ByteSwap(uint16_t v) noexcept {
   return static_cast<uint16_t>((v << 8) | (v >> 8));
 }
@@ -110,6 +114,7 @@ constexpr uint16_t ByteSwap(uint16_t v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t ByteSwap(uint32_t v) noexcept {
   return ((v & 0x000000FFu) << 24) | ((v & 0x0000FF00u) << 8) |
          ((v & 0x00FF0000u) >> 8) | ((v & 0xFF000000u) >> 24);
@@ -120,6 +125,7 @@ constexpr uint32_t ByteSwap(uint32_t v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint64_t ByteSwap(uint64_t v) noexcept {
   return ((v & 0x00000000000000FFULL) << 56) |
          ((v & 0x000000000000FF00ULL) << 40) |
@@ -136,6 +142,7 @@ constexpr uint64_t ByteSwap(uint64_t v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> constexpr bool IsPow2(T v) noexcept {
   static_assert(std::is_unsigned_v<T>,
                 "fn::IsPow2 requires an unsigned integer");
@@ -149,6 +156,7 @@ template <typename T> constexpr bool IsPow2(T v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> constexpr T NextPow2(T v) noexcept {
   static_assert(std::is_unsigned_v<T>,
                 "fn::NextPow2 requires an unsigned integer");
@@ -173,6 +181,7 @@ template <typename T> constexpr T NextPow2(T v) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename E>
 constexpr std::underlying_type_t<E> EnumRaw(E e) noexcept {
   static_assert(std::is_enum_v<E>, "fn::EnumRaw requires an enum type");
@@ -184,6 +193,7 @@ constexpr std::underlying_type_t<E> EnumRaw(E e) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename E> constexpr bool EnumHasFlag(E value, E flag) noexcept {
   static_assert(std::is_enum_v<E>, "fn::EnumHasFlag requires an enum type");
   using U = std::underlying_type_t<E>;
@@ -195,6 +205,7 @@ template <typename E> constexpr bool EnumHasFlag(E value, E flag) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename E> constexpr E EnumOr(E a, E b) noexcept {
   static_assert(std::is_enum_v<E>, "fn::EnumOr requires an enum type");
   using U = std::underlying_type_t<E>;

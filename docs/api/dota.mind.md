@@ -6,8 +6,8 @@
 inline std::string_view NearestName(std::string_view want, std::span<const std::string_view> table) noexcept {
 ```
 
-- **What:** What: ближайший кандидат из таблицы (подсказка при опечатке, O-12):
-- **Low-level:** Low-level: проход по таблице с EditDistance, без вербов.
+- **What:** ближайший кандидат из таблицы (подсказка при опечатке, O-12): пусто, когда таблица пуста; иначе лучший по EditDistance (ничья — первый).
+- **Low-level:** 
 - **Cost:** O(таблица * 48 * 48), без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -23,14 +23,14 @@ inline std::string_view NearestName(std::string_view want, std::span<const std::
 constexpr RuleCond When(uint64_t fact, bool want = true) noexcept {
 ```
 
-- **What:** What: построить условие (факт должен быть/не быть истинным).
-- **Low-level:** Low-level: агрегат, без вербов.
+- **What:** построить условие (факт должен быть/не быть истинным).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -40,8 +40,8 @@ constexpr RuleCond When(uint64_t fact, bool want = true) noexcept {
 bool DeclareFact(uint64_t hash) noexcept { return DeclareImpl(hash, {}); }
 ```
 
-- **What:** What: объявить факт по хэшу (имя неизвестно — подсказок по нему нет).
-- **Low-level:** Low-level: линейный поиск + слот, без вербов.
+- **What:** объявить факт по хэшу (имя неизвестно — подсказок по нему нет).
+- **Low-level:** 
 - **Cost:** O(фактов); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -57,14 +57,14 @@ bool DeclareFact(uint64_t hash) noexcept { return DeclareImpl(hash, {}); }
 fn::Option<uint8_t> FindFact(std::string_view name) const noexcept {
 ```
 
-- **What:** What: найти факт по имени (пусто — не объявлен).
-- **Low-level:** Low-level: линейный проход с NameEq, без вербов.
+- **What:** найти факт по имени (пусто — не объявлен).
+- **Low-level:** 
 - **Cost:** O(фактов).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(фактов).
+- **Price:** O(фактов).
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ fn::Option<uint8_t> FindFact(std::string_view name) const noexcept {
 fn::Option<uint8_t> FindFact(uint64_t hash) const noexcept {
 ```
 
-- **What:** What: найти факт по хэшу (пусто — не объявлен).
-- **Low-level:** Low-level: линейный проход, без вербов.
+- **What:** найти факт по хэшу (пусто — не объявлен).
+- **Low-level:** 
 - **Cost:** O(фактов).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(фактов).
+- **Price:** O(фактов).
 - **Source:** —
 - **Since:** —
 
@@ -91,8 +91,8 @@ fn::Option<uint8_t> FindFact(uint64_t hash) const noexcept {
 bool SetFact(std::string_view name, bool value) noexcept {
 ```
 
-- **What:** What: выставить факт (первая установка и смена — грязные правила).
-- **Low-level:** Low-level: поиск + пометка подписчиков, без вербов.
+- **What:** выставить факт (первая установка и смена — грязные правила).
+- **Low-level:** 
 - **Cost:** O(фактов + правил * условий); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -108,8 +108,8 @@ bool SetFact(std::string_view name, bool value) noexcept {
 bool SetFact(uint64_t hash, bool value) noexcept {
 ```
 
-- **What:** What: выставить факт по хэшу (false — не объявлен).
-- **Low-level:** Low-level: поиск + пометка подписчиков, без вербов.
+- **What:** выставить факт по хэшу (false — не объявлен).
+- **Low-level:** 
 - **Cost:** O(фактов + правил * условий); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -125,8 +125,8 @@ bool SetFact(uint64_t hash, bool value) noexcept {
 bool RemoveFact(std::string_view name) noexcept {
 ```
 
-- **What:** What: отозвать факт (условия на него — ложь; подписчики грязные).
-- **Low-level:** Low-level: сброс флага + пометка подписчиков, без вербов.
+- **What:** отозвать факт (условия на него — ложь; подписчики грязные).
+- **Low-level:** 
 - **Cost:** O(правил * условий); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -142,8 +142,8 @@ bool RemoveFact(std::string_view name) noexcept {
 bool RemoveFact(uint64_t hash) noexcept {
 ```
 
-- **What:** What: отозвать факт по хэшу (false — не объявлен).
-- **Low-level:** Low-level: сброс флага + пометка подписчиков, без вербов.
+- **What:** отозвать факт по хэшу (false — не объявлен).
+- **Low-level:** 
 - **Cost:** O(правил * условий); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -159,8 +159,8 @@ bool RemoveFact(uint64_t hash) noexcept {
 template <typename Fire> size_t Poll(Fire &&fire) {
 ```
 
-- **What:** What: оценить грязные правила и выстрелить фронтом false→true
-- **Low-level:** Low-level: переоценка подписок + арбитраж проходом, без вербов.
+- **What:** оценить грязные правила и выстрелить фронтом false→true (порядок — приоритет; exclusive — только победитель). fire(rule_id, priority); SetFact из fire виден следующему Poll (реентрантность — занято, возврат 0, как в Elm::Execute).
+- **Low-level:** 
 - **Cost:** O(грязных * условий + правил^2); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -176,14 +176,14 @@ template <typename Fire> size_t Poll(Fire &&fire) {
 bool IsTrue(uint64_t id) const noexcept {
 ```
 
-- **What:** What: правило сейчас истинно (для стадии политики M по триггеру).
-- **Low-level:** Low-level: поиск + чтение флага, без вербов.
+- **What:** правило сейчас истинно (для стадии политики M по триггеру).
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ bool IsTrue(uint64_t id) const noexcept {
 bool HasRule(uint64_t id) const noexcept { return FindSlot(id) != nullptr; }
 ```
 
-- **What:** What: есть ли правило с id.
-- **Low-level:** Low-level: линейный поиск, без вербов.
+- **What:** есть ли правило с id.
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ bool HasRule(uint64_t id) const noexcept { return FindSlot(id) != nullptr; }
 uint32_t Evals(uint64_t id) const noexcept {
 ```
 
-- **What:** What: сколько раз правило переоценивалось (инкрементальность, QA).
-- **Low-level:** Low-level: поиск + чтение счётчика, без вербов.
+- **What:** сколько раз правило переоценивалось (инкрементальность, QA).
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ uint32_t Evals(uint64_t id) const noexcept {
 uint64_t TriggerOf(uint64_t id) const noexcept {
 ```
 
-- **What:** What: триггер on правила (0 — любое событие/без триггера).
-- **Low-level:** Low-level: поиск + чтение хэша, без вербов.
+- **What:** триггер on правила (0 — любое событие/без триггера).
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ uint64_t TriggerOf(uint64_t id) const noexcept {
 uint32_t InsistMs(uint64_t id) const noexcept {
 ```
 
-- **What:** What: окно настойчивости правила, мс (исполняет стадия политики M).
-- **Low-level:** Low-level: поиск + чтение поля, без вербов.
+- **What:** окно настойчивости правила, мс (исполняет стадия политики M).
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ uint32_t InsistMs(uint64_t id) const noexcept {
 std::string_view ExplainOf(uint64_t id) const noexcept {
 ```
 
-- **What:** What: объяснение правила для инспектора («почему сработало», Y-23).
-- **Low-level:** Low-level: поиск + срез имени, без вербов.
+- **What:** объяснение правила для инспектора («почему сработало», Y-23).
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ std::string_view ExplainOf(uint64_t id) const noexcept {
 uint8_t FactCount() const noexcept { return nfacts_; }
 ```
 
-- **What:** What: число объявленных фактов.
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** число объявленных фактов.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ uint8_t FactCount() const noexcept { return nfacts_; }
 uint8_t RuleCount() const noexcept { return nrules_; }
 ```
 
-- **What:** What: число правил.
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** число правил.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -312,14 +312,14 @@ uint8_t RuleCount() const noexcept { return nrules_; }
 std::string_view FactNameAt(uint8_t i) const noexcept {
 ```
 
-- **What:** What: имя i-го факта (таблица для подсказок загрузчика JSON).
-- **Low-level:** Low-level: срез слота, без вербов.
+- **What:** имя i-го факта (таблица для подсказок загрузчика JSON).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -329,14 +329,14 @@ std::string_view FactNameAt(uint8_t i) const noexcept {
 void Clear() noexcept {
 ```
 
-- **What:** What: сбросить факты, правила и грязь (узел и имя сохраняются).
-- **Low-level:** Low-level: счётчики в ноль, без вербов.
+- **What:** сбросить факты, правила и грязь (узел и имя сохраняются).
+- **Low-level:** 
 - **Cost:** O(слотов).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(слотов).
+- **Price:** O(слотов).
 - **Source:** —
 - **Since:** —
 
@@ -346,14 +346,14 @@ void Clear() noexcept {
 uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 ```
 
-- **What:** What: число записей в кольце трассы узла (не больше kTraceCap).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** число записей в кольце трассы узла (не больше kTraceCap).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -363,14 +363,14 @@ uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 ```
 
-- **What:** What: всего записей за жизнь узла (кольцо хранит последние).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** всего записей за жизнь узла (кольцо хранит последние).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -380,14 +380,14 @@ uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 const fn::Node &Trace() const noexcept { return node_; }
 ```
 
-- **What:** What: трасса узла (общий формат Y-23; общий инспектор styles::StyleNodeOf
-- **Low-level:** Low-level: доступ к Node, без вербов.
+- **What:** трасса узла (общий формат Y-23; общий инспектор styles::StyleNodeOf читает её без знания рантайма правил).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -397,8 +397,8 @@ const fn::Node &Trace() const noexcept { return node_; }
 bool DeclareImpl(uint64_t hash, std::string_view name) noexcept {
 ```
 
-- **What:** What: объявить слот факта (общее тело двух DeclareFact).
-- **Low-level:** Low-level: поиск дубликата + слот, без вербов.
+- **What:** объявить слот факта (общее тело двух DeclareFact).
+- **Low-level:** 
 - **Cost:** O(фактов); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -414,8 +414,8 @@ bool DeclareImpl(uint64_t hash, std::string_view name) noexcept {
 bool SetFactAt(uint8_t f, bool value) noexcept {
 ```
 
-- **What:** What: выставить слот факта по индексу (общее тело двух SetFact).
-- **Low-level:** Low-level: смена + пометка подписчиков, без вербов.
+- **What:** выставить слот факта по индексу (общее тело двух SetFact).
+- **Low-level:** 
 - **Cost:** O(правил * условий); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -431,14 +431,14 @@ bool SetFactAt(uint8_t f, bool value) noexcept {
 void MarkSubsDirty(uint8_t f) noexcept {
 ```
 
-- **What:** What: пометить правила, читающие факт f.
-- **Low-level:** Low-level: проход по условиям, без вербов.
+- **What:** пометить правила, читающие факт f.
+- **Low-level:** 
 - **Cost:** O(правил * условий).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил * условий).
+- **Price:** O(правил * условий).
 - **Source:** —
 - **Since:** —
 
@@ -448,14 +448,14 @@ void MarkSubsDirty(uint8_t f) noexcept {
 bool WinsGroup(uint8_t i) const noexcept {
 ```
 
-- **What:** What: правило — победитель своей exclusive-группы.
-- **Low-level:** Low-level: проход по группе (выше приоритет, ничья — меньший индекс),
+- **What:** правило — победитель своей exclusive-группы.
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -465,14 +465,14 @@ bool WinsGroup(uint8_t i) const noexcept {
 const RuleSlot *FindSlot(uint64_t id) const noexcept {
 ```
 
-- **What:** What: слот правила по id (null — нет).
-- **Low-level:** Low-level: линейный поиск, без вербов.
+- **What:** слот правила по id (null — нет).
+- **Low-level:** 
 - **Cost:** O(правил).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(правил).
+- **Price:** O(правил).
 - **Source:** —
 - **Since:** —
 
@@ -482,14 +482,14 @@ const RuleSlot *FindSlot(uint64_t id) const noexcept {
 constexpr const char *Describe(RulesJsonErr e) noexcept {
 ```
 
-- **What:** What: человекочитаемый текст кода ошибки загрузки.
-- **Low-level:** Low-level: чистый switch, без вербов.
+- **What:** человекочитаемый текст кода ошибки загрузки.
+- **Low-level:** 
 - **Cost:** нет, constexpr.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет, constexpr.
+- **Price:** нет, constexpr.
 - **Source:** —
 - **Since:** —
 
@@ -499,14 +499,14 @@ constexpr const char *Describe(RulesJsonErr e) noexcept {
 template <typename Rules, size_t kErrCap> bool LoadRulesJson(std::string_view text, Rules &rules, std::span<const std::string_view> known_triggers, fn::StrBuf<kErrCap> &err) {
 ```
 
-- **What:** What: разобрать JSON-правила в набор (false — текст ошибки в err).
-- **Low-level:** Low-level: fn::json::Doc на стеке + резолв имён, без вербов.
+- **What:** разобрать JSON-правила в набор (false — текст ошибки в err).
+- **Low-level:** 
 - **Cost:** O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
 - **Thread:** owning thread (обычно OnLoad/конфиг).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
+- **Price:** O(текст + правил * условий * фактов); арена Doc<64,1024> на стеке.
 - **Source:** —
 - **Since:** —
 
@@ -516,14 +516,14 @@ template <typename Rules, size_t kErrCap> bool LoadRulesJson(std::string_view te
 constexpr Hash32 IntentOrigin(uint64_t id) noexcept {
 ```
 
-- **What:** What: origin-хэш намерения для Ticket::Origin (Y-12: ордер виден арбитру M
-- **Low-level:** Low-level: FNV-1a соли + свёртка id, без вербов.
+- **What:** origin-хэш намерения для Ticket::Origin (Y-12: ордер виден арбитру M как Intent(id), а не как анонимный приказ плагина).
+- **Low-level:** 
 - **Cost:** нет, constexpr.
 - **Thread:** any.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет, constexpr.
+- **Price:** нет, constexpr.
 - **Source:** —
 - **Since:** —
 
@@ -533,14 +533,14 @@ constexpr Hash32 IntentOrigin(uint64_t id) noexcept {
 bool SetWant(uint64_t id, uint64_t want) noexcept {
 ```
 
-- **What:** What: сменить желаемое (новая эпоха; false — нет такого).
-- **Low-level:** Low-level: поиск + поле, без вербов.
+- **What:** сменить желаемое (новая эпоха; false — нет такого).
+- **Low-level:** 
 - **Cost:** O(намерений).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(намерений).
+- **Price:** O(намерений).
 - **Source:** —
 - **Since:** —
 
@@ -550,14 +550,14 @@ bool SetWant(uint64_t id, uint64_t want) noexcept {
 bool Drop(uint64_t id) noexcept {
 ```
 
-- **What:** What: снять намерение (false — нет такого).
-- **Low-level:** Low-level: swap-remove, без вербов.
+- **What:** снять намерение (false — нет такого).
+- **Low-level:** 
 - **Cost:** O(намерений).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(намерений).
+- **Price:** O(намерений).
 - **Source:** —
 - **Since:** —
 
@@ -567,14 +567,14 @@ bool Drop(uint64_t id) noexcept {
 bool MarkStale(uint64_t id) noexcept {
 ```
 
-- **What:** What: разрешить один повтор при том же want (ордер перебили или NoAck:
-- **Low-level:** Low-level: поиск + флаг, без вербов.
+- **What:** разрешить один повтор при том же want (ордер перебили или NoAck: мир нарушен, но дедуп держит тишину; M-02 сам повторяет только неподтверждённые Ticket, перебитые — за сверщиком).
+- **Low-level:** 
 - **Cost:** O(намерений).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(намерений).
+- **Price:** O(намерений).
 - **Source:** —
 - **Since:** —
 
@@ -584,8 +584,8 @@ bool MarkStale(uint64_t id) noexcept {
 template <typename Read, typename Emit> size_t Reconcile(Read &&read, Emit &&emit) {
 ```
 
-- **What:** What: сверить доску с миром: нарушенное — ордером через emit(id, want,
-- **Low-level:** Low-level: порядок на стеке + по одному read/emit, без вербов.
+- **What:** сверить доску с миром: нарушенное — ордером через emit(id, want, seq) (порядок — приоритет; emit false — без пометки, повтор на тике). Совпавший с want сбрасывает пометку (нарушение заново — новый ордер). Реентрантность — занято, возврат 0.
+- **Low-level:** 
 - **Cost:** O(намерений^2 + read + emit); без аллокаций.
 - **Thread:** игровой тик, фаза действий.
 - **Unit:** —
@@ -601,14 +601,14 @@ template <typename Read, typename Emit> size_t Reconcile(Read &&read, Emit &&emi
 uint8_t Count() const noexcept { return n_; }
 ```
 
-- **What:** What: число заявленных намерений (видимость доски для арбитра M).
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** число заявленных намерений (видимость доски для арбитра M).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -618,14 +618,14 @@ uint8_t Count() const noexcept { return n_; }
 const Intent *At(uint8_t i) const noexcept {
 ```
 
-- **What:** What: i-е намерение доски (null вне диапазона).
-- **Low-level:** Low-level: границы + указатель, без вербов.
+- **What:** i-е намерение доски (null вне диапазона).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -635,14 +635,14 @@ const Intent *At(uint8_t i) const noexcept {
 uint32_t Seq() const noexcept { return seq_; }
 ```
 
-- **What:** What: порядковый номер последнего ордера сверщика (монотонный).
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** порядковый номер последнего ордера сверщика (монотонный).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -652,14 +652,14 @@ uint32_t Seq() const noexcept { return seq_; }
 uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 ```
 
-- **What:** What: число записей в кольце трассы узла (не больше kTraceCap).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** число записей в кольце трассы узла (не больше kTraceCap).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -669,14 +669,14 @@ uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 ```
 
-- **What:** What: всего записей за жизнь узла (кольцо хранит последние).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** всего записей за жизнь узла (кольцо хранит последние).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -686,8 +686,8 @@ uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 template <typename Hard, typename Score> fn::Estimate<int32_t> Solve(Hard &&hard, Score &&score, uint32_t budget) {
 ```
 
-- **What:** What: искать не больше budget оценок от курсора; вернуть лучшее
-- **Low-level:** Low-level: лексикографический одометр + hard/score, без вербов.
+- **What:** искать не больше budget оценок от курсора; вернуть лучшее найденное (нет допустимого — INT32_MIN с уверенностью 0).
+- **Low-level:** 
 - **Cost:** O(budget * (hard + score)); без аллокаций.
 - **Thread:** owning thread (hard/score — чистые, без ордеров и вербов).
 - **Unit:** —
@@ -703,14 +703,14 @@ template <typename Hard, typename Score> fn::Estimate<int32_t> Solve(Hard &&hard
 bool HasSolution() const noexcept { return has_; }
 ```
 
-- **What:** What: есть ли допустимое назначение.
-- **Low-level:** Low-level: чтение флага, без вербов.
+- **What:** есть ли допустимое назначение.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -720,14 +720,14 @@ bool HasSolution() const noexcept { return has_; }
 int32_t BestScore() const noexcept { return best_score_; }
 ```
 
-- **What:** What: лучший счёт (0 без решения).
-- **Low-level:** Low-level: чтение поля, без вербов.
+- **What:** лучший счёт (0 без решения).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -737,14 +737,14 @@ int32_t BestScore() const noexcept { return best_score_; }
 uint8_t Best(uint8_t i) const noexcept {
 ```
 
-- **What:** What: значение i-й переменной лучшего назначения (0 вне диапазона).
-- **Low-level:** Low-level: границы + чтение, без вербов.
+- **What:** значение i-й переменной лучшего назначения (0 вне диапазона).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -754,14 +754,14 @@ uint8_t Best(uint8_t i) const noexcept {
 size_t BestInto(std::span<uint8_t> out) const noexcept {
 ```
 
-- **What:** What: скопировать лучшее назначение (возврат — сколько записано).
-- **Low-level:** Low-level: копия префикса, без вербов.
+- **What:** скопировать лучшее назначение (возврат — сколько записано).
+- **Low-level:** 
 - **Cost:** O(out.size()).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(out.size()).
+- **Price:** O(out.size()).
 - **Source:** —
 - **Since:** —
 
@@ -771,14 +771,14 @@ size_t BestInto(std::span<uint8_t> out) const noexcept {
 uint8_t VarCount() const noexcept { return nvars_; }
 ```
 
-- **What:** What: число переменных.
-- **Low-level:** Low-level: чтение поля, без вербов.
+- **What:** число переменных.
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -788,14 +788,14 @@ uint8_t VarCount() const noexcept { return nvars_; }
 uint32_t EvalsUsed() const noexcept { return evals_; }
 ```
 
-- **What:** What: всего выполнено оценок (сквозь вызовы Solve).
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** всего выполнено оценок (сквозь вызовы Solve).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -805,14 +805,14 @@ uint32_t EvalsUsed() const noexcept { return evals_; }
 float Coverage() const noexcept {
 ```
 
-- **What:** What: доля просмотренного пространства (1 — полный перебор).
-- **Low-level:** Low-level: отношение счётчиков, без вербов.
+- **What:** доля просмотренного пространства (1 — полный перебор).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -822,14 +822,14 @@ float Coverage() const noexcept {
 bool Done() const noexcept { return done_; }
 ```
 
-- **What:** What: пространство исчерпано (дальнейший Solve — холостой).
-- **Low-level:** Low-level: чтение флага, без вербов.
+- **What:** пространство исчерпано (дальнейший Solve — холостой).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -839,14 +839,14 @@ bool Done() const noexcept { return done_; }
 uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 ```
 
-- **What:** What: число записей в кольце трассы узла (не больше kTraceCap).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** число записей в кольце трассы узла (не больше kTraceCap).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -856,14 +856,14 @@ uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 ```
 
-- **What:** What: всего записей за жизнь узла (кольцо хранит последние).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** всего записей за жизнь узла (кольцо хранит последние).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -873,8 +873,8 @@ uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 void RecordOutput(std::string_view tag, const CNPC &actor, WorldPos pos, uint16_t priority, uint64_t chain, uint8_t ticket_state = 0) noexcept {
 ```
 
-- **What:** What: записать выход (ордер + состояние его Ticket) в цепочке chain.
-- **Low-level:** Low-level: FlightRecorder::RecordOrder + кольцо, без новых вербов.
+- **What:** записать выход (ордер + состояние его Ticket) в цепочке chain.
+- **Low-level:** 
 - **Cost:** O(1) + верб Recorder_Log; без аллокаций.
 - **Thread:** игровой тик (сразу после отправки ордера).
 - **Unit:** —
@@ -890,14 +890,14 @@ void RecordOutput(std::string_view tag, const CNPC &actor, WorldPos pos, uint16_
 size_t Size() const noexcept { return count_; }
 ```
 
-- **What:** What: число записей в кольце (не больше kCap).
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** число записей в кольце (не больше kCap).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -907,14 +907,14 @@ size_t Size() const noexcept { return count_; }
 uint32_t Seq() const noexcept { return seq_; }
 ```
 
-- **What:** What: монотонный порядок (seq последней записи; пусто — 0).
-- **Low-level:** Low-level: чтение счётчика, без вербов.
+- **What:** монотонный порядок (seq последней записи; пусто — 0).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -924,14 +924,14 @@ uint32_t Seq() const noexcept { return seq_; }
 size_t CopyTo(std::span<JournalRecord> out) const noexcept {
 ```
 
-- **What:** What: скопировать кольцо хронологически (старая → новая; возврат —
-- **Low-level:** Low-level: проход по кольцу в буфер вызывающего, без вербов.
+- **What:** скопировать кольцо хронологически (старая → новая; возврат — сколько записано; основа бэктеста Y-18).
+- **Low-level:** 
 - **Cost:** O(out.size()).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(out.size()).
+- **Price:** O(out.size()).
 - **Source:** —
 - **Since:** —
 
@@ -941,14 +941,14 @@ size_t CopyTo(std::span<JournalRecord> out) const noexcept {
 void Clear() noexcept {
 ```
 
-- **What:** What: очистить кольцо (счётчик seq сохраняется — порядок сквозной).
-- **Low-level:** Low-level: счётчик в ноль, без вербов.
+- **What:** очистить кольцо (счётчик seq сохраняется — порядок сквозной).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -958,14 +958,14 @@ void Clear() noexcept {
 uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 ```
 
-- **What:** What: число записей в кольце трассы узла (не больше kTraceCap).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** число записей в кольце трассы узла (не больше kTraceCap).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -975,14 +975,14 @@ uint8_t TraceSize() const noexcept { return node_.TraceSize(); }
 uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 ```
 
-- **What:** What: всего записей за жизнь узла (кольцо хранит последние).
-- **Low-level:** Low-level: чтение счётчика узла, без вербов.
+- **What:** всего записей за жизнь узла (кольцо хранит последние).
+- **Low-level:** 
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — нет.
+- **Price:** нет.
 - **Source:** —
 - **Since:** —
 
@@ -992,16 +992,16 @@ uint32_t TraceTotal() const noexcept { return node_.TraceTotal(); }
 void Push(JournalKind kind, uint32_t tag, uint64_t chain, uint16_t priority, uint8_t ticket) noexcept {
 ```
 
-- **What:** What: положить запись в кольцо (старая вытесняется).
-- **Low-level:** Low-level: слот по head_, без вербов.
+- **What:** положить запись в кольцо (старая вытесняется).
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

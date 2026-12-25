@@ -59,6 +59,7 @@ namespace Game      = ::dota::GameRules;
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Live<CHero> Me() noexcept {
     return Live<CHero>(::dota::Heroes::GetLocal());
 }
@@ -73,6 +74,7 @@ inline Live<CHero> Me() noexcept {
 // Phase: game thread, any tick phase that may read entities.
 // Price: Cheap — one verb per call; no allocation, no locks.
 // Source: —
+// Since: —
 template <typename HeroT> inline Live<HeroT> Me() noexcept {
     if (auto o = ::dota::Heroes::GetLocal().As<HeroT>())
         return Live<HeroT>(*o);
@@ -293,6 +295,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: game thread, any tick phase that may read entities.
     // Price: Cheap — one verb per call; no allocation, no locks.
     // Source: —
+    // Since: —
     template <typename HeroT> Live<HeroT> Me() const noexcept {
         if (!CheckLive()) return Live<HeroT>{};
         if (auto o = ::dota::Heroes::GetLocal().As<HeroT>())
@@ -308,6 +311,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: game thread, any tick phase that may read entities.
     // Price: Cheap — one verb per call; no allocation, no locks.
     // Source: —
+    // Since: —
     Live<CHero> Me() const noexcept {
         if (!CheckLive()) return Live<CHero>{};
         return Live<CHero>(::dota::Heroes::GetLocal());
@@ -321,6 +325,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — один верб; без аллокаций.
     // Source: —
+    // Since: —
     GameTime Now() const noexcept {
         if (!CheckLive()) return GameTime{};
         return GameTime(::dota::GameRules::GetGameTime());
@@ -334,6 +339,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — один верб; без аллокаций.
     // Source: —
+    // Since: —
     uint32_t TickNo() const noexcept {
         if (!CheckLive()) return 0u;
         return ::dota::GameRules::GetTick();
@@ -348,6 +354,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — до двух вербов; без аллокаций.
     // Source: —
+    // Since: —
     bool DayNight() const noexcept {
         if (!CheckLive()) return false;
         return ::dota::GameRules::IsNighttime();
@@ -361,6 +368,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — нет; без аллокаций.
     // Source: —
+    // Since: —
     ::dota::timers::Timers Timers() const noexcept {
         return ::dota::timers::Timers{};
     }
@@ -375,6 +383,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: любой поток, любая фаза тика (как сам net::NetRef).
     // Price: Cheap — ноль; без аллокаций.
     // Source: —
+    // Since: —
     ::dota::net::NetRef Net() const noexcept {
         return ::dota::net::NetRef{};
     }
@@ -387,6 +396,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: game thread, tick-local (do not store the lazy query).
     // Price: Cheap — O(1) at build; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Live<CHero>, 32> Heroes(const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::Heroes(grid);
@@ -400,6 +410,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: game thread, tick-local (do not store the lazy query).
     // Price: Cheap — O(1) at build; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Live<CNPC>, 64> Units(const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::Units(grid);
@@ -413,6 +424,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: game thread, tick-local (do not store the lazy query).
     // Price: Cheap — O(1) at build; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Live<CNPC>, 64> Creeps(const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::Creeps(grid);
@@ -426,6 +438,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one verb; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<CPhysicalItem, 64> Items() const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::Items();
@@ -439,6 +452,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one verb; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Live<CRune>, 32> Runes() const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::Runes();
@@ -452,6 +466,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one pass; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CHero>, 32> SnapHeroes(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapHeroes(snap, grid);
@@ -465,6 +480,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one pass; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapUnits(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapUnits(snap, grid);
@@ -479,6 +495,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one pass; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapCreeps(snap, grid);
@@ -492,6 +509,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one verb; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<CPhysicalItem, 64> SnapItems(const SnapshotView& snap) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapItems(snap);
@@ -505,6 +523,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — one verb; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CRune>, 32> SnapRunes(const SnapshotView& snap) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapRunes(snap);
@@ -519,6 +538,7 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Phase: —
     // Price: Cheap — no allocation, no locks; one verb batch per call at most.
     // Source: —
+    // Since: —
     GameOrders Orders() const noexcept;
     // What: wait for the next event of type Ev (`co_await g.Next<ev::Death>()`
     // from a dota::Task; completes with the event Option, empty on timeout).
@@ -529,8 +549,9 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: постановка — игровой тик внутри Task.
-    // Price: Cheap — ноль до постановки; опрос каждый тик пока нет события.
+    // Price: ноль до постановки; опрос каждый тик пока нет события.
     // Source: —
+    // Since: —
     template <typename Ev>
         requires HasMemberKEvent<Ev>
     NextEvent Next(float timeout_sec = 5.0f) const noexcept {
@@ -544,8 +565,9 @@ struct GameCtx : detail::CtxCore<GameCtx> {
     // Unit: —
     // Thread level: Game
     // Phase: —
-    // Price: Cheap — ноль.
+    // Price: ноль.
     // Source: —
+    // Since: —
     RecRef Rec() const noexcept { return RecRef{}; }
 };
 
@@ -570,8 +592,9 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — none.
+    // Price: none.
     // Source: —
+    // Since: —
     void Cancel() noexcept {
         if (CheckLive()) decision_ = Flow::Consume;
     }
@@ -582,8 +605,9 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — none.
+    // Price: none.
     // Source: —
+    // Since: —
     void Allow() noexcept {
         if (CheckLive()) decision_ = Flow::Continue;
     }
@@ -594,8 +618,9 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — none.
+    // Price: none.
     // Source: —
+    // Since: —
     Flow Decision() const noexcept {
         if (!CheckLive()) return Flow::Continue;
         return decision_;
@@ -608,8 +633,9 @@ struct HookCtx : detail::CtxCore<HookCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM114-E45] Orders() is a Game-level verb: dota::HookCtx has no "
@@ -643,8 +669,9 @@ struct DrawCtx : detail::CtxCore<DrawCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM114-E45] Orders() is a Game-level verb: dota::DrawCtx has no "
@@ -674,8 +701,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM114-E45] Orders() is a Game-level verb: dota::WorkerCtx has "
@@ -693,6 +721,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Phase: —
     // Price: Cheap — one pass; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CHero>, 32> SnapHeroes(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapHeroes(snap, grid);
@@ -706,6 +735,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Phase: —
     // Price: Cheap — one pass; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapUnits(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapUnits(snap, grid);
@@ -722,6 +752,7 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Phase: —
     // Price: Cheap — one pass; no locks.
     // Source: —
+    // Since: —
     ::dota::q::Query<Snap<CNPC>, 64> SnapCreeps(const SnapshotView& snap, const SpatialGrid* grid = nullptr) const noexcept {
         if (!CheckLive()) return {};
         return ::dota::q::SnapCreeps(snap, grid);
@@ -734,8 +765,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void SnapItems(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] item lists are game-thread verb fetches (the "
@@ -751,8 +783,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void SnapRunes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] rune lists are game-thread verb fetches (the "
@@ -768,8 +801,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Heroes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -784,8 +818,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Units(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -800,8 +835,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Creeps(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -816,8 +852,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Items(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -832,8 +869,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Runes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -848,8 +886,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void SimHeroes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -864,8 +903,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void SimUnits(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -880,8 +920,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void SimCreeps(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -896,8 +937,9 @@ struct WorkerCtx : detail::CtxCore<WorkerCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void SimRunes(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM197-E11] dota::WorkerCtx carries Snap queries only (live "
@@ -927,8 +969,9 @@ struct IdleCtx : detail::CtxCore<IdleCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM114-E45] Orders() is a Game-level verb: dota::IdleCtx has no "
@@ -958,8 +1001,9 @@ struct InitCtx : detail::CtxCore<InitCtx> {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — compile time only.
+    // Price: compile time only.
     // Source: —
+    // Since: —
     template <typename... A> void Orders(A&&...) const {
         static_assert(sizeof...(A) != sizeof...(A),
             "[SAM114-E45] Orders() is a Game-level verb: dota::InitCtx has no "
@@ -992,6 +1036,7 @@ template <> struct detail::CtxFor<fn::Init> {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Live<CHero> TempestDouble() noexcept {
     return Live<CHero>(::dota::Heroes::GetTempestDouble());
 }
@@ -1001,6 +1046,7 @@ inline Live<CHero> TempestDouble() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CPlayer Player() noexcept {
     return ::dota::Players::Local();
 }
@@ -1010,6 +1056,7 @@ inline CPlayer Player() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Live<CCourier> Courier() noexcept {
     return Live<CCourier>(::dota::Couriers::Local());
 }
@@ -1019,6 +1066,7 @@ inline Live<CCourier> Courier() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool InGame() noexcept {
     return ::dota::Engine::IsInGame();
 }
@@ -1028,6 +1076,7 @@ inline bool InGame() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Time() noexcept {
     return ::dota::GameRules::GetGameTime();
 }
@@ -1037,6 +1086,7 @@ inline float Time() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float DotaTime(bool pregame = false, bool negative = false) noexcept {
     return ::dota::GameRules::GetDOTATime(pregame, negative);
 }
@@ -1046,6 +1096,7 @@ inline float DotaTime(bool pregame = false, bool negative = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Ping() noexcept {
     return ::dota::GameRules::GetPing();
 }
@@ -1055,6 +1106,7 @@ inline float Ping() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float HalfPing() noexcept {
     float p = Ping();
     return p > 0.0f ? p * 0.5f : 0.0f;
@@ -1065,6 +1117,7 @@ inline float HalfPing() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsDaytime() noexcept {
     return ::dota::GameRules::IsDaytime();
 }
@@ -1075,6 +1128,7 @@ inline bool IsDaytime() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> Enemies() noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e : ::dota::Entities::Heroes()
@@ -1091,6 +1145,7 @@ inline fn::Vec<Live<CHero>, 32> Enemies() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> EnemiesAll() noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e :
@@ -1104,6 +1159,7 @@ inline fn::Vec<Live<CHero>, 32> EnemiesAll() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius, Vector center) noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e : ::dota::Entities::Heroes()
@@ -1121,6 +1177,7 @@ inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius, Vector center) 
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius) noexcept {
     const Vector c = ::dota::Heroes::GetLocal().Pos().ValueOr(Vector{});
     return EnemiesInRadius(radius, c);
@@ -1131,6 +1188,7 @@ inline fn::Vec<Live<CHero>, 32> EnemiesInRadius(Distance radius) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> Allies() noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e :
@@ -1144,6 +1202,7 @@ inline fn::Vec<Live<CHero>, 32> Allies() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius, Vector center) noexcept {
     fn::Vec<Live<CHero>, 32> out;
     for (CHero e : ::dota::Entities::Heroes()
@@ -1160,6 +1219,7 @@ inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius, Vector center) n
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius) noexcept {
     const Vector c = ::dota::Heroes::GetLocal().Pos().ValueOr(Vector{});
     return AlliesInRadius(radius, c);
@@ -1170,6 +1230,7 @@ inline fn::Vec<Live<CHero>, 32> AlliesInRadius(Distance radius) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius, Vector center) noexcept {
     fn::Vec<Live<CNPC>, 64> out;
     for (CNPC e : ::dota::Entities::Creeps().Alive().InRadius(center, radius))
@@ -1182,6 +1243,7 @@ inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius, Vector center) no
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius) noexcept {
     const Vector c = ::dota::Heroes::GetLocal().Pos().ValueOr(Vector{});
     return CreepsInRadius(radius, c);
@@ -1192,6 +1254,7 @@ inline fn::Vec<Live<CNPC>, 64> CreepsInRadius(Distance radius) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CNPC>, 64> EnemyCreepsInRadius(Distance radius) noexcept {
     fn::Vec<Live<CNPC>, 64> out;
     for (CNPC e : ::dota::Entities::Creeps()
@@ -1207,6 +1270,7 @@ inline fn::Vec<Live<CNPC>, 64> EnemyCreepsInRadius(Distance radius) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<Live<CNPC>, 64> AllyCreepsInRadius(Distance radius) noexcept {
     fn::Vec<Live<CNPC>, 64> out;
     for (CNPC e : ::dota::Entities::Creeps()
@@ -1229,6 +1293,7 @@ inline fn::Vec<Live<CNPC>, 64> AllyCreepsInRadius(Distance radius) noexcept {
 // Phase: game thread, any tick phase that may read projectiles.
 // Price: Cheap — one verb batch + one Vec; no allocation, no locks.
 // Source: —
+// Since: —
 inline fn::Vec<Live<CProjectile>, 64> IncomingProjectiles(CEntity target) noexcept {
     fn::Vec<Live<CProjectile>, 64> out;
     for (const TrackingProjectile &p : ::dota::Projectiles::IncomingToStream(target))
@@ -1241,6 +1306,7 @@ inline fn::Vec<Live<CProjectile>, 64> IncomingProjectiles(CEntity target) noexce
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Live<CHero> SelectTarget(
     Distance range,
     combat::TargetPriority prio = combat::TargetPriority::LowestEffectiveHp) noexcept {
@@ -1263,6 +1329,7 @@ namespace Orders {
 // Phase: —
 // Price: Cheap — one verb; no allocation, no locks.
 // Source: —
+// Since: —
 template <typename Ctx>
 inline bool Submit(
     const Ctx& ctx,
@@ -1285,6 +1352,7 @@ inline bool Submit(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool MoveTo(
     Vector pos,
     Enum::OrderPriority prio = Enum::OrderPriority::Move,
@@ -1300,6 +1368,7 @@ inline bool MoveTo(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool AttackMove(Vector pos, bool queue = false) noexcept {
     CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive()) return false;
@@ -1312,6 +1381,7 @@ inline bool AttackMove(Vector pos, bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Attack(
     const CNPC& target,
     Enum::OrderPriority prio = Enum::OrderPriority::Patrol,
@@ -1327,6 +1397,7 @@ inline bool Attack(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) noexcept {
     CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive()) return false;
@@ -1339,6 +1410,7 @@ inline bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queu
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CastNoTarget(
     const CAbility& ab,
     Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
@@ -1353,6 +1425,7 @@ inline bool CastNoTarget(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CastPosition(
     const CAbility& ab,
     Vector pos,
@@ -1368,6 +1441,7 @@ inline bool CastPosition(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CastTarget(
     const CAbility& ab,
     const CNPC& target,
@@ -1383,6 +1457,7 @@ inline bool CastTarget(
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CastSmart(
     const CAbility& ab,
     const CNPC& target,
@@ -1441,8 +1516,9 @@ struct GameOrders {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — none.
+    // Price: none.
     // Source: —
+    // Since: —
     bool Live() const noexcept { return gen_ != nullptr && *gen_ != detail::kMovedGen; }
 
     // What: submit a composed order event.
@@ -1454,6 +1530,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb; no allocation, no locks.
     // Source: —
+    // Since: —
     bool Submit(
         const OrderEvent& ev, Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
         uint32_t ttl_ms = ::dota::detail::kDefaultOrderTtlMs) const noexcept {
@@ -1475,6 +1552,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool MoveTo(
         Vector pos,
         Enum::OrderPriority prio = Enum::OrderPriority::Move,
@@ -1495,6 +1573,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool AttackMove(Vector pos, bool queue = false) const noexcept {
         if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
@@ -1512,6 +1591,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool Attack(
         const CNPC& target,
         Enum::OrderPriority prio = Enum::OrderPriority::Patrol,
@@ -1532,6 +1612,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool Hold(Enum::OrderPriority prio = Enum::OrderPriority::Hold, bool queue = false) const noexcept {
         if (!Live()) {
             detail::ReportDeadCtx(GameCtx::kDeadMsg, __FILE__, __LINE__);
@@ -1549,6 +1630,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool CastNoTarget(
         const CAbility& ab,
         Enum::OrderPriority prio = Enum::OrderPriority::StandardCast,
@@ -1569,6 +1651,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool CastPosition(
         const CAbility& ab,
         Vector pos,
@@ -1590,6 +1673,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool CastTarget(
         const CAbility& ab,
         const CNPC& target,
@@ -1611,6 +1695,7 @@ struct GameOrders {
     // Phase: —
     // Price: Cheap — one verb batch; no allocation, no locks.
     // Source: —
+    // Since: —
     bool CastSmart(
         const CAbility& ab,
         const CNPC& target,
@@ -1648,6 +1733,7 @@ private:
 // Phase: —
 // Price: Cheap — no allocation, no locks; one verb batch per call at most.
 // Source: —
+// Since: —
 inline GameOrders GameCtx::Orders() const noexcept {
     if (!CheckLive()) return GameOrders{};
     return GameOrders{&gen_};

@@ -6,8 +6,8 @@
 constexpr const char * ValidateManifestOrderLinks(std::string_view text) noexcept {
 ```
 
-- **What:** What: предикат ошибки загрузки E1019 для экспорта звеньев — тот же код, что
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** предикат ошибки загрузки E1019 для экспорта звеньев — тот же код, что
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -23,8 +23,8 @@ constexpr const char * ValidateManifestOrderLinks(std::string_view text) noexcep
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 ```
 
-- **What:** What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** предикат ошибки загрузки E1019 для бит режимов — тот же код, что
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -40,8 +40,8 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
 constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
 ```
 
-- **What:** What: разрешены ли глаголы ордеров в режиме хоста (plan_v3 K-15, SAM-220):
-- **Low-level:** Low-level: чистое сравнение битов, без вербов хоста.
+- **What:** разрешены ли глаголы ордеров в режиме хоста (plan_v3 K-15, SAM-220): allow-list Match|Test — только там ордера имеют смысл (Test собирает их, не отправляя). Menu (мира нет) и Lobby (только выбор/бан через интерфейс, не глаголы ордеров), Demo и Spectate — отказ: Orders_SubmitTagged кодом, void-вербы дропаются молча. Ноль, kModeAny и мультибиты — тоже отказ (fail closed: хост хранит один бит, SetHostMode мультибиты режет). Единое правило для хоста и плагинов (обработчик OnModeChanged гасит подачу сам).
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -57,8 +57,8 @@ constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
 constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
 ```
 
-- **What:** What: предикат ошибки загрузки E1019 для стратегии супервизии из манифеста.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** предикат ошибки загрузки E1019 для стратегии супервизии из манифеста.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -74,14 +74,14 @@ constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
 constexpr bool ManifestRestartMatches(uint32_t restart_export, const ::fn::Manifest &m) noexcept {
 ```
 
-- **What:** What: сырой экспорт DotaPluginRestart обязан повторять kManifest.restart.
-- **Low-level:** Low-level: чистое constexpr-сравнение, без вербов хоста.
+- **What:** сырой экспорт DotaPluginRestart обязан повторять kManifest.restart. Хост читает стратегию только из экспорта (без выполнения кода плагина),
+- **Low-level:** 
 - **Cost:** compile time only.
 - **Thread:** compile time.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — compile time only.
+- **Price:** compile time only.
 - **Source:** —
 - **Since:** —
 
@@ -91,8 +91,8 @@ constexpr bool ManifestRestartMatches(uint32_t restart_export, const ::fn::Manif
 constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
 ```
 
-- **What:** What: группы API, которые открывает набор прав.
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** группы API, которые открывает набор прав.
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -108,8 +108,8 @@ constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
 constexpr const char *ValidateManifestCaps(uint64_t required, uint64_t optional) noexcept {
 ```
 
-- **What:** What: предикат ошибки загрузки E1019 — тот же код, что хост выполняет в
-- **Low-level:** Low-level: чистый constexpr, без вербов хоста.
+- **What:** предикат ошибки загрузки E1019 — тот же код, что хост выполняет в
+- **Low-level:** 
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -120,4 +120,4 @@ constexpr const char *ValidateManifestCaps(uint64_t required, uint64_t optional)
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -6,14 +6,14 @@
 uint64_t Now() const noexcept { return now_; }
 ```
 
-- **What:** What: returns the wheel clock (last Advance stamp).
-- **Low-level:** Low-level: reads now_.
+- **What:** returns the wheel clock (last Advance stamp).
+- **Low-level:** 
 - **Cost:** O(1) field read.
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1) field read.
+- **Price:** O(1) field read.
 - **Source:** —
 - **Since:** —
 
@@ -23,14 +23,14 @@ uint64_t Now() const noexcept { return now_; }
 uint32_t Pending() const noexcept { return pending_; }
 ```
 
-- **What:** What: number of armed timers.
-- **Low-level:** Low-level: reads pending_.
+- **What:** number of armed timers.
+- **Low-level:** 
 - **Cost:** O(1) field read.
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1) field read.
+- **Price:** O(1) field read.
 - **Source:** —
 - **Since:** —
 
@@ -40,14 +40,14 @@ uint32_t Pending() const noexcept { return pending_; }
 uint64_t Visited() const noexcept { return visited_; }
 ```
 
-- **What:** What: timers scanned since the last ResetStats.
-- **Low-level:** Low-level: reads visited_.
+- **What:** timers scanned since the last ResetStats.
+- **Low-level:** 
 - **Cost:** O(1) field read.
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1) field read.
+- **Price:** O(1) field read.
 - **Source:** —
 - **Since:** —
 
@@ -57,14 +57,14 @@ uint64_t Visited() const noexcept { return visited_; }
 void ResetStats() noexcept { visited_ = 0; }
 ```
 
-- **What:** What: zeroes the visited scan counter.
-- **Low-level:** Low-level: visited_ = 0.
+- **What:** zeroes the visited scan counter.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -74,14 +74,14 @@ void ResetStats() noexcept { visited_ = 0; }
 bool Schedule(TimerNode* n, uint64_t at, void* ctx, void (*fire)(void*) noexcept) noexcept {
 ```
 
-- **What:** What: arms (or re-arms) a node at stamp at.
-- **Low-level:** Low-level: Unlink then Place; quota rejects past MaxPending.
+- **What:** arms (or re-arms) a node at stamp at.
+- **Low-level:** 
 - **Cost:** O(1) amortized; no heap.
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1) amortized; no heap.
+- **Price:** O(1) amortized; no heap.
 - **Source:** —
 - **Since:** —
 
@@ -91,14 +91,14 @@ bool Schedule(TimerNode* n, uint64_t at, void* ctx, void (*fire)(void*) noexcept
 void Cancel(TimerNode* n) noexcept { Unlink(n); }
 ```
 
-- **What:** What: unlinks a node if armed.
-- **Low-level:** Low-level: Unlink (no-op when unlinked).
+- **What:** unlinks a node if armed.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -108,14 +108,14 @@ void Cancel(TimerNode* n) noexcept { Unlink(n); }
 void Rebase(uint64_t now) noexcept {
 ```
 
-- **What:** What: moves the wheel clock back, keeping remaining waits.
-- **Low-level:** Low-level: detach all slots + overflow, recompute at_, re-place.
+- **What:** moves the wheel clock back, keeping remaining waits.
+- **Low-level:** 
 - **Cost:** O(pending).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(pending).
+- **Price:** O(pending).
 - **Source:** —
 - **Since:** —
 
@@ -125,14 +125,14 @@ void Rebase(uint64_t now) noexcept {
 uint32_t Advance(uint64_t now) noexcept {
 ```
 
-- **What:** What: advances the clock, firing due timers in (at_, seq_) order.
-- **Low-level:** Low-level: DrainOverflow/CascadeRange/DrainLvl0 then FireDue.
+- **What:** advances the clock, firing due timers in (at_, seq_) order.
+- **Low-level:** 
 - **Cost:** O(fired + levels).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(fired + levels).
+- **Price:** O(fired + levels).
 - **Source:** —
 - **Since:** —
 
@@ -142,14 +142,14 @@ uint32_t Advance(uint64_t now) noexcept {
 static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
 ```
 
-- **What:** What: ordered insert by (at_, seq_) with tail fast path.
-- **Low-level:** Low-level: ring splice.
+- **What:** ordered insert by (at_, seq_) with tail fast path.
+- **Low-level:** 
 - **Cost:** O(1) ascending, O(n) worst case.
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1) ascending, O(n) worst case.
+- **Price:** O(1) ascending, O(n) worst case.
 - **Source:** —
 - **Since:** —
 
@@ -159,14 +159,14 @@ static void MergeByAtSeq(TimerNode** head, TimerNode* n) noexcept {
 static void PopHead(TimerNode** head, TimerNode* n) noexcept {
 ```
 
-- **What:** What: removes a node from its ring.
-- **Low-level:** Low-level: ring pointer splice.
+- **What:** removes a node from its ring.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -176,14 +176,14 @@ static void PopHead(TimerNode** head, TimerNode* n) noexcept {
 static TimerNode* Detach(TimerNode*& slot) noexcept {
 ```
 
-- **What:** What: takes a slot ring, returns it as a linear chain.
-- **Low-level:** Low-level: clears the slot, breaks the ring.
+- **What:** takes a slot ring, returns it as a linear chain.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ static TimerNode* Detach(TimerNode*& slot) noexcept {
 TimerNode* GrabAll() noexcept {
 ```
 
-- **What:** What: detaches every slot + overflow into one linear chain (no Place).
-- **Low-level:** Low-level: per-slot splice via the ring tail (h->prev_), O(slots).
+- **What:** detaches every slot + overflow into one linear chain (no Place).
+- **Low-level:** 
 - **Cost:** O(slots); no node visits.
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(slots); no node visits.
+- **Price:** O(slots); no node visits.
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ TimerNode* GrabAll() noexcept {
 void Unlink(TimerNode* n) noexcept {
 ```
 
-- **What:** What: removes a node from its wheel if owned by this wheel.
-- **Low-level:** Low-level: PopHead plus pending_ decrement.
+- **What:** removes a node from its wheel if owned by this wheel.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ void Unlink(TimerNode* n) noexcept {
 void Place(TimerNode* n) noexcept {
 ```
 
-- **What:** What: files a node into its level slot or overflow by distance.
-- **Low-level:** Low-level: horizon compare, slot index by stamp bits.
+- **What:** files a node into its level slot or overflow by distance.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ void Place(TimerNode* n) noexcept {
 void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
 ```
 
-- **What:** What: moves horizon-entered overflow timers to due or back to levels.
-- **Low-level:** Low-level: sorted-prefix walk with Place/MergeByAtSeq.
+- **What:** moves horizon-entered overflow timers to due or back to levels.
+- **Low-level:** 
 - **Cost:** O(moved).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(moved).
+- **Price:** O(moved).
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ void DrainOverflow(uint64_t now, TimerNode** due) noexcept {
 void DrainChain(TimerNode* h, TimerNode** due) noexcept {
 ```
 
-- **What:** What: redistributes a detached chain into due or levels.
-- **Low-level:** Low-level: per-node MergeByAtSeq/Place against now_.
+- **What:** redistributes a detached chain into due or levels.
+- **Low-level:** 
 - **Cost:** O(chain length).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(chain length).
+- **Price:** O(chain length).
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ void DrainChain(TimerNode* h, TimerNode** due) noexcept {
 void CascadeRange(unsigned lvl, uint64_t from, uint64_t now, TimerNode** due) noexcept {
 ```
 
-- **What:** What: cascades level slots covering (from, now] down.
-- **Low-level:** Low-level: Detach plus DrainChain per slot.
+- **What:** cascades level slots covering (from, now] down.
+- **Low-level:** 
 - **Cost:** O(cascaded nodes).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(cascaded nodes).
+- **Price:** O(cascaded nodes).
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ void CascadeRange(unsigned lvl, uint64_t from, uint64_t now, TimerNode** due) no
 void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
 ```
 
-- **What:** What: drains level-0 slots covering (from, now] into due.
-- **Low-level:** Low-level: Detach plus DrainChain per slot.
+- **What:** drains level-0 slots covering (from, now] into due.
+- **Low-level:** 
 - **Cost:** O(fired slots).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(fired slots).
+- **Price:** O(fired slots).
 - **Source:** —
 - **Since:** —
 
@@ -312,14 +312,14 @@ void DrainLvl0(uint64_t from, uint64_t now, TimerNode** due) noexcept {
 void RebaseChain(TimerNode* h, uint64_t old, uint64_t now) noexcept {
 ```
 
-- **What:** What: recomputes deadlines of a detached chain and re-places it.
-- **Low-level:** Low-level: per-node at_ shift plus Place; pending_ untouched.
+- **What:** recomputes deadlines of a detached chain and re-places it.
+- **Low-level:** 
 - **Cost:** O(chain length).
 - **Thread:** game thread; wheel-internal.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(chain length).
+- **Price:** O(chain length).
 - **Source:** —
 - **Since:** —
 
@@ -329,14 +329,14 @@ void RebaseChain(TimerNode* h, uint64_t old, uint64_t now) noexcept {
 uint32_t FireDue(TimerNode** due) noexcept {
 ```
 
-- **What:** What: pops the due list and invokes each callback.
-- **Low-level:** Low-level: PopHead loop; fire_ may Cancel/Schedule.
+- **What:** pops the due list and invokes each callback.
+- **Low-level:** 
 - **Cost:** O(fired).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(fired).
+- **Price:** O(fired).
 - **Source:** —
 - **Since:** —
 
@@ -346,14 +346,14 @@ uint32_t FireDue(TimerNode** due) noexcept {
 void PumpTick() noexcept {
 ```
 
-- **What:** What: advances the tick scale by one game tick.
-- **Low-level:** Low-level: Advance(++tick_now).
+- **What:** advances the tick scale by one game tick.
+- **Low-level:** 
 - **Cost:** O(fired).
 - **Thread:** game thread; call once per tick.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** game thread; call once per tick.
-- **Price:** Cheap — O(fired).
+- **Price:** O(fired).
 - **Source:** —
 - **Since:** —
 
@@ -363,14 +363,14 @@ void PumpTick() noexcept {
 void PumpGameNs(uint64_t now_ns) noexcept {
 ```
 
-- **What:** What: advances the ns scale to a game-clock reading.
-- **Low-level:** Low-level: monotonic Advance(game_ns_now).
+- **What:** advances the ns scale to a game-clock reading.
+- **Low-level:** 
 - **Cost:** O(fired).
 - **Thread:** game thread; call per clock reading.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(fired).
+- **Price:** O(fired).
 - **Source:** —
 - **Since:** —
 
@@ -380,14 +380,14 @@ void PumpGameNs(uint64_t now_ns) noexcept {
 uint32_t Pending() const noexcept {
 ```
 
-- **What:** What: armed timers on both scales.
-- **Low-level:** Low-level: ticks.Pending() + nanos.Pending().
+- **What:** armed timers on both scales.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -397,14 +397,14 @@ uint32_t Pending() const noexcept {
 bool ClockRewound(uint64_t now_ns) const noexcept {
 ```
 
-- **What:** What: true when a fresh ns reading runs behind the forward-only ns wheel clock.
-- **Low-level:** Low-level: compares against nanos.Now().
+- **What:** true when a fresh ns reading runs behind the forward-only ns wheel clock.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -414,14 +414,14 @@ bool ClockRewound(uint64_t now_ns) const noexcept {
 void Cancel(TimerNode* n) noexcept {
 ```
 
-- **What:** What: unlinks a node from either scale.
-- **Low-level:** Low-level: ticks.Cancel plus nanos.Cancel (wheel_ disambiguates).
+- **What:** unlinks a node from either scale.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -431,14 +431,14 @@ void Cancel(TimerNode* n) noexcept {
 bool pump_armed() const noexcept { return pump_armed_; }
 ```
 
-- **What:** What: reports whether the GameTick pump dispatch is armed.
-- **Low-level:** Low-level: reads pump_armed_.
+- **What:** reports whether the GameTick pump dispatch is armed.
+- **Low-level:** 
 - **Cost:** O(1) field read.
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1) field read.
+- **Price:** O(1) field read.
 - **Source:** —
 - **Since:** —
 
@@ -448,14 +448,14 @@ bool pump_armed() const noexcept { return pump_armed_; }
 void ArmPump() noexcept { pump_armed_ = true; }
 ```
 
-- **What:** What: marks the GameTick pump dispatch armed.
-- **Low-level:** Low-level: pump_armed_ = true.
+- **What:** marks the GameTick pump dispatch armed.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -465,14 +465,14 @@ void ArmPump() noexcept { pump_armed_ = true; }
 void DisarmPump() noexcept { pump_armed_ = false; }
 ```
 
-- **What:** What: marks the GameTick pump dispatch disarmed.
-- **Low-level:** Low-level: pump_armed_ = false.
+- **What:** marks the GameTick pump dispatch disarmed.
+- **Low-level:** 
 - **Cost:** O(1).
 - **Thread:** game thread.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — O(1).
+- **Price:** O(1).
 - **Source:** —
 - **Since:** —
 
@@ -482,16 +482,16 @@ void DisarmPump() noexcept { pump_armed_ = false; }
 inline TimerHub& DefaultTimerHub() noexcept {
 ```
 
-- **What:** What: process-wide timer hub shared by the wait senders.
-- **Low-level:** Low-level: function-local static; COFF-safe.
+- **What:** process-wide timer hub shared by the wait senders.
+- **Low-level:** 
 - **Cost:** none per call after the first.
 - **Thread:** game thread only.
 - **Unit:** —
 - **Thread level:** Game
 - **Phase:** —
-- **Price:** Cheap — none per call after the first.
+- **Price:** none per call after the first.
 - **Source:** —
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

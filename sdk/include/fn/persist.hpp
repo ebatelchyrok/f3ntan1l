@@ -33,6 +33,7 @@ namespace fn {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr uint32_t PersistKey(std::string_view name) noexcept {
   return Fnv1a32(name);
 }
@@ -46,6 +47,7 @@ constexpr uint32_t PersistKey(std::string_view name) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename T> constexpr uint32_t TypeTag() noexcept {
 #if defined(_MSC_VER)
   constexpr std::string_view sig = __FUNCSIG__;
@@ -77,6 +79,7 @@ class Store {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr const Entry *Find(uint32_t key) const noexcept {
     for (size_t i = 0; i < Capacity; ++i) {
       if (slots_[i].used && slots_[i].key == key)
@@ -90,6 +93,7 @@ class Store {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr Entry *Find(uint32_t key) noexcept {
     return const_cast<Entry *>(
         static_cast<const Store *>(this)->Find(key));
@@ -103,12 +107,14 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return count_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   static constexpr size_t MaxSize() noexcept { return Capacity; }
 
   // Unit: —
@@ -116,6 +122,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr void Clear() noexcept {
     for (size_t i = 0; i < Capacity; ++i)
       slots_[i].used = false;
@@ -129,6 +136,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Put(uint32_t key, uint32_t version, const void *data,
                      size_t size) noexcept {
     if (size > MaxRecord || (data == nullptr && size > 0))
@@ -162,6 +170,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Get(uint32_t key, uint32_t version, void *out,
                      size_t size) const noexcept {
     const Entry *slot = Find(key);
@@ -179,6 +188,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename T>
   constexpr bool Put(uint32_t key, uint32_t version, const T &value) noexcept {
     static_assert(std::is_trivially_copyable_v<T>,
@@ -215,6 +225,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename T>
   constexpr bool Get(uint32_t key, uint32_t version, T &out) const noexcept {
     static_assert(std::is_trivially_copyable_v<T>,
@@ -239,6 +250,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   template <typename T>
   constexpr T LoadOr(uint32_t key, uint32_t version,
                      const T &fallback) const noexcept {
@@ -253,6 +265,7 @@ public:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Remove(uint32_t key) noexcept {
     Entry *slot = Find(key);
     if (slot == nullptr)
@@ -274,6 +287,7 @@ static_assert(::fn::PersistKey("sam86.probe") == ::fn::Fnv1a32("sam86.probe"),
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr bool FnPersistRoundtrip() {
   ::fn::Store<4, 32> s;
   const uint32_t k = ::fn::PersistKey("sam86.probe");

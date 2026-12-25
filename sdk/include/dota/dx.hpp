@@ -48,6 +48,7 @@ namespace dota::dx {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CHero MyHero() noexcept { return ::dota::Heroes::GetLocal(); }
 
 // Typed local hero: dx::LocalAs<heroes::Tinker>() -> Option<Tinker>.
@@ -58,6 +59,7 @@ inline CHero MyHero() noexcept { return ::dota::Heroes::GetLocal(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename HeroT> inline fn::Option<HeroT> LocalAs() noexcept {
   CHero me = MyHero();
   if (!me)
@@ -71,6 +73,7 @@ template <typename HeroT> inline fn::Option<HeroT> LocalAs() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool InGame() noexcept { return Engine::IsInGame(); }
 
 // Alive + valid + can act. The single gate most ticks need.
@@ -79,6 +82,7 @@ inline bool InGame() noexcept { return Engine::IsInGame(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Ready(const CNPC &me) noexcept {
   return static_cast<bool>(me) && me.IsAlive() && me.CanAct();
 }
@@ -90,36 +94,42 @@ inline bool Ready(const CNPC &me) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline int Hp(const CEntity &u) noexcept { return u.Hp().ValueOr(0); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline int MaxHp(const CEntity &u) noexcept { return u.MaxHp().ValueOr(0); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float HpPct(const CEntity &u) noexcept { return u.HealthPct(); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Mp(const CNPC &u) noexcept { return u.Mana().ValueOr(0.0f); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float MaxMp(const CNPC &u) noexcept { return u.MaxMana().ValueOr(0.0f); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float MpPct(const CNPC &u) noexcept { return u.ManaPct(); }
 
 // Unit: —
@@ -127,6 +137,7 @@ inline float MpPct(const CNPC &u) noexcept { return u.ManaPct(); }
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Dist2D(const CEntity &a, const CEntity &b) noexcept {
   return a.Pos().ValueOr(Vector{}).Dist2D(b.Pos().ValueOr(Vector{}));
 }
@@ -135,6 +146,7 @@ inline float Dist2D(const CEntity &a, const CEntity &b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float Dist2D(const CEntity &a, Vector b) noexcept {
   return a.Pos().ValueOr(Vector{}).Dist2D(b);
 }
@@ -145,6 +157,7 @@ inline float Dist2D(const CEntity &a, Vector b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool InRange(const CEntity &a, const CEntity &b,
                     float radius_units) noexcept {
   if (!a || !b || radius_units < 0.0f)
@@ -156,6 +169,7 @@ inline bool InRange(const CEntity &a, const CEntity &b,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool InRange(const CEntity &a, const CEntity &b, Distance r) noexcept {
   return InRange(a, b, r.units);
 }
@@ -164,6 +178,7 @@ inline bool InRange(const CEntity &a, const CEntity &b, Distance r) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool InRange(const CEntity &a, Vector pos, float radius_units) noexcept {
   if (!a || radius_units < 0.0f)
     return false;
@@ -178,6 +193,7 @@ inline bool InRange(const CEntity &a, Vector pos, float radius_units) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UnitStream<CHero, 32> Enemies(const CEntity &me,
                                      float radius_units = 1200.0f) noexcept {
   UnitStream<CHero, 32> s = ::dota::Entities::Heroes();
@@ -191,6 +207,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UnitStream<CHero, 32> Enemies(const CEntity &me, Distance r) noexcept {
   return Enemies(me, r.units);
 }
@@ -199,6 +216,7 @@ inline UnitStream<CHero, 32> Enemies(const CEntity &me, Distance r) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline UnitStream<CHero, 32> Allies(const CEntity &me,
                                     float radius_units = 1200.0f) noexcept {
   UnitStream<CHero, 32> s = ::dota::Entities::Heroes();
@@ -212,6 +230,7 @@ inline UnitStream<CHero, 32> Allies(const CEntity &me,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t EnemiesNear(const CEntity &me,
                           float radius_units = 1200.0f) noexcept {
   if (!me)
@@ -230,6 +249,7 @@ inline size_t EnemiesNear(const CEntity &me,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Pred>
 inline UnitStream<CHero, 32> EnemiesIf(const CEntity &me, float radius_units,
                                        Pred &&pred) noexcept {
@@ -242,6 +262,7 @@ inline UnitStream<CHero, 32> EnemiesIf(const CEntity &me, float radius_units,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Pred>
 inline UnitStream<CHero, 32> EnemiesIf(const CEntity &me, Distance r,
                                        Pred &&pred) noexcept {
@@ -252,6 +273,7 @@ inline UnitStream<CHero, 32> EnemiesIf(const CEntity &me, Distance r,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Pred>
 inline UnitStream<CHero, 32> AlliesIf(const CEntity &me, float radius_units,
                                       Pred &&pred) noexcept {
@@ -264,6 +286,7 @@ inline UnitStream<CHero, 32> AlliesIf(const CEntity &me, float radius_units,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Pred>
 inline UnitStream<CHero, 32> AlliesIf(const CEntity &me, Distance r,
                                       Pred &&pred) noexcept {
@@ -276,6 +299,7 @@ inline UnitStream<CHero, 32> AlliesIf(const CEntity &me, Distance r,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<CNPC> BestLastHit(const CNPC &me) noexcept {
   if (auto plan = farm::BestLastHit(me); plan.HasValue())
     return plan->creep;
@@ -289,6 +313,7 @@ inline fn::Option<CNPC> BestLastHit(const CNPC &me) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryAttack(const CNPC &me, const CNPC &target,
                       bool queue = false) noexcept {
   if (!Ready(me) || !target || !target.IsAlive())
@@ -303,6 +328,7 @@ inline bool TryAttack(const CNPC &me, const CNPC &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryMoveTo(const CNPC &me, Vector pos, bool queue = false) noexcept {
   if (!Ready(me))
     return false;
@@ -314,6 +340,7 @@ inline bool TryMoveTo(const CNPC &me, Vector pos, bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryHold(const CNPC &me, bool queue = false) noexcept {
   if (!Ready(me))
     return false;
@@ -325,6 +352,7 @@ inline bool TryHold(const CNPC &me, bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryStop(const CNPC &me, bool queue = false) noexcept {
   if (!Ready(me))
     return false;
@@ -338,6 +366,7 @@ inline bool TryStop(const CNPC &me, bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryLastHit(const CNPC &me, bool queue = false) noexcept {
   if (!Ready(me) || !me.CanAttack())
     return false;
@@ -355,6 +384,7 @@ inline bool TryLastHit(const CNPC &me, bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Spell, class Target>
 inline bool TryCastOn(const Spell &spell, const Target &target,
                       bool queue = false) noexcept {
@@ -387,6 +417,7 @@ inline bool TryCastOn(const Spell &spell, const Target &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Spell>
 inline bool TryCastAt(const Spell &spell, WorldPos pos,
                       bool queue = false) noexcept {
@@ -412,6 +443,7 @@ inline bool TryCastAt(const Spell &spell, WorldPos pos,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Spell>
 inline bool TryCastNoTarget(const Spell &spell, bool queue = false) noexcept {
   if (!static_cast<bool>(spell))
@@ -436,6 +468,7 @@ inline bool TryCastNoTarget(const Spell &spell, bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryCastOn(const CNPC &me, AbilityId id, const CNPC &target,
                       bool queue = false) noexcept {
   if (!Ready(me) || !target)
@@ -450,6 +483,7 @@ inline bool TryCastOn(const CNPC &me, AbilityId id, const CNPC &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryCastAt(const CNPC &me, AbilityId id, Vector pos,
                       bool queue = false) noexcept {
   if (!Ready(me))
@@ -466,6 +500,7 @@ inline bool TryCastAt(const CNPC &me, AbilityId id, Vector pos,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryNuke(const CNPC &me, const CNPC &target,
                     bool queue = false) noexcept {
   if (!Ready(me) || !target || !target.IsAlive())
@@ -484,6 +519,7 @@ inline bool TryNuke(const CNPC &me, const CNPC &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryCastNoTarget(const CNPC &me, AbilityId id,
                             bool queue = false) noexcept {
   if (!Ready(me))
@@ -498,6 +534,7 @@ inline bool TryCastNoTarget(const CNPC &me, AbilityId id,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryItemNoTarget(const CNPC &me, ItemId id,
                             bool queue = false) noexcept {
   if (!Ready(me))
@@ -514,6 +551,7 @@ inline bool TryItemNoTarget(const CNPC &me, ItemId id,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <class Item, class Target>
 inline bool TryItemOn(const Item &item, const Target &target,
                       bool queue = false) noexcept {
@@ -524,6 +562,7 @@ inline bool TryItemOn(const Item &item, const Target &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryItemOn(const CNPC &me, ItemId id, const CNPC &target,
                       bool queue = false) noexcept {
   if (!Ready(me) || !target)
@@ -541,6 +580,7 @@ inline bool TryItemOn(const CNPC &me, ItemId id, const CNPC &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryBuy(ItemId id) noexcept {
   CHero me = MyHero();
   if (!me)
@@ -554,6 +594,7 @@ inline bool TryBuy(ItemId id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Say(std::string_view text) noexcept {
   Chat::Say(Enum::ChatChannel::All, text);
 }
@@ -562,6 +603,7 @@ inline void Say(std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Say(Enum::ChatChannel channel, std::string_view text) noexcept {
   Chat::Say(channel, text);
 }
@@ -570,6 +612,7 @@ inline void Say(Enum::ChatChannel channel, std::string_view text) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline void Ping(Vector pos) noexcept {
   MiniMap::Ping(pos, Enum::PingType::Normal);
 }
@@ -584,6 +627,7 @@ inline void Ping(Vector pos) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline CItem Item(const CNPC &me, ItemId id,
                   bool include_backpack = false) noexcept {
   if (!me)
@@ -595,6 +639,7 @@ inline CItem Item(const CNPC &me, ItemId id,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool HasItem(const CNPC &me, ItemId id,
                     bool include_backpack = false) noexcept {
   if (!me)
@@ -606,6 +651,7 @@ inline bool HasItem(const CNPC &me, ItemId id,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline int Level(const CHero &me) noexcept {
   if (!me)
     return 0;
@@ -617,6 +663,7 @@ inline int Level(const CHero &me) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool Disabled(const CNPC &me) noexcept {
   if (!me)
     return true;
@@ -627,6 +674,7 @@ inline bool Disabled(const CNPC &me) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CanFight(const CNPC &me) noexcept {
   if (!Ready(me) || me.IsDisabled())
     return false;
@@ -638,6 +686,7 @@ inline bool CanFight(const CNPC &me) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<CHero> NearestEnemy(const CEntity &me,
                                       float radius_units = 1200.0f) noexcept {
   auto list = Enemies(me, radius_units);
@@ -658,6 +707,7 @@ inline fn::Option<CHero> NearestEnemy(const CEntity &me,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
   auto runes = ::dota::q::RuneValues();
   fn::Option<CRune> best{};
@@ -679,6 +729,7 @@ inline fn::Option<CRune> NearestRune(Vector pos) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TrySellItem(const CNPC &me, ItemId id) noexcept {
   CItem it = Item(me, id, true);
   if (!it || !it.IsSellable())
@@ -691,6 +742,7 @@ inline bool TrySellItem(const CNPC &me, ItemId id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryDropItem(const CNPC &me, ItemId id, Vector at) noexcept {
   CItem it = Item(me, id, true);
   if (!it)
@@ -706,6 +758,7 @@ inline bool TryDropItem(const CNPC &me, ItemId id, Vector at) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 LeadTarget(const CNPC &target, float delay_sec,
                        float extra_sec = 0.0f) noexcept {
   if (!target)
@@ -719,6 +772,7 @@ inline Vec3 LeadTarget(const CNPC &target, float delay_sec,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 AimWithCastPoint(const CAbility &spell, const CNPC &target,
                              float extra_sec = 0.12f) noexcept {
   if (!spell || !target)
@@ -731,6 +785,7 @@ inline Vec3 AimWithCastPoint(const CAbility &spell, const CNPC &target,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 ClosestPointOnSegment(Vector a, Vector b, Vector p) noexcept {
   const float dx = b.x - a.x;
   const float dy = b.y - a.y;
@@ -748,6 +803,7 @@ inline Vec3 ClosestPointOnSegment(Vector a, Vector b, Vector p) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 ClampToRange(Vector from, Vector to, float max_range) noexcept {
   if (!(max_range > 0.0f))
     return Vec3{from.x, from.y, from.z};
@@ -770,6 +826,7 @@ struct OrderGate {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Gate(Vector pos, float min_dist = 10.0f, float min_dt = 0.1f) noexcept {
     const float now = detail::g_Api && detail::g_Api->GameRules_GetGameTime
                           ? detail::g_Api->GameRules_GetGameTime()
@@ -788,6 +845,7 @@ struct OrderGate {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryMoveToGated(const CNPC &me, OrderGate &gate, Vector pos,
                            bool queue = false) noexcept {
   if (!Ready(me))
@@ -803,12 +861,14 @@ inline bool TryMoveToGated(const CNPC &me, OrderGate &gate, Vector pos,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryQuickBuy() noexcept { return Shop::PurchaseQuickBuy(); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryCourierDeliver(bool queue = false) noexcept {
   auto couriers = ::dota::Entities::Couriers();
   for (CCourier c : couriers) {
@@ -828,6 +888,7 @@ inline bool TryCourierDeliver(bool queue = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 template <typename Item>
 inline bool TryItemAt(const Item &item, WorldPos pos,
                       bool queue = false) noexcept {
@@ -838,6 +899,7 @@ inline bool TryItemAt(const Item &item, WorldPos pos,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryItemAt(const CNPC &me, ItemId id, Vector pos,
                       bool queue = false) noexcept {
   if (!Ready(me))
@@ -855,6 +917,7 @@ inline bool TryItemAt(const CNPC &me, ItemId id, Vector pos,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline Vec3 WardSpotToPlace(Vector around) noexcept {
   Vec3 p{around.x, around.y, around.z};
   if (const auto *s = World::NearestWardSpot(p)) {
@@ -870,6 +933,7 @@ inline Vec3 WardSpotToPlace(Vector around) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool HasWard(const CNPC &me, bool sentry = false) noexcept {
   if (!me)
     return false;
@@ -883,6 +947,7 @@ inline bool HasWard(const CNPC &me, bool sentry = false) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryWard(const CNPC &me, Vector at, bool sentry = false,
                     bool queue = false) noexcept {
   if (!Ready(me))
@@ -905,6 +970,7 @@ inline bool TryWard(const CNPC &me, Vector at, bool sentry = false,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline float SecondsToRune() noexcept {
   if (auto t = human::Match::NextRune(); t.HasValue())
     return t->in.seconds;
@@ -920,6 +986,7 @@ inline float SecondsToRune() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool IsRussian() noexcept {
   const std::string_view lang = Localize::Language();
   if (lang.size() >= 2u) {
@@ -935,6 +1002,7 @@ inline bool IsRussian() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline std::string_view Tr(std::string_view ru, std::string_view en) noexcept {
   return IsRussian() ? ru : en;
 }
@@ -944,12 +1012,14 @@ inline std::string_view Tr(std::string_view ru, std::string_view en) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool CanBuyback() noexcept { return Players::Local().CanBuyback(); }
 // Unit: —
 // Thread level: —
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool TryBuyback() noexcept {
   if (!CanBuyback())
     return false;

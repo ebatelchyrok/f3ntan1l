@@ -52,6 +52,7 @@ enum class Err : uint8_t {
 // Phase: —
 // Price: Cheap — без аллокаций, constexpr.
 // Source: —
+// Since: —
 constexpr const char *Describe(Err e) noexcept {
     switch (e) {
     case Err::None: return "ok";
@@ -104,8 +105,9 @@ struct Node {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1).
+// Price: O(1).
 // Source: —
+// Since: —
 constexpr uint32_t HexVal(char c) noexcept {
     if (c >= '0' && c <= '9') return static_cast<uint32_t>(c - '0');
     if (c >= 'a' && c <= 'f') return static_cast<uint32_t>(c - 'a') + 10u;
@@ -120,8 +122,9 @@ constexpr uint32_t HexVal(char c) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(n); пишет не более out.size(), возвращает нужную длину.
+// Price: O(n); пишет не более out.size(), возвращает нужную длину.
 // Source: —
+// Since: —
 inline uint32_t UnescapeTo(std::string_view raw,
                            std::span<char> out) noexcept {
     uint32_t need = 0;
@@ -520,8 +523,9 @@ inline uint32_t FormatDec(uint64_t M, int E, int nd, bool neg,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(цифры + порядок); стек ~0.6 КБ.
+// Price: O(цифры + порядок); стек ~0.6 КБ.
 // Source: —
+// Since: —
 inline uint32_t FormatDouble(double v, std::span<char> out,
                              int digits = 17) noexcept {
     uint32_t need = 0;
@@ -563,6 +567,7 @@ inline uint32_t FormatDouble(double v, std::span<char> out,
 // Phase: —
 // Price: Cheap — O(цифры); без аллокаций (стек 40 байт).
 // Source: —
+// Since: —
 template <typename Buf>
 void WriteDoubleRaw(::fn::JsonWriter<Buf> &w, double v,
                     int digits = 17) noexcept {
@@ -1022,6 +1027,7 @@ struct DomBuilder {
 // Phase: —
 // Price: Cheap — O(n); без аллокаций.
 // Source: —
+// Since: —
 template <typename Handler>
 Error SaxParse(std::string_view text, Handler &h) noexcept {
     detail_json::SaxParser<Handler> p;
@@ -1062,6 +1068,7 @@ struct Doc {
     // Phase: —
     // Price: Cheap — O(n + узлы); без аллокаций (переполнение -> Overflow).
     // Source: —
+    // Since: —
     Error Parse(std::string_view text) noexcept {
         nodes.Clear();
         strs.Clear();
@@ -1086,8 +1093,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1).
+    // Price: O(1).
     // Source: —
+    // Since: —
     uint32_t Count() const noexcept { return nodes.Size(); }
 
     // What: корень документа (kNone когда пуст).
@@ -1097,8 +1105,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1).
+    // Price: O(1).
     // Source: —
+    // Since: —
     uint32_t Root() const noexcept { return root; }
 
     // What: узел по индексу (nullptr вне диапазона).
@@ -1108,8 +1117,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1).
+    // Price: O(1).
     // Source: —
+    // Since: —
     const Node *At(uint32_t idx) const noexcept {
         auto o = nodes.At(idx);
         return o.HasValue() ? o.Value() : nullptr;
@@ -1122,8 +1132,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(дети).
+    // Price: O(дети).
     // Source: —
+    // Since: —
     uint32_t Children(uint32_t idx) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return 0;
@@ -1144,8 +1155,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(дети).
+    // Price: O(дети).
     // Source: —
+    // Since: —
     uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
         const Node *p = At(idx);
         if (p == nullptr) return Node::kNone;
@@ -1166,8 +1178,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(дети x len).
+    // Price: O(дети x len).
     // Source: —
+    // Since: —
     ::fn::Option<uint32_t> Find(uint32_t idx,
                                 std::string_view key) const noexcept {
         const Node *p = At(idx);
@@ -1190,8 +1203,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
+    // Price: O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
     // Source: —
+    // Since: —
     ::fn::Option<uint32_t> AppendChild(uint32_t parent, Node n) noexcept {
         auto r = nodes.Push(n);
         if (r.IsErr()) return ::fn::Option<uint32_t>{};
@@ -1226,8 +1240,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(len) для строк, O(1) иначе.
+    // Price: O(len) для строк, O(1) иначе.
     // Source: —
+    // Since: —
     int64_t AsInt(uint32_t idx, int64_t fallback = 0) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
@@ -1257,8 +1272,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(len) для строк, O(1) иначе.
+    // Price: O(len) для строк, O(1) иначе.
     // Source: —
+    // Since: —
     double AsDouble(uint32_t idx, double fallback = 0.0) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
@@ -1278,8 +1294,9 @@ struct Doc {
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — O(1).
+    // Price: O(1).
     // Source: —
+    // Since: —
     bool AsBool(uint32_t idx, bool fallback = false) const noexcept {
         const Node *n = At(idx);
         if (n == nullptr) return fallback;
@@ -1735,6 +1752,7 @@ void WriteInto(::fn::JsonWriter<Buf> &w, const T &v) {
 // Phase: —
 // Price: Cheap — O(поля x дети); без аллокаций.
 // Source: —
+// Since: —
 template <typename T, std::size_t Cap, std::size_t StrCap>
 ::fn::Result<uint32_t, Error> Parse(const Doc<Cap, StrCap> &doc, T &out) noexcept {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
@@ -1757,6 +1775,7 @@ template <typename T, std::size_t Cap, std::size_t StrCap>
 // Phase: —
 // Price: Cheap — O(поля); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
 // Source: —
+// Since: —
 template <typename Buf, typename T>
 void Write(::fn::JsonWriter<Buf> &w, const T &v) {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>,
@@ -1776,6 +1795,7 @@ void Write(::fn::JsonWriter<Buf> &w, const T &v) {
 // Phase: —
 // Price: Cheap — O(узлы); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
 // Source: —
+// Since: —
 template <typename Buf, std::size_t Cap, std::size_t StrCap>
 void WriteDoc(::fn::JsonWriter<Buf> &w, const Doc<Cap, StrCap> &doc,
               uint32_t node) {

@@ -40,14 +40,14 @@ static constexpr size_t size() noexcept { return N; }
 static constexpr size_t Len() noexcept { return N; }
 ```
 
-- **What:** What: enumerator count, fn spelling of size().
-- **Low-level:** Low-level: constant, no host verbs.
+- **What:** enumerator count, fn spelling of size().
+- **Low-level:** 
 - **Cost:** free.
 - **Thread:** any thread.
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — free.
+- **Price:** free.
 - **Source:** —
 - **Since:** —
 
@@ -57,8 +57,8 @@ static constexpr size_t Len() noexcept { return N; }
 Option<T*> At(E e) noexcept {
 ```
 
-- **What:** What: checked element access, empty Option on bad enumerators.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked element access, empty Option on bad enumerators.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -74,8 +74,8 @@ Option<T*> At(E e) noexcept {
 Option<const T*> At(E e) const noexcept {
 ```
 
-- **What:** What: checked const element access, empty Option on bad enumerators.
-- **Low-level:** Low-level: bounds compare, no host verbs.
+- **What:** checked const element access, empty Option on bad enumerators.
+- **Low-level:** 
 - **Cost:** O(1), no locks.
 - **Thread:** any thread while the map is not mutated.
 - **Unit:** —
@@ -176,8 +176,8 @@ constexpr void Fill(const T& x) noexcept { for (auto& e : v_) e = x; }
 static constexpr uint64_t Bit(E e) noexcept {
 ```
 
-- **What:** What: bit mask of one enumerator.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** bit mask of one enumerator.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -193,8 +193,8 @@ static constexpr uint64_t Bit(E e) noexcept {
 constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
 ```
 
-- **What:** What: add an element.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** add an element.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -210,8 +210,8 @@ constexpr void Insert(E e) noexcept { bits_ |= Bit(e); }
 constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
 ```
 
-- **What:** What: remove an element.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** remove an element.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -227,8 +227,8 @@ constexpr void Erase(E e) noexcept { bits_ &= ~Bit(e); }
 constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
 ```
 
-- **What:** What: membership test.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** membership test.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -244,8 +244,8 @@ constexpr bool Contains(E e) const noexcept { return (bits_ & Bit(e)) != 0; }
 constexpr size_t Count() const noexcept {
 ```
 
-- **What:** What: number of set elements.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** number of set elements.
+- **Low-level:** 
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -261,8 +261,8 @@ constexpr size_t Count() const noexcept {
 constexpr bool Empty() const noexcept { return bits_ == 0; }
 ```
 
-- **What:** What: true when nothing is stored.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** true when nothing is stored.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -278,8 +278,8 @@ constexpr bool Empty() const noexcept { return bits_ == 0; }
 constexpr void Clear() noexcept { bits_ = 0; }
 ```
 
-- **What:** What: remove all elements.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** remove all elements.
+- **Low-level:** 
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -295,8 +295,8 @@ constexpr void Clear() noexcept { bits_ = 0; }
 constexpr uint64_t Raw() const noexcept { return bits_; }
 ```
 
-- **What:** What: underlying bit mask.
-- **Low-level:** Low-level: pure header code, no host verbs.
+- **What:** underlying bit mask.
+- **Low-level:** 
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -307,4 +307,4 @@ constexpr uint64_t Raw() const noexcept { return bits_; }
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -6,8 +6,8 @@
 static Unit FromFrozen(Handle id, const FrozenRow &row) noexcept {
 ```
 
-- **What:** What: явное преобразование замороженной строки снимка в строку ветви
-- **Low-level:** Low-level: копия полей FrozenRow + CurrentEpoch не читает (эпоху ставит
+- **What:** явное преобразование замороженной строки снимка в строку ветви (единственный путь Snap -> World: колонки есть, остальное — тюнинг по умолчанию; caller уточняет поля напрямую — они публичные).
+- **Low-level:** 
 - **Cost:** одна копия строки, без аллокаций и локов.
 - **Thread:** любой (FrozenRow — свои байты, без контекста).
 - **Unit:** —
@@ -23,8 +23,8 @@ static Unit FromFrozen(Handle id, const FrozenRow &row) noexcept {
 SimConfig Config() const noexcept { return cfg_; }
 ```
 
-- **What:** What: конфиг ветви (точность/шаг/горизонт/сид).
-- **Low-level:** Low-level: копия поля, ни во что не lowers.
+- **What:** конфиг ветви (точность/шаг/горизонт/сид).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -40,8 +40,8 @@ SimConfig Config() const noexcept { return cfg_; }
 void SetConfig(SimConfig cfg) noexcept {
 ```
 
-- **What:** What: меняет конфиг ветви (точность на выбор задачей, W-04); сид
-- **Low-level:** Low-level: копия поля + Rng::Seed + версия++, вербов нет.
+- **What:** меняет конфиг ветви (точность на выбор задачей, W-04); сид применяется сразу — будущие Fine-броски идут от нового сида.
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** owning thread (корень — пока нет живых форков).
 - **Unit:** —
@@ -57,8 +57,8 @@ void SetConfig(SimConfig cfg) noexcept {
 Fidelity FidelityLevel() const noexcept { return cfg_.fidelity; }
 ```
 
-- **What:** What: уровень точности ветви.
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** уровень точности ветви.
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -74,8 +74,8 @@ Fidelity FidelityLevel() const noexcept { return cfg_.fidelity; }
 void SetFidelity(Fidelity f) noexcept {
 ```
 
-- **What:** What: меняет точность на ходу (поиск начинает грубо, уточняет лучших).
-- **Low-level:** Low-level: запись поля + версия++, вербов нет.
+- **What:** меняет точность на ходу (поиск начинает грубо, уточняет лучших).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** owning thread (корень — пока нет живых форков).
 - **Unit:** —
@@ -91,8 +91,8 @@ void SetFidelity(Fidelity f) noexcept {
 uint32_t Size() const noexcept {
 ```
 
-- **What:** What: число логических строк (корень: count_; ветвь: база + свои новые).
-- **Low-level:** Low-level: чтение счётчиков, ни во что не lowers.
+- **What:** число логических строк (корень: count_; ветвь: база + свои новые).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -108,8 +108,8 @@ uint32_t Size() const noexcept {
 uint32_t Epoch() const noexcept { return epoch_; }
 ```
 
-- **What:** What: эпоха закрепления (тик захвата; 0 — часов хоста не было).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** эпоха закрепления (тик захвата; 0 — часов хоста не было).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -125,8 +125,8 @@ uint32_t Epoch() const noexcept { return epoch_; }
 bool HasClock() const noexcept { return epoch_ != 0u; }
 ```
 
-- **What:** What: были ли у хоста часы тика (ложь — эпоха неизвестна, как
-- **Low-level:** Low-level: сравнение поля, ни во что не lowers.
+- **What:** были ли у хоста часы тика (ложь — эпоха неизвестна, как
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -142,8 +142,8 @@ bool HasClock() const noexcept { return epoch_ != 0u; }
 Duration Time() const noexcept { return Duration{time_}; }
 ```
 
-- **What:** What: время ветви (секунды симуляции от захвата).
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** время ветви (секунды симуляции от захвата).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** Duration (тип возврата)
@@ -159,8 +159,8 @@ Duration Time() const noexcept { return Duration{time_}; }
 uint32_t Tick() const noexcept {
 ```
 
-- **What:** What: тик ветви (30 Гц от времени; W-05: шаг равен тику игры;
-- **Low-level:** Low-level: деление времени на tick_dt, вербов нет.
+- **What:** тик ветви (30 Гц от времени; W-05: шаг равен тику игры; округление — граница тика при fp-накоплении лежит на ±1e-6).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -176,8 +176,8 @@ uint32_t Tick() const noexcept {
 uint32_t Version() const noexcept { return version_; }
 ```
 
-- **What:** What: версия мутаций (dev-сторож borrow-правила: чтение ветви сверяет
-- **Low-level:** Low-level: чтение поля, ни во что не lowers.
+- **What:** версия мутаций (dev-сторож borrow-правила: чтение ветви сверяет версию родителя с закреплённой на Fork).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -193,8 +193,8 @@ uint32_t Version() const noexcept { return version_; }
 const Unit &Get(uint32_t i) const noexcept {
 ```
 
-- **What:** What: строкa по логическому индексу (ветвь: своя дельта, иначе строка
-- **Low-level:** Low-level: скан журнала дельт + ссылка на поле, вербов нет.
+- **What:** строкa по логическому индексу (ветвь: своя дельта, иначе строка родителя на момент Fork; корень-мутатор при живых детях — FN_ASSERT).
+- **Low-level:** 
 - **Cost:** O(дельт) сравнений, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -210,8 +210,8 @@ const Unit &Get(uint32_t i) const noexcept {
 fn::Option<uint32_t> AddUnit(const Unit &u) noexcept {
 ```
 
-- **What:** What: добавляет строку (сущность ветви: вард, иллюзия, снаряд как юнит);
-- **Low-level:** Low-level: копия Unit в хвост + версия++, вербов нет.
+- **What:** добавляет строку (сущность ветви: вард, иллюзия, снаряд как юнит); в ветви — дельтой поверх базы. Пусто, когда таблица полна.
+- **Low-level:** 
 - **Cost:** одна копия строки, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -227,14 +227,14 @@ fn::Option<uint32_t> AddUnit(const Unit &u) noexcept {
 template <typename T> fn::Option<uint32_t> AddUnit(const T &) noexcept {
 ```
 
-- **What:** What: ловушка неявного смешения видов (Live/Now/Snap/Sim вместо строки):
-- **Low-level:** Low-level: только компиляция; рантайм-кода нет.
+- **What:** ловушка неявного смешения видов (Live/Now/Snap/Sim вместо строки): в World попадают только явные строки Unit (FromFrozen + прямые поля).
+- **Low-level:** 
 - **Cost:** только компиляция; рантайм-кода нет.
 - **Thread:** любая (отвергается везде).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Cheap — только компиляция; рантайм-кода нет.
+- **Price:** только компиляция; рантайм-кода нет.
 - **Source:** —
 - **Since:** —
 
@@ -244,8 +244,8 @@ template <typename T> fn::Option<uint32_t> AddUnit(const T &) noexcept {
 bool MoveTo(uint32_t i, Vec3 pos) noexcept {
 ```
 
-- **What:** What: приказ движения внутри ветви (цель — точка; интеграция в Advance;
-- **Low-level:** Low-level: копия точки в строку + версия++, вербов нет.
+- **What:** приказ движения внутри ветви (цель — точка; интеграция в Advance; сбрасывает приказ атаки, как новый ордер в игре). Ложь — плохой индекс или юнит мёртв (стан не мешает отдать приказ, он мешает идти).
+- **Low-level:** 
 - **Cost:** O(дельт) поиск + копия, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -261,8 +261,8 @@ bool MoveTo(uint32_t i, Vec3 pos) noexcept {
 bool Attack(uint32_t i, uint32_t target) noexcept {
 ```
 
-- **What:** What: приказ атаки внутри ветви (цель — логический индекс; вне радиуса
-- **Low-level:** Low-level: запись цели в строку + версия++, вербов нет.
+- **What:** приказ атаки внутри ветви (цель — логический индекс; вне радиуса юнит сближается сам, как attack-move; сбрасывает приказ движения). Ложь — плохой индекс, мёртвый свой/чужой.
+- **Low-level:** 
 - **Cost:** O(дельт) поиск + копия, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -278,8 +278,8 @@ bool Attack(uint32_t i, uint32_t target) noexcept {
 CastVerdict Cast(uint32_t i, uint32_t slot, uint32_t target) noexcept {
 ```
 
-- **What:** What: способность ветви по слоту (W-03): проверки в порядке BadSlot
-- **Low-level:** Low-level: чтение спеки + запись сроков + очередь Strike, вербов нет.
+- **What:** способность ветви по слоту (W-03): проверки в порядке BadSlot (слот вне диапазона), CasterDead, Stunned, Silenced, BadSlot (пустой слот), TargetDead, OutOfRange, NoMana, OnCooldown; мана списывается, откат ставится, урон летит Strike'ом (Coarse — сразу, иначе — после точки каста; radius — круг-сплэш). Неизвестная механика (known == false) кастуется как описано и помечает ветвь HasUnknown.
+- **Low-level:** 
 - **Cost:** O(дельт) поиски, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -295,8 +295,8 @@ CastVerdict Cast(uint32_t i, uint32_t slot, uint32_t target) noexcept {
 Unit *Mutable(uint32_t i) noexcept {
 ```
 
-- **What:** What: изменяемая строка для механик кодом (W-17): материализует дельту;
-- **Low-level:** Low-level: EditRow (копия строки при промахе) + версия++, вербов нет.
+- **What:** изменяемая строка для механик кодом (W-17): материализует дельту; null — плохой индекс. Обычный код пользуется MoveTo/Attack/Cast.
+- **Low-level:** 
 - **Cost:** O(дельт) сравнений, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -312,8 +312,8 @@ Unit *Mutable(uint32_t i) noexcept {
 void CastCustom(uint32_t caster, uint32_t target, void (*mechanic)(World &, uint32_t, uint32_t) noexcept) noexcept {
 ```
 
-- **What:** What: механика кодом без правки хоста (W-17): явная noexcept-функция
-- **Low-level:** Low-level: прямой вызов указателя, вербов нет.
+- **What:** механика кодом без правки хоста (W-17): явная noexcept-функция (World&, caster, target) применяется сразу (стан Хекса, развеивание); строки меняет через Mutable, читает через Get.
+- **Low-level:** 
 - **Cost:** вызов + версия++, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -329,8 +329,8 @@ void CastCustom(uint32_t caster, uint32_t target, void (*mechanic)(World &, uint
 void Advance(Duration dt) noexcept {
 ```
 
-- **What:** What: шаг времени ветви (W-05: тик 30 Гц; Coarse — один прыжок с серией
-- **Low-level:** Low-level: интегрирование строк + очередь Strike, вербов нет.
+- **What:** шаг времени ветви (W-05: тик 30 Гц; Coarse — один прыжок с серией ударов (первый сразу + по одному на интервал в горизонте), Normal/Fine — подшаги не крупнее тика; прыжок к событию бесплатен: препятствий нет, движение линейно). Движение, сближение, триггеры атак, точки каста, снаряды, реген, откаты — абсолютными сроками. dt свыше max_advance_sec (30 с) урезается до него: вызывающий видит итог через Time().
+- **Low-level:** 
 - **Cost:** O(подшаги x строки + strikes), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -346,8 +346,8 @@ void Advance(Duration dt) noexcept {
 void Step() noexcept { Advance(cfg_.step); }
 ```
 
-- **What:** What: один шаг модели (cfg.step, по умолчанию тик 30 Гц).
-- **Low-level:** Low-level: Advance(cfg.step), вербов нет.
+- **What:** один шаг модели (cfg.step, по умолчанию тик 30 Гц).
+- **Low-level:** 
 - **Cost:** как Advance на один тик, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -363,8 +363,8 @@ void Step() noexcept { Advance(cfg_.step); }
 World Fork() const & noexcept {
 ```
 
-- **What:** What: дешёвый форк (W-01): ребёнок заимствует родителя (таблица ссылок),
-- **Low-level:** Low-level: шапка + Rng::Fork + только живые strikes (журнал строк не
+- **What:** дешёвый форк (W-01): ребёнок заимствует родителя (таблица ссылок), строки общие до первой записи; Rng делится через Fork, эпоха и время закрепляются, очередь в полёте и счётчики unknown/dropped наследуются (состояние мира, не превышающее kStrikeCapacity). DirtyRows ребёнка — 0.
+- **Low-level:** 
 - **Cost:** сотни байт, без аллокаций и локов.
 - **Thread:** owning thread (родитель после этого заморожен — borrow-правило).
 - **Unit:** —
@@ -380,8 +380,8 @@ World Fork() const & noexcept {
 uint32_t DirtyRows() const noexcept { return parent_ == nullptr ? 0u : dirty_; }
 ```
 
-- **What:** What: изменённых строк в журнале (0 у свежего форка; мера «размера
-- **Low-level:** Low-level: чтение счётчика, ни во что не lowers.
+- **What:** изменённых строк в журнале (0 у свежего форка; мера «размера изменений», которым ограничена стоимость форка).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -397,8 +397,8 @@ uint32_t DirtyRows() const noexcept { return parent_ == nullptr ? 0u : dirty_; }
 size_t ForkCostBytes() const noexcept {
 ```
 
-- **What:** What: байты стоимости форка (шапка + изменённые строки + strikes
-- **Low-level:** Low-level: арифметика счётчиков, вербов нет.
+- **What:** байты стоимости форка (шапка + изменённые строки + strikes в полёте): верхняя граница копирования при Fork/первых записях.
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -414,8 +414,8 @@ size_t ForkCostBytes() const noexcept {
 bool HasUnknown() const noexcept { return unknown_ != 0u; }
 ```
 
-- **What:** What: ветвь содержит неизвестную механику (W-03/W-17: оценка должна
-- **Low-level:** Low-level: чтение счётчика, ни во что не lowers.
+- **What:** ветвь содержит неизвестную механику (W-03/W-17: оценка должна снизить уверенность, а не делать вид, что всё точно).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -431,8 +431,8 @@ bool HasUnknown() const noexcept { return unknown_ != 0u; }
 uint32_t UnknownCount() const noexcept { return unknown_; }
 ```
 
-- **What:** What: число применений неизвестных механик в ветви.
-- **Low-level:** Low-level: чтение счётчика, ни во что не lowers.
+- **What:** число применений неизвестных механик в ветви.
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -448,8 +448,8 @@ uint32_t UnknownCount() const noexcept { return unknown_; }
 uint32_t PendingCount() const noexcept { return pending_count_; }
 ```
 
-- **What:** What: strikes в полёте (Normal/Fine — точки каста и снаряды ждут своего
-- **Low-level:** Low-level: чтение счётчика, ни во что не lowers.
+- **What:** strikes в полёте (Normal/Fine — точки каста и снаряды ждут своего времени; Coarse — задержка нулевая, но strike живёт до ближайшего
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -465,8 +465,8 @@ uint32_t PendingCount() const noexcept { return pending_count_; }
 uint32_t DroppedStrikes() const noexcept { return dropped_strikes_; }
 ```
 
-- **What:** What: сброшенных strikes при переполнении очереди (счётчик профайлера
-- **Low-level:** Low-level: чтение счётчика, ни во что не lowers.
+- **What:** сброшенных strikes при переполнении очереди (счётчик профайлера
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -482,8 +482,8 @@ uint32_t DroppedStrikes() const noexcept { return dropped_strikes_; }
 uint64_t Hash() const noexcept {
 ```
 
-- **What:** What: детерминированный отпечаток состояния (время, все семантические
-- **Low-level:** Low-level: FNV-1a 64 по семантическим полям (без паддинга), вербов нет.
+- **What:** детерминированный отпечаток состояния (время, все семантические поля строк, очередь strikes, unknown, Rng, конфиг): одна и та же ветка + одни и те же вводы — один и тот же хеш (транспозиции поиска W-09, тесты детерминизма). Миры с разным будущим (сало, приказы, слоу, снаряды в полёте) дают разный хеш. Адреса не хешируются.
+- **Low-level:** 
 - **Cost:** O(строки + strikes), без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -499,8 +499,8 @@ uint64_t Hash() const noexcept {
 void BumpVersion() noexcept { ++version_; }
 ```
 
-- **What:** What: счётчик мутаций (сторож borrow-правила для живых форков).
-- **Low-level:** Low-level: инкремент поля, вербов нет.
+- **What:** счётчик мутаций (сторож borrow-правила для живых форков).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -516,8 +516,8 @@ void BumpVersion() noexcept { ++version_; }
 Unit *EditRow(uint32_t i) noexcept {
 ```
 
-- **What:** What: локальная строка для записи (COW: первая запись копирует строку
-- **Low-level:** Low-level: скан журнала + копия строки при промахе, вербов нет.
+- **What:** локальная строка для записи (COW: первая запись копирует строку родителя в журнал; null — плохой индекс или мёртвый юнит... нет: null только при плохом индексе; мёртвые строки пишутся (труп — данные)).
+- **Low-level:** 
 - **Cost:** O(дельт) сравнений, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -533,8 +533,8 @@ Unit *EditRow(uint32_t i) noexcept {
 float SpeedNow(const Unit &u) const noexcept {
 ```
 
-- **What:** What: скорость с учётом замедления (стан обрабатывается вызывающим:
-- **Low-level:** Low-level: чтение сроков, вербов нет.
+- **What:** скорость с учётом замедления (стан обрабатывается вызывающим: стоящий не идёт и не бьёт).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -550,8 +550,8 @@ float SpeedNow(const Unit &u) const noexcept {
 static float ArmorMult(float armor) noexcept {
 ```
 
-- **What:** What: множитель брони (формула Доты через именованный тюнинг).
-- **Low-level:** Low-level: арифметика, вербов нет.
+- **What:** множитель брони (формула Доты через именованный тюнинг).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -567,8 +567,8 @@ static float ArmorMult(float armor) noexcept {
 static float ResistClamp(float r) noexcept {
 ```
 
-- **What:** What: зажим сопротивления магии в [0, 1] (1 — полный иммунитет).
-- **Low-level:** Low-level: арифметика, вербов нет.
+- **What:** зажим сопротивления магии в [0, 1] (1 — полный иммунитет).
+- **Low-level:** 
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -584,8 +584,8 @@ static float ResistClamp(float r) noexcept {
 void ScheduleStrike(uint32_t caster, uint32_t target, float damage, DamageKind kind, float radius, float delay) noexcept {
 ```
 
-- **What:** What: кладёт Strike в очередь (переполнение сбрасывает самый старый,
-- **Low-level:** Low-level: сдвиг очереди при переполнении, вербов нет.
+- **What:** кладёт Strike в очередь (переполнение сбрасывает самый старый, детерминировано; Coarse обнуляет задержку сам — урон мгновенный).
+- **Low-level:** 
 - **Cost:** O(strikes), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -601,8 +601,8 @@ void ScheduleStrike(uint32_t caster, uint32_t target, float damage, DamageKind k
 void DealDamage(uint32_t target, float amount, DamageKind kind) noexcept {
 ```
 
-- **What:** What: наносит урон одной строке (щит, броня/сопротивление, смерть).
-- **Low-level:** Low-level: чтение/запись строки через EditRow, вербов нет.
+- **What:** наносит урон одной строке (щит, броня/сопротивление, смерть).
+- **Low-level:** 
 - **Cost:** O(дельт) поиск, без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -618,8 +618,8 @@ void DealDamage(uint32_t target, float amount, DamageKind kind) noexcept {
 void DealSplash(uint32_t caster, uint32_t primary, float amount, DamageKind kind, float radius, Vec3 center) noexcept {
 ```
 
-- **What:** What: сплэш круга (W-03 области): первичная цель + все живые враждебные
-- **Low-level:** Low-level: проход по строкам через DealDamage, вербов нет.
+- **What:** сплэш круга (W-03 области): первичная цель + все живые враждебные в радиусе от её позиции на момент удара (своя команда не задевается).
+- **Low-level:** 
 - **Cost:** O(строки), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -635,8 +635,8 @@ void DealSplash(uint32_t caster, uint32_t primary, float amount, DamageKind kind
 void IntegrateMotion(float h) noexcept {
 ```
 
-- **What:** What: движение и сближение за подшаг (прямая; недолёт — дальше, перелёт —
-- **Low-level:** Low-level: интегрирование позиций строк, вербов нет.
+- **What:** движение и сближение за подшаг (прямая; недолёт — дальше, перелёт — встать в точку; стан — стоять; attack-move — к живой цели, если вне радиуса; мёртвая цель погоню не держит — идёт приказ движения).
+- **Low-level:** 
 - **Cost:** O(строки), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -652,8 +652,8 @@ void IntegrateMotion(float h) noexcept {
 void TriggerAttacksCoarse(float t0, float h) noexcept {
 ```
 
-- **What:** What: серия автоатак Coarse за прыжок [t0, t0 + h]: готовый и доставший
-- **Low-level:** Low-level: счётчик ударов + DealDamage, вербов нет.
+- **What:** серия автоатак Coarse за прыжок [t0, t0 + h]: готовый и доставший (дальность — по конечным позициям) бьёт сразу, дальше — по одному на интервал; урон — напрямую через DealDamage, мимо очереди (снарядов нет, щит считается честно по ударам). Стан/откат сдвигают первый удар.
+- **Low-level:** 
 - **Cost:** O(строки x удары), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -669,8 +669,8 @@ void TriggerAttacksCoarse(float t0, float h) noexcept {
 void TriggerAttacks() noexcept {
 ```
 
-- **What:** What: триггеры автоатак Normal/Fine (в радиусе, откат готов: Strike
-- **Low-level:** Low-level: очередь Strike + сроки готовности, вербов нет.
+- **What:** триггеры автоатак Normal/Fine (в радиусе, откат готов: Strike с точкой удара и полётом снаряда; Coarse идёт через TriggerAttacksCoarse).
+- **Low-level:** 
 - **Cost:** O(строки), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -686,8 +686,8 @@ void TriggerAttacks() noexcept {
 void ProcessStrikes() noexcept {
 ```
 
-- **What:** What: созревшие strikes (at <= time): урон/сплэш через DealSplash.
-- **Low-level:** Low-level: проход очереди со swap-remove, вербов нет.
+- **What:** созревшие strikes (at <= time): урон/сплэш через DealSplash.
+- **Low-level:** 
 - **Cost:** O(strikes), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -703,8 +703,8 @@ void ProcessStrikes() noexcept {
 void ApplyRegen(float h) noexcept {
 ```
 
-- **What:** What: реген живых за подшаг (зажим в максимум).
-- **Low-level:** Low-level: арифметика по строкам, вербов нет.
+- **What:** реген живых за подшаг (зажим в максимум).
+- **Low-level:** 
 - **Cost:** O(строки), без аллокаций и локов.
 - **Thread:** owning thread ветви.
 - **Unit:** —
@@ -720,8 +720,8 @@ void ApplyRegen(float h) noexcept {
 inline World World::Capture(SimConfig cfg) noexcept {
 ```
 
-- **What:** What: тело World::Capture (определение вне класса — однострочные ctor
-- **Low-level:** Low-level: World_GetSoAView + GameRules_GetTick, вербов мира больше нет.
+- **What:** тело World::Capture (определение вне класса — однострочные ctor с пустым телом иначе склеиваются с ним в tools/api_docs.py).
+- **Low-level:** 
 - **Cost:** один скан SoA-колонок, без аллокаций и локов.
 - **Thread:** игровой поток в фазе чтения тика (колонки — снимок этого тика).
 - **Unit:** —
@@ -732,4 +732,4 @@ inline World World::Capture(SimConfig cfg) noexcept {
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

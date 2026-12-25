@@ -30,6 +30,7 @@ namespace dota::inv {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — до двух чтений инвентаря; без аллокаций.
 // Source: —
+// Since: —
 inline bool CanSwap(CNPC me, CItem item, Enum::InventorySlot to) noexcept {
   if (!me || !item)
     return false;
@@ -51,6 +52,7 @@ inline bool CanSwap(CNPC me, CItem item, Enum::InventorySlot to) noexcept {
 // Phase: game thread, фаза приказов; правило «не парковать нужный в бою предмет в рюкзак» — на вызывающей стороне (см. страницу области 24.6).
 // Price: Cheap — гвард плюс один ордер; без аллокаций.
 // Source: —
+// Since: —
 inline bool Swap(CNPC me, Enum::InventorySlot from,
                  Enum::InventorySlot to) noexcept {
   if (!me)
@@ -77,6 +79,7 @@ namespace dota::fight {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — чтения урона/уровня/позиций; без аллокаций.
 // Source: —
+// Since: —
 inline float Threat(CHero me, CNPC enemy) noexcept {
   if (!me || !enemy)
     return 0.0f;
@@ -98,6 +101,7 @@ inline float Threat(CHero me, CNPC enemy) noexcept {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — одно чтение; без аллокаций.
 // Source: —
+// Since: —
 inline float Value(CNPC target,
                    Enum::DamageType type = Enum::DamageType::Physical) noexcept {
   if (!target)
@@ -119,6 +123,7 @@ namespace dota::dodge {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — два верба со стековыми буферами до 64 записей; без аллокаций.
 // Source: —
+// Since: —
 inline size_t IncomingCount(CNPC me, Duration within) noexcept {
   if (!me || !(within.seconds > 0.0f))
     return 0;
@@ -148,6 +153,7 @@ inline size_t IncomingCount(CNPC me, Duration within) noexcept {
 // Phase: —
 // Price: Cheap — нет; без аллокаций.
 // Source: —
+// Since: —
 inline bool WorthDodging(Damage estimate, Health max_hp, float frac) noexcept {
   if (!(frac > 0.0f) || !(max_hp.value > 0))
     return false;
@@ -167,6 +173,7 @@ namespace dota::micro {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — один верб; без аллокаций.
 // Source: —
+// Since: —
 inline bool IsControlledBy(CNPC unit, CHero owner) noexcept {
   if (!unit || !owner)
     return false;
@@ -187,6 +194,7 @@ namespace dota::survive {
 // Phase: game thread, любая фаза чтения сущностей.
 // Price: Cheap — трекеры снарядов/атак; без аллокаций.
 // Source: —
+// Since: —
 inline bool WillSurvive(CNPC me, Duration window) noexcept {
   if (!me)
     return false;

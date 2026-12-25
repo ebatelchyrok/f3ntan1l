@@ -14,9 +14,9 @@ Marker matching is case-insensitive; ``lowlevel:`` is accepted too.
 
 SAM-222 (plan_v3 U-12/D-22): pages also carry the codegen fields —
 unit, thread level, phase, price class, data source (KV key / schema
-field), patch version. ``--annotate-headers`` materializes the five
-``Unit:`` / ``Thread level:`` / ``Phase:`` / ``Price:`` / ``Source:``
-lines into every header doc block (D-22: every member carries them;
+field), patch version. ``--annotate-headers`` materializes the six
+``Unit:`` / ``Thread level:`` / ``Phase:`` / ``Price:`` / ``Source:`` /
+``Since:`` lines into every header doc block (D-22: every member carries them;
 allowlist debt included) and ``--check`` gates their freshness
 (ANNOTATE findings); clangd shows the header doc block, so the IDE
 hint and the page agree by construction for every function.
@@ -32,7 +32,7 @@ and from the ``Thread:``/``Cost:`` doc lines.
 for old members and rewrite every page on each game update, so the
 Dota build pin from ``source2-dump/EXPECTED_REVISION`` only stamps the
 index as the generation moment, never a per-function Since.
-The gate checks the four SAM-130 fields plus the five-field consistency
+The gate checks the four SAM-130 fields plus the six-field consistency
 (see cmd_check); Unit/Source/Since lines never invent data ("—" means
 no unit / no data backing / no known patch).
 
@@ -104,14 +104,18 @@ KEY_UNITS = {
     "SpecialKey::ManaCost": "Mana",
 }
 # Header doc lines carrying the D-22 codegen fields (also shown by clangd,
-# so the IDE hint and the page agree by construction).
-CODEGEN_FIELDS = ("Unit", "Thread level", "Phase", "Price", "Source")
+# so the IDE hint and the page agree by construction). Since rides the same
+# managed block: "—" until the IR carries per-function provenance (the build
+# pin is a generation stamp, never provenance), so a future since_patch
+# reaches the hint and the page with no gate change.
+CODEGEN_FIELDS = ("Unit", "Thread level", "Phase", "Price", "Source", "Since")
 CODEGEN_RES = {
     "Unit": re.compile(r"unit\s*:", re.I),
     "Thread level": re.compile(r"thread[\s\-]?level\s*:", re.I),
     "Phase": re.compile(r"phase\s*:", re.I),
     "Price": re.compile(r"price\s*:", re.I),
     "Source": re.compile(r"source\s*:", re.I),
+    "Since": re.compile(r"since\s*:", re.I),
 }
 THREAD_GAME_RE = re.compile(
     r"game[\s\-]?thread|игров|game[\s\-]?(tick|side)\b|\(game\)"
@@ -492,12 +496,14 @@ def _negated(lower, word_rx):
 
 
 def map_price_class(cost_doc):
-    """Cost: doc block -> R-20 price class ('' when no cost doc).
+    """Cost: doc block -> R-20 price class ('' when no signal to classify).
 
-    R-20: `Free` from the snapshot, `Cheap` one bridge crossing,
-    `Costly` a schema walk or search, `Heavy` an allocation or syscall.
-    The class is a stable token; the verbatim cost detail rides along
-    after an em dash on the page (and in the header line).
+    R-20: `Free` from the snapshot (or const-evaluated work that is free
+    at runtime), `Cheap` one bridge crossing, `Costly` a schema walk or
+    search, `Heavy` an allocation or syscall. The class is a stable
+    token; the verbatim cost detail rides along after an em dash on the
+    page (and in the header line). No recognized signal means no class
+    (''), never an invented one: the page then shows the raw Cost: text.
     """
     if not cost_doc:
         return ""
@@ -507,10 +513,14 @@ def map_price_class(cost_doc):
         return "Heavy"
     if re.search(r"syscall|system call|системный вызов", lower):
         return "Heavy"
+    const_rx = re.compile(r"constexpr|consteval|const-eval|конст")
+    free_rx = re.compile(r"free at runtime|no runtime|zero-?cost|нулев")
+    if const_rx.search(lower) and free_rx.search(lower):
+        return "Free"
     walk_rx = re.compile(
         r"schema|проход|поиск|search|walk|lookup|перебор|таблиц|"
         r"per-modifier|per active|candidate|кандидат")
-    if walk_rx.search(lower):
+    if walk_rx.search(lower) and not _negated(lower, walk_rx):
         return "Costly"
     verb_rx = re.compile(r"verb|глагол|вызов|переход")
     if verb_rx.search(lower):
@@ -521,22 +531,26 @@ def map_price_class(cost_doc):
     snap_rx = re.compile(r"snapshot|снимок|снэпшот|cache|кэш")
     if snap_rx.search(lower):
         return "Free"
-    return "Cheap"
+    noalloc_rx = re.compile(
+        r"no alloc|without alloc|без аллока|нет аллока|no locks?|"
+        r"without locks?|без блокировок|lock-?free")
+    if noalloc_rx.search(lower):
+        return "Cheap"
+    return ""
 
 
 def func_backing_tokens(func, backing):
     """Sorted data-backing tokens for a function (body scan + doc).
 
-    Body tokens come from this exact qual; the short-name fallback
-    applies only when one qual owns the short (otherwise an unrelated
-    same-named function would inherit a foreign backing).
+    Body tokens come from this exact qual only: same-named functions in
+    other scopes never share a backing (the old single-owner fallback
+    attributed e.g. `FieldId::m_bIsAncient` to the unrelated
+    `CCamp::IsAncient`, whose body only compares `Tier()`).
     """
     short = func["qual"].split("::")[-1]
     per_qual = backing.get(short, {})
     if func["qual"] in per_qual:
         toks = set(per_qual[func["qual"]])
-    elif len(per_qual) == 1:
-        toks = set(next(iter(per_qual.values())))
     else:
         toks = set()
     hay = "%s %s %s" % (func["qual"], func["sig"],
@@ -567,7 +581,7 @@ def clean_unit(value):
 
 
 def enrich_lines(func, enrichment, build, backing=None):
-    """Render the five D-22 codegen lines for one function page entry.
+    """Render the six D-22 codegen lines for one function page entry.
 
     Priority per field: header `Unit:`/`Thread level:`/`Phase:`/`Price:`
     /`Source:` doc line (the same text clangd shows) > IR enrichment >
@@ -623,7 +637,16 @@ def enrich_lines(func, enrichment, build, backing=None):
     if header_source:
         source = header_source
     elif hits:
-        src = "; ".join(sorted({m_source(m) for m in hits}))
+        # One row per game_ref: hand-written and generated hits for the
+        # same key (e.g. `SpecialKey::Radius` with and without a module)
+        # collapse, preferring the module-qualified (longer) spelling.
+        by_ref: dict[str, str] = {}
+        for m in hits:
+            ref = m.get("game_ref", "?")
+            cell = m_source(m)
+            if ref not in by_ref or len(cell) > len(by_ref[ref]):
+                by_ref[ref] = cell
+        src = "; ".join(sorted(by_ref.values()))
         extra = sorted(set(backing_toks)
                        - {m.get("game_ref", "?") for m in hits})
         source = src + ("; " + " ".join(extra) if extra else "")
@@ -698,10 +721,11 @@ def build_enrichment(all_funcs, backing):
         for f in funcs:
             short = f["qual"].split("::")[-1]
             per_qual = backing.get(short, {})
+            # Exact qual only (see func_backing_tokens): no single-owner
+            # fallback, it fabricates backings for unrelated same-named
+            # functions.
             if f["qual"] in per_qual:
                 toks = per_qual[f["qual"]]
-            elif len(per_qual) == 1:
-                toks = next(iter(per_qual.values()))
             else:
                 toks = set()
             for tok in sorted(toks):
@@ -777,7 +801,7 @@ def cmd_write_enrichment(all_funcs, backing):
 
 
 def header_codegen_block(func, enrichment, build, backing):
-    """The five `// Key: value` lines for a function (D-22: every member)."""
+    """The six `// Key: value` lines for a function (D-22: every member)."""
     stripped = [d for d in func["doc"]
                 if not re.match(r"\s*(?:" + "|".join(CODEGEN_FIELDS) + r")\s*:",
                                 d, re.I)]
@@ -806,7 +830,7 @@ def _managed_kv(line):
     Accepts both shapes: raw header lines (`// Unit: X`) and parsed doc
     entries (`Unit: X`, `//` already stripped by parse_file).
     """
-    m = re.match(r"^\s*(?://\s*)?(Unit|Thread level|Phase|Price|Source)"
+    m = re.match(r"^\s*(?://\s*)?(Unit|Thread level|Phase|Price|Source|Since)"
                  r"\s*:(.*)$", line, re.I)
     if not m:
         return None
@@ -859,7 +883,7 @@ def cmd_annotate_headers(all_funcs, enrichment, build, backing):
     """Materialize codegen lines into every header doc block (D-22).
 
     Every function is annotated (Thread:/Cost:/return type map to
-    unit/level/phase/price; Source: names the backing or "—"): the five
+    unit/level/phase/price; Source: names the backing or "—"): the six
     `// Unit:`…`// Source:` markers are tool-owned, hand-written text
     around them is preserved. The same text renders on the page, so the
     IDE hint (clangd shows the header doc block) and the page agree by
@@ -908,7 +932,7 @@ def check_annotate_headers(all_funcs, enrichment, build, backing):
     """Header codegen lines drifted from the generator (empty = fresh).
 
     Read-only mirror of cmd_annotate_headers: for every function the
-    five tool-owned `// Unit:`…`// Source:` lines must equal what the
+    six tool-owned `// Unit:`…`// Since:` lines must equal what the
     generator would write. Fix with --annotate-headers.
     """
     findings = []
@@ -974,7 +998,7 @@ def page_footer():
     # page to "stale" right after a local `decay-gates` run).
     return ("---\n"
             "*См. также: [справочник ошибок](../errors/README.md) · "
-            "[как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). "
+            "[как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). "
             "Сгенерировано `tools/api_docs.py --gen` из заголовков + "
             "`docs/api/ir_enrichment.json` (SAM-222).")
 
@@ -1010,21 +1034,12 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
             lines.append("")
             for key in ("What", "Low-level", "Cost", "Thread"):
                 if fields[key]:
-                    # print the matching doc line(s), anchored: an
-                    # unanchored "thread" also matches the codegen
-                    # `Thread level:` line and duplicates it into the
-                    # `Thread:` bullet on every documented page.
-                    rx = re.compile(r"^\s*(?:" + FIELD_RES[key].pattern
-                                    + r")", re.I)
-                    if key in ("Cost", "Thread"):
-                        # wrapped continuations belong to the field
-                        # (doc_text_full), not just the marker line.
-                        lines.append("- **%s:** %s"
-                                     % (key, doc_text_full(
-                                         f["doc"], key.split("-")[0])))
-                    else:
-                        got = [d for d in f["doc"] if rx.match(d)]
-                        lines.append("- **%s:** %s" % (key, " ".join(got)))
+                    # Full field text with the marker stripped
+                    # (doc_text_full): printing the raw doc line keeps its
+                    # own "What:" prefix and renders "- **What:** What: …".
+                    lines.append("- **%s:** %s"
+                                 % (key, doc_text_full(
+                                     f["doc"], key.split("-")[0])))
                 else:
                     lines.append("- **%s:** TODO" % key)
             lines.extend(enrich_lines(f, enrichment, build, backing))
@@ -1063,7 +1078,7 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
     index.append("")
     index.append("- [Справочник ошибок](../errors/README.md) (`docs/errors/registry.json`, "
                  "коды E-xxxx; explain: `python tools/f3n.py explain E1203`).")
-    index.append("- [Как выбрать стиль](../paradigms.md) (план v3 §Y-26: Chart/Script/On/Rx/"
+    index.append("- [Как выбрать стиль](../choose-style.md) (план v3 §Y-26: Chart/Script/On/Rx/"
                  "Systems/Utility/Rules — `f3n new --style …`).")
     index.append("- [Изменения](CHANGES.md) (`python tools/changelog.py "
                  "--docs-out docs/api/CHANGES.md`; публикуется вместе с доками, V-11).")
@@ -1190,7 +1205,7 @@ def cmd_where(all_funcs):
 
 
 def check_codegen(all_funcs, enrichment, build, backing):
-    """Five-field consistency findings (SAM-222, D-22).
+    """Six-field consistency findings (SAM-222, D-22).
 
     For every page entry: a typed-unit return must show that unit (never
     "void (тип возврата)"); a documented entry must show thread level and
@@ -1276,8 +1291,9 @@ def cmd_check(all_funcs):
               "the headers (the IDE hint and the page must agree).")
         return 1
     total = sum(len(v) for v in all_funcs.values())
-    print("ok docs-check: %d/%d functions fully documented, "
-          "allowlist holds %d known-debt entries"
+    print("ok docs-check: %d/%d functions fully documented "
+          "(per-function count); allowlist holds %d known-debt "
+          "`rel:qual` entries (overloads of one entry count once there)"
           % (count_documented(all_funcs), total, len(allowed)))
     return 0
 
@@ -1414,6 +1430,20 @@ def self_test():
           "- **Source:** SpecialKey::Damage" in lh, lh)
     check("header-unit-beats-return", "- **Unit:** Damage" in lh,
           "a header Unit: line wins over the float return type")
+    # Same game_ref from two hits collapses to one Source row,
+    # preferring the module-qualified spelling (no `Radius; Radius (…)`).
+    dup_hits = [{"game_ref": "SpecialKey::Radius", "source": "kv",
+                 "module": "", "match": "dota::Probe"},
+                {"game_ref": "SpecialKey::Radius", "source": "kv",
+                 "module": "scripts/npc/npc_abilities.txt",
+                 "match": "dota::Probe"}]
+    dup_probe = dict(hdr)
+    dup_probe["doc"] = [d for d in hdr["doc"]
+                        if not d.startswith("Source:")]
+    dup_src = "\n".join(enrich_lines(dup_probe, dup_hits, "11300839"))
+    check("source-dedupe-by-ref",
+          dup_src.count("SpecialKey::Radius") == 1 and
+          "scripts/npc/npc_abilities.txt" in dup_src, dup_src)
     # Raw return types are never units, from IR or from headers
     # (SAM-222 round 3: no more "Unit: float" on pages).
     for raw, want in (("float", ""), ("bool", ""), ("int32_t", ""),
@@ -1439,9 +1469,11 @@ def self_test():
              "sig": "float ProbeValue(int32_t lvl = -1) const noexcept",
              "doc": base_doc}
     want = [("unit", "—"), ("thread level", "Game"), ("phase", "—"),
-            ("price", "Cheap — no allocation."), ("source", "—")]
+            ("price", "Cheap — no allocation."), ("source", "—"),
+            ("since", "—")]
     full_doc = base_doc + ["Unit: —", "Thread level: Game", "Phase: —",
-                           "Price: Cheap — no allocation.", "Source: —"]
+                           "Price: Cheap — no allocation.", "Source: —",
+                           "Since: —"]
     check("managed-want",
           _managed_want(probe, [], "1", {}) == want,
           str(_managed_want(probe, [], "1", {})))
@@ -1482,7 +1514,7 @@ def self_test():
           page_name("sdk/include/fn/units.hpp") == "fn.units.md" and
           page_name("sdk/include/dota/items/pipe.hpp") ==
           "dota.items.pipe.md")
-    # Five-field gate on fake data: a typed return missing from Unit
+    # Six-field gate on fake data: a typed return missing from Unit
     # fires; a fully consistent entry stays silent.
     probe_doc = ["What: probe.", "Low-level: SpecialKey::Damage.",
                  "Cost: no allocation.", "Thread: игровой."]
@@ -1573,7 +1605,7 @@ def self_test():
               str([f["qual"] for f in got2]))
     # D-22: codegen lines materialize for EVERY function, allowlist debt
     # included (the IDE hint carries Unit:/Thread level:/Phase:/Price:/
-    # Source: for documented and undocumented alike).
+    # Source:/Since: for documented and undocumented alike).
     bare_probe = {"name": "Bare", "qual": "dota::Bare",
                   "sig": "Damage BareValue() noexcept", "doc": [],
                   "line": 3}
@@ -1581,7 +1613,7 @@ def self_test():
     check("annotate-undocumented-block",
           bare_block == ["// Unit: Damage (тип возврата)",
                          "// Thread level: —", "// Phase: —",
-                         "// Price: —", "// Source: —"],
+                         "// Price: —", "// Source: —", "// Since: —"],
           str(bare_block))
     check("annotate-undocumented-not-documented",
           not all(doc_fields(bare_probe["doc"]).values()),
@@ -1609,7 +1641,7 @@ def self_test():
                   [("unit", "Damage (тип возврата)")],
                   str(want_pairs))
             check("annotate-bare-shape",
-                  blk[0].startswith("// Unit: Damage") and len(blk) == 5,
+                  blk[0].startswith("// Unit: Damage") and len(blk) == 6,
                   str(blk))
     # Macro bodies are not declarations: `//` lines inside `#define ... \`
     # would eat the continuation `\` and break the build (MSVC C2270,

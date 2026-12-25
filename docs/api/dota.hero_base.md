@@ -6,8 +6,8 @@
 static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
 ```
 
-- **What:** What: Compile-time lookup of this hero's static HeroSpec row (null for units outside the roster).
-- **Low-level:** Low-level: db::FindHero binary search over constexpr kHeroes, evaluated at compile time.
+- **What:** Compile-time lookup of this hero's static HeroSpec row (null for units outside the roster).
+- **Low-level:** 
 - **Cost:** zero at runtime; no allocation, no verbs.
 - **Thread:** any thread; constant data.
 - **Unit:** —
@@ -23,8 +23,8 @@ static constexpr const db::HeroSpec* kSpec = db::FindHero(HeroIdV);
 fn::SmallVec<AbilityId, 8> Talents() const noexcept {
 ```
 
-- **What:** What: Lists the eight talent ability ids of this hero from the static tables.
-- **Low-level:** Low-level: db::TalentsFor span copied into a SmallVec; no verbs.
+- **What:** Lists the eight talent ability ids of this hero from the static tables.
+- **Low-level:** 
 - **Cost:** no allocation (inline SmallVec of 8); no locks.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -40,8 +40,8 @@ fn::SmallVec<AbilityId, 8> Talents() const noexcept {
 fn::Option<AbilityId> TalentAt(int level) const noexcept {
 ```
 
-- **What:** What: Returns the talent learned at one level tier (10/15/20/25), empty when none or level is invalid.
-- **Low-level:** Low-level: db::TalentsFor + TalentIsLearned (ability level reads).
+- **What:** Returns the talent learned at one level tier (10/15/20/25), empty when none or level is invalid.
+- **Low-level:** 
 - **Cost:** no allocation; at most two level reads.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -57,8 +57,8 @@ fn::Option<AbilityId> TalentAt(int level) const noexcept {
 template <typename TalentT> bool Talent() const noexcept {
 ```
 
-- **What:** What: Same typed check under the historical name.
-- **Low-level:** Low-level: Has<Talent> after the same [SAM181-E01] guards, so a
+- **What:** Same typed check under the historical name.
+- **Low-level:** 
 - **Cost:** no allocation; one level read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -74,8 +74,8 @@ template <typename TalentT> bool Talent() const noexcept {
 static constexpr int TalentTierOf(AbilityId talent) noexcept {
 ```
 
-- **What:** What: Unlock level of a talent id for this hero (10/15/20/25, else 0).
-- **Low-level:** Low-level: constexpr scan of at most 8 table entries; no verbs.
+- **What:** Unlock level of a talent id for this hero (10/15/20/25, else 0).
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -91,8 +91,8 @@ static constexpr int TalentTierOf(AbilityId talent) noexcept {
 template <typename Talent> static constexpr int TalentTier() noexcept {
 ```
 
-- **What:** What: Unlock level of the talent type T for this hero (10/15/20/25).
-- **Low-level:** Low-level: TalentTierOf(T::kId).
+- **What:** Unlock level of the talent type T for this hero (10/15/20/25). Foreign talent types fail with [SAM181-E01], same as Has<T>.
+- **Low-level:** 
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -108,8 +108,8 @@ template <typename Talent> static constexpr int TalentTier() noexcept {
 fn::SmallVec<FacetId, 8> Facets() const noexcept {
 ```
 
-- **What:** What: Lists the facet ids of this hero from the static tables.
-- **Low-level:** Low-level: db::FacetsFor span copied into a SmallVec; no verbs.
+- **What:** Lists the facet ids of this hero from the static tables.
+- **Low-level:** 
 - **Cost:** no allocation (inline SmallVec of 8); no locks.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -125,8 +125,8 @@ fn::SmallVec<FacetId, 8> Facets() const noexcept {
 fn::Option<FacetId> Facet() const noexcept {
 ```
 
-- **What:** What: Returns the facet currently selected on the hero, empty when none.
-- **Low-level:** Low-level: GetFacetID schema read mapped through db::FacetsFor.
+- **What:** Returns the facet currently selected on the hero, empty when none.
+- **Low-level:** 
 - **Cost:** no allocation; one schema read.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -142,8 +142,8 @@ fn::Option<FacetId> Facet() const noexcept {
 HeroRoles Roles() const noexcept {
 ```
 
-- **What:** What: Returns the hero roles as a typed flag set (HeroRole bits).
-- **Low-level:** Low-level: db::FindHeroRoles lookup over constexpr kHeroRoles; no verbs.
+- **What:** Returns the hero roles as a typed flag set (HeroRole bits).
+- **Low-level:** 
 - **Cost:** no allocation; binary search by hero id.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -159,8 +159,8 @@ HeroRoles Roles() const noexcept {
 uint8_t RoleLevel(HeroRole role) const noexcept {
 ```
 
-- **What:** What: Returns the npc_heroes Rolelevels value for one role (0 when unknown).
-- **Low-level:** Low-level: db::FindHeroRoles lookup, bit index into role_levels.
+- **What:** Returns the npc_heroes Rolelevels value for one role (0 when unknown).
+- **Low-level:** 
 - **Cost:** no allocation; binary search.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -176,8 +176,8 @@ uint8_t RoleLevel(HeroRole role) const noexcept {
 int Complexity() const noexcept {
 ```
 
-- **What:** What: Returns the hero complexity (0..3) from the static tables, 0 when unknown.
-- **Low-level:** Low-level: db::FindHeroRoles lookup.
+- **What:** Returns the hero complexity (0..3) from the static tables, 0 when unknown.
+- **Low-level:** 
 - **Cost:** no allocation; binary search.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -193,8 +193,8 @@ int Complexity() const noexcept {
 Speed BaseMoveSpeed() const noexcept {
 ```
 
-- **What:** What: Static base move speed from the hero table (default 300 when no row).
-- **Low-level:** Low-level: reads kSpec; no verbs.
+- **What:** Static base move speed from the hero table (default 300 when no row).
+- **Low-level:** 
 - **Cost:** no allocation; one table read.
 - **Thread:** any thread; static table data.
 - **Unit:** Speed (тип возврата)
@@ -210,8 +210,8 @@ Speed BaseMoveSpeed() const noexcept {
 Distance BaseAttackRange() const noexcept {
 ```
 
-- **What:** What: Static base attack range from the hero table (default 150 when no row).
-- **Low-level:** Low-level: reads kSpec; no verbs.
+- **What:** Static base attack range from the hero table (default 150 when no row).
+- **Low-level:** 
 - **Cost:** no allocation; one table read.
 - **Thread:** any thread; static table data.
 - **Unit:** Distance (тип возврата)
@@ -227,8 +227,8 @@ Distance BaseAttackRange() const noexcept {
 Distance BaseVisionDay() const noexcept {
 ```
 
-- **What:** What: Static daytime vision radius from the hero table (default 1800 when no row).
-- **Low-level:** Low-level: reads kSpec; no verbs.
+- **What:** Static daytime vision radius from the hero table (default 1800 when no row).
+- **Low-level:** 
 - **Cost:** no allocation; one table read.
 - **Thread:** any thread; static table data.
 - **Unit:** Distance (тип возврата)
@@ -244,8 +244,8 @@ Distance BaseVisionDay() const noexcept {
 Distance BaseVisionNight() const noexcept {
 ```
 
-- **What:** What: Static night vision radius from the hero table (default 800 when no row).
-- **Low-level:** Low-level: reads kSpec; no verbs.
+- **What:** Static night vision radius from the hero table (default 800 when no row).
+- **Low-level:** 
 - **Cost:** no allocation; one table read.
 - **Thread:** any thread; static table data.
 - **Unit:** Distance (тип возврата)
@@ -261,8 +261,8 @@ Distance BaseVisionNight() const noexcept {
 template <typename... Hs> inline auto Match(const ::dota::CHero &hero, Hs &&...hs) {
 ```
 
-- **What:** What: Runs the handler for the hero's dynamic type (heroes::Lion, ...),
-- **Low-level:** Low-level: the runtime name hash selects one handler argument type; the
+- **What:** Runs the handler for the hero's dynamic type (heroes::Lion, ...), or the single mandatory CHero fallback when no typed branch matches.
+- **Low-level:** 
 - **Cost:** one verb per call; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -273,4 +273,4 @@ template <typename... Hs> inline auto Match(const ::dota::CHero &hero, Hs &&...h
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

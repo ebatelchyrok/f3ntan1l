@@ -176,8 +176,8 @@ Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 ```
 
-- **What:** What: долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch).
-- **Low-level:** Low-level: TLS-экземпляр SmoothedVelocity; воркеры fn::par берут свой локальный.
+- **What:** долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch).
+- **Low-level:** 
 - **Cost:** без аллокаций; возврат ссылки.
 - **Thread:** game thread (выборка позиций сущностей — только игровой поток).
 - **Unit:** —
@@ -193,8 +193,8 @@ inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 ```
 
-- **What:** What: прогноз позиции цели с лидом по сглаженной скорости трекера.
-- **Low-level:** Low-level: чтение GlobalVelocityTracker; без вербов.
+- **What:** прогноз позиции цели с лидом по сглаженной скорости трекера.
+- **Low-level:** 
 - **Cost:** без аллокаций; чтение истории скоростей.
 - **Thread:** game thread.
 - **Unit:** —
@@ -210,8 +210,8 @@ inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Vector target) noexcept {
 ```
 
-- **What:** What: точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0).
-- **Low-level:** Low-level: чистая 2D-геометрия; без вербов.
+- **What:** точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0).
+- **Low-level:** 
 - **Cost:** без аллокаций; один корень.
 - **Thread:** any.
 - **Unit:** —
@@ -227,8 +227,8 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 ```
 
-- **What:** What: маска сейв-видов предмета из хостовой таблицы.
-- **Low-level:** Low-level: верб host_data::ItemSaveKinds; таблица живёт в образе хоста.
+- **What:** маска сейв-видов предмета из хостовой таблицы.
+- **Low-level:** 
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -244,8 +244,8 @@ inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 inline Distance ItemPushDistance(ItemId id) noexcept {
 ```
 
-- **What:** What: дальность отброса/вытеснения сейв-предмета из хостовой таблицы.
-- **Low-level:** Low-level: верб host_data::ItemPushDistance; таблица живёт в образе хоста.
+- **What:** дальность отброса/вытеснения сейв-предмета из хостовой таблицы.
+- **Low-level:** 
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** Distance (тип возврата)
@@ -261,8 +261,8 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 ```
 
-- **What:** What: дистанция разрыва тетер-баффа из хостовой таблицы.
-- **Low-level:** Low-level: верб host_data::TetherBreakRange; таблица живёт в образе хоста.
+- **What:** дистанция разрыва тетер-баффа из хостовой таблицы.
+- **Low-level:** 
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** Distance (тип возврата)
@@ -278,8 +278,8 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
 ```
 
-- **What:** What: разорвёт ли пуш сейва тетер (текущая дистанция + пуш за гранью разрыва).
-- **Low-level:** Low-level: два хостовых верба (TetherBreakRange, ItemPushDistance); чистая арифметика.
+- **What:** разорвёт ли пуш сейва тетер (текущая дистанция + пуш за гранью разрыва).
+- **Low-level:** 
 - **Cost:** два чтения таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -295,8 +295,8 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 ```
 
-- **What:** What: маска контров угрозы (дефолтный широкий набор без строки в таблице).
-- **Low-level:** Low-level: поиск FindThreat в хостовой таблице + дефолт; без вербов движка.
+- **What:** маска контров угрозы (дефолтный широкий набор без строки в таблице).
+- **Low-level:** 
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -312,8 +312,8 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 ```
 
-- **What:** What: контрит ли сейв угрозу (пересечение масок видов непусто).
-- **Low-level:** Low-level: два хостовых верба масок + побитовое И.
+- **What:** контрит ли сейв угрозу (пересечение масок видов непусто).
+- **Low-level:** 
 - **Cost:** два чтения таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -329,8 +329,8 @@ inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_rem, bool has_threat_marker) noexcept {
 ```
 
-- **What:** What: вердикт запуска циклона по остатку каст-поинта и маркеру угрозы.
-- **Low-level:** Low-level: чистое сравнение опциона и флага; без вербов.
+- **What:** вердикт запуска циклона по остатку каст-поинта и маркеру угрозы.
+- **Low-level:** 
 - **Cost:** без аллокаций; сравнения.
 - **Thread:** any.
 - **Unit:** —
@@ -346,8 +346,8 @@ constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_re
 constexpr bool Contains(float rem_sec) const noexcept {
 ```
 
-- **What:** What: попадает ли остаток секунд в окно выстрела сейва.
-- **Low-level:** Low-level: сравнение двух границ; без вербов.
+- **What:** попадает ли остаток секунд в окно выстрела сейва.
+- **Low-level:** 
 - **Cost:** без аллокаций; сравнения.
 - **Thread:** any.
 - **Unit:** —
@@ -363,8 +363,8 @@ constexpr bool Contains(float rem_sec) const noexcept {
 constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch_radius = 0.0f, float projectile_speed = 0.0f, bool always_open = false) noexcept {
 ```
 
-- **What:** What: окно выстрела сейва из времени подготовки и догона снаряда.
-- **Low-level:** Low-level: чистая арифметика окна; без вербов.
+- **What:** окно выстрела сейва из времени подготовки и догона снаряда.
+- **Low-level:** 
 - **Cost:** без аллокаций; арифметика.
 - **Thread:** any.
 - **Unit:** —
@@ -380,8 +380,8 @@ constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch
 static constexpr float ClampTtl(float ttl_sec) noexcept {
 ```
 
-- **What:** What: кламп TTL лока в рабочий диапазон [0.40, 6.00] c.
-- **Low-level:** Low-level: два сравнения; без вербов.
+- **What:** кламп TTL лока в рабочий диапазон [0.40, 6.00] c.
+- **Low-level:** 
 - **Cost:** без аллокаций; сравнения.
 - **Thread:** any.
 - **Unit:** —
@@ -397,8 +397,8 @@ static constexpr float ClampTtl(float ttl_sec) noexcept {
 void Clear() noexcept {
 ```
 
-- **What:** What: сброс таблицы локов (все слоты неактивны).
-- **Low-level:** Low-level: проход по фиксированному массиву слотов; без вербов.
+- **What:** сброс таблицы локов (все слоты неактивны).
+- **Low-level:** 
 - **Cost:** без аллокаций; до 32 записей.
 - **Thread:** game thread.
 - **Unit:** —
@@ -511,4 +511,4 @@ constexpr WatchdogResult EvaluateArrivalWatchdog( float now_time, float initial_
 - **Since:** —
 
 ---
-*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../paradigms.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

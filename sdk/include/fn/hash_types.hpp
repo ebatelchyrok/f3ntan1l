@@ -54,6 +54,7 @@ struct SchemaHash {
     // Phase: any thread, any tick phase.
     // Price: Cheap — no allocations, no locks, constexpr.
     // Source: —
+    // Since: —
     static constexpr SchemaHash FromRaw(uint32_t v) noexcept {
         SchemaHash h;
         h.value = v;

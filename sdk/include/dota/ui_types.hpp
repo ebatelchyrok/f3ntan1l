@@ -50,6 +50,7 @@ constexpr UiWindowFlags &operator&=(UiWindowFlags &a,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr bool HasUiWindowFlag(UiWindowFlags value,
                                UiWindowFlags flag) noexcept {
   using U = std::underlying_type_t<UiWindowFlags>;
@@ -124,6 +125,7 @@ constexpr UiTableFlags &operator&=(UiTableFlags &a, UiTableFlags b) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr bool HasUiTableFlag(UiTableFlags value, UiTableFlags flag) noexcept {
   using U = std::underlying_type_t<UiTableFlags>;
   return (static_cast<U>(value) & static_cast<U>(flag)) != 0;

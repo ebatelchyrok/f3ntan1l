@@ -60,8 +60,9 @@ struct Unit {
   // Unit: Health (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr Health Hp() const noexcept { return Health{}; }
   // What: NTTP key for Column<&Unit::MaxHp> (max-health snapshot column).
   // Low-level: inline tag, never a read path (see ColumnCell).
@@ -70,8 +71,9 @@ struct Unit {
   // Unit: Health (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr Health MaxHp() const noexcept { return Health{}; }
   // What: NTTP key for Column<&Unit::Mana> (mana snapshot column).
   // Low-level: inline tag, never a read path (see ColumnCell).
@@ -80,8 +82,9 @@ struct Unit {
   // Unit: Mana (тип возврата)
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr ::dota::Mana Mana() const noexcept { return ::dota::Mana{}; }
   // What: NTTP key for Column<&Unit::Pos> (position snapshot column).
   // Low-level: inline tag, never a read path (see ColumnCell).
@@ -90,8 +93,9 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr WorldPos Pos() const noexcept { return WorldPos{}; }
   // What: NTTP key for Column<&Unit::Team> (team snapshot column).
   // Low-level: inline tag, never a read path (see ColumnCell).
@@ -100,8 +104,9 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr Enum::TeamNum Team() const noexcept {
     return Enum::TeamNum::None;
   }
@@ -112,8 +117,9 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr uint32_t Flags() const noexcept { return 0u; }
   // What: NTTP key for Column<&Unit::Id> (handle snapshot column).
   // Low-level: inline tag, never a read path (see ColumnCell).
@@ -122,8 +128,9 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr Handle Id() const noexcept { return Handle{}; }
   // What: NTTP key for Column<&Unit::Armor> (verb-backed, no snapshot column).
   // Low-level: inline tag, never a read path (see ColumnCell).
@@ -132,8 +139,9 @@ struct Unit {
   // Unit: —
   // Thread level: Any
   // Phase: —
-  // Price: Cheap — zero (compile time).
+  // Price: zero (compile time).
   // Source: —
+  // Since: —
   constexpr float Armor() const noexcept { return 0.0f; }
 };
 
@@ -359,6 +367,7 @@ template <typename Col, typename Expected> struct CheckColumnValue {
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 template <typename Col>
 constexpr const typename Col::Value *ColumnLane(
     const SoAEntityView &v) noexcept {
@@ -393,6 +402,7 @@ constexpr const typename Col::Value *ColumnLane(
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 template <auto Member, typename Expected>
 constexpr Expected ColumnCell(const SoAEntityView &v, size_t row) noexcept {
   using Col = Column<Member>;
@@ -421,8 +431,9 @@ constexpr Expected ColumnCell(const SoAEntityView &v, size_t row) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1).
+// Price: O(1).
 // Source: —
+// Since: —
 inline bool BitEq(float a, float b) noexcept {
   return std::bit_cast<uint32_t>(a) == std::bit_cast<uint32_t>(b);
 }
@@ -434,8 +445,9 @@ inline bool BitEq(float a, float b) noexcept {
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(1).
+// Price: O(1).
 // Source: —
+// Since: —
 inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
   return BitEq(a.x, b.x) && BitEq(a.y, b.y) && BitEq(a.z, b.z);
 }
@@ -463,6 +475,7 @@ inline bool BitEq(const Vec3 &a, const Vec3 &b) noexcept {
 // Phase: any; both views and prev_ticks must outlive the call.
 // Price: Heavy — O(rows * subscribed columns) cell work; one linear order pre-scan on the fast path (same handle order), one handle probe per row when the order moved (O(prev.rows * cur.rows) probes total, shared by all lanes). Caller-owned buffers, zero allocs.
 // Source: —
+// Since: —
 inline size_t UpdateColumnTicks(const SoAEntityView &prev,
                                const SoAEntityView &cur, ColumnMask mask,
                                uint32_t cur_tick,
@@ -655,6 +668,7 @@ inline size_t UpdateColumnTicks(const SoAEntityView &prev,
 // Phase: —
 // Price: Cheap — O(1), no allocation.
 // Source: —
+// Since: —
 inline bool IsChanged(ColumnId col, size_t row, uint32_t since_tick,
                       std::span<const uint32_t> cell_ticks,
                       size_t rows) noexcept {
@@ -674,8 +688,9 @@ inline bool IsChanged(ColumnId col, size_t row, uint32_t since_tick,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(rows), writes <= cap indices.
+// Price: O(rows), writes <= cap indices.
 // Source: —
+// Since: —
 inline size_t ChangedRows(ColumnId col, uint32_t since_tick,
                           std::span<const uint32_t> cell_ticks, size_t rows,
                           std::span<uint32_t> out_rows) noexcept {
@@ -700,8 +715,9 @@ inline size_t ChangedRows(ColumnId col, uint32_t since_tick,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(prev.rows * cur.rows) handle compares, writes <= cap.
+// Price: O(prev.rows * cur.rows) handle compares, writes <= cap.
 // Source: —
+// Since: —
 inline size_t CountAdded(const SoAEntityView &prev, const SoAEntityView &cur,
                          std::span<uint32_t> out_rows) noexcept {
   if (cur.handles == nullptr || out_rows.empty() || cur.count == 0)
@@ -730,8 +746,9 @@ inline size_t CountAdded(const SoAEntityView &prev, const SoAEntityView &cur,
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(prev.rows * cur.rows) handle compares, writes <= cap indices.
+// Price: O(prev.rows * cur.rows) handle compares, writes <= cap indices.
 // Source: —
+// Since: —
 inline size_t CountRemoved(const SoAEntityView &prev,
                            const SoAEntityView &cur,
                            std::span<uint32_t> out_rows) noexcept {
@@ -773,6 +790,7 @@ struct ColumnPollGuard {
   // Phase: any; col_ticks must hold kColumnCount entries or be null.
   // Price: Cheap — O(1) (7 compares), no allocation.
   // Source: —
+  // Since: —
   bool ShouldPoll(const uint32_t *col_ticks) noexcept {
     if (col_ticks == nullptr)
       return true; // no clock: evaluate, never skip blindly
@@ -821,6 +839,7 @@ template <typename ColTicksFn, typename Pred> struct GuardedPredicate {
 // Phase: —
 // Price: Cheap — moves three small callables, no allocation.
 // Source: —
+// Since: —
 template <typename ColTicksFn, typename Pred>
 GuardedPredicate<ColTicksFn, Pred>
 GuardUntilColumns(ColTicksFn col_ticks, ColumnMask mask, Pred pred) noexcept {

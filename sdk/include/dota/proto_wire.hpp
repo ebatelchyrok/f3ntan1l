@@ -42,6 +42,7 @@ struct Tag {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline bool DecodeVarint(const uint8_t *&p, const uint8_t *end,
                          uint64_t &out) noexcept {
   uint64_t v = 0;
@@ -83,12 +84,14 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Done() const noexcept { return cur_ == end_; }
   // Unit: —
   // Thread level: —
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Remaining() const noexcept {
     return static_cast<size_t>(end_ - cur_);
   }
@@ -100,6 +103,7 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Next(Tag &tag) noexcept {
     if (cur_ == end_)
       return false;
@@ -120,6 +124,7 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool ReadVarint(uint64_t &out) noexcept {
     return DecodeVarint(cur_, end_, out);
   }
@@ -129,6 +134,7 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool ReadFixed32(uint32_t &out) noexcept {
     if (Remaining() < 4)
       return false;
@@ -145,6 +151,7 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool ReadFixed64(uint64_t &out) noexcept {
     if (Remaining() < 8)
       return false;
@@ -162,6 +169,7 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool ReadBytes(const uint8_t *&ptr, size_t &len) noexcept {
     uint64_t n = 0;
     if (!DecodeVarint(cur_, end_, n))
@@ -181,6 +189,7 @@ struct WireReader {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Skip(const Tag &tag) noexcept {
     uint64_t dummy = 0;
     uint32_t dummy32 = 0;
@@ -219,6 +228,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr bool Ok() const noexcept { return ok_; }
   constexpr explicit operator bool() const noexcept { return ok_; }
 
@@ -227,6 +237,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool WriteTag(uint32_t field, WireType wire) noexcept {
     // Protobuf field numbers are 1 .. 2^29 - 1.
     if (field == 0 || field >= (1u << 29))
@@ -240,6 +251,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool WriteVarint(uint64_t v) noexcept {
     while (v >= 0x80u) {
       if (!Push(static_cast<uint8_t>(v | 0x80u)))
@@ -254,6 +266,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool WriteVarint32(uint32_t v) noexcept {
     return WriteVarint(static_cast<uint64_t>(v));
   }
@@ -263,6 +276,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool WriteFixed32(uint32_t v) noexcept {
     for (int i = 0; i < 4; ++i) {
       if (!Push(static_cast<uint8_t>(v >> (8 * i))))
@@ -276,6 +290,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool WriteFixed64(uint64_t v) noexcept {
     for (int i = 0; i < 8; ++i) {
       if (!Push(static_cast<uint8_t>(v >> (8 * i))))
@@ -289,6 +304,7 @@ struct WireWriter {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool WriteBytes(const void *ptr, size_t len) noexcept {
     if (ptr == nullptr && len != 0)
       return Fail();
@@ -308,6 +324,7 @@ struct WireWriter {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 private:
   constexpr bool Room(size_t n) const noexcept {
     return ok_ && buf_ != nullptr && n <= cap_ - size_;
@@ -318,6 +335,7 @@ private:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Push(uint8_t b) noexcept {
     if (!Room(1))
       return Fail();
@@ -330,6 +348,7 @@ private:
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Fail() noexcept {
     ok_ = false;
     return false;
@@ -354,6 +373,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return size_; }
 
   // True when every tag/value pair is well-formed (a full scan passes).
@@ -362,6 +382,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool Valid() const noexcept {
     if (data_ == nullptr && size_ != 0)
       return false;
@@ -379,6 +400,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool FindVarint(uint32_t field, uint64_t &out) const noexcept {
     WireReader r{data_, size_};
     Tag tag{};
@@ -403,6 +425,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool FindVarint32(uint32_t field, uint32_t &out) const noexcept {
     uint64_t v = 0;
     if (!FindVarint(field, v) || v > 0xFFFFFFFFull)
@@ -416,6 +439,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool FindFixed32(uint32_t field, uint32_t &out) const noexcept {
     WireReader r{data_, size_};
     Tag tag{};
@@ -439,6 +463,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool FindFixed64(uint32_t field, uint64_t &out) const noexcept {
     WireReader r{data_, size_};
     Tag tag{};
@@ -463,6 +488,7 @@ struct ProtoView {
   // Phase: —
   // Price: —
   // Source: —
+  // Since: —
   bool FindBytes(uint32_t field, const uint8_t *&ptr,
                  size_t &len) const noexcept {
     WireReader r{data_, size_};

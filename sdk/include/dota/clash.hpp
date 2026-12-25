@@ -34,6 +34,7 @@ struct ClashVerdict {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline ClashVerdict EvalClash(CEntity center, std::span<const CAbility> allies,
                               uint8_t adv_lvl = 1) noexcept {
   ClashVerdict out{};
@@ -74,6 +75,7 @@ namespace lane {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t WavesInto(std::span<LaneWaveInfoAbi> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->Lane_GetWaves || out.empty())
     return 0;
@@ -89,6 +91,7 @@ inline size_t WavesInto(std::span<LaneWaveInfoAbi> out) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<LaneWaveInfoAbi, 32> WavesStream() noexcept {
   fn::Vec<LaneWaveInfoAbi, 32> s;
   s.Reserve(32);
@@ -104,6 +107,7 @@ inline fn::Vec<LaneWaveInfoAbi, 32> WavesStream() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use lane::WavesInto(out) or lane::WavesStream(): shared static "
              "buffer is racy under fn::par")]]
 inline std::span<const LaneWaveInfoAbi> Waves() noexcept {
@@ -120,6 +124,7 @@ inline std::span<const LaneWaveInfoAbi> Waves() noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline size_t WavesInto(Enum::LaneId lane_id,
                         std::span<LaneWaveInfoAbi> out) noexcept {
   if (out.empty())
@@ -141,6 +146,7 @@ inline size_t WavesInto(Enum::LaneId lane_id,
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline fn::Vec<LaneWaveInfoAbi, 32>
 WavesStream(Enum::LaneId lane_id) noexcept {
   fn::Vec<LaneWaveInfoAbi, 32> s;
@@ -157,6 +163,7 @@ WavesStream(Enum::LaneId lane_id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 [[deprecated("Use lane::WavesInto(lane, out) or lane::WavesStream(lane): "
              "shared static buffer is racy under fn::par")]]
 inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
@@ -172,6 +179,7 @@ inline std::span<const LaneWaveInfoAbi> Waves(Enum::LaneId lane_id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 inline LaneClashPredictionAbi PredictClash(Enum::LaneId lane_id) noexcept {
   if (!detail::g_Api || !detail::g_Api->Lane_PredictClash) {
     return LaneClashPredictionAbi{.lane = lane_id};
@@ -184,6 +192,7 @@ inline LaneClashPredictionAbi PredictClash(Enum::LaneId lane_id) noexcept {
 // Phase: —
 // Price: —
 // Source: —
+// Since: —
 constexpr Vector MirrorPos(Vector pos) noexcept {
   return {-pos.x, -pos.y, pos.z};
 }

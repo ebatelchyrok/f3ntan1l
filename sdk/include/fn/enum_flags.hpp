@@ -16,6 +16,7 @@ class EnumFlags {
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     static constexpr U BitOf(E flag) noexcept { return static_cast<U>(flag); }
 
 public:
@@ -29,36 +30,42 @@ public:
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr bool HasAny(EnumFlags o) const noexcept { return (mask_ & o.mask_) != 0; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr void Set(E flag) noexcept { mask_ |= BitOf(flag); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr void Remove(E flag) noexcept { mask_ &= ~BitOf(flag); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr void Toggle(E flag) noexcept { mask_ ^= BitOf(flag); }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr void Clear() noexcept { mask_ = 0; }
     // Unit: —
     // Thread level: —
     // Phase: —
     // Price: —
     // Source: —
+    // Since: —
     constexpr U    Raw() const noexcept { return mask_; }
     constexpr explicit operator bool() const noexcept { return mask_ != 0; }
 
