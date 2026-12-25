@@ -682,7 +682,7 @@ namespace defense {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: Cheap — чтение таблицы, без аллокаций.
+// Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
 inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
     return dota::host_data::ItemSaveKinds(id);
@@ -695,7 +695,7 @@ inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 // Unit: Distance (тип возврата)
 // Thread level: Game
 // Phase: —
-// Price: Cheap — чтение таблицы, без аллокаций.
+// Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
 inline Distance ItemPushDistance(ItemId id) noexcept {
     return dota::host_data::ItemPushDistance(id);
@@ -708,7 +708,7 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 // Unit: Distance (тип возврата)
 // Thread level: Game
 // Phase: —
-// Price: Cheap — чтение таблицы, без аллокаций.
+// Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
     return dota::host_data::TetherBreakRange(tether_buff);
@@ -723,7 +723,7 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: Cheap — два чтения таблицы, без аллокаций.
+// Price: Costly — два чтения таблицы, без аллокаций.
 // Source: —
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
     Distance break_r = TetherBreakRange(tether_buff);
@@ -739,7 +739,7 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: Cheap — чтение таблицы, без аллокаций.
+// Price: Costly — чтение таблицы, без аллокаций.
 // Source: —
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
     if (const auto* spec = dota::host_data::FindThreat(threat_buff)) {
@@ -761,7 +761,7 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 // Unit: —
 // Thread level: Game
 // Phase: —
-// Price: Cheap — два чтения таблицы, без аллокаций.
+// Price: Costly — два чтения таблицы, без аллокаций.
 // Source: —
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
     return (ItemSaveKinds(save_item) & ThreatCounterMask(threat_buff)) != Enum::SaveKind::None;

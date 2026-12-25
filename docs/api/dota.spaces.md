@@ -244,14 +244,14 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
 template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const WorldPos &p) {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+- **Low-level:** Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+- **Cost:** без аллокаций; только форматирование чисел.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; только форматирование чисел.
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const 
 template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const WorldVec &v) {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: checked-format output вектора (тот же вид "(x, y, z)", что у WorldPos).
+- **Low-level:** Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+- **Cost:** без аллокаций; только форматирование чисел.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; только форматирование чисел.
 - **Source:** —
 - **Since:** —
 

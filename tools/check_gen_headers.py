@@ -609,7 +609,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # fn/sync.hpp WideDst, minus 60 macro-body lines that broke MSVC/f3n;
 # no new headers, file count 88 unchanged, omni ratio ~2.32x);
 # re-measured via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 12026493
+# SAM-222 CI fix (attempt 1): 12026493 -> 12030998 (+4505 at 88 files,
+# comment-only: annotate-headers codegen blocks for the api-docs gate
+# (Thread level/Price incl. FnFormat/sample) + GameRules::GetEngineTime
+# rename to EngineTime per A-25; no new headers enter the closure, file
+# count 88 unchanged, omni ratio steady at ~2.32x); re-measured via this
+# tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 12030998
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

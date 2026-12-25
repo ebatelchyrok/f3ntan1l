@@ -232,9 +232,9 @@ bool Ready() const noexcept { return RawAbility().Ready(); }
 - **Cost:** same verbs as State(), no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities.
+- **Price:** Costly — same verbs as State(), no allocation, no locks.
 - **Source:** —
 - **Since:** —
 

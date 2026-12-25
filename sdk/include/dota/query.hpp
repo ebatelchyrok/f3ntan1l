@@ -1564,7 +1564,12 @@ inline float GetGameTime() noexcept {
 // Low-level: one Clock_GetEngineTime verb; 0.0f without API or verb.
 // Cost: one verb, no allocation, no locks.
 // Thread: any.
-inline float GetEngineTime() noexcept {
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one verb, no allocation, no locks.
+// Source: —
+inline float EngineTime() noexcept {
   return detail::g_Api && detail::g_Api->Clock_GetEngineTime
              ? detail::g_Api->Clock_GetEngineTime()
              : 0.0f;

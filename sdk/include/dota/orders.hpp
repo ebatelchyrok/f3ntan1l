@@ -896,11 +896,6 @@ template <Enum::UnitOrder Kind> struct Draft {
   // Phase: —
   // Price: —
   // Source: —
-  // Unit: —
-  // Thread level: —
-  // Phase: —
-  // Price: —
-  // Source: —
   fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
     return ::dota::orders::Submit(builder, ttl_ms);
   }

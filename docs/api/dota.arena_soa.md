@@ -130,9 +130,9 @@ inline auto Within(WorldPos center, float radius) {
 - **Cost:** O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
 - **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
 - **Source:** —
 - **Since:** —
 

@@ -1971,6 +1971,11 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
 // Low-level: World_GetRunes into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CRune, 32> RuneValues() noexcept {
   Query<CRune, 32> q;
   detail::FetchAbi<CRune, RuneInfoAbi, 32>(
@@ -1983,6 +1988,11 @@ inline Query<CRune, 32> RuneValues() noexcept {
 // Low-level: World_GetTrees into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CTree, 128> Trees() noexcept {
   Query<CTree, 128> q;
   detail::FetchAbi<CTree, TreeInfoAbi, 128>(
@@ -1995,6 +2005,11 @@ inline Query<CTree, 128> Trees() noexcept {
 // Low-level: World_GetWards into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CWard, 64> Wards() noexcept {
   Query<CWard, 64> q;
   detail::FetchAbi<CWard, WardInfoAbi, 64>(
@@ -2008,6 +2023,11 @@ inline Query<CWard, 64> Wards() noexcept {
 // Low-level: World_GetThinkers into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CThinker, 64> Thinkers() noexcept {
   Query<CThinker, 64> q;
   detail::FetchAbi<CThinker, ThinkerInfoAbi, 64>(
@@ -2020,6 +2040,11 @@ inline Query<CThinker, 64> Thinkers() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CWatcher, 32> Watchers() noexcept {
   Query<CWatcher, 32> q;
   detail::FetchMapUnits(UnitClassId::Lantern, q);
@@ -2031,6 +2056,11 @@ inline Query<CWatcher, 32> Watchers() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CLotusPool, 16> LotusPools() noexcept {
   Query<CLotusPool, 16> q;
   detail::FetchMapUnits(UnitClassId::LotusPool, q);
@@ -2042,6 +2072,11 @@ inline Query<CLotusPool, 16> LotusPools() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
   Query<CWisdomShrine, 16> q;
   detail::FetchMapUnits(UnitClassId::XPFountain, q);
@@ -2052,6 +2087,11 @@ inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CTwinGate, 16> TwinGates() noexcept {
   Query<CTwinGate, 16> q;
   detail::FetchMapUnits(UnitClassId::TwinGate, q);
@@ -2063,6 +2103,11 @@ inline Query<CTwinGate, 16> TwinGates() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
 inline Query<CTormentor, 16> Tormentors() noexcept {
   Query<CTormentor, 16> q;
   detail::FetchMapUnits(UnitClassId::Miniboss, q);

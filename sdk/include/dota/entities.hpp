@@ -719,7 +719,7 @@ public:
   // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
   // Unit: —
   // Thread level: Game
-  // Phase: game thread, tick phase that may read entities.
+  // Phase: game thread, tick phase that may read entities. §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
   // Price: Costly — no allocation, no extra verbs, no locks.
   // Source: —
   fn::Option<int32_t> Hp() const noexcept {
@@ -799,6 +799,11 @@ public:
     return ::dota::Health{MissingHealth()};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -1096,6 +1101,11 @@ public:
     return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
                          : std::string_view{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_GetRuntimeNameHash)
@@ -6088,6 +6098,11 @@ inline CNPC CModifier::Caster() const noexcept {
 inline CNPC CModifier::Parent() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
              ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))

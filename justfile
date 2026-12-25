@@ -1446,7 +1446,13 @@ fn-budget-check:
     # 28098) = 1679814; T0 lean 109769 / T1 349003 both sides exact,
     # tier/dota edges unchanged; docs/fn_tiers.json regenerated - carries
     # the same fact; re-pinned to fact.
-    $allmax = 1679814
+    # SAM-222 CI fix (attempt 1): all 1679814 -> 1680104 (+290, manifest.hpp
+    # 29430 -> 29720: annotate-headers codegen blocks for CheckEdition /
+    # ManifestEditionMatch, required by the api-docs completeness gate);
+    # T0 lean 109769 / T1 349003 exact, tier/dota edges unchanged;
+    # docs/fn_tiers.json regenerated - carries the same fact; re-pinned
+    # to fact.
+    $allmax = 1680104
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

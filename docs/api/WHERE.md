@@ -126,6 +126,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::FlightRecorder::RecordEvent` | `sdk/include/dota/reliability.hpp` | записать наблюдаемое событие (вход плагина) в той же цепочке. |
 | `dota::FlightRecorder::RecordOrder` | `sdk/include/dota/reliability.hpp` | записать исходящий ордер (выход плагина) в той же цепочке. |
 | `dota::FnFormat` | `sdk/include/dota/entities.hpp` | human-readable entity print for Format (A-25): Lion#3 (Radiant). |
+| `dota::FnFormat` | `sdk/include/dota/spaces.hpp` | checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)". |
+| `dota::FnFormat` | `sdk/include/dota/spaces.hpp` | checked-format output вектора (тот же вид "(x, y, z)", что у WorldPos). |
 | `dota::FreezeRow` | `sdk/include/dota/value_kinds.hpp` | копирует строку колонок SoA для ручки в момент вызова (заморозка). |
 | `dota::FreezeRowAt` | `sdk/include/dota/value_kinds.hpp` | copies one SoA row by index (the fused query path already knows the |
 | `dota::FrozenRow::Alive` | `sdk/include/dota/value_kinds.hpp` | был ли жив на момент захвата (бит kFlagAlive замороженных флагов). |
@@ -138,6 +140,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::FrozenRow::MaxHp` | `sdk/include/dota/value_kinds.hpp` | замороженный максимум здоровья тика N (0, если строки нет). |
 | `dota::FrozenRow::Pos` | `sdk/include/dota/value_kinds.hpp` | замороженная позиция тика N (нули, если строки нет). |
 | `dota::FrozenRow::Team` | `sdk/include/dota/value_kinds.hpp` | замороженная команда тика N (сырой байт колонки, 0 — нет строки). |
+| `dota::GameRules::EngineTime` | `sdk/include/dota/query.hpp` | engine (wall) clock for heartbeats and overlay pacing. Same null-safe |
 | `dota::Ghost::Confidence` | `sdk/include/dota/value_kinds.hpp` | уверенность в значении, шкала fn::Estimate [0,1]. |
 | `dota::Ghost::Estimate` | `sdk/include/dota/value_kinds.hpp` | значение как оценка с уверенностью (предсказание для I/решений). |
 | `dota::Ghost::FromSeen` | `sdk/include/dota/value_kinds.hpp` | строит призрак из живой ручки и последнего виденного значения. |
@@ -347,6 +350,15 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::SnapshotRelease` | `sdk/include/dota/snapshot.hpp` | SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид. |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | domain-вариант предиката слышимости (декодированное событие + позиция). |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции). |
+| `dota::Special::AtLevel` | `sdk/include/dota/special.hpp` | base table value at level `n` (`0` clamps to 1). |
+| `dota::Special::Base` | `sdk/include/dota/special.hpp` | base table value at the current ability level, no upgrades. |
+| `dota::Special::Data` | `sdk/include/dota/special.hpp` | сырой указатель на строку таблицы спешлов этого умения. |
+| `dota::Special::Scepter` | `sdk/include/dota/special.hpp` | base + scepter delta at the current level; empty when the data has |
+| `dota::Special::Shard` | `sdk/include/dota/special.hpp` | base + shard delta at the current level; empty when the data has no |
+| `dota::Special::WithTalent` | `sdk/include/dota/special.hpp` | base + linked-talent delta ("as if learned"); plain `Base()` when no |
+| `dota::Special::add` | `sdk/include/dota/special.hpp` | сумма base + delta спанов на уровне `lvl` с клампом индекса. |
+| `dota::Special::level` | `sdk/include/dota/special.hpp` | текущий уровень способности (1 при невалидной ручке или без верба). |
+| `dota::Special::sample` | `sdk/include/dota/special.hpp` | выборка значения из спана таблицы с клампом индекса. |
 | `dota::Start` | `sdk/include/dota/ticket.hpp` | отправить тикет при нужде и встать на GameTick (реализация Op). |
 | `dota::State` | `sdk/include/dota/entities.hpp` | one-call cast verdict for this ability (plan_v3 A-06). Mirrors Judge |
 | `dota::Stop` | `sdk/include/dota/ticket.hpp` | глагол остановки (реализация; см. объявление в Live). |
@@ -484,6 +496,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::access::LinearChannel` | `sdk/include/dota/access.hpp` | линеаризованная яркость канала sRGB (таблица 16 точек + lerp). |
 | `dota::access::MeetsContrast` | `sdk/include/dota/access.hpp` | проходит ли пара проверку контраста (каждый оверлей, §24.38): |
 | `dota::access::RemapForColorBlind` | `sdk/include/dota/access.hpp` | пересчёт цвета под дефицит (палитра Okabe–Ito: красно-зелёную пару |
+| `dota::aim::DiscReachPoint` | `sdk/include/dota/tactical_intelligence.hpp` | точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0). |
+| `dota::aim::GlobalVelocityTracker` | `sdk/include/dota/tactical_intelligence.hpp` | долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch). |
+| `dota::aim::PredictPos` | `sdk/include/dota/tactical_intelligence.hpp` | прогноз позиции цели с лидом по сглаженной скорости трекера. |
 | `dota::async::Race` | `sdk/include/dota/async.hpp` | значение первой завершившейся задачи (пусто если обе пустые). |
 | `dota::async::Retry` | `sdk/include/dota/async.hpp` | повторять maker пока задача не даст значение или попытки не кончатся. |
 | `dota::async::RetryVoid` | `sdk/include/dota/async.hpp` | повторять void-maker пока задача не завершится (IsDone) или попытки не кончатся. |
@@ -626,6 +641,17 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::decide::OrderBuf::Size` | `sdk/include/dota/decide.hpp` | число заявок в очереди. |
 | `dota::decide::PerceiveCtx::Now` | `sdk/include/dota/decide.hpp` | время тика, для которого собираются факты. |
 | `dota::decide::PerceiveCtx::Publish` | `sdk/include/dota/decide.hpp` | опубликовать факт (источник по умолчанию — восприятие). |
+| `dota::defense::ComputeSaveFireWindow` | `sdk/include/dota/tactical_intelligence.hpp` | окно выстрела сейва из времени подготовки и догона снаряда. |
+| `dota::defense::EvaluateCycloneLaunch` | `sdk/include/dota/tactical_intelligence.hpp` | вердикт запуска циклона по остатку каст-поинта и маркеру угрозы. |
+| `dota::defense::ItemPushDistance` | `sdk/include/dota/tactical_intelligence.hpp` | дальность отброса/вытеснения сейв-предмета из хостовой таблицы. |
+| `dota::defense::ItemSaveKinds` | `sdk/include/dota/tactical_intelligence.hpp` | маска сейв-видов предмета из хостовой таблицы. |
+| `dota::defense::PerThreatLockTable::ClampTtl` | `sdk/include/dota/tactical_intelligence.hpp` | кламп TTL лока в рабочий диапазон [0.40, 6.00] c. |
+| `dota::defense::PerThreatLockTable::Clear` | `sdk/include/dota/tactical_intelligence.hpp` | сброс таблицы локов (все слоты неактивны). |
+| `dota::defense::SaveCounters` | `sdk/include/dota/tactical_intelligence.hpp` | контрит ли сейв угрозу (пересечение масок видов непусто). |
+| `dota::defense::SaveFireWindow::Contains` | `sdk/include/dota/tactical_intelligence.hpp` | попадает ли остаток секунд в окно выстрела сейва. |
+| `dota::defense::TetherBreakRange` | `sdk/include/dota/tactical_intelligence.hpp` | дистанция разрыва тетер-баффа из хостовой таблицы. |
+| `dota::defense::ThreatCounterMask` | `sdk/include/dota/tactical_intelligence.hpp` | маска контров угрозы (дефолтный широкий набор без строки в таблице). |
+| `dota::defense::WillTetherBreak` | `sdk/include/dota/tactical_intelligence.hpp` | разорвёт ли пуш сейва тетер (текущая дистанция + пуш за гранью разрыва). |
 | `dota::dodge::IncomingCount` | `sdk/include/dota/fight_items.hpp` | число угроз, попадающих в меня за окно (снаряды + атаки, §24.13). |
 | `dota::dodge::WorthDodging` | `sdk/include/dota/fight_items.hpp` | стоит ли тратить средство уклонения (порог — доля max HP, §24.13). |
 | `dota::draft::SpecOf` | `sdk/include/dota/macro_play.hpp` | статическая строка героя для оценки состава (план §24.21). |

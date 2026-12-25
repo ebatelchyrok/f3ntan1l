@@ -163,6 +163,11 @@ enum class EditionVerdict : uint8_t {
 // Low-level: чистое constexpr-сравнение, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
 constexpr EditionVerdict CheckEdition(uint32_t host_edition,
                                       bool plugin_has_edition,
                                       uint32_t plugin_edition) noexcept {
@@ -179,6 +184,11 @@ constexpr EditionVerdict CheckEdition(uint32_t host_edition,
 // Low-level: чистое constexpr-сравнение, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — compile time only.
+// Source: —
 constexpr bool ManifestEditionMatch(uint32_t edition_export,
                                     uint32_t manifest_edition) noexcept {
   return edition_export == manifest_edition;

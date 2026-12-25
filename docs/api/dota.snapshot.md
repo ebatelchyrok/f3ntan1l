@@ -97,7 +97,7 @@ inline SnapshotView SnapshotAcquire() noexcept {
 - **Thread:** игровой поток (воркеры читают готовый вид через Snap-запросы).
 - **Unit:** —
 - **Thread level:** Game
-- **Phase:** игровой поток (воркеры читают готовый вид через Snap-запросы).
+- **Phase:** —
 - **Price:** Cheap — один верб чтения колонок + инкремент счётчика; без аллокаций.
 - **Source:** —
 - **Since:** —
@@ -113,9 +113,9 @@ inline void SnapshotRelease(SnapshotView& snap) noexcept {
 - **Cost:** один декремент счётчика; без аллокаций.
 - **Thread:** любой (обычно игровой поток, парой к SnapshotAcquire).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — один декремент счётчика; без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -130,7 +130,7 @@ inline void AssertSnapshotReadable(const char* op) noexcept {
 - **Cost:** один atomic-load счётчика; без аллокаций.
 - **Thread:** любой (на игровом потоке — no-op).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
 - **Price:** Cheap — один atomic-load счётчика; без аллокаций.
 - **Source:** —

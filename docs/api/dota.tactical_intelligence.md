@@ -176,14 +176,14 @@ Vector PredictPos(const CNPC& target, Duration lead) const noexcept {
 inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch).
+- **Low-level:** Low-level: TLS-экземпляр SmoothedVelocity; воркеры fn::par берут свой локальный.
+- **Cost:** без аллокаций; возврат ссылки.
+- **Thread:** game thread (выборка позиций сущностей — только игровой поток).
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; возврат ссылки.
 - **Source:** —
 - **Since:** —
 
@@ -193,14 +193,14 @@ inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: прогноз позиции цели с лидом по сглаженной скорости трекера.
+- **Low-level:** Low-level: чтение GlobalVelocityTracker; без вербов.
+- **Cost:** без аллокаций; чтение истории скоростей.
+- **Thread:** game thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; чтение истории скоростей.
 - **Source:** —
 - **Since:** —
 
@@ -210,14 +210,14 @@ inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Vector target) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0).
+- **Low-level:** Low-level: чистая 2D-геометрия; без вербов.
+- **Cost:** без аллокаций; один корень.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; один корень.
 - **Source:** —
 - **Since:** —
 
@@ -227,14 +227,14 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: маска сейв-видов предмета из хостовой таблицы.
+- **Low-level:** Low-level: верб host_data::ItemSaveKinds; таблица живёт в образе хоста.
+- **Cost:** чтение таблицы, без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Costly — чтение таблицы, без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -244,14 +244,14 @@ inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 inline Distance ItemPushDistance(ItemId id) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: дальность отброса/вытеснения сейв-предмета из хостовой таблицы.
+- **Low-level:** Low-level: верб host_data::ItemPushDistance; таблица живёт в образе хоста.
+- **Cost:** чтение таблицы, без аллокаций.
+- **Thread:** game thread.
 - **Unit:** Distance (тип возврата)
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Costly — чтение таблицы, без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -261,14 +261,14 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: дистанция разрыва тетер-баффа из хостовой таблицы.
+- **Low-level:** Low-level: верб host_data::TetherBreakRange; таблица живёт в образе хоста.
+- **Cost:** чтение таблицы, без аллокаций.
+- **Thread:** game thread.
 - **Unit:** Distance (тип возврата)
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Costly — чтение таблицы, без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -278,14 +278,14 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance current_dist) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: разорвёт ли пуш сейва тетер (текущая дистанция + пуш за гранью разрыва).
+- **Low-level:** Low-level: два хостовых верба (TetherBreakRange, ItemPushDistance); чистая арифметика.
+- **Cost:** два чтения таблицы, без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Costly — два чтения таблицы, без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -295,14 +295,14 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: маска контров угрозы (дефолтный широкий набор без строки в таблице).
+- **Low-level:** Low-level: поиск FindThreat в хостовой таблице + дефолт; без вербов движка.
+- **Cost:** чтение таблицы, без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Costly — чтение таблицы, без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -312,14 +312,14 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: контрит ли сейв угрозу (пересечение масок видов непусто).
+- **Low-level:** Low-level: два хостовых верба масок + побитовое И.
+- **Cost:** два чтения таблицы, без аллокаций.
+- **Thread:** game thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Costly — два чтения таблицы, без аллокаций.
 - **Source:** —
 - **Since:** —
 
@@ -329,14 +329,14 @@ inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_rem, bool has_threat_marker) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: вердикт запуска циклона по остатку каст-поинта и маркеру угрозы.
+- **Low-level:** Low-level: чистое сравнение опциона и флага; без вербов.
+- **Cost:** без аллокаций; сравнения.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; сравнения.
 - **Source:** —
 - **Since:** —
 
@@ -346,14 +346,14 @@ constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_re
 constexpr bool Contains(float rem_sec) const noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: попадает ли остаток секунд в окно выстрела сейва.
+- **Low-level:** Low-level: сравнение двух границ; без вербов.
+- **Cost:** без аллокаций; сравнения.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; сравнения.
 - **Source:** —
 - **Since:** —
 
@@ -363,14 +363,14 @@ constexpr bool Contains(float rem_sec) const noexcept {
 constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch_radius = 0.0f, float projectile_speed = 0.0f, bool always_open = false) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: окно выстрела сейва из времени подготовки и догона снаряда.
+- **Low-level:** Low-level: чистая арифметика окна; без вербов.
+- **Cost:** без аллокаций; арифметика.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; арифметика.
 - **Source:** —
 - **Since:** —
 
@@ -380,14 +380,14 @@ constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch
 static constexpr float ClampTtl(float ttl_sec) noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: кламп TTL лока в рабочий диапазон [0.40, 6.00] c.
+- **Low-level:** Low-level: два сравнения; без вербов.
+- **Cost:** без аллокаций; сравнения.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; сравнения.
 - **Source:** —
 - **Since:** —
 
@@ -397,14 +397,14 @@ static constexpr float ClampTtl(float ttl_sec) noexcept {
 void Clear() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: сброс таблицы локов (все слоты неактивны).
+- **Low-level:** Low-level: проход по фиксированному массиву слотов; без вербов.
+- **Cost:** без аллокаций; до 32 записей.
+- **Thread:** game thread.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Game
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — без аллокаций; до 32 записей.
 - **Source:** —
 - **Since:** —
 

@@ -640,9 +640,9 @@ fn::Option<int32_t> Hp() const noexcept {
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities. §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
 - **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities. §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
+- **Price:** Costly — no allocation, no extra verbs, no locks.
 - **Source:** —
 - **Since:** —
 
@@ -657,9 +657,9 @@ fn::Option<int32_t> MaxHp() const noexcept {
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
+- **Thread level:** Game
+- **Phase:** game thread, tick phase that may read entities.
+- **Price:** Costly — no allocation, no extra verbs, no locks.
 - **Source:** —
 - **Since:** —
 
@@ -1877,7 +1877,7 @@ bool Ready() const noexcept { return State() == AbilityState::Ready; }
 ```
 
 - **What:** What: канон готовности способности (A-25: одно имя — Ready; V3-24:
-- **Low-level:** TODO
+- **Low-level:** Low-level: same verbs as State() (compare to AbilityState::Ready, no raw-flag read).
 - **Cost:** same verbs as State(), no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —

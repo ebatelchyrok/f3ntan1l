@@ -11,13 +11,18 @@
 
 // WAVE3-REMOVED (plan_v3 B2-1, удалено в В3-24/SAM-216): статическая
 // поверхность часов dota::Clocks::Game/Engine/Real удалена; время — через
-// GameRules::GetGameTime()/GetEngineTime() и вербы часов пула.
+// GameRules::GetGameTime()/EngineTime() и вербы часов пула.
 namespace dota::Project {
 
 // What: проецирует мировую точку на экран (пусто, когда точка не видима).
 // Low-level: один Render_WorldToScreen verb; без API или верба — пусто.
 // Cost: один верб, без аллокаций и блокировок.
 // Thread: draw thread.
+// Unit: —
+// Thread level: Draw
+// Phase: —
+// Price: Cheap — один верб, без аллокаций и блокировок.
+// Source: —
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Render_WorldToScreen) return std::nullopt;
     ScreenPoint sp = detail::g_Api->Render_WorldToScreen(Vec3{wp.x, wp.y, wp.z});
@@ -29,6 +34,11 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 // Low-level: один Gui_MinimapToWorld verb; без API или верба — нулевая точка.
 // Cost: один верб, без аллокаций и блокировок.
 // Thread: draw thread.
+// Unit: —
+// Thread level: Draw
+// Phase: —
+// Price: Cheap — один верб, без аллокаций и блокировок.
+// Source: —
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_MinimapToWorld) return {};
     Vec3 w = detail::g_Api->Gui_MinimapToWorld(Vec2{mp.x, mp.y});
@@ -39,6 +49,11 @@ inline WorldPos ToWorld(MinimapPos mp) noexcept {
 // Low-level: один Gui_WorldToMinimap verb; без API или верба — нулевая точка.
 // Cost: один верб, без аллокаций и блокировок.
 // Thread: draw thread.
+// Unit: —
+// Thread level: Draw
+// Phase: —
+// Price: Cheap — один верб, без аллокаций и блокировок.
+// Source: —
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap) return {};
     Vec2 m = detail::g_Api->Gui_WorldToMinimap(Vec3{wp.x, wp.y, wp.z});
@@ -265,9 +280,9 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
 // Cost: без аллокаций; только форматирование чисел.
 // Thread: any.
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; только форматирование чисел.
 // Source: —
 template <typename S>
 requires ::fn::FmtSink<S>
@@ -285,9 +300,9 @@ void FnFormat(S &sb, int, const WorldPos &p) {
 // Cost: без аллокаций; только форматирование чисел.
 // Thread: any.
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Cheap — без аллокаций; только форматирование чисел.
 // Source: —
 template <typename S>
 requires ::fn::FmtSink<S>

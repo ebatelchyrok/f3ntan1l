@@ -1717,20 +1717,20 @@ inline float GetGameTime() noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::GameRules::GetEngineTime`
+## `dota::GameRules::EngineTime`
 
 ```cpp
-inline float GetEngineTime() noexcept {
+inline float EngineTime() noexcept {
 ```
 
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
+- **What:** What: engine (wall) clock for heartbeats and overlay pacing. Same null-safe
+- **Low-level:** Low-level: one Clock_GetEngineTime verb; 0.0f without API or verb.
+- **Cost:** one verb, no allocation, no locks.
+- **Thread:** any.
 - **Unit:** —
-- **Thread level:** —
+- **Thread level:** Any
 - **Phase:** —
-- **Price:** —
+- **Price:** Cheap — one verb, no allocation, no locks.
 - **Source:** —
 - **Since:** —
 

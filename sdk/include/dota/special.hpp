@@ -86,15 +86,15 @@ public:
     constexpr Special(Handle h, const SpecialData* data) noexcept : h_(h), data_(data) {}
 
     constexpr Handle Ability() const noexcept { return h_; }
+    // What: сырой указатель на строку таблицы спешлов этого умения.
+    // Low-level: чтение поля, без вербов и разыменования.
+    // Cost: без аллокаций; чтение поля.
+    // Thread: any.
     // Unit: —
     // Thread level: Any
     // Phase: —
     // Price: Cheap — без аллокаций; чтение поля.
     // Source: —
-    // What: сырой указатель на строку таблицы спешлов этого умения.
-    // Low-level: чтение поля, без вербов и разыменования.
-    // Cost: без аллокаций; чтение поля.
-    // Thread: any.
     constexpr const SpecialData* Data() const noexcept { return data_; }
 
     // Live final value (host verb: current level + talents + scepter/shard).
@@ -115,7 +115,7 @@ public:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — без аллокаций; чтение таблицы.
+    // Price: Costly — без аллокаций; чтение таблицы.
     // Source: —
     T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, n); }
 
@@ -183,9 +183,9 @@ public:
 // Cost: без аллокаций; чтение таблицы.
 // Thread: any.
 // Unit: —
-// Thread level: —
+// Thread level: Any
 // Phase: —
-// Price: —
+// Price: Costly — без аллокаций; чтение таблицы.
 // Source: —
 private:
     static T sample(SpecialSpan s, uint32_t n) noexcept {
@@ -202,7 +202,7 @@ private:
     // Unit: —
     // Thread level: Any
     // Phase: —
-    // Price: Cheap — без аллокаций; чтение таблиц.
+    // Price: Costly — без аллокаций; чтение таблиц.
     // Source: —
     static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
         const uint32_t i = lvl == 0 ? 0u : lvl - 1u;

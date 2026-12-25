@@ -128,7 +128,7 @@ private:
 // Thread: игровой поток (воркеры читают готовый вид через Snap-запросы).
 // Unit: —
 // Thread level: Game
-// Phase: игровой поток (воркеры читают готовый вид через Snap-запросы).
+// Phase: —
 // Price: Cheap — один верб чтения колонок + инкремент счётчика; без аллокаций.
 // Source: —
 inline SnapshotView SnapshotAcquire() noexcept {
@@ -159,7 +159,7 @@ inline SnapshotView SnapshotAcquire() noexcept {
 // Cost: один декремент счётчика; без аллокаций.
 // Thread: любой (обычно игровой поток, парой к SnapshotAcquire).
 // Unit: —
-// Thread level: Any
+// Thread level: Game
 // Phase: —
 // Price: Cheap — один декремент счётчика; без аллокаций.
 // Source: —
@@ -173,7 +173,7 @@ inline void SnapshotRelease(SnapshotView& snap) noexcept {
 // Cost: один atomic-load счётчика; без аллокаций.
 // Thread: любой (на игровом потоке — no-op).
 // Unit: —
-// Thread level: Any
+// Thread level: Game
 // Phase: —
 // Price: Cheap — один atomic-load счётчика; без аллокаций.
 // Source: —

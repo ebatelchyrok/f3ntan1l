@@ -210,6 +210,11 @@ public:
   // Price: Costly — same verbs as State(), no allocation, no locks.
   // Source: —
   bool Ready() const noexcept { return RawAbility().Ready(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
   bool IsCastable(float owner_mana = -1.0f) const noexcept {
     return (detail::g_Api && detail::g_Api->Ability_IsCastable)
                ? detail::g_Api->Ability_IsCastable(h_, owner_mana)

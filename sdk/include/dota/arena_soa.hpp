@@ -93,16 +93,31 @@ namespace query {
 // Low-level: std::views::filter over unit ranges; no verbs.
 // Cost: O(1) to compose, O(1) per element; no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element; no allocation.
+// Source: —
 inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
 // What: range adaptor keeping only non-dormant units (!u.IsDormant()).
 // Low-level: std::views::filter over unit ranges; no verbs.
 // Cost: O(1) to compose, O(1) per element; no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element; no allocation.
+// Source: —
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
 // What: range adaptor keeping only real heroes (not an illusion, not a clone).
 // Low-level: std::views::filter over hero ranges; no verbs.
 // Cost: O(1) to compose, O(1) per element; no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element; no allocation.
+// Source: —
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
     return !h.IsIllusion() && !h.IsClone();
 });
