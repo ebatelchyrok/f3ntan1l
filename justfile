@@ -1433,7 +1433,10 @@ fn-budget-check:
     # allowlist debt), so the IDE hint carries them for all 6235
     # functions; tier/dota edges unchanged; docs/fn_tiers.json
     # regenerated - carries the same fact; re-pinned to fact.
-    $allmax = 1676398
+    # SAM-222 CI fix 2: all 1676398 -> 1676495 (+97): `private:`-prefix
+    # fix in api_docs.py added a Unit/Thread-level/Phase/Price/Source doc
+    # block on fn::AtomicCell::WideDst (fn/sync.hpp); re-pinned to fact.
+    $allmax = 1676495
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
