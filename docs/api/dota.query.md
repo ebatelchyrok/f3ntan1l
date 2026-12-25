@@ -1734,23 +1734,6 @@ inline float EngineTime() noexcept {
 - **Source:** —
 - **Since:** —
 
-## `dota::GameRules::GetEngineTime`
-
-```cpp
-[[deprecated()]] inline float GetEngineTime() noexcept {
-```
-
-- **What:** deprecated spelling of EngineTime (SAM-222 renamed the verb-mirror to match Clock_GetEngineTime; kept so external plugins keep compiling).
-- **Low-level:** 
-- **Cost:** one verb, no allocation, no locks.
-- **Thread:** any.
-- **Unit:** —
-- **Thread level:** Any
-- **Phase:** —
-- **Price:** Cheap — one verb, no allocation, no locks.
-- **Source:** —
-- **Since:** —
-
 ## `dota::GameRules::GetDOTATime`
 
 ```cpp

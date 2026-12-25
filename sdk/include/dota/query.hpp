@@ -1677,22 +1677,6 @@ inline float EngineTime() noexcept {
              : 0.0f;
 }
 
-// What: deprecated spelling of EngineTime (SAM-222 renamed the verb-mirror
-// to match Clock_GetEngineTime; kept so external plugins keep compiling).
-// Low-level: one Clock_GetEngineTime verb; 0.0f without API or verb.
-// Cost: one verb, no allocation, no locks.
-// Thread: any.
-// Unit: —
-// Thread level: Any
-// Phase: —
-// Price: Cheap — one verb, no allocation, no locks.
-// Source: —
-// Since: —
-[[deprecated("Use GameRules::EngineTime() (renamed in SAM-222; same body)")]]
-inline float GetEngineTime() noexcept {
-  return EngineTime();
-}
-
 // Unit: —
 // Thread level: —
 // Phase: —

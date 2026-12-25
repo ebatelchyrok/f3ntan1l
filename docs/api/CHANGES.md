@@ -18,6 +18,7 @@ none
 
 ## Commits
 
+- 1b7f2f3a7b3a 2026-12-25 [SAM-222] Review fix 1
 - 5b0b1607071d 2026-12-25 [SAM-222] CI fix 1: codegen + header gates (linux)
 - 300835611915 2026-12-25 Merge remote-tracking branch 'origin/dev' into agent/SAM-222
 - d25a03386669 2026-12-25 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты

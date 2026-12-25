@@ -615,7 +615,13 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # rename to EngineTime per A-25; no new headers enter the closure, file
 # count 88 unchanged, omni ratio steady at ~2.32x); re-measured via this
 # tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 12030998
+# SAM-222 CI fix 3: 12030998 -> 12055201 (+24203 at 88 files,
+# comment-only: remaining Unit/Thread-level/Phase/Price/Source doc blocks
+# for the api-docs completeness gate; GetEngineTime deprecated alias
+# dropped per A-25 (outside the lion closure); file count 88 unchanged,
+# omni ratio steady at ~2.32x); re-measured via this tool's output,
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 12055201
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

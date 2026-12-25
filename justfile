@@ -1256,8 +1256,8 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 109769
-    $t1max = 349003
+    $t0max = 113311
+    $t1max = 357611
     # SAM-192 review round 1 (this branch): stop_token move-guard asserts +
     # docs (+494: T0 lean 87860 -> 88354 exact, T1 unchanged); re-pinned to fact.
     # Merge SAM-192 + dev SAM-191 (this merge, union): T0 lean 88354 = 87447
@@ -1452,7 +1452,13 @@ fn-budget-check:
     # T0 lean 109769 / T1 349003 exact, tier/dota edges unchanged;
     # docs/fn_tiers.json regenerated - carries the same fact; re-pinned
     # to fact.
-    $allmax = 1680104
+    # SAM-222 CI fix 3: T0 lean 109769 -> 113311 (+3542), T1 349003 ->
+    # 357611 (+8608), all 1680104 -> 1706004 (+25900): remaining
+    # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
+    # required by the api-docs completeness gate (D-22); tier/dota edges
+    # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
+    # re-pinned to fact.
+    $allmax = 1706004
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
