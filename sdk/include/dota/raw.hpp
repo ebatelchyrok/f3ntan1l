@@ -60,6 +60,12 @@ using LedgerEntry = ::dota::UnsafeLedgerEntry;
 // Манифест плагина (значение для экспортируемой константы DotaPluginCaps).
 inline constexpr uint64_t kManifestCaps = ::dota::coff::kCapRaw;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr std::string_view FaultName(FaultKind k) noexcept {
   switch (k) {
   case FaultKind::None: return "none";
@@ -98,6 +104,12 @@ template <size_t N> struct FixedStr {
 } // namespace detail
 
 template <detail::FixedStr S> struct Reason {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr std::string_view text = S.view();
   static_assert(!text.empty(), "raw::why<\"\">: причина не может быть пустой");
 };
@@ -127,6 +139,12 @@ struct Addr {
   constexpr bool operator==(const Addr &) const noexcept = default;
   constexpr auto operator<=>(const Addr &) const noexcept = default;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename P> P As() const noexcept {
     static_assert(std::is_pointer_v<P>, "Addr::As<T*>()");
     return reinterpret_cast<P>(static_cast<uintptr_t>(value));
@@ -190,6 +208,12 @@ inline void TableThunk(void *p) noexcept {
 } // namespace detail
 
 // Доступен ли слой сейчас (хост выдал kCapRaw и плагин его объявил).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool Available() noexcept {
   const auto *api = detail::Api();
   return api && api->Mem_ReadGuarded && api->Unsafe_Guard;
@@ -200,6 +224,12 @@ inline bool Available() noexcept {
 // ---------------------------------------------------------------------------
 
 // Прочитать n байт в out. Err(Fault) вместо падения.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <ReasonTag R>
 detail::Res<void> Read(R, Addr from, void *out, size_t n) noexcept {
   const auto *api = detail::Api();
@@ -212,6 +242,12 @@ detail::Res<void> Read(R, Addr from, void *out, size_t n) noexcept {
 }
 
 // Копия T по адресу (без висячей ссылки): `Peek<CGameSceneNode>(why<"...">, a)`.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, ReasonTag R>
   requires std::is_trivially_copyable_v<T>
 detail::Res<T> Peek(R reason, Addr from) noexcept {
@@ -226,6 +262,12 @@ detail::Res<T> Peek(R reason, Addr from) noexcept {
 
 // Запись n байт. Страницы без права записи (код, .rdata) не патчатся молча:
 // для кода есть Detour/VmtHook. Err(Access) вместо падения.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <ReasonTag R>
 detail::Res<void> Write(R, Addr to, const void *in, size_t n) noexcept {
   const auto *api = detail::Api();
@@ -237,6 +279,12 @@ detail::Res<void> Write(R, Addr to, const void *in, size_t n) noexcept {
   return detail::Res<void>::MakeOk();
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, ReasonTag R>
   requires std::is_trivially_copyable_v<T>
 detail::Res<void> Poke(R reason, Addr to, const T &value) noexcept {
@@ -279,6 +327,12 @@ detail::Res<Addr> Follow(R reason, Addr base, Offs... offsets) noexcept {
 }
 
 // Хэндл сущности -> сырой адрес объекта (если жив) и обратно.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ::fn::Option<Addr> RawOf(::dota::Handle h) noexcept {
   const auto *api = detail::Api();
   if (!api || !api->Schema_ResolveRawPtr)
@@ -289,6 +343,12 @@ inline ::fn::Option<Addr> RawOf(::dota::Handle h) noexcept {
   return Addr{p};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ::fn::Option<::dota::Handle> HandleOf(Addr a) noexcept {
   const auto *api = detail::Api();
   if (!api || !api->Schema_HandleFromRawPtr || !a)
@@ -380,17 +440,35 @@ template <typename R, typename... Args> struct CallTraits<R(Args...)> {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sig, ReasonTag Why, typename... A>
 auto CallAt(Why w, Addr fn, A &&...a) noexcept {
   return detail::CallTraits<Sig>::CallAt(w, fn, std::forward<A>(a)...);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sig, ReasonTag Why, typename... A>
 auto VCall(Why w, Addr object, uint32_t slot, A &&...a) noexcept {
   return detail::CallTraits<Sig>::VCall(w, object, slot, std::forward<A>(a)...);
 }
 
 // Адрес виртуального метода без вызова (для сравнения/логов).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <ReasonTag R>
 detail::Res<Addr> VSlot(R reason, Addr object, uint32_t slot) noexcept {
   auto vt = Peek<uint64_t>(reason, object);
@@ -408,6 +486,12 @@ detail::Res<Addr> VSlot(R reason, Addr object, uint32_t slot) noexcept {
 using ModuleId = ::dota::Hash32;
 
 // Имя модуля в нижнем регистре: Module("client.dll").
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr ModuleId Module(std::string_view lower_case_name) noexcept {
   return ::dota::Hash(lower_case_name);
 }
@@ -415,13 +499,43 @@ constexpr ModuleId Module(std::string_view lower_case_name) noexcept {
 struct ModuleView {
   ::dota::UnsafeModuleInfo info{};
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Addr Base() const noexcept { return Addr{info.base}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   uint32_t Size() const noexcept { return info.size; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Contains(Addr a) const noexcept {
     return a.value >= info.base && a.value < info.base + info.size;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   uint32_t SectionCount() const noexcept { return info.section_count; }
   // Секция по PE-имени (".text"): диапазон абсолютных адресов.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ::fn::Option<std::pair<Addr, uint32_t>> Section(std::string_view name) const noexcept {
     const uint32_t n = info.section_count < ::dota::kUnsafeMaxSections
                            ? info.section_count
@@ -438,6 +552,12 @@ struct ModuleView {
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <ReasonTag R>
 ::fn::Option<ModuleView> ModuleInfo(R, ModuleId module) noexcept {
   const auto *api = detail::Api();
@@ -485,6 +605,12 @@ detail::Res<PatternHit> FindPattern(R, ModuleId module, std::string_view signatu
 
 // Относительная ссылка внутри инструкции: `call rel32` / `lea reg,[rip+rel32]`.
 // `at` — адрес rel32; результат — цель = at + 4 + rel32.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <ReasonTag R>
 detail::Res<Addr> ResolveRel32(R reason, Addr at) noexcept {
   auto rel = Peek<int32_t>(reason, at);
@@ -524,6 +650,12 @@ public:
   }
   ~Detour() { Remove(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <ReasonTag Why>
   [[nodiscard]] static detail::Res<Detour> Install(Why, Addr target,
                                                     Fn hook) noexcept {
@@ -543,9 +675,27 @@ public:
   }
 
   explicit operator bool() const noexcept { return id_ != 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Fn Original() const noexcept { return orig_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   R Call(Args... a) const { return orig_(std::forward<Args>(a)...); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Remove() noexcept {
     if (id_ == 0)
       return;
@@ -592,6 +742,12 @@ public:
   }
   ~VmtHook() { Remove(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <ReasonTag Why>
   [[nodiscard]] static detail::Res<VmtHook> Install(Why, Addr object,
                                                      uint32_t slot,
@@ -612,11 +768,29 @@ public:
   }
 
   explicit operator bool() const noexcept { return id_ != 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Fn Original() const noexcept { return orig_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   R Call(void *self, Args... a) const {
     return orig_(self, std::forward<Args>(a)...);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Remove() noexcept {
     if (id_ == 0)
       return;
@@ -649,6 +823,12 @@ private:
 // wire-конверсия, как у low::GetField); причина — в реестре хоста.
 // Cost: один верб Guard + одно чтение поля, без аллокаций.
 // Thread: игровой поток (фаза тика), как любое чтение полей сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: игровой поток (фаза тика), как любое чтение полей сущностей.
+// Price: Cheap — один верб Guard + одно чтение поля, без аллокаций.
+// Source: —
+// Since: —
 template <schema::FieldId Id, ReasonTag R,
           typename T = typename schema::FieldTrait<Id>::ValueType>
   requires std::is_trivially_copyable_v<T>
@@ -670,6 +850,12 @@ fn::Option<T> Field(R, dota::Handle h, dota::Hash32 mod) noexcept {
 // причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
 // Cost: один верб Guard сверх стоимости самого шага.
 // Thread: любой, где законен task.Step().
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб Guard сверх стоимости самого шага.
+// Source: —
+// Since: —
 template <ReasonTag R, typename Task>
 bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
   const auto *api = detail::Api();
@@ -689,6 +875,12 @@ bool Step(R, Task &task) noexcept(noexcept(task.Step())) {
 // причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
 // Cost: один верб Guard сверх стоимости самой отмены.
 // Thread: любой, где законен task.Cancel().
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: один верб Guard сверх стоимости самой отмены.
+// Source: —
+// Since: —
 template <ReasonTag R, typename Task>
 bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
   const auto *api = detail::Api();
@@ -709,6 +901,12 @@ bool Cancel(R, Task &task) noexcept(noexcept(task.Cancel())) {
 // verb=Call); вызовы через таблицу — обычные вербы со своими причинами.
 // Cost: один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 // Thread: как у вызываемого верба.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
+// Source: —
+// Since: —
 template <ReasonTag R>
 const dota::detail::CoreApiTable *Table(R) noexcept {
   const auto *api = detail::Api();
@@ -728,11 +926,23 @@ const dota::detail::CoreApiTable *Table(R) noexcept {
 // ---------------------------------------------------------------------------
 namespace ledger {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t Count() noexcept {
   const auto *api = detail::Api();
   return api && api->Unsafe_LedgerCount ? api->Unsafe_LedgerCount() : 0;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ::fn::Option<LedgerEntry> At(size_t index) noexcept {
   const auto *api = detail::Api();
   if (!api || !api->Unsafe_LedgerAt)

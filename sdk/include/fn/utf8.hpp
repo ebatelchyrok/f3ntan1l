@@ -28,6 +28,12 @@ struct Decoded {
 // Low-level: table-free range check, no host verbs.
 // Cost: O(1), no locks, constexpr.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), no locks, constexpr.
+// Source: —
+// Since: —
 constexpr uint8_t SeqLen(uint8_t b) noexcept {
     if (b < 0x80u) return 1;
     if (b >= 0xC2u && b <= 0xDFu) return 2;
@@ -40,6 +46,12 @@ constexpr uint8_t SeqLen(uint8_t b) noexcept {
 // Low-level: range checks plus overlong/surrogate rejection, no host verbs.
 // Cost: O(1), no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), no locks.
+// Source: —
+// Since: —
 inline Option<Decoded> DecodeAt(std::string_view s, size_t i) noexcept {
     if (i >= s.size()) return {};
     const uint8_t b0 = static_cast<uint8_t>(s[i]);
@@ -64,6 +76,12 @@ inline Option<Decoded> DecodeAt(std::string_view s, size_t i) noexcept {
 // Low-level: DecodeAt sweep, no host verbs.
 // Cost: O(n), no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(n), no locks.
+// Source: —
+// Since: —
 inline bool IsValid(std::string_view s) noexcept {
     size_t i = 0;
     while (i < s.size()) {
@@ -87,6 +105,12 @@ inline bool IsValid(std::string_view s) noexcept {
 // Low-level: DecodeAt sweep with one-byte lossy advance, no host verbs.
 // Cost: O(n), no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(n), no locks.
+// Source: —
+// Since: —
 inline size_t Count(std::string_view s) noexcept {
     size_t n = 0;
     size_t i = 0;
@@ -103,6 +127,12 @@ inline size_t Count(std::string_view s) noexcept {
 // Low-level: backward scan over continuation bytes, no host verbs.
 // Cost: O(sequence length), no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(sequence length), no locks.
+// Source: —
+// Since: —
 inline std::string_view Truncate(std::string_view s, size_t max_bytes) noexcept {
     if (s.size() <= max_bytes) return s;
     if (max_bytes == 0) return {};
@@ -119,6 +149,12 @@ inline std::string_view Truncate(std::string_view s, size_t max_bytes) noexcept 
 // Low-level: range checks plus surrogate rejection, no host verbs.
 // Cost: O(1), no locks.
 // Thread: any thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), no locks.
+// Source: —
+// Since: —
 inline size_t Encode(char32_t cp, char* buf, size_t cap) noexcept {
     if (cp > kMaxCodePoint || (cp >= 0xD800u && cp <= 0xDFFFu)) return 0;
     if (cp < 0x80u) {

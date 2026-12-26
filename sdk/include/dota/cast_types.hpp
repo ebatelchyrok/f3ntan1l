@@ -37,6 +37,12 @@ enum class CastFail : uint8_t {
 struct CastReport {
   CastFail fail = CastFail::NoAbility;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool Ok() const noexcept { return fail == CastFail::Ready; }
   constexpr explicit operator bool() const noexcept { return Ok(); }
   constexpr bool operator==(const CastReport &) const noexcept = default;
@@ -67,6 +73,12 @@ enum class CastError : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char *Describe(CastError e) noexcept {
   switch (e) {
   case CastError::Ready: return "ready";
@@ -92,13 +104,31 @@ constexpr const char *Describe(CastError e) noexcept {
 
 namespace fn {
 template <> struct ErrorTraits<::dota::CastError> {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr ::dota::CastError EmptyOption() noexcept { return ::dota::CastError::EmptyOption; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr ::dota::CastError OutOfMemory() noexcept { return ::dota::CastError::Internal; }
 };
 } // namespace fn
 
 namespace dota {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr CastError ToCastError(CastFail fail) noexcept {
   switch (fail) {
   case CastFail::Ready:
@@ -160,6 +190,12 @@ enum class AbilityState : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char *Describe(AbilityState s) noexcept {
   switch (s) {
   case AbilityState::Ready: return "ready";
@@ -186,6 +222,12 @@ struct SpellShield {
   bool counterspell = false;
   bool blade_mail = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool BlocksSingleTarget() const noexcept {
     return linken || lotus || mirror || counterspell;
   }

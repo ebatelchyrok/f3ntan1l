@@ -26,6 +26,12 @@ enum class CapacityError : uint8_t { Full = 0, OutOfRange = 1 };
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char* Describe(CapacityError e) noexcept {
     switch (e) {
     case CapacityError::Full: return "inplace container full";
@@ -39,11 +45,23 @@ template <> struct ErrorTraits<CapacityError> {
     // Low-level: constant, no host verbs.
     // Cost: no allocations, no locks, constexpr.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — no allocations, no locks, constexpr.
+    // Source: —
+    // Since: —
     static constexpr CapacityError EmptyOption() noexcept { return CapacityError::OutOfRange; }
     // What: error standing in for coroutine out-of-memory.
     // Low-level: constant, no host verbs.
     // Cost: no allocations, no locks, constexpr.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — no allocations, no locks, constexpr.
+    // Source: —
+    // Since: —
     static constexpr CapacityError OutOfMemory() noexcept { return CapacityError::Full; }
 };
 
@@ -60,24 +78,48 @@ class InplaceVec {
     // Low-level: pointer arithmetic, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     T* Slot(uint32_t i) noexcept { return reinterpret_cast<T*>(buf_) + i; }
 
     // What: const address of slot i (live or reserved), no checks.
     // Low-level: pointer arithmetic, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     const T* Slot(uint32_t i) const noexcept { return reinterpret_cast<const T*>(buf_) + i; }
 
     // What: bump the mutation generation after a mutating op.
     // Low-level: counter increment, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     void Bump() noexcept { ++mut_; }
 
     // What: live index of v when it points into our own storage, else UINT32_MAX.
     // Low-level: address range compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t OwnIndexOf(const T& v) const noexcept {
         const uintptr_t base = reinterpret_cast<uintptr_t>(buf_);
         const uintptr_t addr = reinterpret_cast<uintptr_t>(std::addressof(v));
@@ -135,6 +177,12 @@ public:
     // Low-level: placement-copy inline, no host verbs.
     // Cost: O(size) copies, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(size) copies, no locks.
+    // Source: —
+    // Since: —
     InplaceVec Clone() const noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         InplaceVec out;
@@ -147,6 +195,12 @@ public:
     // Low-level: runs T dtors inline, no host verbs.
     // Cost: O(size) destructor calls, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(size) destructor calls, no locks.
+    // Source: —
+    // Since: —
     void Clear() noexcept {
         for (uint32_t i = 0; i < size_; ++i) Slot(i)->~T();
         if (size_ > 0) Bump();
@@ -157,6 +211,12 @@ public:
     // Low-level: placement-copy inline, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Result<void, CapacityError> Push(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         if (size_ >= N) return Result<void, CapacityError>::MakeErr(CapacityError::Full);
@@ -170,6 +230,12 @@ public:
     // Low-level: placement-move inline, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Result<void, CapacityError> Push(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (size_ >= N) return Result<void, CapacityError>::MakeErr(CapacityError::Full);
         ::new (Slot(size_)) T(std::move(v));
@@ -182,6 +248,12 @@ public:
     // Low-level: forwards to Push, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Result<void, CapacityError> push_back(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         return Push(v);
@@ -191,6 +263,12 @@ public:
     // Low-level: forwards to Push, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Result<void, CapacityError> push_back(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         return Push(std::move(v));
     }
@@ -199,6 +277,12 @@ public:
     // Low-level: placement-new inline, no host verbs.
     // Cost: O(1) plus the T constructor, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) plus the T constructor, no locks.
+    // Source: —
+    // Since: —
     template <typename... Args>
     Result<T*, CapacityError> Emplace(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (size_ >= N) return Result<T*, CapacityError>::MakeErr(CapacityError::Full);
@@ -212,6 +296,12 @@ public:
     // Low-level: move-shift inline, no host verbs.
     // Cost: O(size - i) moves, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(size - i) moves, no locks.
+    // Source: —
+    // Since: —
     Result<void, CapacityError> Insert(uint32_t i, const T& v) noexcept(
         std::is_nothrow_copy_constructible_v<T> && std::is_nothrow_move_constructible_v<T>)
         requires std::is_copy_constructible_v<T> && std::is_move_constructible_v<T> {
@@ -238,6 +328,12 @@ public:
     // Low-level: runs one T dtor inline, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     void Pop() noexcept {
         FN_ASSERT(size_ > 0, "InplaceVec::Pop on empty vector");
         Slot(--size_)->~T();
@@ -266,6 +362,12 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Option<T*> At(size_t i) noexcept {
         if (i >= size_) return {};
         return Option<T*>{Slot(static_cast<uint32_t>(i))};
@@ -275,6 +377,12 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= size_) return {};
         return Option<const T*>{Slot(static_cast<uint32_t>(i))};
@@ -284,54 +392,108 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Len() const noexcept { return size_; }
 
     // What: live element count, std spelling.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     size_t size() const noexcept { return size_; }
 
     // What: live element count, sized spelling.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Size() const noexcept { return size_; }
 
     // What: compile-time capacity.
     // Low-level: constant, no host verbs.
     // Cost: free.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: free.
+    // Source: —
+    // Since: —
     static constexpr size_t Capacity() noexcept { return N; }
 
     // What: pointer to the inline base; live prefix is [0, Size()).
     // Low-level: header address, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     T* Data() noexcept { return reinterpret_cast<T*>(buf_); }
 
     // What: const pointer to the inline base.
     // Low-level: header address, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     const T* Data() const noexcept { return reinterpret_cast<const T*>(buf_); }
 
     // What: true when no elements are live, fn spelling.
     // Low-level: header compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     bool IsEmpty() const noexcept { return size_ == 0; }
 
     // What: true when no elements are live, std spelling.
     // Low-level: header compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     bool empty() const noexcept { return size_ == 0; }
 
     // What: first element, FN_ASSERT on empty.
     // Low-level: pointer deref, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     T& Front() noexcept {
         FN_ASSERT(size_ > 0, "InplaceVec::Front on empty vector");
         return *Slot(0);
@@ -341,6 +503,12 @@ public:
     // Low-level: pointer deref, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     T& Back() noexcept {
         FN_ASSERT(size_ > 0, "InplaceVec::Back on empty vector");
         return *Slot(size_ - 1);
@@ -350,6 +518,12 @@ public:
     // Low-level: one copy, no host verbs.
     // Cost: O(1) plus the T copy, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) plus the T copy, no locks.
+    // Source: —
+    // Since: —
     Option<T> First() const {
         if (size_ == 0) return {};
         return *Slot(0);
@@ -359,6 +533,12 @@ public:
     // Low-level: one copy, no host verbs.
     // Cost: O(1) plus the T copy, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) plus the T copy, no locks.
+    // Source: —
+    // Since: —
     Option<T> Last() const noexcept(std::is_nothrow_copy_constructible_v<T>) {
         if (size_ == 0) return {};
         return *Slot(size_ - 1);
@@ -368,6 +548,12 @@ public:
     // Low-level: linear compare, no host verbs.
     // Cost: O(size) comparisons, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(size) comparisons, no locks.
+    // Source: —
+    // Since: —
     bool Contains(const T& val) const noexcept {
         for (uint32_t i = 0; i < size_; ++i) {
             if (*Slot(i) == val) return true;
@@ -379,6 +565,12 @@ public:
     // Low-level: one move-assign inline, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Result<void, CapacityError> RemoveSwap(uint32_t i) noexcept(
         std::is_nothrow_move_assignable_v<T> || std::is_nothrow_move_constructible_v<T>) {
         if (i >= size_) return Result<void, CapacityError>::MakeErr(CapacityError::OutOfRange);
@@ -399,6 +591,12 @@ public:
     // Low-level: placement-copy loop inline, no host verbs.
     // Cost: O(n) copies, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(n) copies, no locks.
+    // Source: —
+    // Since: —
     template <typename U>
     Result<void, CapacityError> ExtendFrom(U&& src) noexcept(
         std::is_nothrow_copy_constructible_v<T>)
@@ -420,6 +618,12 @@ public:
     // Low-level: predicate sweep with move-compact, no host verbs.
     // Cost: O(size) predicate calls plus moves, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(size) predicate calls plus moves, no locks.
+    // Source: —
+    // Since: —
     template <typename Pred>
     uint32_t RetainIf(Pred&& pred) noexcept(
         std::is_nothrow_invocable_v<Pred, const T&> &&
@@ -448,6 +652,12 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     template <bool IsConst>
@@ -461,6 +671,12 @@ public:
         // Low-level: generation compare, no host verbs.
         // Cost: one branch, no locks.
         // Thread: owning thread only.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: Cheap — one branch, no locks.
+        // Source: —
+        // Since: —
         void Check() const noexcept {
             FN_ASSERT(v_ != nullptr, "InplaceVec iterator is null");
             FN_ASSERT(gen_ == v_->mut_, "InplaceVec iterator invalidated by mutation");
@@ -522,36 +738,72 @@ public:
     // Low-level: index walk with a generation snapshot, no host verbs.
     // Cost: O(1) per step plus one generation compare, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
+    // Source: —
+    // Since: —
     Iterator begin() noexcept { return Iterator(this, 0); }
 
     // What: end sentinel matching begin().
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Iterator end() noexcept { return Iterator(this, size_); }
 
     // What: checked const forward iterator over live elements.
     // Low-level: index walk with a generation snapshot, no host verbs.
     // Cost: O(1) per step plus one generation compare, no locks.
     // Thread: any thread while the vector is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
+    // Source: —
+    // Since: —
     ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
 
     // What: const end sentinel matching begin().
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     ConstIterator end() const noexcept { return ConstIterator(this, size_); }
 
     // What: const end sentinel for explicit const iteration.
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     ConstIterator cbegin() const noexcept { return ConstIterator(this, 0); }
 
     // What: const end sentinel for explicit const iteration.
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     ConstIterator cend() const noexcept { return ConstIterator(this, size_); }
 };
 

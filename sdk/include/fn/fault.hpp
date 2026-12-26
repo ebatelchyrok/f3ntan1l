@@ -43,6 +43,12 @@ enum class FaultCode : uint32_t {
 // Low-level: none (constexpr switch, no host calls).
 // Cost: zero (compile-time).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile-time).
+// Source: —
+// Since: —
 constexpr std::string_view FaultName(FaultCode c) noexcept {
     switch (c) {
     case FaultCode::Generic: return "generic";
@@ -63,6 +69,12 @@ constexpr std::string_view FaultName(FaultCode c) noexcept {
 // Low-level: none (constexpr switch, no host calls).
 // Cost: zero (compile-time).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile-time).
+// Source: —
+// Since: —
 constexpr std::string_view FaultECode(FaultCode c) noexcept {
     switch (c) {
     case FaultCode::Generic: return "E2001";
@@ -140,6 +152,12 @@ struct Fault {
     // Low-level: none (pure value).
     // Cost: zero (one small struct).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero (one small struct).
+    // Source: —
+    // Since: —
     static constexpr Fault Make(FaultCode c, const char* m,
         std::source_location loc = std::source_location::current()) noexcept {
         Fault f{};
@@ -154,6 +172,12 @@ struct Fault {
     // Low-level: none (fixed array, counts frames past kMaxTrace in dropped).
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
+    // Since: —
     constexpr void TracePush(const char* f, uint32_t l) noexcept {
         if (depth < kMaxTrace) {
             trace[depth] = FaultFrame{f != nullptr ? f : "", l};
@@ -167,6 +191,12 @@ struct Fault {
     // Low-level: none (small copy).
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
+    // Since: —
     constexpr Fault At(std::source_location loc = std::source_location::current()) const noexcept {
         Fault out = *this;
         out.TracePush(loc.file_name(), loc.line());
@@ -181,6 +211,12 @@ struct Fault {
     // counters plus the newly lost frames land in out.dropped (saturating).
     // Cost: O(kMaxTrace).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(kMaxTrace).
+    // Source: —
+    // Since: —
     constexpr Fault Because(const Fault& inner) const noexcept {
         Fault out = *this;
         out.cause = inner.code;
@@ -208,6 +244,12 @@ struct Fault {
 // Low-level: none (pure formatting into the caller sink).
 // Cost: O(message), no allocation.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(message), no allocation.
+// Source: —
+// Since: —
 template <typename Sink>
 void AppendFaultUserLine(Sink& out, const Fault& f) {
     out.Append(FaultECode(f.code));
@@ -227,6 +269,12 @@ void AppendFaultUserLine(Sink& out, const Fault& f) {
 // Low-level: none (pure formatting into the caller sink).
 // Cost: O(message + depth), no allocation.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(message + depth), no allocation.
+// Source: —
+// Since: —
 template <typename Sink>
 void AppendFaultAuthorReport(Sink& out, const Fault& f) {
     out.Append(FaultECode(f.code));
@@ -271,6 +319,12 @@ struct ErrorTraits<Fault> {
     // Low-level: none (pure value, no trace yet — prefer opt.Try()).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
+    // Since: —
     static constexpr Fault EmptyOption() noexcept {
         Fault f{};
         f.code = FaultCode::EmptyOption;
@@ -281,6 +335,12 @@ struct ErrorTraits<Fault> {
     // Low-level: none (pure value).
     // Cost: zero.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: zero.
+    // Source: —
+    // Since: —
     static constexpr Fault OutOfMemory() noexcept {
         Fault f{};
         f.code = FaultCode::OutOfMemory;

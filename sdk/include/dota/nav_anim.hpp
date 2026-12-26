@@ -9,24 +9,54 @@ struct ObstacleHandle {
     constexpr explicit operator bool() const noexcept { return id != 0; }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ObstacleHandle AddCircleBlocker(Vector center, float radius, float duration_sec) noexcept {
     if (!detail::g_Api || !detail::g_Api->Nav_AddCircleBlocker) return {};
     return {detail::g_Api->Nav_AddCircleBlocker(center, radius, duration_sec)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ObstacleHandle AddCircleBlocker(Vector center, Distance radius, Duration duration) noexcept {
     return AddCircleBlocker(center, radius.units, duration.seconds);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, float thickness, float duration_sec) noexcept {
     if (!detail::g_Api || !detail::g_Api->Nav_AddSegmentBlocker) return {};
     return {detail::g_Api->Nav_AddSegmentBlocker(p1, p2, thickness, duration_sec)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ObstacleHandle AddSegmentBlocker(Vector p1, Vector p2, Distance thickness, Duration duration) noexcept {
     return AddSegmentBlocker(p1, p2, thickness.units, duration.seconds);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ObstacleHandle AddDangerZone(
     const gfx::WorldPolygon& poly,
     float traversal_cost_multiplier,
@@ -35,6 +65,12 @@ inline ObstacleHandle AddDangerZone(
     return {detail::g_Api->Nav_AddDangerPolygon(poly.PrimaryPoints(), traversal_cost_multiplier, duration_sec)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ObstacleHandle AddDangerZone(
     const gfx::WorldPolygon& poly,
     float traversal_cost_multiplier,
@@ -42,6 +78,12 @@ inline ObstacleHandle AddDangerZone(
     return AddDangerZone(poly, traversal_cost_multiplier, duration.seconds);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void RemoveObstacle(ObstacleHandle h) noexcept {
     if (h.id && detail::g_Api && detail::g_Api->Nav_RemoveObstacle) {
         detail::g_Api->Nav_RemoveObstacle(h.id);
@@ -79,14 +121,32 @@ public:
         handle_ = next;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr ObstacleHandle Release() noexcept {
         return std::exchange(handle_, ObstacleHandle{});
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr ObstacleHandle Handle() const noexcept { return handle_; }
     constexpr explicit operator bool() const noexcept { return static_cast<bool>(handle_); }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::span<const Vector> FindSafePath(CNPC mover, Vector goal, bool ignore_trees = false) noexcept {
     if (!detail::g_Api || !detail::g_Api->Nav_FindSafePath) return {};
     return detail::g_Api->Nav_FindSafePath(mover.Id(), goal, ignore_trees);
@@ -104,6 +164,12 @@ enum class Attachment : uint8_t {
     Origin,
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr std::string_view AttachmentName(Attachment attach) noexcept {
     switch (attach) {
         case Attachment::Attack1: return "attach_attack1";
@@ -115,6 +181,12 @@ constexpr std::string_view AttachmentName(Attachment attach) noexcept {
     return "attach_origin";
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vector EmulateAttachment(
     CNPC unit,
     std::string_view attach_name,
@@ -125,6 +197,12 @@ inline Vector EmulateAttachment(
     return detail::g_Api->Anim_EmulateAttachment(unit.Id(), attach_name, activity, cycle_0_to_1, variant);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vector EmulateAttachment(
     CNPC unit,
     Attachment attach,

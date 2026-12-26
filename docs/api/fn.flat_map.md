@@ -1,0 +1,531 @@
+# API: `sdk/include/fn/flat_map.hpp`
+
+## `fn::FlatMap::Bump`
+
+```cpp
+void Bump() noexcept { ++mut_; }
+```
+
+- **What:** bump the mutation generation after a mutating op.
+- **Low-level:** 
+- **Cost:** O(1), no locks.
+- **Thread:** owning thread only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::HashKey`
+
+```cpp
+static uint64_t HashKey(const K& k) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Rehash`
+
+```cpp
+void Rehash(uint32_t new_cap) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::ProbeForInsert`
+
+```cpp
+uint32_t ProbeForInsert(const K& key, bool& out_found) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::InitSlot`
+
+```cpp
+template <typename... VArgs> V& InitSlot(uint32_t target, const K& key, VArgs&&... args) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::BasicIterator::SkipEmpty`
+
+```cpp
+void SkipEmpty() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::BasicIterator::Check`
+
+```cpp
+void Check() const noexcept {
+```
+
+- **What:** trap on use after the map was mutated.
+- **Low-level:** 
+- **Cost:** one branch, no locks.
+- **Thread:** owning thread only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one branch, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Clear`
+
+```cpp
+void Clear() noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::InsertOrAssign`
+
+```cpp
+V& InsertOrAssign(const K& key, V val) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::GetOrInsert`
+
+```cpp
+V& GetOrInsert(const K& key, V default_val) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::begin`
+
+```cpp
+Iterator begin() noexcept { return Iterator(buckets_, cap_, 0, this); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::end`
+
+```cpp
+Iterator end() noexcept { return Iterator(buckets_, cap_, cap_, this); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::begin`
+
+```cpp
+ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::end`
+
+```cpp
+ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::cbegin`
+
+```cpp
+ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::cend`
+
+```cpp
+ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::ForEach`
+
+```cpp
+template <typename FnT> const FlatMap& ForEach(FnT&& fn) const noexcept( std::is_invocable_v<FnT, const K&, const V&> ? std::is_nothrow_invocable_v<FnT, const K&, const V&> : std::is_nothrow_invocable_v<FnT, ConstEntry>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Find`
+
+```cpp
+V* Find(const K& key) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Find`
+
+```cpp
+const V* Find(const K& key) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Contains`
+
+```cpp
+bool Contains(const K& key) const noexcept { return Find(key) != nullptr; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Remove`
+
+```cpp
+bool Remove(const K& key) noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::GetOr`
+
+```cpp
+V GetOr(const K& key, V fallback) const noexcept {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Reserve`
+
+```cpp
+void Reserve(uint32_t min_cap) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::EraseIf`
+
+```cpp
+template <typename Pred> uint32_t EraseIf(Pred&& pred) noexcept( std::is_nothrow_invocable_v<Pred, const K&, V&>) {
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Size`
+
+```cpp
+uint32_t Size() const noexcept { return count_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Len`
+
+```cpp
+uint32_t Len() const noexcept { return count_; }
+```
+
+- **What:** live entry count, fn spelling.
+- **Low-level:** 
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::At`
+
+```cpp
+Option<V*> At(const K& key) noexcept {
+```
+
+- **What:** checked value access, empty Option when the key is missing.
+- **Low-level:** 
+- **Cost:** amortized O(1), no locks.
+- **Thread:** owning thread only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — amortized O(1), no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::At`
+
+```cpp
+Option<const V*> At(const K& key) const noexcept {
+```
+
+- **What:** checked const value access, empty Option when the key is missing.
+- **Low-level:** 
+- **Cost:** amortized O(1), no locks.
+- **Thread:** any thread while the map is not mutated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — amortized O(1), no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Mutation`
+
+```cpp
+uint32_t Mutation() const noexcept { return mut_; }
+```
+
+- **What:** mutation generation, bumps on every mutating op.
+- **Low-level:** 
+- **Cost:** O(1), no locks.
+- **Thread:** any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Empty`
+
+```cpp
+bool Empty() const noexcept { return count_ == 0; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `fn::FlatMap::Capacity`
+
+```cpp
+uint32_t Capacity() const noexcept { return cap_; }
+```
+
+- **What:** TODO
+- **Low-level:** TODO
+- **Cost:** TODO
+- **Thread:** TODO
+- **Unit:** —
+- **Thread level:** —
+- **Phase:** —
+- **Price:** —
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

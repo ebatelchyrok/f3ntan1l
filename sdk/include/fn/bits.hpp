@@ -17,6 +17,12 @@ template <typename T> constexpr int BitWidth() noexcept {
 } // namespace detail_bits
 
 // Population count (number of set bits).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T> constexpr int PopCount(T v) noexcept {
   static_assert(std::is_unsigned_v<T>,
                 "fn::PopCount requires an unsigned integer");
@@ -57,6 +63,12 @@ template <typename T> constexpr int CTZ(T v) noexcept {
 
 // Rotate left by s bits (s is taken modulo the width, negative counts rotate
 // right).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T> constexpr T Rotl(T v, int s) noexcept {
   static_assert(std::is_unsigned_v<T>, "fn::Rotl requires an unsigned integer");
   constexpr int kW = detail_bits::BitWidth<T>();
@@ -70,6 +82,12 @@ template <typename T> constexpr T Rotl(T v, int s) noexcept {
 
 // Rotate right by s bits (s is taken modulo the width, negative counts rotate
 // left).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T> constexpr T Rotr(T v, int s) noexcept {
   static_assert(std::is_unsigned_v<T>, "fn::Rotr requires an unsigned integer");
   constexpr int kW = detail_bits::BitWidth<T>();
@@ -81,15 +99,33 @@ template <typename T> constexpr T Rotr(T v, int s) noexcept {
   return static_cast<T>((v >> r) | (v << (kW - r)));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr uint16_t ByteSwap(uint16_t v) noexcept {
   return static_cast<uint16_t>((v << 8) | (v >> 8));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr uint32_t ByteSwap(uint32_t v) noexcept {
   return ((v & 0x000000FFu) << 24) | ((v & 0x0000FF00u) << 8) |
          ((v & 0x00FF0000u) >> 8) | ((v & 0xFF000000u) >> 24);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr uint64_t ByteSwap(uint64_t v) noexcept {
   return ((v & 0x00000000000000FFULL) << 56) |
          ((v & 0x000000000000FF00ULL) << 40) |
@@ -101,6 +137,12 @@ constexpr uint64_t ByteSwap(uint64_t v) noexcept {
          ((v & 0xFF00000000000000ULL) >> 56);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T> constexpr bool IsPow2(T v) noexcept {
   static_assert(std::is_unsigned_v<T>,
                 "fn::IsPow2 requires an unsigned integer");
@@ -109,6 +151,12 @@ template <typename T> constexpr bool IsPow2(T v) noexcept {
 
 // Smallest power of two >= v. Returns 1 for v <= 1; saturates at the topmost
 // representable power of two instead of wrapping around.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T> constexpr T NextPow2(T v) noexcept {
   static_assert(std::is_unsigned_v<T>,
                 "fn::NextPow2 requires an unsigned integer");
@@ -128,18 +176,36 @@ template <typename T> constexpr T NextPow2(T v) noexcept {
 
 // The canonical flag set is fn::EnumFlags<E> in fn/enum_flags.hpp.
 // The helpers below cover raw enum-class bitmasks without a wrapper.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 constexpr std::underlying_type_t<E> EnumRaw(E e) noexcept {
   static_assert(std::is_enum_v<E>, "fn::EnumRaw requires an enum type");
   return static_cast<std::underlying_type_t<E>>(e);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E> constexpr bool EnumHasFlag(E value, E flag) noexcept {
   static_assert(std::is_enum_v<E>, "fn::EnumHasFlag requires an enum type");
   using U = std::underlying_type_t<E>;
   return (static_cast<U>(value) & static_cast<U>(flag)) == static_cast<U>(flag);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E> constexpr E EnumOr(E a, E b) noexcept {
   static_assert(std::is_enum_v<E>, "fn::EnumOr requires an enum type");
   using U = std::underlying_type_t<E>;

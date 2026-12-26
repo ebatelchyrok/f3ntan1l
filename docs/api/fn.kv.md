@@ -1,0 +1,72 @@
+# API: `sdk/include/fn/kv.hpp`
+
+## `fn::kv::ParseKeyValues`
+
+```cpp
+template <std::size_t Cap, std::size_t StrCap = Cap * 16> ::fn::json::Error ParseKeyValues(::fn::json::Doc<Cap, StrCap> &doc, std::string_view text) noexcept {
+```
+
+- **What:** разобрать KeyValues1-текст в дерево (неявный корень-объект).
+- **Low-level:** 
+- **Cost:** O(n + узлы); без аллокаций (переполнение -> Overflow).
+- **Thread:** owning thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(n + узлы); без аллокаций (переполнение -> Overflow).
+- **Source:** —
+- **Since:** —
+
+## `fn::kv::ParseKv3`
+
+```cpp
+template <std::size_t Cap, std::size_t StrCap = Cap * 16> ::fn::json::Error ParseKv3(::fn::json::Doc<Cap, StrCap> &doc, std::string_view text) noexcept {
+```
+
+- **What:** разобрать KV3-текст (шапка <!-- ... --> + JSON-тело) в дерево.
+- **Low-level:** 
+- **Cost:** O(n + узлы); без аллокаций.
+- **Thread:** owning thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(n + узлы); без аллокаций.
+- **Source:** —
+- **Since:** —
+
+## `fn::kv::WriteKeyValues`
+
+```cpp
+template <std::size_t Cap, std::size_t StrCap, typename Buf> void WriteKeyValues(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
+```
+
+- **What:** записать дерево как KeyValues1-текст (массивы — индексные блоки).
+- **Low-level:** 
+- **Cost:** O(узлы x глубина); без аллокаций (усечение — дело буфера).
+- **Thread:** owning thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(узлы x глубина); без аллокаций (усечение — дело буфера).
+- **Source:** —
+- **Since:** —
+
+## `fn::kv::WriteKv3`
+
+```cpp
+template <std::size_t Cap, std::size_t StrCap, typename Buf> void WriteKv3(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
+```
+
+- **What:** записать дерево как KV3-текст (шапка + JSON-тело).
+- **Low-level:** 
+- **Cost:** O(узлы); без аллокаций.
+- **Thread:** owning thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(узлы); без аллокаций.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

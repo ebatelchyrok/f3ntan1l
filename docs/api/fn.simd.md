@@ -1,0 +1,1500 @@
+# API: `sdk/include/fn/simd.hpp`
+
+## `fn::f32x4::store`
+
+```cpp
+void store(float *p) const noexcept { _mm_storeu_ps(p, v); }
+```
+
+- **What:** writes lanes to unaligned memory
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::splat`
+
+```cpp
+static f32x4 splat(float s) noexcept { return f32x4{_mm_set1_ps(s)}; }
+```
+
+- **What:** broadcasts one scalar into all lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::zero`
+
+```cpp
+static f32x4 zero() noexcept { return f32x4{_mm_setzero_ps()}; }
+```
+
+- **What:** all lanes zero
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::pack`
+
+```cpp
+static f32x4 pack(float a, float b, float c, float d) noexcept {
+```
+
+- **What:** packs scalars into lanes in argument order
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::fma`
+
+```cpp
+f32x4 fma(f32x4 b, f32x4 c) const noexcept {
+```
+
+- **What:** lane-wise a*b+c; mul+add only, FMA rounding would break the bit-exact match
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::sqrt`
+
+```cpp
+f32x4 sqrt() const noexcept { return f32x4{_mm_sqrt_ps(v)}; }
+```
+
+- **What:** lane-wise square root
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::cmple`
+
+```cpp
+f32x4 cmple(f32x4 o) const noexcept { return f32x4{_mm_cmple_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise <= mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::cmplt`
+
+```cpp
+f32x4 cmplt(f32x4 o) const noexcept { return f32x4{_mm_cmplt_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise < mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::cmpeq`
+
+```cpp
+f32x4 cmpeq(f32x4 o) const noexcept { return f32x4{_mm_cmpeq_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise == mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::andnot`
+
+```cpp
+f32x4 andnot(f32x4 o) const noexcept {
+```
+
+- **What:** lane-wise (~a)&b bits
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::movemask`
+
+```cpp
+int movemask() const noexcept { return _mm_movemask_ps(v); }
+```
+
+- **What:** sign bits of lanes as an integer mask
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::any`
+
+```cpp
+bool any() const noexcept { return movemask() != 0; }
+```
+
+- **What:** true if any lane mask bit is set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::all`
+
+```cpp
+bool all() const noexcept { return movemask() == 0xF; }
+```
+
+- **What:** true if all lane mask bits are set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::bits`
+
+```cpp
+__m128i bits() const noexcept { return _mm_castps_si128(v); }
+```
+
+- **What:** bit pattern of the lanes without conversion
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::from_bits`
+
+```cpp
+static f32x4 from_bits(__m128i b) noexcept {
+```
+
+- **What:** lanes from a bit pattern without conversion
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::min`
+
+```cpp
+f32x4 min(f32x4 o) const noexcept { return f32x4{_mm_min_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise minimum
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::max`
+
+```cpp
+f32x4 max(f32x4 o) const noexcept { return f32x4{_mm_max_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise maximum
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::store_masked`
+
+```cpp
+void store_masked(float *p, f32x4 mask) const noexcept {
+```
+
+- **What:** writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::sum`
+
+```cpp
+float sum() const noexcept {
+```
+
+- **What:** horizontal sum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::hmin`
+
+```cpp
+float hmin() const noexcept {
+```
+
+- **What:** horizontal minimum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x4::hmax`
+
+```cpp
+float hmax() const noexcept {
+```
+
+- **What:** horizontal maximum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::store`
+
+```cpp
+void store(float *p) const noexcept { _mm256_storeu_ps(p, v); }
+```
+
+- **What:** writes lanes to unaligned memory
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::splat`
+
+```cpp
+static f32x8 splat(float s) noexcept { return f32x8{_mm256_set1_ps(s)}; }
+```
+
+- **What:** broadcasts one scalar into all lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::zero`
+
+```cpp
+static f32x8 zero() noexcept { return f32x8{_mm256_setzero_ps()}; }
+```
+
+- **What:** all lanes zero
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::pack`
+
+```cpp
+static f32x8 pack(float a, float b, float c, float d, float e, float f, float g, float h) noexcept {
+```
+
+- **What:** packs scalars into lanes in argument order
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::fma`
+
+```cpp
+f32x8 fma(f32x8 b, f32x8 c) const noexcept {
+```
+
+- **What:** lane-wise a*b+c; mul+add only, FMA rounding would break the bit-exact match
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::sqrt`
+
+```cpp
+f32x8 sqrt() const noexcept { return f32x8{_mm256_sqrt_ps(v)}; }
+```
+
+- **What:** lane-wise square root
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::cmple`
+
+```cpp
+f32x8 cmple(f32x8 o) const noexcept {
+```
+
+- **What:** lane-wise <= mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::cmplt`
+
+```cpp
+f32x8 cmplt(f32x8 o) const noexcept {
+```
+
+- **What:** lane-wise < mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::cmpeq`
+
+```cpp
+f32x8 cmpeq(f32x8 o) const noexcept {
+```
+
+- **What:** lane-wise == mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::andnot`
+
+```cpp
+f32x8 andnot(f32x8 o) const noexcept {
+```
+
+- **What:** lane-wise (~a)&b bits
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::movemask`
+
+```cpp
+int movemask() const noexcept { return _mm256_movemask_ps(v); }
+```
+
+- **What:** sign bits of lanes as an integer mask
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::any`
+
+```cpp
+bool any() const noexcept { return movemask() != 0; }
+```
+
+- **What:** true if any lane mask bit is set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::all`
+
+```cpp
+bool all() const noexcept { return movemask() == 0xFF; }
+```
+
+- **What:** true if all lane mask bits are set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::bits`
+
+```cpp
+__m256i bits() const noexcept { return _mm256_castps_si256(v); }
+```
+
+- **What:** bit pattern of the lanes without conversion
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::from_bits`
+
+```cpp
+static f32x8 from_bits(__m256i b) noexcept {
+```
+
+- **What:** lanes from a bit pattern without conversion
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::min`
+
+```cpp
+f32x8 min(f32x8 o) const noexcept { return f32x8{_mm256_min_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise minimum
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::max`
+
+```cpp
+f32x8 max(f32x8 o) const noexcept { return f32x8{_mm256_max_ps(v, o.v)}; }
+```
+
+- **What:** lane-wise maximum
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::store_masked`
+
+```cpp
+void store_masked(float *p, f32x8 mask) const noexcept {
+```
+
+- **What:** writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::sum`
+
+```cpp
+float sum() const noexcept {
+```
+
+- **What:** horizontal sum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::hmin`
+
+```cpp
+float hmin() const noexcept {
+```
+
+- **What:** horizontal minimum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::hmax`
+
+```cpp
+float hmax() const noexcept {
+```
+
+- **What:** horizontal maximum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::load`
+
+```cpp
+static f32x8 load(const float *p) noexcept {
+```
+
+- **What:** loads floats from unaligned memory into lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::store`
+
+```cpp
+void store(float *p) const noexcept {
+```
+
+- **What:** writes lanes to unaligned memory
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::splat`
+
+```cpp
+static f32x8 splat(float s) noexcept {
+```
+
+- **What:** broadcasts one scalar into all lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::zero`
+
+```cpp
+static f32x8 zero() noexcept { return f32x8{}; }
+```
+
+- **What:** all lanes zero
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::pack`
+
+```cpp
+static f32x8 pack(float a, float b, float c, float d, float e, float f, float g, float h) noexcept {
+```
+
+- **What:** packs scalars into lanes in argument order
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::fma`
+
+```cpp
+f32x8 fma(const f32x8 &b, const f32x8 &c) const noexcept {
+```
+
+- **What:** lane-wise a*b+c; mul+add only, FMA rounding would break the bit-exact match
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::sqrt`
+
+```cpp
+f32x8 sqrt() const noexcept {
+```
+
+- **What:** lane-wise square root
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::MaskBit`
+
+```cpp
+static float MaskBit(bool b) noexcept {
+```
+
+- **What:** all-bits-set float for true, +0.0 for false (compare result lane)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::cmple`
+
+```cpp
+f32x8 cmple(const f32x8 &o) const noexcept {
+```
+
+- **What:** lane-wise <= mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::cmplt`
+
+```cpp
+f32x8 cmplt(const f32x8 &o) const noexcept {
+```
+
+- **What:** lane-wise < mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::cmpeq`
+
+```cpp
+f32x8 cmpeq(const f32x8 &o) const noexcept {
+```
+
+- **What:** lane-wise == mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::andnot`
+
+```cpp
+f32x8 andnot(const f32x8 &o) const noexcept {
+```
+
+- **What:** lane-wise (~a)&b bits
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::movemask`
+
+```cpp
+int movemask() const noexcept {
+```
+
+- **What:** sign bits of lanes as an integer mask
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::any`
+
+```cpp
+bool any() const noexcept { return movemask() != 0; }
+```
+
+- **What:** true if any lane mask bit is set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::all`
+
+```cpp
+bool all() const noexcept { return movemask() == 0xFF; }
+```
+
+- **What:** true if all lane mask bits are set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::bits`
+
+```cpp
+bits_t bits() const noexcept { return std::bit_cast<bits_t>(*this); }
+```
+
+- **What:** bit pattern of the lanes without conversion
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::from_bits`
+
+```cpp
+static f32x8 from_bits(bits_t b) noexcept {
+```
+
+- **What:** lanes from a bit pattern without conversion
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::min`
+
+```cpp
+f32x8 min(const f32x8 &o) const noexcept {
+```
+
+- **What:** lane-wise minimum
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::max`
+
+```cpp
+f32x8 max(const f32x8 &o) const noexcept {
+```
+
+- **What:** lane-wise maximum
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::store_masked`
+
+```cpp
+void store_masked(float *p, const f32x8 &mask) const noexcept {
+```
+
+- **What:** writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::sum`
+
+```cpp
+float sum() const noexcept {
+```
+
+- **What:** horizontal sum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::hmin`
+
+```cpp
+float hmin() const noexcept {
+```
+
+- **What:** horizontal minimum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::f32x8::hmax`
+
+```cpp
+float hmax() const noexcept {
+```
+
+- **What:** horizontal maximum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::store`
+
+```cpp
+void store(int32_t *p) const noexcept {
+```
+
+- **What:** writes 8 ints to unaligned memory
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::splat`
+
+```cpp
+static i32x8 splat(int32_t s) noexcept {
+```
+
+- **What:** broadcasts one int into all lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::zero`
+
+```cpp
+static i32x8 zero() noexcept {
+```
+
+- **What:** all lanes zero
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::pack`
+
+```cpp
+static i32x8 pack(int32_t a, int32_t b, int32_t c, int32_t d, int32_t e, int32_t f, int32_t g, int32_t h) noexcept {
+```
+
+- **What:** packs ints into lanes in argument order
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::andnot`
+
+```cpp
+i32x8 andnot(i32x8 o) const noexcept {
+```
+
+- **What:** lane-wise (~a)&b bits
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::cmpeq`
+
+```cpp
+i32x8 cmpeq(i32x8 o) const noexcept {
+```
+
+- **What:** lane-wise == mask (all-bits-set where true)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::min`
+
+```cpp
+i32x8 min(i32x8 o) const noexcept {
+```
+
+- **What:** lane-wise minimum (SSE2 has no _mm_min_epi32: compare + blend)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::max`
+
+```cpp
+i32x8 max(i32x8 o) const noexcept {
+```
+
+- **What:** lane-wise maximum (SSE2 has no _mm_max_epi32: compare + blend)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::movemask`
+
+```cpp
+int movemask() const noexcept {
+```
+
+- **What:** truth bits of the lanes as an integer mask (sign bits via cast)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::any`
+
+```cpp
+bool any() const noexcept { return movemask() != 0; }
+```
+
+- **What:** true if any lane mask bit is set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::all`
+
+```cpp
+bool all() const noexcept { return movemask() == 0xFF; }
+```
+
+- **What:** true if all lane mask bits are set
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::store_masked`
+
+```cpp
+void store_masked(int32_t *p, i32x8 mask) const noexcept {
+```
+
+- **What:** writes lanes where the mask is all-bits-set, keeps *p elsewhere
+- **Low-level:** 
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::sum`
+
+```cpp
+int32_t sum() const noexcept {
+```
+
+- **What:** horizontal sum of the lanes (wraps like scalar int arithmetic)
+- **Low-level:** 
+- **Cost:** no allocation, no locks; 8 stack ints.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; 8 stack ints.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::hmin`
+
+```cpp
+int32_t hmin() const noexcept {
+```
+
+- **What:** horizontal minimum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; 8 stack ints.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; 8 stack ints.
+- **Source:** —
+- **Since:** —
+
+## `fn::i32x8::hmax`
+
+```cpp
+int32_t hmax() const noexcept {
+```
+
+- **What:** horizontal maximum of the lanes
+- **Low-level:** 
+- **Cost:** no allocation, no locks; 8 stack ints.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — no allocation, no locks; 8 stack ints.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::Not`
+
+```cpp
+constexpr Mask8 Not() const noexcept {
+```
+
+- **What:** побитовое отрицание в пределах 8 лейнов
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::Any`
+
+```cpp
+constexpr bool Any() const noexcept { return bits != 0u; }
+```
+
+- **What:** истинен ли хотя бы один лейн
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::All`
+
+```cpp
+constexpr bool All() const noexcept { return bits == 0xFFu; }
+```
+
+- **What:** истинны ли все 8 лейнов
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::Count`
+
+```cpp
+constexpr uint32_t Count() const noexcept {
+```
+
+- **What:** число истинных лейнов (0..8)
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::FromF32x4`
+
+```cpp
+static Mask8 FromF32x4(f32x4 m) noexcept {
+```
+
+- **What:** маска из векторного сравнения float-лейнов ширины 4
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::FromF32x8`
+
+```cpp
+static Mask8 FromF32x8(f32x8 m) noexcept {
+```
+
+- **What:** маска из векторного сравнения float-лейнов ширины 8
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — без аллокаций; регистры.
+- **Source:** —
+- **Since:** —
+
+## `fn::Mask8::SelectF32`
+
+```cpp
+f32x8 SelectF32(f32x8 t, f32x8 f) const noexcept {
+```
+
+- **What:** выбор лейнов по маске (истина — из t, ложь — из f)
+- **Low-level:** 
+- **Cost:** без аллокаций; регистры + 8 стековых float.
+- **Thread:** any; pure lane math, no tick-phase constraint.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any; pure lane math, no tick-phase constraint.
+- **Price:** Cheap — без аллокаций; регистры + 8 стековых float.
+- **Source:** —
+- **Since:** —
+
+## `fn::simd::PreferredWidth`
+
+```cpp
+constexpr int PreferredWidth() noexcept {
+```
+
+- **What:** ширина пакетного пути float-лейнов на этой сборке (4 или 8)
+- **Low-level:** 
+- **Cost:** только время компиляции; в .obj попадает число.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** только время компиляции; в .obj попадает число.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

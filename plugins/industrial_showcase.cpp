@@ -91,7 +91,7 @@ class IndustrialShowcase {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = EngineTime(GameRules::GetEngineTime());
+        last_heartbeat_et_ = EngineTime(GameRules::EngineTime());
         return true;
     }
 
@@ -105,7 +105,7 @@ public:
         if (orbwalk_.IsRunning()) orbwalk_.Step();
 
         GameTime now_g = GameTime(GameRules::GetGameTime());
-        EngineTime now_e = EngineTime(GameRules::GetEngineTime());
+        EngineTime now_e = EngineTime(GameRules::EngineTime());
         if ((now_e - last_heartbeat_et_).seconds >= ShowcaseConfig::kHeartbeatPeriod.seconds) {
             last_heartbeat_et_ = now_e;
         }

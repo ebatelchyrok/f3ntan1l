@@ -30,6 +30,12 @@ struct Opaque {
   // Low-level: чистое чтение поля, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   constexpr T Raw() const noexcept { return raw_; }
 
   constexpr explicit Opaque(T v) noexcept : raw_(v) {}

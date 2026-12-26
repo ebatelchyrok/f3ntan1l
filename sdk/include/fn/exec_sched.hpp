@@ -39,6 +39,12 @@ enum class OrderError : uint32_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char* Describe(ExecError e) noexcept {
     switch (e) {
     case ExecError::None: return "no error";
@@ -56,6 +62,12 @@ constexpr const char* Describe(ExecError e) noexcept {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char* Describe(CastError e) noexcept {
     switch (e) {
     case CastError::None: return "no error";
@@ -69,6 +81,12 @@ constexpr const char* Describe(CastError e) noexcept {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char* Describe(OrderError e) noexcept {
     switch (e) {
     case OrderError::None: return "no error";
@@ -83,15 +101,51 @@ constexpr const char* Describe(OrderError e) noexcept {
 
 namespace fn {
 template <> struct ErrorTraits<exec::ExecError> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr exec::ExecError EmptyOption() noexcept { return exec::ExecError::Failed; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr exec::ExecError OutOfMemory() noexcept { return exec::ExecError::Overflow; }
 };
 template <> struct ErrorTraits<exec::CastError> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr exec::CastError EmptyOption() noexcept { return exec::CastError::Failed; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr exec::CastError OutOfMemory() noexcept { return exec::CastError::Failed; }
 };
 template <> struct ErrorTraits<exec::OrderError> {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr exec::OrderError EmptyOption() noexcept { return exec::OrderError::Failed; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr exec::OrderError OutOfMemory() noexcept { return exec::OrderError::Failed; }
 };
 } // namespace fn
@@ -166,9 +220,21 @@ struct WorkerPoolScheduler {
     // Draw ban (task §5): pool threads never emit orders.
     static constexpr bool kCanEmitOrders = false;  // pool threads never emit
     static constexpr Lane kLane = Lane::Default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -189,6 +255,12 @@ struct WorkerPoolScheduler {
     constexpr bool operator==(const WorkerPoolScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr WorkerPoolScheduler WorkerPool() noexcept { return {}; }
 
 struct GameTickScheduler {
@@ -196,9 +268,21 @@ struct GameTickScheduler {
     static constexpr Affinity kAffinity = Affinity::MainTick;
     // Draw ban (task §5): main-tick continuations may emit orders, hence true.
     static constexpr bool kCanEmitOrders = true;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -218,6 +302,12 @@ struct GameTickScheduler {
     constexpr bool operator==(const GameTickScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr GameTickScheduler GameTick() noexcept { return {}; }
 
 // Priority lane of the pool (design M4): the lane rides the LaneSubmit path.
@@ -228,9 +318,21 @@ struct LaneScheduler {
     // Draw ban (task §5): pool lanes never emit orders.
     static constexpr bool kCanEmitOrders = false;
     static constexpr Lane kLane = L;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -264,6 +366,12 @@ struct LaneScheduler {
     constexpr bool operator==(const LaneScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <Lane L>
 constexpr LaneScheduler<L> LanePool() noexcept {
     return {};
@@ -275,9 +383,21 @@ struct SnapshotScheduler {
     static constexpr Affinity kAffinity = Affinity::Any;
     // Draw ban (task §5): snapshot readers never emit orders.
     static constexpr bool kCanEmitOrders = false;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         EnqueueOwned(fn, ctx, ::dota::detail::g_PluginOwnerToken);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t owner) noexcept {
         if (!fn) return;
@@ -289,6 +409,12 @@ struct SnapshotScheduler {
     constexpr bool operator==(const SnapshotScheduler&) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr SnapshotScheduler Snapshot() noexcept { return {}; }
 
 // Tick-phase schedulers live in dota::PhaseScheduler<P>.
@@ -322,6 +448,12 @@ struct InlineExec {
     // Low-level: direct call, no host verb.
     // Cost: one call, no allocations, no locks.
     // Thread: caller thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: caller thread, any tick phase.
+    // Price: Cheap — one call, no allocations, no locks.
+    // Source: —
+    // Since: —
     static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn) fn(ctx);
     }
@@ -329,6 +461,12 @@ struct InlineExec {
     // Low-level: direct call, no host verb.
     // Cost: one call, no allocations, no locks.
     // Thread: caller thread, any tick phase.
+    // Unit: —
+    // Thread level: Any
+    // Phase: caller thread, any tick phase.
+    // Price: Cheap — one call, no allocations, no locks.
+    // Source: —
+    // Since: —
     static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx,
                              uint64_t) noexcept {
         if (fn) fn(ctx);
@@ -365,6 +503,12 @@ struct ReplayExec {
     // Cost: O(1), no allocations, no locks.
     // Thread: the single enqueuer thread; never concurrent with another
     // Enqueue or with Drain.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no allocations, no locks.
+    // Source: —
+    // Since: —
     void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
         if (fn == nullptr) return;
         if (buf == nullptr || size == nullptr) {
@@ -392,6 +536,12 @@ struct ReplayExec {
     // Low-level: plain loads/stores on the shared word, no host verb.
     // Cost: O(n) in queued tasks, no allocations, no locks.
     // Thread: the single drainer thread; never concurrent with Enqueue.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(n) in queued tasks, no allocations, no locks.
+    // Source: —
+    // Since: —
     uint32_t Drain() noexcept {
         if (buf == nullptr || size == nullptr) return 0;
         if ((*size & kDraining) != 0u) return 0;

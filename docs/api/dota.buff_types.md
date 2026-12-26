@@ -1,0 +1,38 @@
+# API: `sdk/include/dota/buff_types.hpp`
+
+## `dota::state_sources_detail::FindStateSource`
+
+```cpp
+inline constexpr const StateSourceRow *FindStateSource(BuffId id) noexcept {
+```
+
+- **What:** reference source row for a buff id, or null when no row names it.
+- **Low-level:** 
+- **Cost:** no allocation, no verbs, no locks; O(rows) comparisons.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Costly — no allocation, no verbs, no locks; O(rows) comparisons.
+- **Source:** —
+- **Since:** —
+
+## `dota::state_sources_detail::SourceStates`
+
+```cpp
+inline constexpr StateSet SourceStates(BuffId id) noexcept {
+```
+
+- **What:** states the reference row attributes to a buff (empty when unknown).
+- **Low-level:** 
+- **Cost:** no allocation, no verbs, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Costly — no allocation, no verbs, no locks.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

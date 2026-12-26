@@ -1,0 +1,21 @@
+# API: `sdk/include/fn/type_hash.hpp`
+
+## `fn::TypeId`
+
+```cpp
+template <typename T> constexpr uint64_t TypeId() noexcept {
+```
+
+- **What:** 64-битный идентификатор типа (имя состояния/узла/события без строк).
+- **Low-level:** 
+- **Cost:** compile time; runtime — константа, без аллокаций.
+- **Thread:** любой (константа времени компиляции).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — compile time; runtime — константа, без аллокаций.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

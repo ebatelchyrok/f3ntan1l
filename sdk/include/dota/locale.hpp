@@ -50,6 +50,12 @@ struct Entry {
 // без вербов хоста.
 // Cost: O(N) сравнений строк, без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(N) сравнений строк, без аллокаций.
+// Source: —
+// Since: —
 inline const char *FindText(const Entry *table, size_t n,
                             std::string_view key) noexcept {
   if (table == nullptr)
@@ -79,6 +85,12 @@ struct Resolved {
 // Low-level: два FindText, без вербов хоста.
 // Cost: O(N), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(N), без аллокаций.
+// Source: —
+// Since: —
 inline Resolved Resolve(std::string_view key, const Entry *table, size_t n,
                         const Entry *fallback_table,
                         size_t fallback_n) noexcept {
@@ -95,6 +107,12 @@ inline Resolved Resolve(std::string_view key, const Entry *table, size_t n,
 // Low-level: тернарник, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
+// Since: —
 constexpr char GroupSep(Lang lang) noexcept {
   return lang == Lang::Ru ? ' ' : ',';
 }
@@ -103,6 +121,12 @@ constexpr char GroupSep(Lang lang) noexcept {
 // Low-level: тернарник, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
+// Since: —
 constexpr char DecimalSep(Lang lang) noexcept {
   return lang == Lang::Ru ? ',' : '.';
 }
@@ -111,6 +135,12 @@ constexpr char DecimalSep(Lang lang) noexcept {
 // Low-level: стековый буфер цифр, без вербов хоста и CRT.
 // Cost: O(цифры), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(цифры), без аллокаций.
+// Source: —
+// Since: —
 template <size_t N>
 void AppendGrouped(::fn::StrBuf<N> &out, uint64_t value, Lang lang) noexcept {
   char digits[24];
@@ -131,6 +161,12 @@ void AppendGrouped(::fn::StrBuf<N> &out, uint64_t value, Lang lang) noexcept {
 // Low-level: знак + AppendGrouped, без вербов хоста и CRT.
 // Cost: O(цифры), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(цифры), без аллокаций.
+// Source: —
+// Since: —
 template <size_t N>
 void FormatNumber(::fn::StrBuf<N> &out, int64_t value, Lang lang) noexcept {
   if (value < 0) {
@@ -148,6 +184,12 @@ void FormatNumber(::fn::StrBuf<N> &out, int64_t value, Lang lang) noexcept {
 // без вербов хоста и CRT.
 // Cost: O(цифры), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(цифры), без аллокаций.
+// Source: —
+// Since: —
 template <size_t N>
 void FormatNumber(::fn::StrBuf<N> &out, double value, int precision,
                   Lang lang) noexcept {
@@ -185,6 +227,12 @@ void FormatNumber(::fn::StrBuf<N> &out, double value, int precision,
 // Low-level: целочисленная арифметика + AppendUInt, без вербов хоста и CRT.
 // Cost: O(1), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(1), без аллокаций.
+// Source: —
+// Since: —
 template <size_t N>
 void FormatClock(::fn::StrBuf<N> &out, double seconds) noexcept {
   long total = seconds > 0 ? static_cast<long>(seconds) : 0L;

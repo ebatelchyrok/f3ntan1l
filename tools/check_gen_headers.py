@@ -588,7 +588,40 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # OrderBuilder transport core; orders.hpp itself stays outside the lion
 # closure, no new header enters the closure, omni ratio steady at ~2.30x);
 # re-measured via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 11872059
+# SAM-222 (plan_v3 B4-6/U-12): 11869568 -> 11874668 (+5100 at 88 files,
+# comment-only: Unit/Thread-level/Phase/Price/Source doc blocks on
+# data_host.hpp host_data accessors + hero_base.hpp + special.hpp +
+# core_entities.hpp, required by the api-docs completeness gate; no new
+# headers enter the closure, omni ratio steady at ~2.30x); re-measured
+# via this tool's output, re-pinned to fact.
+# SAM-222 review fix 3: 11874668 -> 11901986 (+27318 at 88 files,
+# comment-only: Unit/Thread-level/Phase/Price/Source doc blocks across
+# fn/*.hpp + remaining dota headers, required by the api-docs completeness
+# gate; no new headers enter the closure, file count unchanged, omni ratio
+# steady at ~2.31x); re-measured via this tool's output, re-pinned to fact.
+# SAM-222 CI fix 1 (review fix 1 follow-up): 11901986 -> 11907451 (+5465 at
+# 88 files, comment-only: Unit/Thread-level/Phase/Price/Source doc blocks
+# from review fix 1 across fn/*.hpp + dota headers, required by the api-docs
+# completeness gate; no new headers enter the closure, file count unchanged,
+# omni ratio steady at ~2.31x); re-measured via this tool's output,
+# re-pinned to fact.
+# SAM-222 CI fix: 11907451 -> 12026493 (comment-only codegen blocks incl.
+# fn/sync.hpp WideDst, minus 60 macro-body lines that broke MSVC/f3n;
+# no new headers, file count 88 unchanged, omni ratio ~2.32x);
+# re-measured via this tool's output, re-pinned to fact.
+# SAM-222 CI fix (attempt 1): 12026493 -> 12030998 (+4505 at 88 files,
+# comment-only: annotate-headers codegen blocks for the api-docs gate
+# (Thread level/Price incl. FnFormat/sample) + GameRules::GetEngineTime
+# rename to EngineTime per A-25; no new headers enter the closure, file
+# count 88 unchanged, omni ratio steady at ~2.32x); re-measured via this
+# tool's output, re-pinned to fact.
+# SAM-222 CI fix 3: 12030998 -> 12055201 (+24203 at 88 files,
+# comment-only: remaining Unit/Thread-level/Phase/Price/Source doc blocks
+# for the api-docs completeness gate; GetEngineTime deprecated alias
+# dropped per A-25 (outside the lion closure); file count 88 unchanged,
+# omni ratio steady at ~2.32x); re-measured via this tool's output,
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 12055201
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

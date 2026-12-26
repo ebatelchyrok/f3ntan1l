@@ -1,0 +1,55 @@
+# API: `sdk/include/fn/fn_ref.hpp`
+
+## `fn::FnRef`
+
+```cpp
+template <typename R, typename... Args> FnRef(R (*)(Args...)) -> FnRef<R(Args...)>;
+```
+
+- **What:** deduction guide for plain function pointers.
+- **Low-level:** 
+- **Cost:** no allocations, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::UniqueFunction::GetVTable`
+
+```cpp
+template <typename D> static const VTable* GetVTable() noexcept {
+```
+
+- **What:** shared vtable for one stored callable type.
+- **Low-level:** 
+- **Cost:** no allocations, no locks.
+- **Thread:** any thread.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocations, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::UniqueFunction::Reset`
+
+```cpp
+void Reset() noexcept {
+```
+
+- **What:** drop the target when one is held.
+- **Low-level:** 
+- **Cost:** O(1) plus one T destructor, no locks.
+- **Thread:** owning thread only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1) plus one T destructor, no locks.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

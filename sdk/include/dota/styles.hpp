@@ -65,6 +65,12 @@ enum class Lane : uint8_t {
 // Low-level: чистый switch, без вербов.
 // Cost: нет аллокаций, constexpr.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — нет аллокаций, constexpr.
+// Source: —
+// Since: —
 constexpr const char *Describe(Style s) noexcept {
   switch (s) {
   case Style::Think: return "think";
@@ -108,6 +114,12 @@ inline constexpr Lane kStyleLane[kStyleCount] = {
 // Low-level: чтение таблицы, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 constexpr Lane LaneOf(Style s) noexcept {
   return kStyleLane[static_cast<size_t>(s)];
 }
@@ -116,6 +128,12 @@ constexpr Lane LaneOf(Style s) noexcept {
 // Low-level: сравнение дорожки, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 constexpr bool CanIssueOrders(Lane lane) noexcept {
   return lane == Lane::Game;
 }
@@ -124,6 +142,12 @@ constexpr bool CanIssueOrders(Lane lane) noexcept {
 // Low-level: чтение таблицы + сравнение, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 constexpr bool StyleCanIssueOrders(Style s) noexcept {
   return CanIssueOrders(LaneOf(s));
 }
@@ -169,6 +193,12 @@ inline constexpr bool kCanNest[kStyleCount][kStyleCount] = {
 // Low-level: чтение kCanNest, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 constexpr bool CanNest(Style outer, Style inner) noexcept {
   return kCanNest[static_cast<size_t>(outer)][static_cast<size_t>(inner)];
 }
@@ -182,6 +212,12 @@ constexpr bool CanNest(Style outer, Style inner) noexcept {
 // Low-level: сравнение, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 constexpr bool PureByConstruction(Style s) noexcept {
   return s == Style::Elm;
 }
@@ -201,6 +237,12 @@ constexpr bool PureByConstruction(Style s) noexcept {
 // Low-level: статика, без вербов.
 // Cost: нет.
 // Thread: любой.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 constexpr const char *ReloadRule() noexcept {
   return "state is POD in the instance; signals recompute; "
          "incompatible state restarts logged";
@@ -232,6 +274,12 @@ static_assert(sizeof(StyleNode) == 48,
 // Low-level: чтение Name/Status/TraceAt(last), без вербов.
 // Cost: O(1), без аллокаций.
 // Thread: owning thread формы.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), без аллокаций.
+// Source: —
+// Since: —
 inline StyleNode StyleNodeOf(uint64_t name, Style style,
                              const fn::Node &node) noexcept {
   StyleNode s{};

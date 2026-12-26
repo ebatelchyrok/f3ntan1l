@@ -124,28 +124,58 @@ constexpr void MergeSortImpl(std::span<T> s, Cmp &&cmp) noexcept(
 } // namespace detail_algo
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr const T &Min(const T &a, const T &b) noexcept(noexcept(b < a)) {
   return b < a ? b : a;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Cmp>
 constexpr const T &Min(const T &a, const T &b, Cmp &&cmp) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &>) {
   return cmp(b, a) ? b : a;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr const T &Max(const T &a, const T &b) noexcept(noexcept(a < b)) {
   return a < b ? b : a;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Cmp>
 constexpr const T &Max(const T &a, const T &b, Cmp &&cmp) noexcept(
     std::is_nothrow_invocable_v<Cmp, const T &, const T &>) {
   return cmp(a, b) ? b : a;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr const T &Clamp(const T &v, const T &lo,
                          const T &hi) noexcept(noexcept(hi < v) &&
@@ -153,6 +183,12 @@ constexpr const T &Clamp(const T &v, const T &lo,
   return v < lo ? lo : (hi < v ? hi : v);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Cmp>
 constexpr const T &
 Clamp(const T &v, const T &lo, const T &hi, Cmp &&cmp) noexcept(
@@ -160,6 +196,12 @@ Clamp(const T &v, const T &lo, const T &hi, Cmp &&cmp) noexcept(
   return cmp(v, lo) ? lo : (cmp(hi, v) ? hi : v);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Dst, typename T>
 constexpr Dst ClampTo(T v, T lo, T hi) noexcept {
   if (v < lo)
@@ -169,6 +211,12 @@ constexpr Dst ClampTo(T v, T lo, T hi) noexcept {
   return static_cast<Dst>(v);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename U>
 constexpr auto Lerp(const T &a, const T &b,
                     U t) noexcept(noexcept(a + (b - a) * t)) {
@@ -176,21 +224,45 @@ constexpr auto Lerp(const T &a, const T &b,
 }
 
 // Where `v` sits between a and b (0 at a, 1 at b); 0 when a == b.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr T InvLerp(T a, T b, T v) noexcept {
   return b == a ? T{0} : (v - a) / (b - a);
 }
 
 // Map v from [in_a, in_b] to [out_a, out_b].
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr T Remap(T v, T in_a, T in_b, T out_a, T out_b) noexcept {
   return Lerp(out_a, out_b, InvLerp(in_a, in_b, v));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T> constexpr T Abs(T v) noexcept {
   return v < T{0} ? -v : v;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr void Swap(T &a,
                     T &b) noexcept(std::is_nothrow_move_constructible_v<T> &&
@@ -201,6 +273,12 @@ constexpr void Swap(T &a,
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr void
 Reverse(std::span<T> s) noexcept(std::is_nothrow_move_assignable_v<T>) {
@@ -217,6 +295,12 @@ Reverse(std::span<T> s) noexcept(std::is_nothrow_move_assignable_v<T>) {
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr T *Find(std::span<T> s,
                   const T &value) noexcept(noexcept(s[0] == value)) {
@@ -227,6 +311,12 @@ constexpr T *Find(std::span<T> s,
   return nullptr;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr T *
 FindIf(std::span<T> s,
@@ -238,6 +328,12 @@ FindIf(std::span<T> s,
   return nullptr;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr Option<size_t> FindIndexIf(std::span<T> s, Pred &&pred) noexcept(
     std::is_nothrow_invocable_v<Pred, T &> &&
@@ -249,6 +345,12 @@ constexpr Option<size_t> FindIndexIf(std::span<T> s, Pred &&pred) noexcept(
   return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr size_t
 CountIf(std::span<T> s,
@@ -261,6 +363,12 @@ CountIf(std::span<T> s,
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename U, typename Op>
 constexpr U
 Accumulate(std::span<const T> s, U init,
@@ -274,6 +382,12 @@ Accumulate(std::span<const T> s, U init,
 // Low-level: none (plain loop).
 // Cost: one op call per element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one op call per element.
+// Source: —
+// Since: —
 template <typename T, typename U, typename Op>
 constexpr U Fold(std::span<const T> s, U init,
                  Op &&op) noexcept(std::is_nothrow_invocable_v<Op, U, const T &>) {
@@ -284,6 +398,12 @@ constexpr U Fold(std::span<const T> s, U init,
 // Low-level: none (plain loop).
 // Cost: one predicate call per readable element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one predicate call per readable element.
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr size_t Filter(std::span<const T> in, std::span<T> out,
                         Pred &&pred) noexcept(
@@ -302,6 +422,12 @@ constexpr size_t Filter(std::span<const T> in, std::span<T> out,
 // Low-level: none (pointer arithmetic).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
+// Since: —
 template <typename T>
 constexpr std::span<T> Take(std::span<T> s, size_t n) noexcept {
   return s.first(n < s.size() ? n : s.size());
@@ -311,11 +437,23 @@ constexpr std::span<T> Take(std::span<T> s, size_t n) noexcept {
 // Low-level: none (pointer arithmetic).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
+// Since: —
 template <typename T>
 constexpr std::span<T> Skip(std::span<T> s, size_t n) noexcept {
   return n >= s.size() ? std::span<T>{} : s.subspan(n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename U, typename F>
 constexpr size_t
 Transform(std::span<const T> src, std::span<U> dst,
@@ -326,6 +464,12 @@ Transform(std::span<const T> src, std::span<U> dst,
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename F>
 constexpr void Transform(std::span<T> s,
                          F &&f) noexcept(std::is_nothrow_invocable_v<F, T &>) {
@@ -337,12 +481,24 @@ constexpr void Transform(std::span<T> s,
 // Low-level: none (plain loop, same engine as Transform).
 // Cost: one fn call per written element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one fn call per written element.
+// Source: —
+// Since: —
 template <typename T, typename U, typename F>
 constexpr size_t Map(std::span<const T> src, std::span<U> dst,
                      F &&f) noexcept(std::is_nothrow_invocable_v<F, const T &>) {
   return Transform(src, dst, std::forward<F>(f));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr bool
 All(std::span<T> s,
@@ -354,6 +510,12 @@ All(std::span<T> s,
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr bool
 Any(std::span<T> s,
@@ -365,6 +527,12 @@ Any(std::span<T> s,
   return false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr bool
 None(std::span<T> s,
@@ -372,6 +540,12 @@ None(std::span<T> s,
   return !Any(s, pred);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr T *MinElement(std::span<T> s) noexcept(noexcept(s[0] < s[1])) {
   if (s.empty())
@@ -384,6 +558,12 @@ constexpr T *MinElement(std::span<T> s) noexcept(noexcept(s[0] < s[1])) {
   return best;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr T *MaxElement(std::span<T> s) noexcept(noexcept(s[0] < s[1])) {
   if (s.empty())
@@ -459,6 +639,12 @@ constexpr size_t Lomuto(std::span<T> s, size_t lo, size_t hi,
 // Low-level: none (three Reverse passes).
 // Cost: one move per element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one move per element.
+// Source: —
+// Since: —
 template <typename T>
 constexpr void Rotate(std::span<T> s, size_t mid) noexcept(std::is_nothrow_move_assignable_v<T>) {
   if (mid == 0 || mid >= s.size())
@@ -472,6 +658,12 @@ constexpr void Rotate(std::span<T> s, size_t mid) noexcept(std::is_nothrow_move_
 // Low-level: none (plain loop).
 // Cost: one eq call per adjacent pair.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one eq call per adjacent pair.
+// Source: —
+// Since: —
 template <typename T, typename Eq>
 constexpr size_t GroupBy(std::span<const T> s, std::span<size_t> bounds, Eq &&eq) noexcept(
     std::is_nothrow_invocable_v<Eq, const T &, const T &>) {
@@ -534,6 +726,12 @@ constexpr void PartialSort(std::span<T> s, size_t mid, Cmp cmp = Cmp{}) noexcept
   Sort(s.first(mid), cmp);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Eq>
 constexpr size_t Unique(std::span<T> s, Eq &&eq) noexcept(
     std::is_nothrow_invocable_v<Eq, const T &, const T &> &&
@@ -551,6 +749,12 @@ constexpr size_t Unique(std::span<T> s, Eq &&eq) noexcept(
   return w;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr size_t
 Unique(std::span<T> s) noexcept(noexcept(s[0] == s[1]) &&
@@ -605,6 +809,12 @@ constexpr bool BinarySearch(std::span<const T> s, const V &v,
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename Pred>
 constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
     std::is_nothrow_invocable_v<Pred, const T &> &&
@@ -620,6 +830,12 @@ constexpr size_t Partition(std::span<T> s, Pred &&pred) noexcept(
   return w;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename ScoreFn>
 constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
     noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {
@@ -640,6 +856,12 @@ constexpr const T *MaxOf(std::span<const T> s, ScoreFn &&score) noexcept(
   return best;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename ScoreFn>
 constexpr const T *MinOf(std::span<const T> s, ScoreFn &&score) noexcept(
     noexcept(score(s[0])) && noexcept(score(s[0]) < score(s[0]))) {
@@ -664,6 +886,12 @@ constexpr const T *MinOf(std::span<const T> s, ScoreFn &&score) noexcept(
 // Low-level: none (plain loop; NaN scores never win, like MinOf).
 // Cost: one projection call per element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one projection call per element.
+// Source: —
+// Since: —
 template <typename T, typename Proj>
 constexpr const T *MinBy(std::span<const T> s, Proj &&proj) noexcept(
     std::is_nothrow_invocable_v<Proj, const T &>) {
@@ -691,6 +919,12 @@ constexpr const T *MinBy(std::span<const T> s, Proj &&proj) noexcept(
 // Low-level: none (plain loop; NaN scores never win, like MaxOf).
 // Cost: one projection call per element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one projection call per element.
+// Source: —
+// Since: —
 template <typename T, typename Proj>
 constexpr const T *MaxBy(std::span<const T> s, Proj &&proj) noexcept(
     std::is_nothrow_invocable_v<Proj, const T &>) {
@@ -718,6 +952,12 @@ constexpr const T *MaxBy(std::span<const T> s, Proj &&proj) noexcept(
 // Low-level: none (plain loop).
 // Cost: one projection call per element.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one projection call per element.
+// Source: —
+// Since: —
 template <typename T, typename Proj>
 constexpr auto SumBy(std::span<const T> s, Proj &&proj) noexcept(
     std::is_nothrow_invocable_v<Proj, const T &>) {

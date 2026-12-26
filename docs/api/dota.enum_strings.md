@@ -1,0 +1,38 @@
+# API: `sdk/include/dota/enum_strings.hpp`
+
+## `dota::ParseParticleId`
+
+```cpp
+constexpr ParticleId ParseParticleId(std::string_view s) noexcept {
+```
+
+- **What:** particle script name to its id (hash only; no dump table committed).
+- **Low-level:** 
+- **Cost:** no allocation, no verbs, no locks; constexpr.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Costly — no allocation, no verbs, no locks; constexpr.
+- **Source:** —
+- **Since:** —
+
+## `dota::ParseSoundId`
+
+```cpp
+constexpr SoundId ParseSoundId(std::string_view s) noexcept {
+```
+
+- **What:** sound script name to its id (hash only; no dump table committed).
+- **Low-level:** 
+- **Cost:** no allocation, no verbs, no locks; constexpr.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Costly — no allocation, no verbs, no locks; constexpr.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

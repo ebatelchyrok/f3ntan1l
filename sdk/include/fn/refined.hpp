@@ -35,6 +35,12 @@ struct Refined {
   // Low-level: чистый предикат + Result, ни во что не lowers.
   // Cost: 0 байт в .obj сверх Result; предикат инлайнится.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj сверх Result; предикат инлайнится.
+  // Source: —
+  // Since: —
   static Result<Refined, RefineFault> Make(T v) noexcept {
     return Pred{}(v) ? Result<Refined, RefineFault>::Ok(Refined{v})
                      : Result<Refined, RefineFault>::Err(RefineFault::OutOfRange);
@@ -44,6 +50,12 @@ struct Refined {
   // Low-level: static_assert над предикатом, ни во что не lowers.
   // Cost: только время компиляции; в .obj попадает готовое значение.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: только время компиляции; в .obj попадает готовое значение.
+  // Source: —
+  // Since: —
   template <auto V>
   static constexpr Refined MakeChecked() noexcept {
     static_assert(Pred{}(static_cast<T>(V)),
@@ -57,6 +69,12 @@ struct Refined {
   // Low-level: чистое чтение поля, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   constexpr T Value() const noexcept { return value_; }
 
   constexpr bool operator==(const Refined&) const = default;

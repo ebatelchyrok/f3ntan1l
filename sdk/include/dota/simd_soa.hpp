@@ -112,6 +112,12 @@ inline int EvalMask4(
 
 // SAM-124: fused фильтр цепочки над SoA-колонками — скалярный эталон.
 // Бит-в-бит совпадает с FilterRows: тот же предикат, тот же порядок.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t FilterRowsScalar(
     const SoAEntityView& view,
     const FilterSpec&    spec,
@@ -142,6 +148,12 @@ inline size_t FilterRowsScalar(
 // SAM-124: fused фильтр цепочки над SoA-колонками — SSE2 через fn::f32x4.
 // Дистанция векторизована (mul+add, без FMA — бит-в-бит со скаляром),
 // команда/флаги — скалярно по битам маски. Порядок индексов возрастающий.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t FilterRows(
     const SoAEntityView& view,
     const FilterSpec&    spec,
@@ -204,6 +216,12 @@ inline size_t FilterRows(
 // SAM-124: единая точка fused фильтра — верб хоста (AVX2/SSE2 по cpuid),
 // иначе сетка (если построена и есть радиус), иначе SSE2. Результат —
 // индексы строк по возрастанию, бит-в-бит одинаково на всех путях.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t SnapshotFilterRows(
     const SoAEntityView& view,
     const FilterSpec&    spec,
@@ -238,6 +256,12 @@ inline size_t SnapshotFilterRows(
     return FilterRows(view, spec, out_rows, cap);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t CountInRadius2D(
     const SoAEntityView& view,
     WorldPos             center,
@@ -286,6 +310,12 @@ inline size_t CountInRadius2D(
     return total;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t CollectInRadius2D(
     const SoAEntityView& view,
     WorldPos             center,

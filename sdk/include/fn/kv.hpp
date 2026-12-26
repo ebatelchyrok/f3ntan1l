@@ -287,6 +287,12 @@ void WriteKvEntry(const ::fn::json::Doc<Cap, StrCap> &doc, uint32_t idx,
 // Low-level: quoted-токены + скобки, комментарии //, ни во что не lowers.
 // Cost: O(n + узлы); без аллокаций (переполнение -> Overflow).
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(n + узлы); без аллокаций (переполнение -> Overflow).
+// Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 ::fn::json::Error ParseKeyValues(::fn::json::Doc<Cap, StrCap> &doc,
                                  std::string_view text) noexcept {
@@ -345,6 +351,12 @@ template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 // Low-level: пропуск шапки до -->, затем Doc::Parse, ни во что не lowers.
 // Cost: O(n + узлы); без аллокаций.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(n + узлы); без аллокаций.
+// Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 ::fn::json::Error ParseKv3(::fn::json::Doc<Cap, StrCap> &doc,
                            std::string_view text) noexcept {
@@ -364,6 +376,12 @@ template <std::size_t Cap, std::size_t StrCap = Cap * 16>
 // Low-level: quoted-ключи и отступы, числа/bool как строки, ни во что не lowers.
 // Cost: O(узлы x глубина); без аллокаций (усечение — дело буфера).
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(узлы x глубина); без аллокаций (усечение — дело буфера).
+// Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap, typename Buf>
 void WriteKeyValues(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
     const uint32_t root = doc.Root();
@@ -375,6 +393,12 @@ void WriteKeyValues(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
 // Low-level: шапка-константа + WriteDoc, ни во что не lowers.
 // Cost: O(узлы); без аллокаций.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(узлы); без аллокаций.
+// Source: —
+// Since: —
 template <std::size_t Cap, std::size_t StrCap, typename Buf>
 void WriteKv3(const ::fn::json::Doc<Cap, StrCap> &doc, Buf &buf) {
     buf.Append("<!-- kv3 encoding:text:version{fn-kv3:1} -->\n");

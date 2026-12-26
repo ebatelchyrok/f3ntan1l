@@ -78,6 +78,26 @@ jobs:
             echo "Только документация: сборка и тесты пропущены."
           fi
 
+  # SAM-222 (plan_v3 U-13): дешёвые docs-гейты бегут и на docs-only PR,
+  # где job checks пропущен условием code == 'true' (примеры в доке —
+  # те же тесты, свежесть страниц — тот же генератор).
+  docs-check:
+    name: docs gates (docs-only PRs)
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # changelog сверяет копию с базой через merge-base — нужен полный клон.
+          fetch-depth: 0
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - name: docs gates (api pages + examples)
+        run: just docs-check
+
   checks:
     name: codegen + header gates (linux)
     needs: changes

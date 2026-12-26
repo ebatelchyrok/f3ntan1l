@@ -1,0 +1,174 @@
+# API: `sdk/include/fn/settings.hpp`
+
+## `fn::settings::Setting::Apply`
+
+```cpp
+constexpr void Apply(Range<T> r) noexcept {
+```
+
+- **What:** применить одну аннотацию (часть fold в конструкторе выше).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::Apply`
+
+```cpp
+constexpr void Apply(Step<T> s) noexcept {
+```
+
+- **What:** применить шаг ползунка (часть fold в конструкторе выше).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::Apply`
+
+```cpp
+constexpr void Apply(Group g) noexcept { group = g.name; }
+```
+
+- **What:** применить группу экрана (часть fold в конструкторе выше).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::Apply`
+
+```cpp
+constexpr void Apply(Advanced) noexcept { advanced = true; }
+```
+
+- **What:** скрыть поле в простом режиме (часть fold в конструкторе выше).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::Get`
+
+```cpp
+T Get() const noexcept {
+```
+
+- **What:** живое значение (виджет меню, когда построен, иначе локальное поле).
+- **Low-level:** 
+- **Cost:** нет аллокаций; без виджета — чтение поля.
+- **Thread:** любой поток; виджет — игровой тик.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** любой поток; виджет — игровой тик.
+- **Price:** Cheap — нет аллокаций; без виджета — чтение поля.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::Set`
+
+```cpp
+void Set(T v) noexcept {
+```
+
+- **What:** записать значение (в поле и, когда построен, в виджет меню).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток; виджет — игровой тик.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** любой поток; виджет — игровой тик.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::PullFromWidget`
+
+```cpp
+void PullFromWidget() noexcept { value = ClampRaw(Get()); }
+```
+
+- **What:** подтянуть локальное поле из виджета (перед Save без чтения Get).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток; виджет — игровой тик.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** любой поток; виджет — игровой тик.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::ClampRaw`
+
+```cpp
+constexpr T ClampRaw(T v) const noexcept {
+```
+
+- **What:** привести значение к диапазону и шагу (no-op без Range/Step).
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::ToFloat`
+
+```cpp
+static constexpr float ToFloat(T v) noexcept {
+```
+
+- **What:** значение во float для виджета-слайдера.
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+## `fn::settings::Setting::FromFloat`
+
+```cpp
+static constexpr T FromFloat(float f) noexcept {
+```
+
+- **What:** float виджета обратно в единицу.
+- **Low-level:** 
+- **Cost:** нет аллокаций, нет блокировок.
+- **Thread:** любой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** любой поток, любая фаза тика.
+- **Price:** Cheap — нет аллокаций, нет блокировок.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

@@ -30,6 +30,12 @@ enum class Level : uint8_t { Debug = 0, Info = 1, Warn = 2, Error = 3 };
 // Low-level: таблица из четырёх строк, ни во что не lowers.
 // Cost: ноль.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 constexpr std::string_view LevelName(Level l) noexcept {
   switch (l) {
   case Level::Debug:
@@ -48,6 +54,12 @@ constexpr std::string_view LevelName(Level l) noexcept {
 // Low-level: FNV-1a при компиляции, ни во что не lowers.
 // Cost: ноль в рантайме.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль в рантайме.
+// Source: —
+// Since: —
 constexpr uint32_t Module(std::string_view name) noexcept {
   return Fnv1a32(name);
 }
@@ -154,6 +166,12 @@ inline void Emit(Level level, const Site& s, std::string_view text,
 // Low-level: запись двух указателей, ни во что не lowers.
 // Cost: ноль на запись.
 // Thread: вызывать при загрузке, до первых записей.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль на запись.
+// Source: —
+// Since: —
 inline void InstallSink(SinkFn sink, void* ctx) noexcept {
   detail::g_sink = sink;
   detail::g_sink_ctx = ctx;
@@ -164,12 +182,24 @@ inline void InstallSink(SinkFn sink, void* ctx) noexcept {
 // Low-level: чтение счётчика, ни во что не lowers.
 // Cost: ноль.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 inline uint32_t Dropped() noexcept { return detail::g_dropped; }
 
 // What: уровень по умолчанию для модулей без своей строки.
 // Low-level: запись байта, ни во что не lowers.
 // Cost: ноль.
 // Thread: инициализация/переконфигурация.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 inline void SetDefaultLevel(Level level) noexcept {
   detail::g_default_level = static_cast<uint8_t>(level);
 }
@@ -180,6 +210,12 @@ inline void SetDefaultLevel(Level level) noexcept {
 // Low-level: линейный поиск/свободный слот из 16, ни во что не lowers.
 // Cost: O(16).
 // Thread: инициализация/переконфигурация.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(16).
+// Source: —
+// Since: —
 inline bool SetModuleLevel(uint32_t module, Level level) noexcept {
   for (detail::Slot& sl : detail::g_slots) {
     if (sl.used && sl.module == module) {
@@ -203,6 +239,12 @@ inline bool SetModuleLevel(uint32_t module, Level level) noexcept {
 // Low-level: линейный поиск до 16 слотов, ни во что не lowers.
 // Cost: O(слоты).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(слоты).
+// Source: —
+// Since: —
 inline Level LevelForModule(uint32_t module) noexcept {
   for (const detail::Slot& sl : detail::g_slots) {
     if (sl.used && sl.module == module)
@@ -215,6 +257,12 @@ inline Level LevelForModule(uint32_t module) noexcept {
 // Low-level: LevelForModule, ни во что не lowers.
 // Cost: O(слоты).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(слоты).
+// Source: —
+// Since: —
 inline bool ShouldLog(uint32_t module, Level level) noexcept {
   return static_cast<uint8_t>(level) >=
          static_cast<uint8_t>(LevelForModule(module));
@@ -224,6 +272,12 @@ inline bool ShouldLog(uint32_t module, Level level) noexcept {
 // Low-level: AppendFmt в стековый буфер + Emit, без аллокаций.
 // Cost: форматирование до 512 Б.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: форматирование до 512 Б.
+// Source: —
+// Since: —
 template <typename... A>
 void Log(Level level, const Site& s,
          FmtString<std::type_identity_t<A>...> fmt, const A&... args) {
@@ -238,6 +292,12 @@ void Log(Level level, const Site& s,
 // Low-level: Log(Level::Info, ...), без аллокаций.
 // Cost: форматирование до 512 Б.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: форматирование до 512 Б.
+// Source: —
+// Since: —
 template <typename... A>
 void Info(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
           const A&... args) {
@@ -248,6 +308,12 @@ void Info(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Low-level: Log(Level::Warn, ...), без аллокаций.
 // Cost: форматирование до 512 Б.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: форматирование до 512 Б.
+// Source: —
+// Since: —
 template <typename... A>
 void Warn(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
           const A&... args) {
@@ -258,6 +324,12 @@ void Warn(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Low-level: Log(Level::Error, ...), без аллокаций.
 // Cost: форматирование до 512 Б.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: форматирование до 512 Б.
+// Source: —
+// Since: —
 template <typename... A>
 void Error(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
            const A&... args) {
@@ -268,6 +340,12 @@ void Error(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Low-level: Log(Level::Debug, ...), без аллокаций.
 // Cost: форматирование до 512 Б.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: форматирование до 512 Б.
+// Source: —
+// Since: —
 template <typename... A>
 void Debug(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
            const A&... args) {
@@ -278,6 +356,12 @@ void Debug(const Site& s, FmtString<std::type_identity_t<A>...> fmt,
 // Low-level: прямой Emit, без аллокаций.
 // Cost: O(слоты).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(слоты).
+// Source: —
+// Since: —
 inline void LogFields(Level level, const Site& s, std::string_view msg,
                       std::span<const Field> fields) {
   if (!ShouldLog(s.module, level))
@@ -293,6 +377,12 @@ struct Throttle {
 // Low-level: счётчик по модулю, ни во что не lowers.
 // Cost: ноль.
 // Thread: поток места вызова.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 inline bool Allow(Throttle& t, uint32_t every_n) noexcept {
   if (every_n <= 1u) {
     ++t.hits;
@@ -306,6 +396,12 @@ inline bool Allow(Throttle& t, uint32_t every_n) noexcept {
 // Low-level: Allow + Info, без аллокаций.
 // Cost: форматирование до 512 Б на пропущенную запись.
 // Thread: поток места вызова.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: форматирование до 512 Б на пропущенную запись.
+// Source: —
+// Since: —
 template <typename... A>
 void InfoLimited(Throttle& t, uint32_t every_n, const Site& s,
                  FmtString<std::type_identity_t<A>...> fmt,

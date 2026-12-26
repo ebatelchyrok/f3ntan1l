@@ -16,12 +16,24 @@ namespace fn {
 struct FloatSink {
   std::span<char> out{};
   size_t need = 0;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr void put(char c) noexcept {
     if (need < out.size()) out[need] = c;
     ++need;
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr size_t FormatFloat(float v, int precision,
                              std::span<char> out) noexcept {
   if (precision < 0) precision = 0;
@@ -173,6 +185,12 @@ class StrBuf {
 public:
     constexpr StrBuf() noexcept = default;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     StrBuf& Append(std::string_view sv) noexcept {
         size_t avail = (InlineCap - 1) - len_;
         size_t copy_n = sv.size() < avail ? sv.size() : avail;
@@ -186,6 +204,12 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     StrBuf& AppendUInt(uint64_t val) noexcept {
         char tmp[24]{};
         int pos = 23;
@@ -196,6 +220,12 @@ public:
         return Append(std::string_view(&tmp[pos + 1], static_cast<size_t>(23 - pos)));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     StrBuf& AppendInt(int64_t val) noexcept {
         if (val < 0) {
             Append("-");
@@ -204,11 +234,23 @@ public:
         return AppendUInt(static_cast<uint64_t>(val));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     StrBuf& AppendFloatFmt(float val, int precision = 2) noexcept {
         char tmp[32]{};
         size_t n = FormatFloat(val, precision, std::span<char>(tmp, 32));
         return Append(std::string_view(tmp, n < 32 ? n : 32));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     StrBuf& AppendFloat(float val, int decimals = 2) noexcept {
         if (val < 0.0f) {
             Append("-");
@@ -229,6 +271,12 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename... Args>
     StrBuf& Format(const char* fmt, Args... args) noexcept {
         const CrtApi* crt = detail::LoadCrt();
@@ -248,11 +296,47 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Clear() noexcept { len_ = 0; trunc_ = false; buf_[0] = '\0'; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr bool             Truncated() const noexcept { return trunc_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr bool             Empty() const noexcept { return len_ == 0; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr size_t           Size() const noexcept { return len_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr std::string_view View() const noexcept { return {buf_, len_}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr const char*      CStr() const noexcept { return buf_; }
     constexpr operator std::string_view() const noexcept { return View(); }
 
@@ -274,10 +358,22 @@ concept FmtSink = requires(S &s, std::string_view sv) {
   s.AppendFloatFmt(float{}, 2);
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink> void FormatValue(Sink &sb, int, bool v) {
   sb.Append(v ? "true" : "false");
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink> void FormatValue(Sink &sb, int, char v) {
   char tmp[2] = {v, '\0'};
   sb.Append(std::string_view(tmp, 1));
@@ -300,10 +396,22 @@ void FormatValue(Sink &sb, int prec, const T &v) {
   sb.AppendFloatFmt(static_cast<float>(v), prec < 0 ? 2 : prec);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink> void FormatValue(Sink &sb, int, std::string_view v) {
   sb.Append(v);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink> void FormatValue(Sink &sb, int, const char *v) {
   sb.Append(v != nullptr ? std::string_view(v) : std::string_view{});
 }
@@ -332,11 +440,23 @@ void FormatValue(Sink &sb, int prec, const T &v) {
     FnFormat(sb, v);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink>
 void EmitFmtAt(Sink &, int, size_t) noexcept {
   FN_ASSERT(false, "fn::Fmt: argument index out of range");
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink, typename First, typename... Rest>
 void EmitFmtAt(Sink &sb, int prec, size_t i, const First &f,
                const Rest &...r) {
@@ -346,6 +466,12 @@ void EmitFmtAt(Sink &sb, int prec, size_t i, const First &f,
     EmitFmtAt(sb, prec, i - 1, r...);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink, typename... A>
 void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
                const A &...args) {
@@ -389,6 +515,12 @@ void AppendFmt(Sink &sb, FmtString<std::type_identity_t<A>...> fmt,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <size_t N, typename... A>
 StrBuf<N> Fmt(FmtString<std::type_identity_t<A>...> fmt, const A &...args) {
   StrBuf<N> sb;
@@ -403,6 +535,12 @@ public:
     Str() noexcept { chars_.Push('\0'); }
     explicit Str(std::string_view sv) { Append(sv); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Append(std::string_view sv) {
         const size_t keep = chars_.Size() > 0 ? static_cast<size_t>(chars_.Size()) - 1u : 0u;
         FN_ASSERT(keep + sv.size() + 1u <= static_cast<size_t>(UINT32_MAX), "fn::Str::Append size overflow");
@@ -427,10 +565,28 @@ public:
         chars_.Push('\0');
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     std::string_view View() const noexcept {
         return chars_.Size() > 0 ? std::string_view(chars_.begin(), chars_.Size() - 1) : std::string_view{};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     const char* CStr() const noexcept { return chars_.Size() > 0 ? chars_.begin() : ""; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     size_t      Size() const noexcept { return chars_.Size() > 0 ? chars_.Size() - 1 : 0; }
     operator std::string_view() const noexcept { return View(); }
 };

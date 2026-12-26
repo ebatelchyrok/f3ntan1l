@@ -29,6 +29,12 @@ struct LastHitPlan {
 // Best last-hit opportunity for `me` right now: a creep killable with the
 // next attack (wait = OptimalAttackWaitTime), or killable right after the
 // allied tower hit lands (after_tower = true, wait = 0).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<LastHitPlan> BestLastHit(CNPC me) noexcept {
   if (!me || !me.IsAlive() || !me.CanAttack()) {
     return {};

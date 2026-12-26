@@ -11,13 +11,19 @@
 
 // WAVE3-REMOVED (plan_v3 B2-1, удалено в В3-24/SAM-216): статическая
 // поверхность часов dota::Clocks::Game/Engine/Real удалена; время — через
-// GameRules::GetGameTime()/GetEngineTime() и вербы часов пула.
+// GameRules::GetGameTime()/EngineTime() и вербы часов пула.
 namespace dota::Project {
 
 // What: проецирует мировую точку на экран (пусто, когда точка не видима).
 // Low-level: один Render_WorldToScreen verb; без API или верба — пусто.
 // Cost: один верб, без аллокаций и блокировок.
 // Thread: draw thread.
+// Unit: —
+// Thread level: Draw
+// Phase: —
+// Price: Cheap — один верб, без аллокаций и блокировок.
+// Source: —
+// Since: —
 inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Render_WorldToScreen) return std::nullopt;
     ScreenPoint sp = detail::g_Api->Render_WorldToScreen(Vec3{wp.x, wp.y, wp.z});
@@ -29,6 +35,12 @@ inline std::optional<ScreenPos> ToScreen(WorldPos wp) noexcept {
 // Low-level: один Gui_MinimapToWorld verb; без API или верба — нулевая точка.
 // Cost: один верб, без аллокаций и блокировок.
 // Thread: draw thread.
+// Unit: —
+// Thread level: Draw
+// Phase: —
+// Price: Cheap — один верб, без аллокаций и блокировок.
+// Source: —
+// Since: —
 inline WorldPos ToWorld(MinimapPos mp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_MinimapToWorld) return {};
     Vec3 w = detail::g_Api->Gui_MinimapToWorld(Vec2{mp.x, mp.y});
@@ -39,6 +51,12 @@ inline WorldPos ToWorld(MinimapPos mp) noexcept {
 // Low-level: один Gui_WorldToMinimap verb; без API или верба — нулевая точка.
 // Cost: один верб, без аллокаций и блокировок.
 // Thread: draw thread.
+// Unit: —
+// Thread level: Draw
+// Phase: —
+// Price: Cheap — один верб, без аллокаций и блокировок.
+// Source: —
+// Since: —
 inline MinimapPos ToMinimap(WorldPos wp) noexcept {
     if (!detail::g_Api || !detail::g_Api->Gui_WorldToMinimap) return {};
     Vec2 m = detail::g_Api->Gui_WorldToMinimap(Vec3{wp.x, wp.y, wp.z});
@@ -83,6 +101,12 @@ struct WorldVec {
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
+    // Since: —
     constexpr float Dot(WorldVec o) const noexcept {
         return x * o.x + y * o.y;
     }
@@ -90,6 +114,12 @@ struct WorldVec {
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
+    // Since: —
     constexpr float Dot3D(WorldVec o) const noexcept {
         return x * o.x + y * o.y + z * o.z;
     }
@@ -98,12 +128,24 @@ struct WorldVec {
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
+    // Since: —
     constexpr float LengthSqr() const noexcept { return x * x + y * y; }
     // What: квадрат полной 3D-длины (с учётом высоты; LengthSqr3D ==
     // Length3D()²; для игровых дистанций используйте LengthSqr).
     // Low-level: чистое чтение полей, ни во что не lowers.
     // Cost: без аллокаций; регистры.
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; регистры.
+    // Source: —
+    // Since: —
     constexpr float LengthSqr3D() const noexcept {
         return x * x + y * y + z * z;
     }
@@ -112,6 +154,12 @@ struct WorldVec {
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; один корень.
+    // Source: —
+    // Since: —
     Distance Length() const noexcept {
         return Distance{std::hypot(x, y)};
     }
@@ -119,12 +167,24 @@ struct WorldVec {
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; один корень.
+    // Source: —
+    // Since: —
     Distance Length2D() const noexcept { return Length(); }
     // What: полная 3D-длина смещения (с учётом высоты; для игровых
     // дистанций используйте Length()).
     // Low-level: std::hypot, ни во что не lowers.
     // Cost: без аллокаций; один корень.
     // Thread: any.
+    // Unit: Distance (тип возврата)
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — без аллокаций; один корень.
+    // Source: —
+    // Since: —
     Distance Length3D() const noexcept {
         return Distance{std::hypot(x, y, z)};
     }
@@ -154,6 +214,12 @@ inline WorldPos ClosestOnSegment(WorldPos p, WorldPos a,
 // Low-level: чистая арифметика, ни во что не lowers.
 // Cost: без аллокаций; регистры.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; регистры.
+// Source: —
+// Since: —
 inline WorldVec Delta(WorldPos a, WorldPos b) noexcept {
     return WorldVec{b.x - a.x, b.y - a.y, b.z - a.z};
 }
@@ -175,6 +241,12 @@ inline WorldPos operator-(WorldPos p, WorldVec v) noexcept {
 // Low-level: std::hypot, ни во что не lowers.
 // Cost: без аллокаций; один корень.
 // Thread: any.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; один корень.
+// Source: —
+// Since: —
 inline Distance Dist(WorldPos a, WorldPos b) noexcept {
     return Distance{std::hypot(a.x - b.x, a.y - b.y)};
 }
@@ -182,6 +254,12 @@ inline Distance Dist(WorldPos a, WorldPos b) noexcept {
 // Low-level: проекция detail_geom::ClosestOnSegment + Dist, ни во что не lowers.
 // Cost: без аллокаций; арифметика и один корень.
 // Thread: any.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; арифметика и один корень.
+// Source: —
+// Since: —
 inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
     return Dist(p, detail_geom::ClosestOnSegment(p, a, b));
 }
@@ -191,6 +269,12 @@ inline Distance DistToSegment(WorldPos p, WorldPos a, WorldPos b) noexcept {
 // Low-level: цикл по сегментам поверх DistToSegment, ни во что не lowers.
 // Cost: без аллокаций; O(n) корней по числу сегментов.
 // Thread: any.
+// Unit: Distance (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; O(n) корней по числу сегментов.
+// Source: —
+// Since: —
 inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept {
     if (path.empty())
         return Distance{-1.0f};
@@ -205,7 +289,16 @@ inline Distance DistToPath(WorldPos p, std::span<const WorldPos> path) noexcept 
     return best;
 }
 
-// Checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+// What: checked-format output (стиль units.hpp): "{}" печатает "(x, y, z)".
+// Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+// Cost: без аллокаций; только форматирование чисел.
+// Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; только форматирование чисел.
+// Source: —
+// Since: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const WorldPos &p) {
@@ -217,6 +310,16 @@ void FnFormat(S &sb, int, const WorldPos &p) {
     sb.AppendFloatFmt(p.z, 1);
     sb.Append(")");
 }
+// What: checked-format output вектора (тот же вид "(x, y, z)", что у WorldPos).
+// Low-level: Append/AppendFloatFmt на fn::FmtSink; без вербов и аллокаций.
+// Cost: без аллокаций; только форматирование чисел.
+// Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; только форматирование чисел.
+// Source: —
+// Since: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const WorldVec &v) {

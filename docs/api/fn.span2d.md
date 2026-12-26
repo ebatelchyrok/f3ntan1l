@@ -1,0 +1,106 @@
+# API: `sdk/include/fn/span2d.hpp`
+
+## `fn::Span2D::Width`
+
+```cpp
+constexpr size_t Width() const noexcept { return w_; }
+```
+
+- **What:** number of columns.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::Span2D::Height`
+
+```cpp
+constexpr size_t Height() const noexcept { return h_; }
+```
+
+- **What:** number of rows.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::Span2D::Contains`
+
+```cpp
+constexpr bool Contains(size_t x, size_t y) const noexcept { return x < w_ && y < h_; }
+```
+
+- **What:** membership test.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::Span2D::At`
+
+```cpp
+constexpr T* At(size_t x, size_t y) const noexcept {
+```
+
+- **What:** bounds-checked element pointer or null.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::Span2D::Row`
+
+```cpp
+constexpr T* Row(size_t y) const noexcept {
+```
+
+- **What:** pointer to the start of a row.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::Span2D::Sub`
+
+```cpp
+constexpr Span2D Sub(size_t x, size_t y, size_t w, size_t h) const noexcept {
+```
+
+- **What:** clamped sub-rectangle view sharing storage.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

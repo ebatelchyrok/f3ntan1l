@@ -54,6 +54,12 @@ template <typename State, uint32_t FromV, uint32_t ToV> struct Migrator {
   // Low-level: plain field assignment; specializations replace From and body.
   // Cost: one state copy, no allocations, no locks.
   // Thread: any thread; runs on the reload path before the first tick.
+  // Unit: —
+  // Thread level: Any
+  // Phase: any thread; runs on the reload path before the first tick.
+  // Price: Cheap — one state copy, no allocations, no locks.
+  // Source: —
+  // Since: —
   static void Apply(const From& from, State& to) noexcept { to = from; }
 };
 

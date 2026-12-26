@@ -1,0 +1,55 @@
+# API: `sdk/include/fn/refined.hpp`
+
+## `fn::Refined::Make`
+
+```cpp
+static Result<Refined, RefineFault> Make(T v) noexcept {
+```
+
+- **What:** проверяемое создание; вне диапазона предиката — Err(OutOfRange).
+- **Low-level:** 
+- **Cost:** 0 байт в .obj сверх Result; предикат инлайнится.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** 0 байт в .obj сверх Result; предикат инлайнится.
+- **Source:** —
+- **Since:** —
+
+## `fn::Refined::MakeChecked`
+
+```cpp
+template <auto V> static constexpr Refined MakeChecked() noexcept {
+```
+
+- **What:** создание с проверкой при компиляции; вне диапазона — [SAM166-E30].
+- **Low-level:** 
+- **Cost:** только время компиляции; в .obj попадает готовое значение.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** только время компиляции; в .obj попадает готовое значение.
+- **Source:** —
+- **Since:** —
+
+## `fn::Refined::Value`
+
+```cpp
+constexpr T Value() const noexcept { return value_; }
+```
+
+- **What:** голое значение (единственный явный выход из обёртки).
+- **Low-level:** 
+- **Cost:** 0 байт в .obj; один регистр.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** 0 байт в .obj; один регистр.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

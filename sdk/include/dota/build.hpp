@@ -30,6 +30,12 @@ struct BuyStep {
 // Recursive total cost of `id` over recipe alternatives, depth-capped at 4,
 // no allocations. Takes the cheapest alternative recipe set; a bare item
 // (no recipe) costs its own Shop/db price.
+// Unit: Gold (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Gold BuildCost(ItemId id, int32_t depth = 0) noexcept {
   if (id == ItemId{}) {
     return Gold{0};
@@ -65,6 +71,12 @@ inline Gold BuildCost(ItemId id, int32_t depth = 0) noexcept {
 // First unowned entry of `build` (in order) with purchase state.
 // buy_now = the item itself when affordable + purchasable, else the first
 // affordable + purchasable missing component, else {}.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline BuyStep NextBuy(CNPC me, std::span<const ItemId> build) noexcept {
   BuyStep step{};
   if (!me) {

@@ -232,16 +232,52 @@
 
 namespace dota::script {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool Playing() noexcept { return Engine::IsInGame(); }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CHero Me() noexcept { return ::dota::Heroes::GetLocal(); }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline float Time() noexcept { return GameRules::GetDOTATime(false, true); }
 
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Duration Ping() noexcept { return Duration{GameRules::GetPing()}; }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline uint32_t Tick() noexcept { return GameRules::GetTick(); }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t EnemyHeroesNear(const CEntity &me, Distance radius) noexcept {
   return World::EnemyHeroesNearCount(me.Pos().ValueOr(Vector{}), me, radius);
 }
@@ -262,6 +298,12 @@ struct Every {
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <class Spell, class Target>
 bool CastIfReady(
     const Spell &spell, const Target &target,
@@ -281,6 +323,12 @@ bool CastIfReady(
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <class Spell>
 bool CastAtIfReady(
     const Spell &spell, WorldPos pos,
@@ -294,6 +342,12 @@ bool CastAtIfReady(
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <class Spell> bool TriggerIfReady(const Spell &spell) noexcept {
   if (!static_cast<bool>(spell) || !spell.CanTrigger())
     return false;

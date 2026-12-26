@@ -17,6 +17,12 @@ namespace dota::dx {
 
 // Combo glue over combo::PlanCombo/CommitCombo: plan once, fire once.
 // Pool order is caller priority; mana budget and JudgeOn enforced inside.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Pool>
 inline bool TryCombo(const CHero &me, const CNPC &target,
                      const Pool &pool) noexcept {
@@ -45,6 +51,12 @@ inline bool TryCombo(const CHero &me, const CNPC &target,
 // POD.
 using Sequencer = combo::Sequencer;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool TryComboTick(Sequencer &seq, const CHero &me) noexcept {
   if (!seq.Active())
     return false;
@@ -56,6 +68,12 @@ inline bool TryComboTick(Sequencer &seq, const CHero &me) noexcept {
 // CanOneShotByAttack, FNV-1a IDs — no strings/RVAs).
 
 // Deny the most deniable allied creep in range.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool TryDeny(const CNPC &me, float radius_units = 700.0f,
                     bool queue = false) noexcept {
   if (!Ready(me) || !me.CanAttack())
@@ -73,6 +91,12 @@ inline bool TryDeny(const CNPC &me, float radius_units = 700.0f,
 }
 
 // One-tick harass: nuke the nearest enemy in range.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool TryHarass(const CNPC &me, float radius_units = 900.0f,
                       bool queue = false) noexcept {
   if (!Ready(me))

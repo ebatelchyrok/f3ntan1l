@@ -34,6 +34,12 @@ namespace dota::lane {
 // Note: при отсутствии волн/API прогноз невалиден (is_valid == false) и
 // Meet возвращает Vector{} (origin) — неотличимо от валидной точки;
 // валидность смотреть в lane::Equilibrium(lane).is_valid.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как PredictClash (скан крипов + кластеризация); без аллокаций.
+// Source: —
+// Since: —
 inline Vector Meet(Enum::LaneId lane) noexcept {
   return PredictClash(lane).clash_pos;
 }
@@ -42,6 +48,12 @@ inline Vector Meet(Enum::LaneId lane) noexcept {
 // Low-level: PredictClash(lane) под именем из плана, без новых вербов.
 // Cost: как PredictClash (скан крипов + кластеризация); без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как PredictClash (скан крипов + кластеризация); без аллокаций.
+// Source: —
+// Since: —
 inline LaneClashPredictionAbi Equilibrium(Enum::LaneId lane) noexcept {
   return PredictClash(lane);
 }
@@ -65,6 +77,12 @@ static constexpr float kKillWindowConfidence = 0.9f;
 // союзников/башни, — такой случай возвращает wait > 0 с тем же доверием.
 // Отрицательный sentinel («окна нет») — доверие 0, а не кламп в 0
 // (см. kNoWindowSentinelSec в prediction.hpp).
+// Unit: Duration (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — чтения урона/здоровья/регена плюс трекеры входящего; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<Duration> KillWindow(CNPC me, CNPC creep) noexcept {
   const Duration wait = HealthPrediction::OptimalAttackWaitTime(me, creep);
   if (wait.seconds < 0.0f) {
@@ -87,6 +105,12 @@ namespace dota::stack {
 // Note: меряет до Center(), а не до точки пулла/спота отвода — точку пулла
 // считает плагин. Мёртвый/неподвижный/без позиции/пустой лагерь — доверие 0
 // (иначе nav::Eta дал бы конечный ETA к origin с доверием 1.0).
+// Unit: Duration (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — чтения двух позиций и скорости; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<Duration> PullTime(CNPC me, CCampBox camp,
                                        float danger = 0.0f) noexcept {
   if (!me || !camp || !me.IsAlive()) {
@@ -114,6 +138,12 @@ namespace dota::courier {
 // Note: мёртвый курьер — доверие 0, сырое значение — RespawnRemaining
 // (умная отмена доставки строится поверх этой пары, см. 24.7);
 // неподвижный/без позиции — доверие 0.
+// Unit: Duration (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — чтения двух позиций и скорости; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<Duration> DeliveryEta(CCourier c, Vector dest,
                                           float danger = 0.0f) noexcept {
   if (!c) {
@@ -141,6 +171,12 @@ namespace dota::runes {
 // Low-level: map_aware::NextObjective под именем из плана, без новых вербов.
 // Cost: как NextObjective (скан рун, иначе три верба таймеров); без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как NextObjective (скан рун, иначе три верба таймеров); без аллокаций.
+// Source: —
+// Since: —
 inline fn::Option<map_aware::ObjectiveTimer> Next(CHero me) noexcept {
   return map_aware::NextObjective(me);
 }

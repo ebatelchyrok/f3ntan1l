@@ -24,6 +24,12 @@ struct MoveOrder {
   int32_t priority = 85;
   bool queue = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   StructuredOrderAbi ToAbi() const noexcept {
     StructuredOrderAbi ord{};
     ord.order = Enum::UnitOrder::MoveToPosition;
@@ -36,6 +42,12 @@ struct MoveOrder {
 
   // Reuses net::Issue (same verb, same bytes); ToAbi above stays as the
   // low-level hand-packing equivalent.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Send() const noexcept {
     const CNPC npc{issuer};
     net::Issue(net::StructuredOrder{
@@ -54,6 +66,12 @@ struct CastTargetOrder {
   int32_t priority = 85;
   bool queue = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   StructuredOrderAbi ToAbi() const noexcept {
     StructuredOrderAbi ord{};
     ord.order = Enum::UnitOrder::CastTarget;
@@ -68,6 +86,12 @@ struct CastTargetOrder {
   // Same L0 transport as MoveOrder above: net::Issue over
   // Net_IssueStructuredOrder in the same tick logic line. ToAbi above stays
   // as the low-level hand-packing equivalent.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Send() const noexcept {
     const CNPC npc{issuer};
     const CEntity tgt{target};
@@ -94,6 +118,12 @@ struct GcMessage {
   uint8_t response[kRespSize]{};
   size_t response_size = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Send() noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_RequestGC)
       return false;

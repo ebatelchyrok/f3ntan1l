@@ -123,6 +123,12 @@ struct SignalUntil : exec::detail::SenderTag {
   // Low-level: builds Op, no verbs.
   // Cost: none (Start parks).
   // Thread: game.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: none (Start parks).
+  // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{sig, std::move(pred), timeout_ticks, std::move(rcvr)};
   }
@@ -130,6 +136,12 @@ struct SignalUntil : exec::detail::SenderTag {
   // Low-level: builds Op, no verbs.
   // Cost: none (Start parks).
   // Thread: game.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: none (Start parks).
+  // Source: —
+  // Since: —
   template <typename Rcvr>
     requires std::is_copy_constructible_v<Pred>
   Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
@@ -160,6 +172,12 @@ public:
   // Low-level: direct member read; no verbs.
   // Cost: none.
   // Thread: owning thread (or any thread the owner synchronizes).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: none.
+  // Source: —
+  // Since: —
   const T &Get() const noexcept { return value_; }
 
   // What: current value without notifying semantics (same bytes as Get;
@@ -167,18 +185,36 @@ public:
   // Low-level: direct member read; no verbs.
   // Cost: none.
   // Thread: owning thread (or any thread the owner synchronizes).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: none.
+  // Source: —
+  // Since: —
   const T &Peek() const noexcept { return value_; }
 
   // What: monotonic version, bumped on every accepted Set.
   // Low-level: direct member read; no verbs.
   // Cost: none.
   // Thread: owning thread (or any thread the owner synchronizes).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: none.
+  // Source: —
+  // Since: —
   uint64_t Version() const noexcept { return version_; }
 
   // What: registration address of the version counter for Computed deps.
   // Low-level: address of the instance counter; no verbs.
   // Cost: none.
   // Thread: owning thread (or any thread the owner synchronizes).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: none.
+  // Source: —
+  // Since: —
   const uint64_t *VersionSlot() const noexcept { return &version_; }
 
   // What: store a new value; equal values are a no-op (when T is == comparable)
@@ -186,6 +222,12 @@ public:
   // Low-level: optional == compare, move-assign, inline observer loop; no verbs.
   // Cost: O(observers); no allocation, no locks.
   // Thread: owning thread; observers run inline on the caller.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(observers); no allocation, no locks.
+  // Source: —
+  // Since: —
   bool Set(T next) {
     if constexpr (requires(const T &a, const T &b) { static_cast<bool>(a == b); }) {
       if (static_cast<bool>(value_ == next))
@@ -204,6 +246,12 @@ public:
   // Low-level: placement copy of the callable into the inline table; no verbs.
   // Cost: O(1); no allocation, no locks.
   // Thread: owning thread (subscribe before publishing across threads).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
+  // Since: —
   template <typename F> bool Subscribe(F &&f) {
     FN_ASSERT(count_ < kMaxObservers, "fn::Signal: observer table full");
     if (count_ >= kMaxObservers)
@@ -227,6 +275,12 @@ public:
   // Low-level: GameTick re-enqueue per tick until ready or budget out.
   // Cost: one dispatch per tick while parked; no allocation, no locks.
   // Thread: постановка — игровой тик внутри Task; тик-бюджет 150 ≈ 5 с.
+  // Unit: —
+  // Thread level: Game
+  // Phase: постановка — игровой тик внутри Task; тик-бюджет 150 ≈ 5 с.
+  // Price: Cheap — one dispatch per tick while parked; no allocation, no locks.
+  // Source: —
+  // Since: —
   template <typename Pred> SignalUntil<T, Pred> Until(Pred pred,
                                                       uint32_t timeout_ticks = 150) noexcept(
       std::is_nothrow_move_constructible_v<Pred>) {
@@ -237,6 +291,12 @@ public:
   // Low-level: destroys inline callables in place; no verbs.
   // Cost: O(observers); no allocation, no locks.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(observers); no allocation, no locks.
+  // Source: —
+  // Since: —
   void UnsubscribeAll() noexcept {
     using Slot = Fn<void(const T &)>;
     for (uint8_t i = 0; i < count_; ++i) {
@@ -279,6 +339,12 @@ public:
   // Low-level: records the signal version address; no verbs, no evaluation.
   // Cost: O(1); no allocation, no locks.
   // Thread: owning thread (register before first Get).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation, no locks.
+  // Source: —
+  // Since: —
   template <typename U> Computed &DependsOn(const Signal<U> &sig) noexcept {
     FN_ASSERT(ndeps_ < kMaxDeps, "fn::rx::Computed: dependency table full");
     if (ndeps_ < kMaxDeps) {
@@ -294,6 +360,12 @@ public:
   // Low-level: version compares, then one evaluator call on drift; no verbs.
   // Cost: O(deps) when clean; evaluator cost on drift; no locks.
   // Thread: owning thread; evaluation runs inline on the caller.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(deps) when clean; evaluator cost on drift; no locks.
+  // Source: —
+  // Since: —
   const T &Get() const {
     if (!has_) {
       cached_ = eval_();
@@ -317,6 +389,12 @@ public:
   // Low-level: clears the evaluated flag; no verbs.
   // Cost: none.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: none.
+  // Source: —
+  // Since: —
   void Invalidate() noexcept { has_ = false; }
 
 private:

@@ -19,6 +19,12 @@ namespace dota::predict {
 // Low-level: константа dota::Hash("predict.linear"); та же, что в CNPC::PosIn.
 // Cost: нет.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 inline constexpr uint32_t kModelLinear = Hash("predict.linear");
 
 // What: модель оценки по статическим формулам, а не по позиции:
@@ -27,6 +33,12 @@ inline constexpr uint32_t kModelLinear = Hash("predict.linear");
 // Low-level: константа dota::Hash("predict.formula").
 // Cost: нет.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 inline constexpr uint32_t kModelFormula = Hash("predict.formula");
 
 // What: модель прогноза вдоль навигационного пути (GridNav/Nav-вербы,
@@ -34,6 +46,12 @@ inline constexpr uint32_t kModelFormula = Hash("predict.formula");
 // Low-level: константа dota::Hash("predict.path").
 // Cost: нет.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 inline constexpr uint32_t kModelPath = Hash("predict.path");
 
 // What: линейная модель со скидкой доверия при развороте цели
@@ -41,6 +59,12 @@ inline constexpr uint32_t kModelPath = Hash("predict.path");
 // Low-level: константа dota::Hash("predict.turn").
 // Cost: нет.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: нет.
+// Source: —
+// Since: —
 inline constexpr uint32_t kModelTurn = Hash("predict.turn");
 
 // What: пользовательская модель прогноза: (цель, горизонт) -> точка с доверием.
@@ -58,6 +82,12 @@ concept PredictModel =
 // Low-level: CNPC::PosIn (NPC_PredictPos + Velocity/IsDormant/Pos).
 // Cost: до четырёх вербов; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — до четырёх вербов; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<WorldPos> Linear(const CNPC &target,
                                      Duration ahead) noexcept {
   return target.PosIn(ahead);
@@ -132,6 +162,12 @@ Intercept(const CNPC &caster, const CNPC &target, Speed speed, Duration delay,
 // Low-level: NPC_PredictPos(clamp) + Nav_FindSafePath, без новых вербов.
 // Cost: два верба + проход по вейпоинтам; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Costly — два верба + проход по вейпоинтам; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<WorldPos> AlongPath(const CNPC &target,
                                         Duration ahead) noexcept {
   constexpr float kPathConfidenceScale = 0.8f;
@@ -185,6 +221,12 @@ inline fn::Estimate<WorldPos> AlongPath(const CNPC &target,
 // Low-level: PosIn + Velocity/Yaw, без новых вербов.
 // Cost: как Linear плюс два чтения полей; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как Linear плюс два чтения полей; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<WorldPos> WithTurn(const CNPC &target,
                                        Duration ahead) noexcept {
   constexpr float kMinMoveSpeed = 25.0f;

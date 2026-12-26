@@ -157,6 +157,12 @@ inline kit::TargetStyle StyleFor(HuntRole role) noexcept {
 // Pick the best enemy hero for `role`, keeping the locked target unless a
 // strictly better one (20% margin) appears outside the 0.35s sticky window.
 // Returns empty when no alive enemy hero is visible.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<TargetPick> BestTarget(CHero me, HuntRole role,
                                          TargetLock &lock) noexcept {
   if (!me || !me.IsAlive()) {
@@ -248,6 +254,12 @@ inline fn::Option<TargetPick> BestTarget(CHero me, HuntRole role,
   return TargetPick{best, best_score, have_old};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Reset(TargetLock &lock) noexcept { lock = TargetLock{}; }
 
 } // namespace dota::targeting

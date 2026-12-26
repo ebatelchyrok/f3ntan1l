@@ -164,6 +164,12 @@ struct Curve {
   // Low-level: запись в массив, вербов нет.
   // Cost: O(1), без аллокаций.
   // Thread: owning thread (обычно инициализация плагина).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), без аллокаций.
+  // Source: —
+  // Since: —
   bool Push(float x, float y) noexcept {
     if (n >= kMaxCurvePts)
       return false;
@@ -177,6 +183,12 @@ struct Curve {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
+  // Since: —
   uint32_t Size() const noexcept {
     return n < kMaxCurvePts ? n : kMaxCurvePts;
   }
@@ -185,6 +197,12 @@ struct Curve {
   // Low-level: линейный проход + арифметика, вербов нет.
   // Cost: O(точек), без аллокаций.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(точек), без аллокаций.
+  // Source: —
+  // Since: —
   float Eval(float x) const noexcept {
     const uint32_t c = Size();
     if (c == 0)
@@ -229,6 +247,12 @@ struct Scorer {
   // Low-level: запись в массив, вербов нет.
   // Cost: O(1), без аллокаций.
   // Thread: owning thread (обычно инициализация плагина).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), без аллокаций.
+  // Source: —
+  // Since: —
   bool Push(float weight, const Curve &curve) noexcept {
     if (nterms >= kMaxUtilTerms)
       return false;
@@ -240,6 +264,12 @@ struct Scorer {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
+  // Since: —
   uint32_t Size() const noexcept {
     return nterms < kMaxUtilTerms ? nterms : kMaxUtilTerms;
   }
@@ -247,6 +277,12 @@ struct Scorer {
   // Low-level: Curve::Eval + умножение, вербов нет.
   // Cost: O(точек кривой), без аллокаций.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(точек кривой), без аллокаций.
+  // Source: —
+  // Since: —
   float TermValue(uint32_t t, float feat) const noexcept {
     if (t >= Size())
       return 0.0f;
@@ -257,6 +293,12 @@ struct Scorer {
   // Low-level: цикл по слагаемым, вербов нет.
   // Cost: O(слагаемых × точек), без аллокаций.
   // Thread: owning thread тика.
+  // Unit: —
+  // Thread level: Any
+  // Phase: owning thread тика.
+  // Price: Cheap — O(слагаемых × точек), без аллокаций.
+  // Source: —
+  // Since: —
   float Score(const float *feats, uint32_t n) const noexcept {
     if (feats == nullptr)
       return 0.0f;
@@ -297,6 +339,12 @@ struct UtilScored {
 // Low-level: Scorer::Score по массиву автора, вербов нет.
 // Cost: O(вариантов × слагаемых × точек), без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — O(вариантов × слагаемых × точек), без аллокаций.
+// Source: —
+// Since: —
 inline void ScoreOptions(const Scorer &s, const UtilOption *opts,
                          UtilScored *out, uint32_t n) noexcept {
   if (opts == nullptr || out == nullptr)
@@ -324,6 +372,12 @@ inline void ScoreOptions(const Scorer &s, const UtilOption *opts,
 // Low-level: два линейных прохода по массиву автора, вербов нет.
 // Cost: O(вариантов), без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — O(вариантов), без аллокаций.
+// Source: —
+// Since: —
 inline void NormalizeMinMax(UtilScored *first,
                             UtilScored *last) noexcept {
   if (first == nullptr || first == last)
@@ -386,6 +440,12 @@ struct UtilPick {
 // Low-level: линейные проходы по массиву автора, вербов нет.
 // Cost: O(вариантов), без аллокаций.
 // Thread: стадия решения своего тика.
+// Unit: —
+// Thread level: Any
+// Phase: стадия решения своего тика.
+// Price: Cheap — O(вариантов), без аллокаций.
+// Source: —
+// Since: —
 inline UtilPick ChooseUtil(const UtilScored *first, const UtilScored *last,
                            UtilChooseCfg cfg) noexcept {
   UtilPick pick{};
@@ -449,6 +509,12 @@ inline UtilPick ChooseUtil(const UtilScored *first, const UtilScored *last,
 // Low-level: два линейных прохода по массиву автора, вербов нет.
 // Cost: O(вариантов), без аллокаций.
 // Thread: любая.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(вариантов), без аллокаций.
+// Source: —
+// Since: —
 inline fn::Option<float> DeficitVsWinner(const UtilScored *first,
                                         const UtilScored *last,
                                         uint64_t action) noexcept {
@@ -507,6 +573,12 @@ struct GoapDomain {
   // Low-level: линейный поиск + запись, вербов нет.
   // Cost: O(действий), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(действий), без аллокаций.
+  // Source: —
+  // Since: —
   bool Add(const GoapAction &a) noexcept {
     if (n >= kMaxGoapActions || a.id == 0 || !(a.cost >= 0.0f))
       return false;
@@ -522,6 +594,12 @@ struct GoapDomain {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
+  // Since: —
   uint32_t Size() const noexcept {
     return n < kMaxGoapActions ? n : kMaxGoapActions;
   }
@@ -529,6 +607,12 @@ struct GoapDomain {
   // Low-level: линейный поиск, вербов нет.
   // Cost: O(действий).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(действий).
+  // Source: —
+  // Since: —
   const GoapAction *Find(uint64_t id) const noexcept {
     const uint32_t c = Size();
     for (uint32_t i = 0; i < c; ++i) {
@@ -572,6 +656,12 @@ struct GoapPlan {
 // Low-level: только арифметика, вербов нет.
 // Cost: O(expansions × действий × фронта), без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — O(expansions × действий × фронта), без аллокаций.
+// Source: —
+// Since: —
 inline GoapPlan PlanGoap(uint32_t init, uint32_t goal_mask, uint32_t goal_val,
                          const GoapDomain &dom, GoapCfg cfg) noexcept {
   GoapPlan plan{};
@@ -750,6 +840,12 @@ struct GoapCheck {
 // Low-level: GoapDomain::Find + битовые операции, вербов нет.
 // Cost: O(шагов × действий), без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — O(шагов × действий), без аллокаций.
+// Source: —
+// Since: —
 inline GoapCheck ValidateGoap(const GoapPlan &plan, uint32_t state,
                               const GoapDomain &dom) noexcept {
   GoapCheck rep{};
@@ -781,6 +877,12 @@ inline GoapCheck ValidateGoap(const GoapPlan &plan, uint32_t state,
 // Low-level: ValidateGoap, вербов нет.
 // Cost: как ValidateGoap, без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — как ValidateGoap, без аллокаций.
+// Source: —
+// Since: —
 inline bool NeedsGoapReplan(const GoapPlan &plan, uint32_t state,
                             const GoapDomain &dom) noexcept {
   return !ValidateGoap(plan, state, dom).ok;
@@ -860,6 +962,12 @@ struct HtnDomain {
   // Low-level: запись в массив, вербов нет.
   // Cost: O(1), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), без аллокаций.
+  // Source: —
+  // Since: —
   bool AddPrim(const HtnPrim &p) noexcept {
     if (nprims >= kMaxHtnPrims || p.task == 0)
       return false;
@@ -876,6 +984,12 @@ struct HtnDomain {
   // Low-level: запись в массив, вербов нет.
   // Cost: O(1), без аллокаций.
   // Thread: owning thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), без аллокаций.
+  // Source: —
+  // Since: —
   bool AddMethod(const HtnMethod &m) noexcept {
     if (nmethods >= kMaxHtnMethods || m.for_task == 0 || m.nsub == 0 ||
         m.nsub > kMaxHtnSub)
@@ -890,6 +1004,12 @@ struct HtnDomain {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
+  // Since: —
   uint32_t SizePrims() const noexcept {
     return nprims < kMaxHtnPrims ? nprims : kMaxHtnPrims;
   }
@@ -897,6 +1017,12 @@ struct HtnDomain {
   // Low-level: чтение счётчика, вербов нет.
   // Cost: нет.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: нет.
+  // Source: —
+  // Since: —
   uint32_t SizeMethods() const noexcept {
     return nmethods < kMaxHtnMethods ? nmethods : kMaxHtnMethods;
   }
@@ -905,6 +1031,12 @@ struct HtnDomain {
   // Low-level: линейный поиск, вербов нет.
   // Cost: O(примитивов).
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(примитивов).
+  // Source: —
+  // Since: —
   const HtnPrim *FindPrim(uint64_t task, HtnState st) const noexcept {
     const uint32_t c = SizePrims();
     for (uint32_t i = 0; i < c; ++i) {
@@ -1145,6 +1277,12 @@ struct HtnCheck {
 // Low-level: рекурсия глубины ≤ max_depth на стеке вызывателя, вербов нет.
 // Cost: O(expansions × (методов + примитивов)), без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — O(expansions × (методов + примитивов)), без аллокаций.
+// Source: —
+// Since: —
 inline HtnPlan DecomposeHtn(uint64_t goal, HtnState init,
                             const HtnDomain &dom, HtnCfg cfg) noexcept {
   HtnPlan plan{};
@@ -1188,6 +1326,12 @@ inline HtnPlan DecomposeHtn(uint64_t goal, HtnState init,
 // Low-level: HtnDomain::FindPrim + битовые операции, вербов нет.
 // Cost: O(шагов × примитивов), без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — O(шагов × примитивов), без аллокаций.
+// Source: —
+// Since: —
 inline HtnCheck ValidateHtn(const HtnPlan &plan, HtnState state,
                             const HtnDomain &dom) noexcept {
   HtnCheck rep{};
@@ -1213,6 +1357,12 @@ inline HtnCheck ValidateHtn(const HtnPlan &plan, HtnState state,
 // Low-level: ValidateHtn, вербов нет.
 // Cost: как ValidateHtn, без аллокаций.
 // Thread: owning thread тика.
+// Unit: —
+// Thread level: Any
+// Phase: owning thread тика.
+// Price: Cheap — как ValidateHtn, без аллокаций.
+// Source: —
+// Since: —
 inline bool NeedsHtnReplan(const HtnPlan &plan, HtnState state,
                             const HtnDomain &dom) noexcept {
   return !ValidateHtn(plan, state, dom).ok;

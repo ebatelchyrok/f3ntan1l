@@ -1,0 +1,140 @@
+# API: `sdk/include/fn/fixed_string.hpp`
+
+## `fn::FixedString::size`
+
+```cpp
+static constexpr size_t size() noexcept { return N; }
+```
+
+- **What:** length without the terminator.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString::empty`
+
+```cpp
+static constexpr bool empty() noexcept { return N == 0; }
+```
+
+- **What:** true for zero length.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString::data`
+
+```cpp
+constexpr const char* data() const noexcept { return value; }
+```
+
+- **What:** character pointer.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString::c_str`
+
+```cpp
+constexpr const char* c_str() const noexcept { return value; }
+```
+
+- **What:** NUL-terminated character pointer.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString::View`
+
+```cpp
+constexpr std::string_view View() const noexcept { return {value, N}; }
+```
+
+- **What:** string_view over the characters.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString::Fnv32`
+
+```cpp
+constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
+```
+
+- **What:** 32-bit FNV-1a of the string.
+- **Low-level:** 
+- **Cost:** no allocations beyond the container policy, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations beyond the container policy, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString::Fnv64`
+
+```cpp
+constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
+```
+
+- **What:** 64-bit FNV-1a of the string.
+- **Low-level:** 
+- **Cost:** no allocations, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations, no locks.
+- **Source:** —
+- **Since:** —
+
+## `fn::FixedString`
+
+```cpp
+template <size_t N> FixedString(const char (&)[N]) -> FixedString<N - 1>;
+```
+
+- **What:** deduction guide: N is the literal length without the terminator.
+- **Low-level:** 
+- **Cost:** no allocations, no locks.
+- **Thread:** any thread, any tick phase.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** any thread, any tick phase.
+- **Price:** Cheap — no allocations, no locks.
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

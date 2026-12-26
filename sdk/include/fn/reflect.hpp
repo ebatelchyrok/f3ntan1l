@@ -750,6 +750,12 @@ constexpr auto Tie(T& obj) {
     return detail::TieAsTuple<FieldCount<Raw>>::Get(obj);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <class T>
 constexpr auto Tie(const T& obj) {
     using Raw = std::remove_cvref_t<T>;
@@ -813,6 +819,12 @@ constexpr void ForEachField(T& obj, F&& f) {
                         std::make_index_sequence<FieldCount<Raw>>{});
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <class T, class F>
 constexpr void ForEachField(const T& obj, F&& f) {
     using Raw = std::remove_cvref_t<T>;
@@ -961,6 +973,12 @@ constexpr bool HasRangeV = detail::RangeBoundsImpl<P>::kHas;
 // Low-level: вызов Check над .value, ни во что не lowers.
 // Cost: предикат (обычно пара сравнений).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: предикат (обычно пара сравнений).
+// Source: —
+// Since: —
 template <class T, class C>
 constexpr bool SettingCheck(const Setting<T, C> &s) noexcept {
     return C{}(s.value);
@@ -970,6 +988,12 @@ constexpr bool SettingCheck(const Setting<T, C> &s) noexcept {
 // Low-level: константа предиката.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 template <class S>
     requires HasRangeV<typename S::Predicate>
 constexpr auto SettingLo() noexcept {
@@ -980,6 +1004,12 @@ constexpr auto SettingLo() noexcept {
 // Low-level: константа предиката.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 template <class S>
     requires HasRangeV<typename S::Predicate>
 constexpr auto SettingHi() noexcept {
@@ -990,6 +1020,12 @@ constexpr auto SettingHi() noexcept {
 // Low-level: чтение kText, ни во что не lowers.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 template <FixedString S>
 constexpr std::string_view AnnotationText(const Doc<S> &) noexcept {
     return Doc<S>::kText;
@@ -999,6 +1035,12 @@ constexpr std::string_view AnnotationText(const Doc<S> &) noexcept {
 // Low-level: чтение kText, ни во что не lowers.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 template <FixedString S>
 constexpr std::string_view AnnotationText(const Since<S> &) noexcept {
     return Since<S>::kText;
@@ -1008,6 +1050,12 @@ constexpr std::string_view AnnotationText(const Since<S> &) noexcept {
 // Low-level: чтение kText, ни во что не lowers.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 template <FixedString S>
 constexpr std::string_view AnnotationText(const Group<S> &) noexcept {
     return Group<S>::kText;
@@ -1017,6 +1065,12 @@ constexpr std::string_view AnnotationText(const Group<S> &) noexcept {
 // Low-level: пустой view, ни во что не lowers.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 constexpr std::string_view AnnotationText(const Hidden &) noexcept {
     return {};
 }
@@ -1025,6 +1079,12 @@ constexpr std::string_view AnnotationText(const Hidden &) noexcept {
 // Low-level: пустой view, ни во что не lowers.
 // Cost: compile time.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time.
+// Source: —
+// Since: —
 template <class A>
 constexpr std::string_view AnnotationText(const A &) noexcept {
     return {};
@@ -1034,6 +1094,12 @@ constexpr std::string_view AnnotationText(const A &) noexcept {
 // Low-level: compile-time trait fold, ни во что не lowers.
 // Cost: compile time only.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only.
+// Source: —
+// Since: —
 template <class T>
 constexpr FieldKind FieldKindOf() noexcept {
     using Raw = std::remove_cvref_t<T>;
@@ -1051,6 +1117,12 @@ constexpr FieldKind FieldKindOf() noexcept {
 // Low-level: ForEachField + index loops, ни во что не lowers.
 // Cost: O(fields x depth); без аллокаций.
 // Thread: owning thread.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(fields x depth); без аллокаций.
+// Source: —
+// Since: —
 template <class T, class F>
 constexpr void ForEachDeep(T& obj, F&& f, int depth = 0) {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>);
@@ -1063,6 +1135,12 @@ constexpr void ForEachDeep(T& obj, F&& f, int depth = 0) {
 // Low-level: ForEachField + index loops, ни во что не lowers.
 // Cost: O(fields x depth); без аллокаций.
 // Thread: any while the object is not mutated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(fields x depth); без аллокаций.
+// Source: —
+// Since: —
 template <class T, class F>
 constexpr void ForEachDeep(const T& obj, F&& f, int depth = 0) {
     static_assert(::fn::Reflectable<std::remove_cvref_t<T>>);
@@ -1075,6 +1153,12 @@ constexpr void ForEachDeep(const T& obj, F&& f, int depth = 0) {
 // Low-level: bounds check + table lookup, ни во что не lowers.
 // Cost: O(1).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1).
+// Source: —
+// Since: —
 template <class E>
 constexpr std::string_view EnumToString(E e) noexcept {
     using U = std::underlying_type_t<E>;
@@ -1087,6 +1171,12 @@ constexpr std::string_view EnumToString(E e) noexcept {
 // Low-level: integer compare, ни во что не lowers.
 // Cost: O(1).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1).
+// Source: —
+// Since: —
 template <class E>
 constexpr bool EnumIsValid(E e) noexcept {
     return static_cast<std::size_t>(static_cast<std::underlying_type_t<E>>(e)) <
@@ -1097,6 +1187,12 @@ constexpr bool EnumIsValid(E e) noexcept {
 // Low-level: linear scan over kValues, ни во что не lowers.
 // Cost: O(count x len); без аллокаций.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(count x len); без аллокаций.
+// Source: —
+// Since: —
 template <class E>
 constexpr ::fn::Option<E> EnumParse(std::string_view s) noexcept {
     for (std::size_t i = 0; i < EnumNames<E>::kCount; ++i) {

@@ -1,0 +1,497 @@
+# API: `sdk/include/dota/systems.hpp`
+
+## `fn::Read::Get`
+
+```cpp
+template <typename T> const T *Get() const noexcept {
+```
+
+- **What:** typed read pointer for one of the declared types (null = unbound).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** the owning system only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::Write::Get`
+
+```cpp
+template <typename T> T *Get() const noexcept {
+```
+
+- **What:** typed write pointer for one of the declared types (null = unbound).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** the owning system only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::Orders::Push`
+
+```cpp
+bool Push(const OrderEvent &ev) noexcept {
+```
+
+- **What:** appends one order to this system's private slice (false when full).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** the owning system only.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::Registry::BindRead`
+
+```cpp
+template <typename T> void BindRead(const char *name, const T *ptr) noexcept {
+```
+
+- **What:** binds read storage for resource T under a diagnostic name.
+- **Low-level:** 
+- **Cost:** O(kMaxBindings), no allocations.
+- **Thread:** call before Run, never while systems run.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(kMaxBindings), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::Registry::BindWrite`
+
+```cpp
+template <typename T> void BindWrite(const char *name, T *ptr) noexcept {
+```
+
+- **What:** binds write storage for resource T under a diagnostic name.
+- **Low-level:** 
+- **Cost:** O(kMaxBindings), no allocations.
+- **Thread:** call before Run, never while systems run.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(kMaxBindings), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::PollTracker::Note`
+
+```cpp
+void Note(const char *name, bool changed) noexcept {
+```
+
+- **What:** records one poll of the named wait (changed = it did work).
+- **Low-level:** 
+- **Cost:** O(kMaxPolls), no allocations.
+- **Thread:** any; concurrent Notes serialize on the tracker spinlock.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(kMaxPolls), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::Enter`
+
+```cpp
+int Enter(const void *res, const char *sys, const char *res_name, bool write) noexcept {
+```
+
+- **What:** acquires read (write=false) or write (write=true) on a resource.
+- **Low-level:** 
+- **Cost:** O(kMaxHeld), no allocations.
+- **Thread:** any; concurrent Enter calls serialize on the dev spinlock.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(kMaxHeld), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::Exit`
+
+```cpp
+void Exit(const void *res, const char *sys, bool write) noexcept {
+```
+
+- **What:** releases the hold this system acquired by Enter (no-op when this system holds nothing on the resource; never touches another hold).
+- **Low-level:** 
+- **Cost:** O(kMaxHeld), no allocations.
+- **Thread:** any; pairs with Enter on the same resource and owner name.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(kMaxHeld), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::Reset`
+
+```cpp
+void Reset() noexcept {
+```
+
+- **What:** clears all holds and the last conflict (reusable across runs).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** call when no system runs.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::Lock`
+
+```cpp
+void Lock() noexcept { detail_guard_lock(lock); }
+```
+
+- **What:** serializes dev conflict reporting across a running wave.
+- **Low-level:** 
+- **Cost:** one atomic op uncontended, no allocations.
+- **Thread:** the runner holds Lock across FormatConflict plus the publish into the shared RunCtx, so two racing conflicts cannot tear the message (conflict parties are written under this lock by Enter).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one atomic op uncontended, no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::Unlock`
+
+```cpp
+void Unlock() noexcept { detail_guard_unlock(lock); }
+```
+
+- **What:** releases the dev conflict-reporting lock (pairs with Lock).
+- **Low-level:** 
+- **Cost:** one atomic op, no allocations.
+- **Thread:** any; hold only across FormatConflict plus the message publish.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one atomic op, no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::FormatConflict`
+
+```cpp
+size_t FormatConflict(char *out, size_t cap) const noexcept {
+```
+
+- **What:** formats the last conflict so both system names are inside.
+- **Low-level:** 
+- **Cost:** O(message), no allocations.
+- **Thread:** call when no system runs; inside a running wave hold Lock() across this call (Enter writes the parties under the same lock).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(message), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::detail_guard_lock`
+
+```cpp
+static void detail_guard_lock(std::atomic_flag &f) noexcept {
+```
+
+- **What:** dev spinlock acquire for the held set (private helper).
+- **Low-level:** 
+- **Cost:** one atomic op uncontended, no allocations.
+- **Thread:** any; pairs with detail_guard_unlock.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one atomic op uncontended, no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::detail_guard_unlock`
+
+```cpp
+static void detail_guard_unlock(std::atomic_flag &f) noexcept {
+```
+
+- **What:** dev spinlock release for the held set (private helper).
+- **Low-level:** 
+- **Cost:** one atomic op, no allocations.
+- **Thread:** any; pairs with detail_guard_lock.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one atomic op, no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::AccessGuard::detail_guard_format`
+
+```cpp
+static size_t detail_guard_format(char *out, size_t cap, const char *a, const char *b, const char *res, bool write) noexcept {
+```
+
+- **What:** manual message assembly for FormatConflict (private helper).
+- **Low-level:** 
+- **Cost:** O(message), no allocations.
+- **Thread:** any; caller owns the buffer.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(message), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::SeedForTick`
+
+```cpp
+inline uint64_t SeedForTick(uint32_t tick, uint64_t plugin_id) noexcept {
+```
+
+- **What:** deterministic seed from tick + plugin id (R-18: Rng seeded by both).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::ev::CopyAll`
+
+```cpp
+template <typename E> size_t CopyAll(std::span<const E> in, std::span<E> out, uint32_t *dropped) noexcept {
+```
+
+- **What:** All policy — every event, queue without loss; overflow is counted.
+- **Low-level:** 
+- **Cost:** O(in), no allocations.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(in), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::ev::Latest`
+
+```cpp
+template <typename E> bool Latest(std::span<const E> in, std::span<const uint32_t> ticks, E *out) noexcept {
+```
+
+- **What:** Latest policy — only the newest event of the tick (by change tick).
+- **Low-level:** 
+- **Cost:** O(in), no allocations.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(in), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::ev::UpTo`
+
+```cpp
+template <typename E> size_t UpTo(std::span<const E> in, size_t n, std::span<E> out, uint32_t *dropped) noexcept {
+```
+
+- **What:** Up<N> policy — at most n events per tick, the rest is a loss counter.
+- **Low-level:** 
+- **Cost:** O(n), no allocations.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(n), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::ev::Merge`
+
+```cpp
+template <typename E, typename R, typename F> R Merge(std::span<const E> in, R init, F &&fold) noexcept {
+```
+
+- **What:** Merge policy — folds the whole tick batch with f (e.g. total damage); unlike Latest it takes no tick span.
+- **Low-level:** 
+- **Cost:** O(in), no allocations.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(in), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `dota::sys::ev::DispatchBatch`
+
+```cpp
+template <typename E, typename V> void DispatchBatch(std::span<const E> batch, V &&visit) noexcept {
+```
+
+- **What:** Batch policy — delivers the whole tick batch in a single call.
+- **Low-level:** 
+- **Cost:** O(1) dispatch plus the visitor, no allocations.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1) dispatch plus the visitor, no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::System::Named`
+
+```cpp
+constexpr System Named(const char *n) const noexcept {
+```
+
+- **What:** sets the graph node name (used by guards, traces, Describe).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** call while building the graph, never while it runs.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::System::In`
+
+```cpp
+constexpr System In(dota::TickPhase p) const noexcept {
+```
+
+- **What:** pins the tick phase this system belongs to (Think default).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** call while building the graph, never while it runs.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::System::After`
+
+```cpp
+template <auto *G> constexpr System After() const noexcept {
+```
+
+- **What:** orders this system after G (edge G -> this; a cycle is an error).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** call while building the graph, never while it runs.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::System::Before`
+
+```cpp
+template <auto *G> constexpr System Before() const noexcept {
+```
+
+- **What:** orders this system before G (edge this -> G; a cycle is an error).
+- **Low-level:** 
+- **Cost:** O(1), no allocations.
+- **Thread:** call while building the graph, never while it runs.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(1), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::Systems::Validate`
+
+```cpp
+bool Validate(char *err, size_t err_cap) const noexcept {
+```
+
+- **What:** validates order edges and reports cycles/duplicates/unknowns.
+- **Low-level:** 
+- **Cost:** O(systems^2), no allocations.
+- **Thread:** any; call before Run (Run re-checks without messages).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(systems^2), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::Systems::Run`
+
+```cpp
+RunStats Run(dota::sys::RunCtx &rt) const noexcept {
+```
+
+- **What:** runs all waves (parallel intra-wave; one deterministic topo pass when rt.deterministic) and merges private order slices in system-ID order; time comes from the tick, rng is forked per system from SeedForTick(tick, plugin) salted with the system index.
+- **Low-level:** 
+- **Cost:** O(systems + orders), no allocations.
+- **Thread:** the calling (game) thread; systems run on pool workers.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** Cheap — O(systems + orders), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::Systems::Describe`
+
+```cpp
+size_t Describe(char *out, size_t cap, const dota::sys::Registry *reg, const dota::sys::PollTracker *polls) const noexcept {
+```
+
+- **What:** dumps the graph (nodes, edges, waves) and poll counters as text.
+- **Low-level:** 
+- **Cost:** O(systems^2 + polls), no allocations.
+- **Thread:** any; call when no run is in flight (or accept a best-effort read).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(systems^2 + polls), no allocations.
+- **Source:** —
+- **Since:** —
+
+## `fn::Systems`
+
+```cpp
+template <typename... Ss> Systems(Ss...) -> Systems<Ss...>;
+```
+
+- **What:** deduces Systems<Ss...> from System nodes (one graph object).
+- **Low-level:** 
+- **Cost:** none (compile time).
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** none (compile time).
+- **Source:** —
+- **Since:** —
+
+---
+*См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

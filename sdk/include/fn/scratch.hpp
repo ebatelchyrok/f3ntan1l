@@ -22,6 +22,12 @@ enum class ScratchError : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char* Describe(ScratchError e) noexcept {
   switch (e) {
   case ScratchError::Unavailable: return "scratch arena unavailable";
@@ -32,10 +38,28 @@ constexpr const char* Describe(ScratchError e) noexcept {
 }
 
 template <> struct ErrorTraits<ScratchError> {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr ScratchError EmptyOption() noexcept { return ScratchError::Unavailable; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr ScratchError OutOfMemory() noexcept { return ScratchError::OutOfMemory; }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 Result<std::span<T>, ScratchError> ScratchAllocSpan(size_t count) noexcept {
   static_assert(!std::is_void_v<T>,
@@ -71,6 +95,12 @@ template <typename T> class ScratchVec {
   size_t mark_ = 0;
   bool active_ = false;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void DestroyAll() noexcept {
     for (size_t i = 0; i < size_; ++i)
       data_[i].~T();
@@ -112,6 +142,12 @@ public:
     return *this;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Reset() noexcept {
     DestroyAll();
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
@@ -123,8 +159,20 @@ public:
     active_ = false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Clear() noexcept { DestroyAll(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Reserve(size_t want) noexcept {
     if (want <= cap_)
       return true;
@@ -159,6 +207,12 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Push(const T &v) noexcept(std::is_nothrow_copy_constructible_v<T>) {
     if (size_ >= cap_ && !Reserve(size_ + 1))
       return false;
@@ -167,6 +221,12 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Push(T &&v) noexcept(std::is_nothrow_move_constructible_v<T>) {
     if (size_ >= cap_ && !Reserve(size_ + 1))
       return false;
@@ -175,6 +235,12 @@ public:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename... Args>
   T *Emplace(Args &&...args) noexcept(
       std::is_nothrow_constructible_v<T, Args &&...>) {
@@ -185,6 +251,12 @@ public:
     return slot;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Pop() noexcept {
     if (size_ == 0)
       return false;
@@ -196,15 +268,63 @@ public:
   T &operator[](size_t i) noexcept { return data_[i]; }
   const T &operator[](size_t i) const noexcept { return data_[i]; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   T *Data() noexcept { return data_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   const T *Data() const noexcept { return data_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::span<T> AsSpan() noexcept { return {data_, size_}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::span<const T> AsSpan() const noexcept { return {data_, size_}; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t Size() const noexcept { return size_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t Capacity() const noexcept { return cap_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Empty() const noexcept { return size_ == 0; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsActive() const noexcept { return active_; }
 };
 
