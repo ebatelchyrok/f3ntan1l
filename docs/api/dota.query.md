@@ -1734,6 +1734,23 @@ inline float EngineTime() noexcept {
 - **Source:** —
 - **Since:** —
 
+## `dota::GameRules::GetEngineTime`
+
+```cpp
+[[deprecated()]] inline float GetEngineTime() noexcept { return EngineTime(); }
+```
+
+- **What:** deprecated spelling of EngineTime, renamed in SAM-222 to mirror the Clock_GetEngineTime verb; kept so external plugins keep compiling. (A renames-JSON codemod cannot cover the canonical `GameRules::`-qualified spelling — fix_api skips `::`-preceded matches by design — so the alias is the coverage the changelog breaking gate recognises.)
+- **Low-level:** 
+- **Cost:** one verb, no allocation, no locks.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — one verb, no allocation, no locks.
+- **Source:** —
+- **Since:** —
+
 ## `dota::GameRules::GetDOTATime`
 
 ```cpp

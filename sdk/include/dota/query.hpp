@@ -1677,6 +1677,22 @@ inline float EngineTime() noexcept {
              : 0.0f;
 }
 
+// What: deprecated spelling of EngineTime, renamed in SAM-222 to mirror the
+// Clock_GetEngineTime verb; kept so external plugins keep compiling.
+// (A renames-JSON codemod cannot cover the canonical `GameRules::`-qualified
+// spelling — fix_api skips `::`-preceded matches by design — so the alias
+// is the coverage the changelog breaking gate recognises.)
+// Low-level: one Clock_GetEngineTime verb; 0.0f without API or verb.
+// Cost: one verb, no allocation, no locks.
+// Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one verb, no allocation, no locks.
+// Source: —
+// Since: —
+[[deprecated("Use EngineTime()")]] inline float GetEngineTime() noexcept { return EngineTime(); }
+
 // Unit: —
 // Thread level: —
 // Phase: —

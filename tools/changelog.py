@@ -24,7 +24,8 @@ generator output modulo the `# Changelog (DATE)` line (the date would
 otherwise flake the gate daily). `--check` fails hard on a stale or
 missing copy; regenerate with `--out build/CHANGES.md --docs-out
 docs/api/CHANGES.md` and commit. No readable base (shallow clone without
-origin/dev) skips the freshness part like the breaking part does.
+origin/dev) fails closed: freshness is unverifiable without a base (CI
+guarantees fetch-depth 0, locally you need the full clone).
 Carrier commits touching only the published copy are excluded from the
 commit list: they carry no changelog signal, and listing them would make
 regenerate→commit→check unsatisfiable (fresh output would always name

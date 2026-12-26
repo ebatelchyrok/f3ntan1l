@@ -172,8 +172,11 @@ _STR_CALL = (
 # ПЛЮС сверка с настоящими сигнатурами из заголовков (арность вызова
 # против числа параметров с учётом defaults/variadic, строковый литерал
 # в не-строковый параметр/переменную, числовой литерал в параметр строгого
-# типа — единица/класс/enum, несоответствие типа инициализатора и типа
-# возврата вызова объявленному типу переменной) и синтаксические классы
+# типа — единица/класс/enum, единица-аргумент в параметр чужого строгого
+# типа, несоответствие типа инициализатора и типа возврата вызова
+# объявленному типу переменной, смешение единиц в бинарных `+`/`-` (E1203),
+# присваивание чужой единицы и возврат чужой единицы из типизированной
+# функции) и синтаксические классы
 # ошибок компилятора (`= ;` без выражения, повисший бинарный оператор
 # перед `;`, пропущенная `;` между объявлениями в строке, два литерала
 # подряд, унарная `*` перед литералом, `...`-плейсхолдер в инициализаторе,
@@ -907,9 +910,12 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
     сверяется со словарём SDK, а сверх того — с настоящими сигнатурами
     из заголовков (тот же collect(), что кормит кодоген): неверная арность,
     строковый литерал в не-строковый параметр, числовой литерал в параметр
-    строгого типа (единица/класс/enum), несоответствие объявленному типу
-    переменной (инициализатор-конструктор чужого типа, чужой тип возврата
-    вызова; строковый литерал в нетипизированную-строкой переменную)
+    строгого типа (единица/класс/enum), единица-аргумент в параметр чужого
+    строгого типа, несоответствие объявленному типу переменной
+    (инициализатор-конструктор чужого типа, чужой тип возврата вызова;
+    строковый литерал в нетипизированную-строкой переменную), смешение
+    разных единиц в бинарных `+`/`-` (E1203), присваивание чужой единицы
+    после объявления и возврат чужой единицы из функции с известным типом
     роняют гейт; плюс синтаксические классы ошибок компилятора (`= ;`,
     повисший оператор/операнд перед `;`, пропущенная `;` между
     объявлениями, `...`-плейсхолдер, co_* вне корутины).
@@ -1058,6 +1064,173 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
                     "(does not compile)"]
         return []
 
+    def _unit_of(expr):
+        """Строгий тип-единица выражения (`''` — неизвестен/не единица).
+
+        Конструкция `Distance{...}`/`dota::Duration(...)`, переменная
+        известного из соседних фрагментов типа, вызов с единственным
+        известным типом возврата-единицей. Числа, `...`, не-единицы и всё
+        неразобранное дают `''`: вызывающий молчит, а не фабрикует находки.
+        """
+        e = expr.strip()
+        e = re.sub(r"^(?:return|co_return)\b\s*", "", e)
+        while e[:1] in ("+", "-", "!", "~", "*", "&"):
+            e = e[1:].strip()
+        if not e:
+            return ""
+        while len(e) >= 2 and e[0] == "(" and e[-1] == ")":
+            depth, ok = 0, True
+            for ch in e[1:-1]:
+                if ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth < 0:
+                        ok = False
+                        break
+            if not ok or depth != 0:
+                break
+            e = e[1:-1].strip()
+        m = re.match(r"^(?:[A-Za-z_][\w:]*::)?([A-Za-z_]\w*)\s*[{]", e)
+        if m and m.group(1) in _UNITS:
+            return m.group(1)
+        m = re.match(r"^([A-Za-z_][\w:]*)\s*\(.*\)\s*$", e, re.S)
+        if m:
+            head = m.group(1)
+            if _short_type(head) in _UNITS and head not in declared:
+                return _short_type(head)
+            return ""
+        if re.fullmatch(r"[A-Za-z_]\w*", e):
+            v = var_types.get(e)
+            return v if v in _UNITS else ""
+        m = re.match(r"^(?:[A-Za-z_][\w:]*\s*(?:\.|->)\s*)?"
+                     r"([A-Za-z_]\w*)\s*\(.*\)\s*$", e, re.S)
+        if m:
+            callee = m.group(1)
+            if callee in types or callee in local_types:
+                return ""
+            if callee not in declared:
+                ret = _single_ret(callee, rets_by_short.get(callee, set()))
+                if _short_type(ret) in _UNITS:
+                    return _short_type(ret)
+            return ""
+        m = re.match(r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w+)+)\s*"
+                     r"\(.*\)\s*$", e, re.S)
+        if m:
+            ret = _single_ret(m.group(1), _rets_for_qual(m.group(1)))
+            if _short_type(ret) in _UNITS:
+                return _short_type(ret)
+        return ""
+
+    _UNIT_BIN_BOUNDS = set(";{}(),=<>!?:~^&|*/%[]")
+
+    def _operands_at(pos):
+        """(left, right): операнды бинарного `+`/`-` на pos (баланс скобок)."""
+        n = len(text)
+        depth, j = 0, pos - 1
+        while j >= 0:
+            ch = text[j]
+            if ch in ")]}":
+                depth += 1
+            elif ch in "([{":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif ch == ":" and j > 0 and text[j - 1] == ":":
+                j -= 1  # `::` — не граница операнда
+            elif depth == 0 and (ch in _UNIT_BIN_BOUNDS or ch in "+-"):
+                if ch == "-" and j + 1 < n and text[j + 1] == ">":
+                    pass  # `->`, не граница
+                elif ch in "+-" and (
+                        (j > 0 and text[j - 1] in "+-") or
+                        (j + 1 < n and text[j + 1] in "+-")):
+                    pass  # `++`/`--`, не граница
+                else:
+                    break
+            j -= 1
+        left = text[j + 1:pos]
+        k = pos + 1
+        while k < n and text[k] in " \t\n+-":
+            k += 1
+        depth, s = 0, k
+        while k < n:
+            ch = text[k]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif ch == ":" and k + 1 < n and text[k + 1] == ":":
+                k += 1  # `::` — не граница операнда
+            elif depth == 0 and (ch in _UNIT_BIN_BOUNDS or ch in "+-"):
+                break
+            k += 1
+        return left, text[s:k]
+
+    def _unit_binop_findings():
+        """Смешение разных единиц в `+`/`-` (E1203: не компилируется)."""
+        out = []
+        for m in re.finditer(r"[+-]", text):
+            i = m.start()
+            nxt = text[i + 1] if i + 1 < len(text) else ""
+            if text[i] == "+" and nxt in "+=":
+                continue
+            if text[i] == "-" and nxt in "->=":
+                continue
+            j = i - 1
+            while j >= 0 and text[j] in " \t\n":
+                j -= 1
+            # Закрывающая скобка/брекет — только что кончился операнд
+            # (`f(x) + y`, `X{..} + y` — бинарный); открывающая, запятая
+            # и операторы — операнда слева нет (унарный).
+            if j < 0 or text[j] in ";{(,=+-*/%&|<>!?:~^[":
+                continue  # унарный
+            left, right = _operands_at(i)
+            lu, ru = _unit_of(left), _unit_of(right)
+            if lu and ru and lu != ru:
+                out.append(f"{label}: mixes `{lu}` and `{ru}` in "
+                           f"`{text[i]}` (does not compile: E1203)")
+        return out
+
+    def _unit_arg_findings(call_label, args_raw, cands, kind_lists):
+        """Единица-аргумент в параметр строгого чужого типа (не компилируется).
+
+        Находка — только когда каждый покрывающий по арности кандидат
+        с известным видом ждёт строгий тип (единица/класс/enum/фундамент)
+        и НИ ОДИН не ждёт эту единицу; неизвестные виды (`T`, `...`)
+        отбрасываются, как в числовой сверке. `Duration`
+        в `GameDur`-параметр проходит: неявный `operator GameDur`
+        у Duration есть.
+        """
+        if args_raw is None or not args_raw.strip():
+            return []
+        args = _split_top(args_raw)
+        out = []
+        for i, arg in enumerate(args):
+            u = _unit_of(arg)
+            if not u:
+                continue
+            pos = []
+            for cand, kl in zip(cands, kind_lists):
+                lo, hi = cand[0], cand[1]
+                if not (lo <= len(args) and (hi is None or len(args) <= hi)):
+                    continue
+                if i < len(kl) and kl[i]:
+                    pos.append((_kind_of(_short_type(kl[i]), idx),
+                                _short_type(kl[i])))
+            known = [(k, s) for k, s in pos if k]
+            if not known:
+                continue
+            if ({k for k, _ in known} <= {"unit", "class", "enum", "fund"}
+                    and all(s != u and not (u == "Duration"
+                                            and s == "GameDur")
+                            for _, s in known)):
+                want = ", ".join(sorted({s for _, s in pos}))
+                out.append(f"{label}: `{call_label}` takes `{want}` at "
+                           f"position {i + 1}, got `{u}` (does not compile)")
+        return out
+
     def _cands_for_qual(chain):
         """(arity, kinds) за квалифицированным именем (точное + хвосты).
 
@@ -1148,6 +1321,9 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
             findings.extend(
                 _numeric_arg_findings(label, name, a_raw, cands,
                                       pk_by_short.get(name, []), idx))
+            findings.extend(
+                _unit_arg_findings(name, a_raw, cands,
+                                   pk_by_short.get(name, [])))
     # Вызовы с явными шаблонными аргументами (`GetAbility<T>(...)`):
     # арность сверяется как у обычных вызовов, когда сигнатура известна
     # (ресивер фрагмента нетипизирован — та же консервативность, что ниже).
@@ -1173,6 +1349,9 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
                 findings.extend(
                     _arity_findings(label, dot + name + "<...>",
                                     a_text, a_raw, cands))
+                findings.extend(
+                    _unit_arg_findings(dot + name + "<...>", a_raw, cands,
+                                       pk_by_short.get(name, [])))
     for m in _NAME_QUAL_RE.finditer(text):
         chain = m.group(1)
         if chain in quals or chain in qsuffix:
@@ -1191,6 +1370,10 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
                         _numeric_arg_findings(label, chain, a_raw,
                                               [a for a, _ in pairs],
                                               [k for _, k in pairs], idx))
+                    findings.extend(
+                        _unit_arg_findings(chain, a_raw,
+                                           [a for a, _ in pairs],
+                                           [k for _, k in pairs]))
             continue
         segs = chain.split("::")
         if segs[0] in declared or segs[0] in local_types:
@@ -1260,6 +1443,9 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
             findings.extend(
                 _numeric_arg_findings(label, "." + name, a_raw, cands,
                                       pk_by_short.get(name, []), idx))
+            findings.extend(
+                _unit_arg_findings("." + name, a_raw, cands,
+                                   pk_by_short.get(name, [])))
     # Голые использования (`return x;`, `x + 1`): имя обязано быть объявлено
     # в блоке, словом SDK, макросом или типом; иначе пример не соберётся.
     for m in _BARE_USE_RE.finditer(text):
@@ -1306,6 +1492,61 @@ def _check_names(code, label, idx, extra_declared=frozenset(),
     findings.extend(
         f"{label}: string literal into `{m.group(1)}` (does not compile)"
         for m in _STR_ASSIGN_RE.finditer(code))
+    # Смешение единиц в бинарных `+`/`-` (E1203): `d + t`, `Distance{..} +
+    # Duration{..}` — ни члены, ни свободные операторы units.hpp такого нет.
+    findings.extend(_unit_binop_findings())
+    # Присваивание чужой единицы после объявления (`d = Duration{...}`,
+    # `d += t`): инициализатор в объявлении уже покрыт _check_init_type,
+    # поэтому строки-объявления (`Type name =`) здесь пропускаются.
+    for m in re.finditer(r"(?<![A-Za-z0-9_:])([A-Za-z_]\w*)\s*"
+                         r"([+-]?=)(?![=>])", text):
+        op_at = m.start(2)
+        if op_at > 0 and text[op_at - 1] in "<>=!+-*/%&|^":
+            continue  # `<=`/`==` — сравнение, а не присваивание
+        j = m.start(1) - 1
+        while j >= 0 and text[j] in " \t\n":
+            j -= 1
+        if j >= 0 and (text[j].isalnum() or text[j] in "_:>*&)]"):
+            continue  # объявление (`Type name =`) или член/индекс
+        name = m.group(1)
+        want = var_types.get(name)
+        if want not in _UNITS:
+            continue
+        k, depth, n = m.end(), 0, len(text)
+        while k < n:
+            ch = text[k]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif ch == ";" and depth == 0:
+                break
+            k += 1
+        got = _unit_of(text[m.end():k])
+        if got and got != want:
+            findings.append(f"{label}: `{name}` is `{want}`, assigned "
+                            f"`{got}` (does not compile)")
+    # Возврат чужой единицы из функции с известным типом: `return
+    # Duration{...}` из `Distance`-функции. Без предшествующего определения
+    # (фрагмент без сигнатуры) гейт молчит — недоказуемо.
+    def_spans = [d for d in re.finditer(
+        r"([A-Za-z_][\w:]*)\s+[A-Za-z_]\w*\s*\([^;{}]*\)\s*"
+        r"(?:const\s*)?(?:noexcept\s*)?\{", text)]
+    for m in re.finditer(r"\b(?:return|co_return)\s*([^;]+);", text):
+        got = _unit_of(m.group(1))
+        if not got:
+            continue
+        want = ""
+        for d in def_spans:
+            if d.start() < m.start():
+                want = _short_type(d.group(1))
+        if not want or want == "auto" or want == got:
+            continue
+        if _kind_of(want, idx):
+            findings.append(f"{label}: returns `{got}` from `{want}` "
+                            "function (does not compile)")
     return findings
 
 
@@ -3959,6 +4200,61 @@ def self_test() -> int:
             "}\n```\n",
             encoding="utf-8")
         check("docs-template-arity", _check_docs_dir(droo) != [])
+        # Round-5 probes (review rounds 1-7): unit algebra the name/arity
+        # lint missed must fail the gate: mixed units in a binary `+`
+        # (E1203), a unit argument into a foreign strict parameter, an
+        # assignment of a foreign unit and a return of a foreign unit.
+        sem.write_text(
+            "bad\n```cpp\nauto x = dota::Distance{1.0f} + "
+            "dota::Duration{1.0f};\n```\n",
+            encoding="utf-8")
+        check("docs-unit-binop-ctor", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.write_text(
+            "bad\n```cpp\ndota::Distance a = dota::Distance{1.0f};\n"
+            "dota::Duration b = dota::Duration{2.0f};\n"
+            "dota::Distance c = a + b;\n```\n",
+            encoding="utf-8")
+        check("docs-unit-binop-vars", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.write_text(
+            "bad\n```cpp\nvoid Tick(dota::CHero me) {\n"
+            "  me.MoveTo(dota::Duration{1.0f});\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-unit-arg-mismatch", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.write_text(
+            "bad\n```cpp\nvoid f() {\n"
+            "  dota::Distance d = dota::Distance{1.0f};\n"
+            "  d = dota::Duration{2.0f};\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-unit-assign", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.write_text(
+            "bad\n```cpp\ndota::Distance f() {\n"
+            "  return dota::Duration{1.0f};\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-unit-return", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        sem.write_text(
+            "bad\n```cpp\ndota::Distance f() {\n"
+            "  return dota::Distance{1.0f} + dota::Duration{1.0f};\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-unit-return-binop", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        # Same-unit algebra stays clean: no false positives on valid code.
+        sem.write_text(
+            "ok\n```cpp\ndota::Distance f(dota::Distance d) {\n"
+            "  d += d;\n"
+            "  return d + d;\n"
+            "}\n```\n",
+            encoding="utf-8")
+        check("docs-unit-same-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text("", encoding="utf-8")
         # Discovery, not a hard list: a brand-new docs file with a broken
         # example fails too (historically docs/migrate.md slipped through).
