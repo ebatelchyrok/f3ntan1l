@@ -1,6 +1,7 @@
 #pragma once
 
 #include "coff_env.hpp"
+#include "edition_gate.hpp"
 #include "kernel_process.hpp"
 #include "dota/fentanyl.hpp"
 #include "dota/player_resource_abi.hpp"
@@ -591,6 +592,8 @@ inline std::string AbiGateCheck(uint32_t plugin_version, uint32_t plugin_pin,
          " pin " + std::to_string(plugin_pin) + ")";
 }
 
+// SAM-230 (plan_v3 V-03): the edition gate lives in edition_gate.hpp
+// (Windows-free, test-pinned); all three load paths call it from here.
 class ModuleManager {
   struct LoadedDll {
     HMODULE hmod = nullptr;
@@ -604,6 +607,8 @@ class ModuleManager {
     // SAM-178: режимы/имя DLL (опциональные экспорты, как в COFF).
     uint32_t manifest_modes = ::fn::kModeAny;
     std::string manifest_name; // копия имени (для `f3n ps`)
+    // SAM-204: копия DotaPluginOrderLinks (для `f3n ps`, поле order_links).
+    std::string manifest_order_links;
     // SAM-178 fix: owner для сервисов, зарегистрированных entry/OnLoad
     // этого DLL (dispatch env у LoadLibrary-модулей нет, без этого всё
     // падало в owner 0 и переживало выгрузку). 0 = нет (не грузится).

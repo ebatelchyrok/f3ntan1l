@@ -38,7 +38,7 @@ public:
   void OnUnload() {}
 
   void OnUpdate() {
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive())
       return;
 
@@ -50,7 +50,7 @@ public:
     if (n > 256)
       n = 256;
     const float my_hp =
-        static_cast<float>(me.Health().ValueOr(0));
+        static_cast<float>(me.Hp().ValueOr(0));
     const Vector here = me.Pos().ValueOr(Vector{});
 
     // Строки снапшота — POD (вид + индекс), хранилище у вызывающего.

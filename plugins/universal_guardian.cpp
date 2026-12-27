@@ -6,7 +6,7 @@ class UniversalGuardian {
 public:
     void OnFocusFire(const monitors::FocusFireAlert& alert) {
         ::dota::profiler::ScopedZone profile_zone;
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive() || !alert.victim || !alert.victim.IsSameTeam(me)) return;
 
         const auto guard_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);

@@ -26,6 +26,12 @@ namespace dota::nav {
 // Thread: submit on any thread; the solve runs on a pool worker. Snapshot
 //   and scratch travel by value (spans only); the caller keeps the backing
 //   cells, scratch storage and out path alive until completion.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one pool hop + one sync solve; no allocation.
+// Source: —
+// Since: —
 template <size_t Cap>
 auto SolveSender(NavSnapshot s, CellPos from, CellPos goal, SolveOpts o,
                  SolveScratch sc, Path<Cap> &out) noexcept {
@@ -43,6 +49,12 @@ auto SolveSender(NavSnapshot s, CellPos from, CellPos goal, SolveOpts o,
 // Thread: submit on any thread; the solve runs on a pool worker. Snapshot
 //   and scratch travel by value (spans only); the caller keeps the backing
 //   cells, scratch storage and out path alive until completion.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one pool hop + (1 + ready edges) sync solves; no allocation.
+// Source: —
+// Since: —
 template <size_t Cap>
 auto SolveWithEdgesSender(NavSnapshot s, CellPos from, CellPos goal,
                           SolveOpts o, Mobility m, SolveScratch sc,
@@ -64,6 +76,12 @@ auto SolveWithEdgesSender(NavSnapshot s, CellPos from, CellPos goal,
 // Thread: submit on any thread; the solve runs on a pool worker. Snapshot
 //   and scratch travel by value (spans only); the caller keeps the backing
 //   cells, scratch storage and out path alive until completion.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one pool hop + coarse solve + one fine solve per leg; no allocation.
+// Source: —
+// Since: —
 template <size_t Cap>
 auto SolveHierarchicalSender(NavSnapshot s, CellPos from, CellPos goal,
                              SolveOpts o, uint32_t stride, SolveScratch sc,
@@ -84,6 +102,12 @@ auto SolveHierarchicalSender(NavSnapshot s, CellPos from, CellPos goal,
 //   by value (spans only).
 // Thread: stepping thread (inline, no hop). Empty path (n == 0) means
 //   no route.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Free — one sync solve when stepped; snapshot/scratch ride in the frame by value (spans only).
+// Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveAsync(NavSnapshot s, CellPos from, CellPos goal,
                                  SolveOpts o, SolveScratch sc) {
@@ -100,6 +124,12 @@ dota::Task<Path<Cap>> SolveAsync(NavSnapshot s, CellPos from, CellPos goal,
 // Cost: (1 + ready edges) sync solves when stepped.
 // Thread: stepping thread (inline, no hop). Empty path (n == 0) means
 //   no route.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: (1 + ready edges) sync solves when stepped.
+// Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveWithEdgesAsync(NavSnapshot s, CellPos from,
                                           CellPos goal, SolveOpts o,
@@ -119,6 +149,12 @@ dota::Task<Path<Cap>> SolveWithEdgesAsync(NavSnapshot s, CellPos from,
 // Cost: coarse solve + one fine solve per leg when stepped.
 // Thread: stepping thread (inline, no hop). Empty path (n == 0) means
 //   no route.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: coarse solve + one fine solve per leg when stepped.
+// Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<Path<Cap>> SolveHierarchicalAsync(NavSnapshot s, CellPos from,
                                              CellPos goal, SolveOpts o,
@@ -135,6 +171,12 @@ dota::Task<Path<Cap>> SolveHierarchicalAsync(NavSnapshot s, CellPos from,
 // Low-level: sync EtaForRoute, co_returned; O(1), no verbs, no awaits.
 // Cost: O(1), no allocation.
 // Thread: any.
+// Unit: Duration (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), no allocation.
+// Source: —
+// Since: —
 template <size_t Cap>
 dota::Task<fn::Estimate<Duration>> EtaAsync(const Path<Cap> &path, Speed speed,
                                            float danger) {

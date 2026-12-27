@@ -31,8 +31,20 @@ class FlatMap {
     // Low-level: counter increment, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     void Bump() noexcept { ++mut_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static uint64_t HashKey(const K& k) noexcept {
         if constexpr (std::is_integral_v<K> || std::is_enum_v<K>) {
             uint64_t x = static_cast<uint64_t>(k);
@@ -49,6 +61,12 @@ class FlatMap {
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Rehash(uint32_t new_cap) {
         FN_ASSERT(new_cap > 0 && (new_cap & (new_cap - 1u)) == 0u, "fn::FlatMap::Rehash needs pow2 capacity");
         FN_ASSERT(new_cap <= SIZE_MAX / sizeof(Bucket), "fn::FlatMap size overflow");
@@ -77,6 +95,12 @@ class FlatMap {
         Bump();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     uint32_t ProbeForInsert(const K& key, bool& out_found) {
         if (cap_ == 0 || (used_slots_ + 1) * 10 >= cap_ * 7) {
             uint32_t next_c = cap_ == 0 ? 16 : (count_ * 2 >= cap_ ? cap_ * 2 : cap_);
@@ -100,6 +124,12 @@ class FlatMap {
         return (first_tomb != UINT32_MAX) ? first_tomb : idx;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename... VArgs>
     V& InitSlot(uint32_t target, const K& key, VArgs&&... args) {
         if (buckets_[target].state == State::Empty) ++used_slots_;
@@ -142,6 +172,12 @@ public:
         MapPtr    map_     = nullptr;
         uint32_t  gen_     = 0;
 
+        // Unit: —
+        // Thread level: —
+        // Phase: —
+        // Price: —
+        // Source: —
+        // Since: —
         void SkipEmpty() noexcept {
             while (idx_ < cap_ && buckets_[idx_].state != State::Filled) {
                 ++idx_;
@@ -152,6 +188,12 @@ public:
         // Low-level: generation compare, no host verbs.
         // Cost: one branch, no locks.
         // Thread: owning thread only.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: Cheap — one branch, no locks.
+        // Source: —
+        // Since: —
         void Check() const noexcept {
             FN_ASSERT(map_ != nullptr, "FlatMap iterator is null");
             FN_ASSERT(gen_ == map_->mut_, "FlatMap iterator invalidated by mutation");
@@ -228,6 +270,12 @@ public:
     FlatMap(const FlatMap&) = delete;
     FlatMap& operator=(const FlatMap&) = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Clear() noexcept {
         if (!buckets_) return;
         if (count_ > 0) Bump();
@@ -252,6 +300,12 @@ public:
         return InitSlot(target, key);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     V& InsertOrAssign(const K& key, V val) {
         bool found = false;
         uint32_t target = ProbeForInsert(key, found);
@@ -263,6 +317,12 @@ public:
         return InitSlot(target, key, std::move(val));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     V& GetOrInsert(const K& key, V default_val) {
         bool found = false;
         uint32_t target = ProbeForInsert(key, found);
@@ -270,13 +330,55 @@ public:
         return InitSlot(target, key, std::move(default_val));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Iterator      begin() noexcept { return Iterator(buckets_, cap_, 0, this); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Iterator      end() noexcept { return Iterator(buckets_, cap_, cap_, this); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     ConstIterator begin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     ConstIterator end() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     ConstIterator cbegin() const noexcept { return ConstIterator(buckets_, cap_, 0, this); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     ConstIterator cend() const noexcept { return ConstIterator(buckets_, cap_, cap_, this); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename FnT>
     const FlatMap& ForEach(FnT&& fn) const noexcept(
         std::is_invocable_v<FnT, const K&, const V&>
@@ -294,6 +396,12 @@ public:
         return *this;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     V* Find(const K& key) noexcept {
         if (cap_ == 0) return nullptr;
         uint32_t mask = cap_ - 1;
@@ -305,6 +413,12 @@ public:
         return nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     const V* Find(const K& key) const noexcept {
         if (cap_ == 0) return nullptr;
         uint32_t mask = cap_ - 1;
@@ -316,8 +430,20 @@ public:
         return nullptr;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool Contains(const K& key) const noexcept { return Find(key) != nullptr; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool Remove(const K& key) noexcept {
         if (cap_ == 0) return false;
         uint32_t mask = cap_ - 1;
@@ -336,11 +462,23 @@ public:
         return false;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     V GetOr(const K& key, V fallback) const noexcept {
         const V* p = Find(key);
         return p ? *p : std::move(fallback);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Reserve(uint32_t min_cap) {
         if (min_cap <= cap_) return;
         uint32_t next_c = 16;
@@ -351,6 +489,12 @@ public:
         Rehash(next_c);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename Pred>
     uint32_t EraseIf(Pred&& pred) noexcept(
         std::is_nothrow_invocable_v<Pred, const K&, V&>) {
@@ -368,18 +512,36 @@ public:
         return removed;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     uint32_t Size() const noexcept { return count_; }
 
     // What: live entry count, fn spelling.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Len() const noexcept { return count_; }
 
     // What: checked value access, empty Option when the key is missing.
     // Low-level: open-addressing probe, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     Option<V*> At(const K& key) noexcept {
         V* p = Find(key);
         if (p == nullptr) return {};
@@ -390,6 +552,12 @@ public:
     // Low-level: open-addressing probe, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: any thread while the map is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     Option<const V*> At(const K& key) const noexcept {
         const V* p = Find(key);
         if (p == nullptr) return {};
@@ -400,9 +568,27 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Mutation() const noexcept { return mut_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool     Empty() const noexcept { return count_ == 0; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     uint32_t Capacity() const noexcept { return cap_; }
 };
 

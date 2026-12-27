@@ -29,23 +29,31 @@ Error codes (each failure carries code + text):
 
 Trust levels (K-18): "catalog" (signed with a project key), "local" (signed
 with a user-accepted key), "unsigned" (hash only, installs with a warning).
-v1 HONEST STATUS: there is no cryptographic backend yet (no vendored crypto,
-no keyring; lands with `f3n` key management, wave 4), so `verify` CANNOT
-confirm any signature. Every v1 package therefore reports "unsigned" with a
-warning; claimed `key_id` values are listed under `unverified_signatures`
-and must be shown to the user as UNVERIFIED claims, never as proof of
-origin. Granting "catalog"/"local" on a self-proclaimed `key_id` would let
-a repackaged forgery (`{"key_id":"project-key","sig":"forged"}`) pose as
-trusted — v1 refuses to do that. See docs/plugin-authoring.md for the
-honest boundary (a signature proves origin, not benign intent).
+Signatures are real ed25519 (tools/f3n_keys.py, stdlib only) over the
+package hash. `verify` grants "catalog"/"local" ONLY when a signature
+checks out against the caller's keyring (`trusted_keys` + membership in
+`catalog_keys`/`local_keys`); without the keyring every package reports
+"unsigned" with a warning, claimed `key_id` values are listed under
+`unverified_signatures` and must be shown to the user as UNVERIFIED claims,
+never as proof of origin. Granting trust on a self-proclaimed `key_id`
+would let a repackaged forgery (`{"key_id":"project-key","sig":"forged"}`)
+pose as trusted — verify refuses to do that. A signature verified with a
+key listed in `revoked` is rejected (F3P_05). See
+docs/plugin-authoring.md for the honest boundary (a signature proves
+origin, not benign intent).
 
 Usage:
   python3 tools/f3p.py --self-test   # error cases + round-trip, no artifacts
+
+Version evolution (SAM-237): format versions, forward migration with a
+backup first, and user-facing incompatibility messages live in
+tools/formats.py (`probe`/`migrate`/`explain f3p F3P_01`).
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import struct
 import sys
@@ -93,14 +101,46 @@ REQUIRED_FILES = (".f3n.manifest", "plugin.obj", "sig")
 REQUIRED_DIRS = ("meta/",)
 OPTIONAL_DIRS = ("rules/", "tables/", "locale/", "assets/")
 OPTIONAL_FILES = ("CHANGELOG.md",)
+# SAM-223 (plan_v3 U-24/B4-7): translation files live in locale/<lang>.json.
+# locale/en.json is the main language and the runtime fallback: it must exist
+# whenever locale/ is non-empty and must cover every key used by the other
+# languages. Partial non-English files are allowed: the SDK Resolve() falls
+# back to English and the host journals the miss (see dota/locale.hpp).
+LOCALE_FALLBACK = "locale/en.json"
+
+def _ed():
+    """Lazy tools/f3n_keys.py (works however f3p itself was imported)."""
+    try:
+        import f3n_keys as mod  # type: ignore[import-not-found]
+
+        return mod
+    except ImportError:
+        path = Path(__file__).resolve().parent / "f3n_keys.py"
+        spec = importlib.util.spec_from_file_location("f3n_keys", path)
+        if spec is None or spec.loader is None:
+            raise F3PError("F3P_02", f"corrupt install: sibling {path} missing")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["f3n_keys"] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+
+def _valid_sig(pub_hex: str, package_hash_hex: str, sig_hex: str) -> bool:
+    """One ed25519 claim check, fail closed (never raises)."""
+    try:
+        return _ed().verify_package_hex(pub_hex, package_hash_hex, sig_hex)
+    except (ValueError, AttributeError):
+        return False
+
 
 HONEST_BOUNDARY = (
     "Signing and isolation protect against corruption and substitution, "
     "not against malicious code inside a signed package. Rights are always shown."
 )
 DEFERRED_CRYPTO_NOTE = (
-    "signatures are structurally checked only; cryptographic verification "
-    "lands with f3n key management (wave 4). Treat claimed key_ids as unverified."
+    "no keyring was given, so no signature could be checked "
+    "(pass trusted_keys + catalog_keys/local_keys to verify). "
+    "Treat claimed key_ids as unverified."
 )
 
 
@@ -205,6 +245,16 @@ def _check_manifest_shape(man: dict, req: list, opt: list) -> None:
         raise F3PError(
             "F3P_05", "invalid manifest: caps_optional outside caps_required"
         )
+    # SAM-230 (plan_v3 V-03): optional edition pin (fn::kCurrentEdition at
+    # pack time). Absent = legacy card; present must be an integer >= 1
+    # (a bool is not an edition, even though bool is an int in Python).
+    if "edition" in man:
+        ed = man["edition"]
+        if not isinstance(ed, int) or isinstance(ed, bool) or ed < 1:
+            raise F3PError(
+                "F3P_05",
+                f"invalid manifest: bad 'edition' ({ed!r}, want integer >= 1)",
+            )
     deps = man.get("deps", [])
     if not isinstance(deps, list):
         raise F3PError("F3P_05", "invalid manifest: 'deps' must be a string list")
@@ -319,6 +369,67 @@ def _iter_package_files(src_dir: Path) -> list[Path]:
     return out
 
 
+def _parse_locale_file(name: str, data: bytes) -> dict[str, str]:
+    """Parse one locale/<lang>.json file (string->non-empty-string map)."""
+    try:
+        obj = json.loads(data.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as e:
+        raise F3PError("F3P_02", f"corrupt package: locale file {name!r} unreadable ({e})")
+    if (
+        not isinstance(obj, dict)
+        or not obj
+        or any(
+            not isinstance(k, str) or not k or not isinstance(v, str) or not v
+            for k, v in obj.items()
+        )
+    ):
+        raise F3PError(
+            "F3P_05",
+            f"invalid manifest: locale file {name!r} must be a non-empty string->string object",
+        )
+    return obj
+
+
+def _check_locales(files: dict[str, bytes]) -> list[str]:
+    """Validate locale/*.json entries. Returns fallback warnings.
+
+    Hard rules (raise): en.json missing while locale/ is non-empty, en.json
+    missing a key used by another language. Soft: other languages may lag
+    behind en.json (warning per file, runtime Resolve falls back + journals).
+    """
+    loc = {n: d for n, d in files.items() if n.startswith("locale/") and not n.endswith("/")}
+    if not loc:
+        return []
+    if LOCALE_FALLBACK not in loc:
+        raise F3PError(
+            "F3P_05", "invalid manifest: locale/ without locale/en.json fallback"
+        )
+    ref = _parse_locale_file(LOCALE_FALLBACK, loc[LOCALE_FALLBACK])
+    parsed: dict[str, dict[str, str]] = {}
+    for name in sorted(loc):
+        if name == LOCALE_FALLBACK:
+            continue
+        parsed[name] = _parse_locale_file(name, loc[name])
+    union: set[str] = set(ref)
+    for table in parsed.values():
+        union |= set(table)
+    missing_en = sorted(union - set(ref))
+    if missing_en:
+        raise F3PError(
+            "F3P_05",
+            "invalid manifest: locale/en.json misses keys: " + ", ".join(missing_en),
+        )
+    warnings = []
+    for name in sorted(parsed):
+        missing = sorted(union - set(parsed[name]))
+        if missing:
+            warnings.append(
+                f"{name}: missing {len(missing)} key(s), falls back to English: "
+                + ", ".join(missing)
+            )
+    return warnings
+
+
 def _check_src_layout(src: Path) -> None:
     # Early refusal: anything pack cannot verify must not become a package.
     for p in sorted(src.rglob("*")):
@@ -337,8 +448,18 @@ def _check_src_layout(src: Path) -> None:
             raise F3PError("F3P_02", f"corrupt package: unknown entry {rel!r}")
 
 
-def pack(src_dir: str | Path, out_path: str | Path) -> None:
-    """Build a .f3p archive from an author dir (manifest + plugin.obj + ...)."""
+def pack(
+    src_dir: str | Path,
+    out_path: str | Path,
+    sign_with: list[tuple[str, bytes | str]] | None = None,
+) -> None:
+    """Build a .f3p archive from an author dir (manifest + plugin.obj + ...).
+
+    `sign_with` is [(key_id, seed)] (seed bytes or hex): each key adds a real
+    ed25519 signature over the package hash (tools/f3n_keys.py). Without it
+    the package ships hash-only ("unsigned"): installable locally with a
+    warning, never from the catalog.
+    """
     src = Path(src_dir)
     man = _load_manifest(src)
     _check_format_version(man)
@@ -352,6 +473,15 @@ def pack(src_dir: str | Path, out_path: str | Path) -> None:
     _check_src_layout(src)
     _check_image_link(obj.read_bytes(), req, opt)
     _check_manifest_shape(man, req, opt)
+    _check_locales(
+        {
+            p.relative_to(src).as_posix(): p.read_bytes()
+            for p in (src / "locale").rglob("*")
+            if p.is_file()
+        }
+        if (src / "locale").is_dir()
+        else {}
+    )
 
     files: dict[str, str] = {}
     for rel in _iter_package_files(src):
@@ -374,6 +504,14 @@ def pack(src_dir: str | Path, out_path: str | Path) -> None:
     for s in sig["signatures"]:
         if not isinstance(s, dict) or not s.get("key_id") or not s.get("sig"):
             raise F3PError("F3P_05", "invalid manifest: signature needs key_id + sig")
+    for key_id, seed in sign_with or []:
+        try:
+            seed_hex = seed.hex() if isinstance(seed, (bytes, bytearray)) else str(seed)
+            _ed().check_key_id(key_id)
+            proof = _ed().sign_package_hex(seed_hex, package_hash)
+        except ValueError as e:
+            raise F3PError("F3P_05", f"invalid manifest: bad signing key ({e})") from e
+        sig["signatures"].append({"key_id": key_id, "sig": proof})
     sig_bytes = json.dumps(sig, indent=2, sort_keys=True).encode("utf-8")
 
     out = Path(out_path)
@@ -411,13 +549,17 @@ def verify(
     path: str | Path,
     catalog_keys: tuple[str, ...] = (),
     local_keys: tuple[str, ...] = (),
+    trusted_keys: dict[str, str] | None = None,
+    revoked: tuple[str, ...] | list[str] = (),
 ) -> dict:
     """Verify a .f3p archive. Returns a report; raises F3PError on failure.
 
-    `catalog_keys` / `local_keys` are reserved for wave-4 `f3n` key
-    management: v1 has no cryptographic backend, so they never raise the
-    trust level (see the module docstring). They are accepted now so the
-    wave-4 CLI can pass keyrings without an API break.
+    `trusted_keys` maps key_id -> ed25519 public key hex (the keyring);
+    a signature counts only when it checks out against this map AND the
+    key_id is a member of `catalog_keys` ("catalog") or `local_keys`
+    ("local"). Without the keyring the package is "unsigned" (claims stay
+    UNVERIFIED). A verified signature from a `revoked` key_id is rejected
+    with F3P_05.
     """
     # NOTE: the manifest entry is read (entry-level CRC enforced) and the
     # version is checked BEFORE the whole-archive CRC sweep, so a future
@@ -491,11 +633,14 @@ def verify(
     req, opt = _check_caps_shape(man)
     _check_manifest_shape(man, req, opt)
     _check_image_link(entries["plugin.obj"], req, opt)
+    locale_warnings = _check_locales(content)
 
-    # --- Trust: v1 has no crypto backend, so signatures NEVER buy
-    # catalog/local. Claimed key_ids are reported unverified; a forged
-    # {"key_id": <project-key>, "sig": ...} still lands on "unsigned".
-    _ = (catalog_keys, local_keys)  # reserved for wave-4 f3n key management
+    # --- Trust: ed25519 over the package hash. Hashes above already pinned
+    # every byte, so a repack forgery fails before it reaches this point;
+    # still, trust is granted ONLY on a verified signature (never on a
+    # self-proclaimed key_id).
+    ring = trusted_keys or {}
+    revoked_set = set(revoked or ())
     raw_sigs = sig.get("signatures", [])
     if not isinstance(raw_sigs, list):
         raise F3PError("F3P_05", "invalid manifest: 'signatures' must be a list")
@@ -503,24 +648,49 @@ def verify(
         if not isinstance(s, dict) or not s.get("key_id") or not s.get("sig"):
             raise F3PError("F3P_05", "invalid manifest: signature needs key_id + sig")
     claimed = sorted({s["key_id"] for s in raw_sigs if isinstance(s.get("key_id"), str)})
-    warning = (
-        "unsigned package: hash verified, "
-        + HONEST_BOUNDARY
-        + " "
-        + DEFERRED_CRYPTO_NOTE
+    verified = sorted(
+        kid
+        for kid in claimed
+        if isinstance(ring.get(kid), str)
+        and any(
+            _valid_sig(ring[kid], package_hash, s["sig"])
+            for s in raw_sigs
+            if s.get("key_id") == kid and isinstance(s.get("sig"), str)
+        )
     )
-    if claimed:
-        warning += f" Claimed (UNVERIFIED) signer(s): {', '.join(claimed)}."
+    for kid in verified:
+        if kid in revoked_set:
+            raise F3PError("F3P_05", f"revoked signing key: {kid!r}")
+    if any(k in catalog_keys for k in verified):
+        trust = "catalog"
+    elif any(k in local_keys for k in verified):
+        trust = "local"
     else:
-        warning += " Author unknown."
+        trust = "unsigned"
+    if trust == "unsigned":
+        warning = (
+            "unsigned package: hash verified, "
+            + HONEST_BOUNDARY
+            + " "
+            + DEFERRED_CRYPTO_NOTE
+        )
+        if claimed:
+            warning += f" Claimed (UNVERIFIED) signer(s): {', '.join(claimed)}."
+        else:
+            warning += " Author unknown."
+    else:
+        by = ", ".join(k for k in verified if k in catalog_keys or k in local_keys)
+        warning = f"signed package: signature by {by} ({trust} trust). " + HONEST_BOUNDARY
     return {
         "name": man["name"],
         "version": man["version"],
         "caps_required": req,
         "caps_optional": opt,
-        "trust": "unsigned",
+        "trust": trust,
         "warning": warning,
-        "unverified_signatures": claimed,
+        "verified_signatures": verified,
+        "unverified_signatures": [k for k in claimed if k not in verified],
+        "locale_warnings": locale_warnings,
     }
 
 
@@ -543,12 +713,15 @@ def _synthetic_obj(req_mask: int, opt_mask: int = 0) -> bytes:
     """
     rdata = struct.pack("<QQ", req_mask, opt_mask)
     text = b"\xc3"
-    # Symbol table: section defs (with 1 aux each) + two EXTERNAL symbols.
-    # Long names live in the string table (offsets from its start).
-    strtab_strings = b"DotaPluginCaps\0DotaPluginCapsOptional\0"
+    # Symbol table: section defs (with 1 aux each) + three EXTERNAL symbols
+    # (DotaPluginCaps[/Optional] + DotaPluginEntry, the loader audit needs
+    # the entry point present). Long names live in the string table
+    # (offsets from its start).
+    strtab_strings = b"DotaPluginCaps\0DotaPluginCapsOptional\0DotaPluginEntry\0"
     strtab = struct.pack("<I", 4 + len(strtab_strings)) + strtab_strings
     off_caps = 4
     off_opt = 4 + len(b"DotaPluginCaps\0")
+    off_entry = 4 + len(b"DotaPluginCaps\0DotaPluginCapsOptional\0")
     syms = b""
 
     def section_sym(name: bytes, idx: int) -> bytes:
@@ -566,7 +739,8 @@ def _synthetic_obj(req_mask: int, opt_mask: int = 0) -> bytes:
     syms += section_sym(b".text\0\0\0", 2)
     syms += extern_sym(off_caps, 0, 1)
     syms += extern_sym(off_opt, 8, 1)
-    nsyms = 2 + 2 + 2  # 2 section syms + 2 aux + 2 externs
+    syms += extern_sym(off_entry, 0, 2)
+    nsyms = 2 + 2 + 3  # 2 section syms + 2 aux + 3 externs
     nsec = 2
     hdr_size = 20
     sec_size = 40
@@ -710,6 +884,45 @@ def self_test() -> int:
                 and rep_s["unverified_signatures"] == ["project-key"],
                 f"forged signature stays unsigned ({keys or 'no keys'})",
             )
+        # Real signatures (SAM-224): pack(sign_with) + verify with the
+        # keyring grants catalog/local; tamper still fails on the hash
+        # (F3P_03, signature never masks a substitution); a revoked key
+        # fails closed (F3P_05); a stranger's keyring learns nothing.
+        ed = _ed()
+        author = ed.keygen("author-key")
+        src3 = t / "src3"
+        src3.mkdir()
+        _write_author_dir(src3)
+        pkg3 = t / "real.f3p"
+        pack(src3, pkg3, sign_with=[("author-key", author["seed"])])
+        ring = {"author-key": author["public"]}
+        rep_c = verify(pkg3, catalog_keys=("author-key",), trusted_keys=ring)
+        check(
+            rep_c["trust"] == "catalog"
+            and rep_c["verified_signatures"] == ["author-key"],
+            "real signature grants catalog",
+        )
+        rep_l = verify(pkg3, local_keys=("author-key",), trusted_keys=ring)
+        check(rep_l["trust"] == "local", "real signature grants local")
+        rep_u = verify(pkg3, catalog_keys=("author-key",),
+                       trusted_keys={"author-key": ed.keygen("other")["public"]})
+        check(rep_u["trust"] == "unsigned", "stranger keyring stays unsigned")
+        expect_code(
+            lambda: verify(pkg3, catalog_keys=("author-key",),
+                           trusted_keys=ring, revoked=("author-key",)),
+            "F3P_05",
+            "revoked key rejected",
+        )
+        tamper3 = t / "tamper3.f3p"
+        pack(src3, tamper3, sign_with=[("author-key", author["seed"])])
+        entries = _read_entries(tamper3)
+        entries["meta/tool.json"] = b'{"tool":"evil"}'
+        _rezip_with(entries, tamper3)
+        expect_code(
+            lambda: verify(tamper3, catalog_keys=("author-key",), trusted_keys=ring),
+            "F3P_03",
+            "signed but substituted package rejected",
+        )
         # Corrupt: not a zip.
         (t / "bad.f3p").write_bytes(b"not-a-zip")
         expect_code(lambda: verify(t / "bad.f3p"), "F3P_02", "corrupt zip")
@@ -862,6 +1075,53 @@ def self_test() -> int:
         entries["meta/"] = b""
         _rezip_with(_resign(entries), me)
         expect_code(lambda: verify(me), "F3P_02", "empty meta/")
+        # SAM-223 locales: partial ru packs fine, verify warns with the
+        # fallback list (runtime Resolve falls back to English + journals).
+        loc = t / "loc"
+        loc.mkdir()
+        _write_author_dir(loc)
+        (loc / "locale").mkdir()
+        (loc / "locale" / "en.json").write_text(
+            json.dumps({"a.b": "A", "c.d": "C"}), encoding="utf-8"
+        )
+        (loc / "locale" / "ru.json").write_text(
+            json.dumps({"a.b": "A-ru"}), encoding="utf-8"
+        )
+        lpkg = t / "loc.f3p"
+        pack(loc, lpkg)
+        rep_l = verify(lpkg)
+        check(
+            rep_l["locale_warnings"]
+            == ["locale/ru.json: missing 1 key(s), falls back to English: c.d"],
+            "partial locale warns with fallback list",
+        )
+        # A key used by ru but missing in en breaks the fallback: pack refuses.
+        (loc / "locale" / "ru.json").write_text(
+            json.dumps({"a.b": "A-ru", "e.f": "E-ru"}), encoding="utf-8"
+        )
+        expect_code(
+            lambda: pack(loc, t / "loc2.f3p"), "F3P_05", "en.json misses package key"
+        )
+        # locale/ without en.json: no fallback, pack refuses.
+        (loc / "locale" / "en.json").unlink()
+        expect_code(
+            lambda: pack(loc, t / "loc3.f3p"),
+            "F3P_05",
+            "locale without en.json fallback",
+        )
+        # Broken locale json smuggled past pack (re-signed): verify refuses.
+        (loc / "locale" / "en.json").write_text(
+            json.dumps({"a.b": "A"}), encoding="utf-8"
+        )
+        (loc / "locale" / "ru.json").write_text(
+            json.dumps({"a.b": "A-ru"}), encoding="utf-8"
+        )
+        lb = t / "lb.f3p"
+        pack(loc, lb)
+        entries = _read_entries(lb)
+        entries["locale/ru.json"] = b"{broken"
+        _rezip_with(_resign(entries), lb)
+        expect_code(lambda: verify(lb), "F3P_02", "broken locale json")
     print("self-test: OK" if failures == 0 else f"self-test: {failures} FAILURES")
     return 1 if failures else 0
 

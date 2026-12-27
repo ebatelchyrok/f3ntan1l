@@ -62,7 +62,7 @@ void Tick(CHero me) {
 
   // Денай союзного крипа ниже 15% HP в радиусе атаки.
   const Distance range = me.AttackRange();
-  for (CNPC creep : World::LaneCreeps().AlliesOf(me).Alive()) {
+  for (CNPC creep : ::dota::Entities::LaneCreeps().AlliesOf(me).Alive()) {
     if (creep.HealthPct() < 0.15f &&
         me.DistanceTo(creep).units <= range.units) {
       me.Attack(creep);
@@ -99,7 +99,7 @@ public:
     for (CAbility ab : me.AbilitiesStream()) {
       if (n >= 4)
         break;
-      if (ab && ab.IsReady())
+      if (ab && ab.Ready())
         pool[n++] = ab;
     }
     if (auto plan = combo::PlanCombo(me, target, {pool, n})) {
@@ -121,7 +121,7 @@ void Tick(CHero me) {
   if (!verdict.retreat)
     return;
 
-  if (verdict.save.HasValue() && verdict.save->IsReady())
+  if (verdict.save.HasValue() && verdict.save->Ready())
     verdict.save->CastTarget(me, Enum::OrderPriority::ComboCast);
 
   auto danger = map_aware::PathDanger(me.Pos().ValueOr(Vector{}),
@@ -135,10 +135,14 @@ void Tick(CHero me) {
 
 ## 4. Руны и варды
 
-```cpp
+```c++
 void Tick(CHero me) {
-  for (CRune rune : World::Runes()) {
-    if (!rune || !rune.IsBounty())
+  for (Live<CRune> h : ctx::g.Runes()) {
+    auto view = h.Now(ctx::g);
+    if (!view)
+      continue;
+    const CRune &rune = view->Value(ctx::g);
+    if (!rune.IsBounty())
       continue;
     if (me.DistanceTo(rune).units > 600.0f)
       continue;
@@ -148,7 +152,7 @@ void Tick(CHero me) {
   // WardSpot — эвристика без ABI-базы вард-спотов (UNVERIFIED):
   // кольцо сэмплов вокруг zone, фильтр IsTraversable + HasLineOfSight.
   if (auto spot = map_aware::WardSpot(me.Pos().ValueOr(Vector{}), false)) {
-    if (auto ward = me.Item<items::ObserverWard>()) {
+    if (auto ward = me.Item(ItemId::ObserverWard)) {
       if (ward->CanCastAt(*spot))
         script::CastAtIfReady(*ward, *spot);
     }
@@ -157,7 +161,7 @@ void Tick(CHero me) {
 ```
 
 Без строковых доменных вызовов: предметы только через
-`ItemId`/`me.Item<T>()`, руны через `World::Runes()`.
+`ItemId`/`me.Item<T>()`, руны через `ctx::g.Runes()` + `Live<CRune>::Now`.
 
 ## 5. Покупка и сборка
 
@@ -179,7 +183,7 @@ void Tick(CHero me) {
 
 ### Retained menu
 
-```cpp
+```c++
 bool OnLoad() {
   auto tab = Menu::Create("MyPlugin", "Combat", "Targeting");
   auto group = tab.CreateGroup("Search");
@@ -200,6 +204,9 @@ CMenuSliderFloat radius_{};
 
 ```cpp
 void OnDraw() {
+  // Состояние оверлея (в плагине обычно поля класса, здесь локально).
+  bool enabled_flag_ = true;
+  float radius_tmp_ = 1200.0f;
   if (auto win = ui::Window("My Plugin")) {
     ui::Text("Targeting");
     ui::Checkbox("Enabled", enabled_flag_);
@@ -218,13 +225,13 @@ void OnDraw() {
 ```cpp
 void OnGameEventEx(const events::GameEventView &v) {
   switch (v.Id()) {
-  case events::GameEventId::DotaPlayerKill: {
+  case game_events::GameEventId::DotaPlayerKill: {
     auto kill = v.As<events::payload::DotaPlayerKill::View>();
     if (auto victim = kill.VictimUserid())
       Log::Info("kill detected");
     break;
   }
-  case events::GameEventId::DotaRunePickup: {
+  case game_events::GameEventId::DotaRunePickup: {
     auto rune = v.As<events::payload::DotaRunePickup::View>();
     if (auto runeHash = rune.Rune())
       Log::Info("rune picked");
@@ -246,7 +253,7 @@ void OnGameEventEx(const events::GameEventView &v) {
 
 ## 8. Схемные поля: enum, массивы, строки, blob-оверлеи
 
-```cpp
+```c++
 // Enum-поле: приходит как schema_enum, вложенные движковые enum тоже.
 if (auto mv = npc.ReadEnum<schema::FieldId::m_eMoveType>()) {
   (void)*mv;
@@ -265,7 +272,7 @@ obj.ReadStringInto<schema::FieldArrayId::m_iszPlayerName>(name, sizeof(name));
 
 // Указательные строки (CUtlSymbolLarge/CUtlString/KeyValues): только uintptr_t,
 // дереференс остаётся на стороне движка.
-uintptr_t ptr = obj.StringPointer<schema::FieldId::m_iszPrivateVScripts>();
+uintptr_t ptr = obj.StringPointer<schema::FieldId::m_sModelName>();
 
 // BLOB > 8 байт: точный размер из дампа + грубый kind. Блобы — сырой слой:
 // публичные классы их не отдают, только dota::detail::raw (SAM-63 §4.1).
@@ -283,9 +290,9 @@ if (auto vec = dota::detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
 
 ## 9. Параллельный скоринг
 
-```cpp
+```c++
 fn::SmallVec<CHero, 16> enemies;
-for (CHero h : World::Heroes().EnemiesOf(me).Alive().NotDormant()) {
+for (CHero h : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
   if (enemies.Size() < 16)
     enemies.Push(h);
 }
@@ -303,7 +310,7 @@ for (size_t i = 1; i < enemies.Size(); ++i) {
 }
 
 if (enemies.Size() > 0 &&
-    score[best] >= static_cast<float>(enemies[best].Health().ValueOr(0))) {
+    score[best] >= static_cast<float>(enemies[best].Hp().ValueOr(0))) {
   if (auto ult = me.Ultimate())
     script::CastIfReady(ult, enemies[best]);
 }
@@ -377,7 +384,7 @@ just codegen-rs-check
 `just build`. Пять шагов внутри одного `OnUpdate`:
 
 1. `script::Playing()` + `script::Me()` — гейт матча и локальный герой.
-2. `World::Heroes().EnemiesOf(me).Alive().NotDormant()` — выбор цели.
+2. `::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()` — выбор цели.
 3. `script::CastIfReady(*me.Item<items::Sheepstick>(), target)` — каст без
    обречённых приказов: `false` вместо приказа, который не исполнится.
 4. `combo::PlanCombo` / `combo::CommitCombo` — жадный typed-план до 8 шагов,
@@ -441,7 +448,7 @@ public:
 
 `CAbility::CanCast(caster, target)` возвращает
 `fn::Result<bool, CastError>` с типизированной причиной отказа.
-Типизированные обёртки (`CTargetedUnitAbility`, `items::Sheepstick`, ...)
+Типизированные обёртки (`CTargetedUnitAbility`, `ItemOf<ItemId::Sheepstick>`, ...)
 дают bool-проверку на месте: `CanCastOn(target)` / `CanCastAt(pos)`.
 Лукап: `Item<T>()` возвращает `fn::Option<T>`,
 `FindAbility()` — `fn::Option<CAbility>`, `GetAbility<T>()` — обёртку
@@ -449,12 +456,12 @@ public:
 `IsOk()`/`HasValue()`, затем `Value()`/`operator*`.
 Никаких исключений, никакого `FN_TRY`.
 
-```cpp
+```c++
 // using namespace dota;
 
 void TryHex(CHero me, CNPC target) {
   // 1. Предмет может отсутствовать: пустой Option — норма, не ошибка.
-  auto hex = me.Item<items::Sheepstick>();
+  auto hex = me.Item(ItemId::Sheepstick);
   if (!hex.HasValue())
     return;
   // 2. Готовность — bool-вердикт: дальность, живость цели, мана, кулдаун.
@@ -466,7 +473,7 @@ void TryHex(CHero me, CNPC target) {
 
 void TryHexVerbose(CHero me, CNPC target) {
   // Тот же путь, но с типизированной причиной отказа.
-  auto hex = me.Item<items::Sheepstick>();
+  auto hex = me.Item(ItemId::Sheepstick);
   if (!hex.HasValue())
     return;
   fn::Result<bool, CastError> can =
@@ -558,7 +565,7 @@ public:
 
 Частые Lua-идиомы и наши эквиваленты:
 
-```cpp
+```c++
 // FindUnitsInRadius с произвольным фильтром -> предикат, типизировано.
 auto low = dx::EnemiesIf(me, 1200_u, [](const CHero &h) noexcept {
   return h.CurrentHealth() < 400;
@@ -566,6 +573,7 @@ auto low = dx::EnemiesIf(me, 1200_u, [](const CHero &h) noexcept {
 // GetSpecialValueFor("damage") -> именованный типизированный акцессор,
 // талант/септэр/шард применяются хостом автоматически (лучше, чем в Lua,
 // где бонусы талантов дописывают вручную).
+auto laguna = me.GetAbility<abilities::LionFingerOfDeath>(); // контекст: способность Lion
 Damage d = laguna.DamageValue();
 // Timers:CreateTimer -> poll-модель без колбэков и утечек.
 script::Every tick{0.25_s};
@@ -596,6 +604,10 @@ uint32_t r = rng.Range(1u, 101u); // полуинтервал [lo, hi): 1..100 �
 struct PushState {
   fn::Channel<uint32_t, 8> decisions_; // член плагина: живёт дольше задач
 };
+
+// Скоринг и выдача — код автора (объявления ради компилируемости примера).
+float EvalLane(uint32_t i);       // только чтение мира, без кастов
+void CastPush(uint32_t decision); // ордера — только на игровом потоке
 
 // Воркер: тяжёлый скоринг без доступа к кастам.
 void ScoreThunk(void* ctx) noexcept {
@@ -676,6 +688,7 @@ void Tick(CHero me, CNPC target) {
 
 ```cpp
 // using namespace dota;
+void TryHex(CHero me, CNPC target); // определено в §13 выше
 
 class Hunter {
   targeting::TargetLock lock_{};
@@ -708,7 +721,7 @@ public:
 
 Три инструмента от простого к сложному, все без колбэков и потоков:
 
-```cpp
+```c++
 // using namespace dota;
 
 // 1. Периодический гейт — член плагина, не временный объект.
@@ -739,7 +752,7 @@ Task<void> WatchStun(CNPC foe) {
 // 3. Каст как awaitable: приказ уходит на следующем тике, co_await ждёт
 // фазу/КД и возвращает типизированную причину отказа.
 Task<void> HexCast(CHero me, CNPC foe) {
-  auto hex = me.Item<items::Sheepstick>();
+  auto hex = me.Item(ItemId::Sheepstick);
   if (!hex.HasValue())
     co_return;
   fn::Result<bool, CastError> r = co_await hex->RawAbility().CastVerified(foe);

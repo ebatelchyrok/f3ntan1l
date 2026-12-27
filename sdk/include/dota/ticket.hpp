@@ -47,6 +47,12 @@ enum class TicketState : uint8_t {
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char *Describe(TicketState s) noexcept {
   switch (s) {
   case TicketState::Queued: return "queued";
@@ -81,8 +87,12 @@ constexpr int StateRank(TicketState s) noexcept {
 
 } // namespace detail_ticket
 
+// Порог просрочки подтверждения M-03: Acked ждут три медианы задержки
+// (оценка — LatencyEstimator в dota/order_pipeline.hpp), дальше — NoAck.
+inline constexpr float kNoAckOverdueFactor = 3.0f;
+
 // Designated-init данные приказа (третий слой): те же поля, что у
-// orders::OrderBuilder, плюс ключ идемпотентности (key уходит в транспорт
+// orders::detail_orders::Order, плюс ключ идемпотентности (key уходит в транспорт
 // как tag_hash) и локальные метки origin/channel (M-02/M-04: в транспорт V1
 // не уходят, см. ToBuilder — только диагностика и подсказки планировщику).
 struct OrderSpec {
@@ -99,30 +109,52 @@ struct OrderSpec {
   Hash32 key = 0;
   Hash32 origin = 0;
 
-  // What: проверка спеки и сборка orders::OrderBuilder для отправки.
-  // Локальные метки origin/channel в билдер не переносятся (у транспорта V1
+  // What: проверка спеки и сборка orders::detail_orders::Order для отправки.
+  // Локальные метки origin/channel в заявку не переносятся (у транспорта V1
   // нет их полей) — молча, но задокументировано в Ticket::Origin/Channel.
   // Low-level: та же таблица RequiredArgs, что у orders::SubmitWithTag.
   // Cost: сканы дескрипторов, без аллокаций и локов.
   // Thread: any.
-  fn::Result<orders::OrderBuilder, orders::OrderError> ToBuilder() const noexcept {
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — сканы дескрипторов, без аллокаций и локов.
+  // Source: —
+  // Since: —
+  fn::Result<orders::detail_orders::Order, orders::OrderError> ToBuilder() const noexcept {
     using orders::OrderError;
     if (kind == Enum::UnitOrder::None)
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadOrder);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadOrder);
     if (!issuer.IsValid())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadIssuer);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadIssuer);
     const uint8_t args = orders::RequiredArgs(kind);
     if (args == 0xFFu)
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadOrder);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadOrder);
     if (orders::detail_orders::PublishesTarget(args) && !target.IsValid())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadTarget);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadTarget);
     if (orders::detail_orders::PublishesAbility(args) && !ability.IsValid())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadAbility);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadAbility);
     if (orders::detail_orders::PublishesPosition(args) && !pos.HasValue())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadPosition);
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadPosition);
     if (orders::detail_orders::PublishesDirection(args) && !direction.HasValue())
-      return fn::Result<orders::OrderBuilder, OrderError>::MakeErr(OrderError::BadDirection);
-    orders::OrderBuilder b{};
+      return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(OrderError::BadDirection);
+    // Контекстно-свободный префикс нормализации (тот же fail-closed, что в
+    // NormalizeOrder конвейера): нефинитные координаты — не спека, отказ до
+    // транспорта. Поэтому EnsureSent/деструктор никогда не отправляют NaN/Inf
+    // даже в обход полного конвейера (дедуп/звенья/права — только через
+    // RunOrderPipeline с контекстом хоста).
+    if (orders::detail_orders::PublishesPosition(args) && pos.HasValue()) {
+      if (!orders::detail_orders::IsFinitePos(*pos))
+        return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(
+            OrderError::BadPosition);
+    }
+    if (orders::detail_orders::PublishesDirection(args) &&
+        direction.HasValue()) {
+      if (!orders::detail_orders::IsFinitePos(*direction))
+        return fn::Result<orders::detail_orders::Order, OrderError>::MakeErr(
+            OrderError::BadDirection);
+    }
+    orders::detail_orders::Order b{};
     b.order = kind;
     b.issuer = issuer;
     b.target = target;
@@ -134,7 +166,7 @@ struct OrderSpec {
     b.priority = priority;
     b.dedup_window = dedup;
     b.queue = queue;
-    return fn::Result<orders::OrderBuilder, OrderError>::MakeOk(b);
+    return fn::Result<orders::detail_orders::Order, OrderError>::MakeOk(b);
   }
 };
 
@@ -208,6 +240,12 @@ struct TicketStage : fn::exec::detail::SenderTag {
   // Low-level: построение Op, без вербов.
   // Cost: ноль (постановка — в Start).
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль (постановка — в Start).
+  // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{ticket, want, std::move(rcvr)};
   }
@@ -215,6 +253,12 @@ struct TicketStage : fn::exec::detail::SenderTag {
   // Low-level: построение Op, без вербов.
   // Cost: ноль (постановка — в Start).
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль (постановка — в Start).
+  // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
     return Op<Rcvr>{ticket, want, std::move(rcvr)};
   }
@@ -248,7 +292,10 @@ public:
   // Thread: игровой.
   Ticket(Ticket &&o) noexcept
       : spec_(o.spec_), tag_(o.tag_), state_(o.state_), fail_(o.fail_),
-        channel_(o.channel_), disarmed_(o.disarmed_) {
+        channel_(o.channel_), expected_ack_(o.expected_ack_),
+        disarmed_(o.disarmed_), pipe_passed_(o.pipe_passed_),
+        bound_(o.bound_), observe_only_(o.observe_only_),
+        limit_wait_(o.limit_wait_) {
     o.state_ = TicketState::Done;
     o.disarmed_ = true;
   }
@@ -264,7 +311,12 @@ public:
       state_ = o.state_;
       fail_ = o.fail_;
       channel_ = o.channel_;
+      expected_ack_ = o.expected_ack_;
       disarmed_ = o.disarmed_;
+      pipe_passed_ = o.pipe_passed_;
+      bound_ = o.bound_;
+      observe_only_ = o.observe_only_;
+      limit_wait_ = o.limit_wait_;
       o.state_ = TicketState::Done;
       o.disarmed_ = true;
     }
@@ -275,6 +327,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   Ticket &Priority(Enum::OrderPriority p) noexcept {
     if (state_ == TicketState::Queued) {
       spec_.priority = p;
@@ -287,6 +345,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   Ticket &Queue(bool q = true) noexcept {
     if (state_ == TicketState::Queued) {
       spec_.queue = q;
@@ -299,6 +363,12 @@ public:
   // Low-level: поле спеки → tag_hash транспорта, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   Ticket &Key(Hash32 key) noexcept {
     if (state_ == TicketState::Queued) {
       spec_.key = key;
@@ -313,6 +383,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   Ticket &Origin(Hash32 origin) noexcept {
     if (state_ == TicketState::Queued) {
       spec_.origin = origin;
@@ -326,18 +402,207 @@ public:
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   Ticket &Channel(Duration d) noexcept {
     channel_ = d;
     return *this;
   }
+  // What: ожидаемое время подтверждения (M-03): сколько ждать Acked после
+  // Sent до NoAck. Ставит конвейер из оценки задержки (ApplyExpectedAck) или
+  // автор вручную; действует только до отправки, в транспорт не уходит.
+  // Low-level: поле, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  Ticket &ExpectAck(Duration d) noexcept {
+    if (state_ == TicketState::Queued) {
+      expected_ack_ = d;
+    } else {
+      FN_ASSERT(false, "Ticket::ExpectAck after send is ignored");
+    }
+    return *this;
+  }
+  // What: ожидаемое время подтверждения (см. ExpectAck): ноль — оценка ещё
+  // не ставилась; порог просрочки — три медианы (см. kNoAckOverdueFactor).
+  // Low-level: поле, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  // Unit: Duration (тип возврата)
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  Duration ExpectedAck() const noexcept { return expected_ack_; }
+  // What: истёк ли срок ожидания подтверждения (M-03): время с отправки
+  // больше ожидаемого, умноженного на kNoAckOverdueFactor. Ручного повтора
+  // нет: просрочку фиксирует NoteNoAck, повтор — за сверщиками (Y-12).
+  // Low-level: сравнение float, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  bool Overdue(Duration elapsed_since_sent) const noexcept {
+    if (expected_ack_.seconds <= 0.0f)
+      return false;
+    return elapsed_since_sent.seconds >
+           expected_ack_.seconds * kNoAckOverdueFactor;
+  }
+  // What: принять нормализованную спеку из конвейера (SAM-204 M-06):
+  // конвейер владеет приказом после BindTicket, тикет везёт его копию.
+  // Действует только до отправки (потом — игнор с FN_ASSERT, как Priority).
+  // Low-level: копия спеки, без вербов.
+  // Cost: копия спеки; без аллокаций и локов.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — копия спеки; без аллокаций и локов.
+  // Source: —
+  // Since: —
+  void SyncSpec(const OrderSpec &s) noexcept {
+    if (state_ != TicketState::Queued) {
+      FN_ASSERT(false, "Ticket::SyncSpec after send is ignored");
+      return;
+    }
+    spec_ = s;
+  }
+  // What: отметить успешный прогон конвейера (ставит RunOrderPipeline).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  void NotePipePassed() noexcept { pipe_passed_ = true; }
+  // What: отметить привязку к OrderCtx (ставит BindTicket конвейера).
+  // Привязанный тикет идёт только через RunOrderPipeline: его EnsureSent
+  // (включая деструктор) без прогона отказывает Failed(Vetoed) вместо
+  // отправки сырого ордера в обход стадий конвейера.
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  void NoteBound() noexcept { bound_ = true; }
+  // What: отметить режим наблюдения M-20 (ставит RunObserved после полного
+  // прогона конвейера): тикет прошёл все стадии и записан в журнал, но в
+  // движок не уйдёт — EnsureSent откажет Failed(Vetoed) вместо отправки.
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  void NoteObserveOnly() noexcept { observe_only_ = true; }
+  // What: стоит ли режим наблюдения (тикет в журнале, отправки не будет).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  bool IsObserveOnly() const noexcept { return observe_only_; }
+  // What: прошёл ли тикет конвейер (защёлка NotePipePassed).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  bool IsPipePassed() const noexcept { return pipe_passed_; }
+  // What: звено EngineLimit отложило ордер до следующего окна (M-09): флаг
+  // ставит хост через ctx.ticket, когда Admit отказал; после отправки/
+  // отказа ожидание кончилось и флаг не читается (см. WaitingOnEngineLimit).
+  // Low-level: флаг, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  void NoteLimitWait() noexcept {
+    if (state_ == TicketState::Queued)
+      limit_wait_ = true;
+  }
+  // What: ждёт ли ордер окна EngineLimit прямо сейчас (видно в профайлере).
+  // Low-level: флаг + состояние, без вербов.
+  // Cost: ноль.
+  // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  bool WaitingOnEngineLimit() const noexcept {
+    return limit_wait_ && state_ == TicketState::Queued;
+  }
 
   // What: отправить намерение, если ещё Queued (идемпотентно).
+  // Полный путь — привязать тикет к OrderCtx (BindTicket) и прогнать
+  // RunOrderPipeline: отказ конвейера переводит тикет в Failed/Replaced и
+  // отправки нет; успех синхронизирует нормализованную спеку (SyncSpec) и
+  // ставит NotePipePassed. Привязанный тикет без прогона (bound, но не
+  // pipe-passed — забыли RunOrderPipeline) отказывает Failed(Vetoed): сырой
+  // ордер в обход validate/normalize/dedupe/звеньев/прав не уходит, в том
+  // числе из деструктора. Режим наблюдения (NoteObserveOnly от RunObserved)
+  // отказывает Failed(Vetoed): конвейер пройден, журнал записан, отправки нет.
+  // Непривязанный тикет стадий дедупа/звеньев/прав не
+  // проходит (им нужен контекст хоста), но ToBuilder всегда валидирует форму
+  // и финитность координат — местный префикс нормализации.
   // Low-level: OrderSpec::ToBuilder + Orders_SubmitTagged, без вербов сверх.
   // Cost: одна отправка; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — одна отправка; без аллокаций и локов.
+  // Source: —
+  // Since: —
   void EnsureSent() noexcept {
     if (state_ != TicketState::Queued)
       return;
+    if (observe_only_) {
+      NoteFailed(orders::OrderError::Vetoed);
+      return;
+    }
+    if (bound_ && !pipe_passed_) {
+      NoteFailed(orders::OrderError::Vetoed);
+      return;
+    }
     auto built = spec_.ToBuilder();
     if (built.IsErr()) {
       NoteFailed(*built.Err());
@@ -358,21 +623,45 @@ public:
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   TicketState State() const noexcept { return state_; }
   // What: находится ли тикет ровно в этом состоянии.
   // Low-level: сравнение поля, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   bool Is(TicketState s) const noexcept { return state_ == s; }
   // What: завершён ли приказ (Done).
   // Low-level: сравнение поля, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   bool Ok() const noexcept { return state_ == TicketState::Done; }
   // What: причина отказа/замены (статический текст, никогда null).
   // Low-level: поле/Describe, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   const char *Reason() const noexcept {
     if (state_ == TicketState::Failed)
       return orders::Describe(fail_);
@@ -384,11 +673,23 @@ public:
   // Low-level: ссылка на поле, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   const OrderSpec &Spec() const noexcept { return spec_; }
   // What: ожидаемая длина ченнелинга (см. Channel).
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: Duration (тип возврата)
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   Duration ChannelHint() const noexcept { return channel_; }
 
   // Хост/тест-шов подтверждений (сюда встанут ack-вербы таблицы):
@@ -396,6 +697,12 @@ public:
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   void NoteAcked() noexcept {
     if (detail_ticket::StateRank(state_) < detail_ticket::StateRank(TicketState::Acked) &&
         state_ != TicketState::Failed && state_ != TicketState::Replaced)
@@ -405,6 +712,12 @@ public:
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   void NoteStarted() noexcept {
     if (detail_ticket::StateRank(state_) < detail_ticket::StateRank(TicketState::Started) &&
         state_ != TicketState::Failed && state_ != TicketState::Replaced)
@@ -414,6 +727,12 @@ public:
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   void NoteDone() noexcept {
     if (state_ != TicketState::Failed && state_ != TicketState::Replaced)
       state_ = TicketState::Done;
@@ -422,16 +741,43 @@ public:
   // Low-level: поля, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   void NoteFailed(orders::OrderError e) noexcept {
     if (state_ != TicketState::Done) {
       state_ = TicketState::Failed;
       fail_ = e;
     }
   }
+  // What: отметить просрочку подтверждения (M-03): Sent без Acked за
+  // kNoAckOverdueFactor от ожидаемого — Failed(NoAck). Терминалы не трогает.
+  // Low-level: поля, без вербов.
+  // Cost: ноль.
+  // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
+  void NoteNoAck() noexcept {
+    if (state_ == TicketState::Sent)
+      NoteFailed(orders::OrderError::NoAck);
+  }
   // What: отметить перебитие приказом с большим приоритетом.
   // Low-level: поля, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   void NoteReplaced() noexcept {
     if (state_ != TicketState::Done && state_ != TicketState::Failed)
       state_ = TicketState::Replaced;
@@ -441,21 +787,45 @@ public:
   // Low-level: TicketStage-сендер, без вербов сверх GameTick.
   // Cost: ноль до постановки; диспетч на тик до готовности.
   // Thread: игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой тик.
+  // Price: ноль до постановки; диспетч на тик до готовности.
+  // Source: —
+  // Since: —
   TicketStage Acked() noexcept { return TicketStage{this, TicketState::Acked}; }
   // What: ждать начала каста/анимации.
   // Low-level: TicketStage-сендер, без вербов сверх GameTick.
   // Cost: ноль до постановки; диспетч на тик до готовности.
   // Thread: игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой тик.
+  // Price: ноль до постановки; диспетч на тик до готовности.
+  // Source: —
+  // Since: —
   TicketStage Started() noexcept { return TicketStage{this, TicketState::Started}; }
   // What: ждать завершения приказа.
   // Low-level: TicketStage-сендер, без вербов сверх GameTick.
   // Cost: ноль до постановки; диспетч на тик до готовности.
   // Thread: игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой тик.
+  // Price: ноль до постановки; диспетч на тик до готовности.
+  // Source: —
+  // Since: —
   TicketStage Done() noexcept { return TicketStage{this, TicketState::Done}; }
   // What: ждать не ниже указанного состояния прогресса.
   // Low-level: TicketStage-сендер, без вербов сверх GameTick.
   // Cost: ноль до постановки; диспетч на тик до готовности.
   // Thread: игровой тик.
+  // Unit: —
+  // Thread level: Game
+  // Phase: игровой тик.
+  // Price: ноль до постановки; диспетч на тик до готовности.
+  // Source: —
+  // Since: —
   TicketStage Until(TicketState want) noexcept { return TicketStage{this, want}; }
 
   // What: связать тикет как сендер (co_await t == Until(Done)).
@@ -463,6 +833,12 @@ public:
   // именованный тикет ждут через t.Done()/Acked()/Started()/Until(s).
   // Cost: ноль (постановка — в Start).
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль (постановка — в Start).
+  // Source: —
+  // Since: —
   template <typename Rcvr> TicketStage::Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return TicketStage::Op<Rcvr>{this, TicketState::Done, std::move(rcvr)};
   }
@@ -471,11 +847,23 @@ public:
   // Low-level: поле, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   orders::OrderError Fail() const noexcept { return fail_; }
   // What: разоружён ли тикет move-ом (ожидания по нему — Err(Internal)).
   // Low-level: флаг, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   bool IsDisarmed() const noexcept { return disarmed_; }
 
 private:
@@ -484,13 +872,24 @@ private:
   TicketState state_ = TicketState::Queued;
   orders::OrderError fail_ = orders::OrderError::NoBridge;
   Duration channel_ = Duration{0.0f};
+  Duration expected_ack_ = Duration{0.0f};
   bool disarmed_ = false;
+  bool pipe_passed_ = false;
+  bool bound_ = false;
+  bool observe_only_ = false; // M-20: прогон был наблюдением, отправки нет
+  bool limit_wait_ = false;
 };
 
 // What: отправить тикет при нужде и встать на GameTick (реализация Op).
 // Low-level: Ticket::EnsureSent + GameTick().Enqueue, без вербов сверх.
 // Cost: O(1) + отправка при первом старте.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: O(1) + отправка при первом старте.
+// Source: —
+// Since: —
 template <typename Rcvr> void TicketStage::Op<Rcvr>::Start() noexcept {
   if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
     if (rcvr.Abandoned()) {
@@ -508,6 +907,12 @@ template <typename Rcvr> void TicketStage::Op<Rcvr>::Start() noexcept {
 // любом want не ниже Acked; без прогресса за kMaxStageWaitTicks — Timeout.
 // Cost: O(1) на диспетч.
 // Thread: игровой тик.
+// Unit: —
+// Thread level: Game
+// Phase: игровой тик.
+// Price: O(1) на диспетч.
+// Source: —
+// Since: —
 template <typename Rcvr> void TicketStage::Op<Rcvr>::Dispatch(void *ctx) noexcept {
   auto *self = static_cast<Op *>(ctx);
   if constexpr (requires(const Rcvr &r) { r.Abandoned(); }) {
@@ -589,6 +994,12 @@ template <Target K> class CastDraft {
     spec_.kind = kind;
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   // What: цель-юнит (только для видов с целью-юнитом).
   // Low-level: поле спеки, без вербов.
@@ -607,6 +1018,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   CastDraft &Target(WorldPos pos) noexcept {
     static_assert(K == Target::Point || K == Target::PointOrUnit,
                   "[SAM201-E01] Target(точка): способность принимает только "
@@ -620,6 +1037,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   CastDraft &Queue(bool q = true) noexcept {
     spec_.queue = q;
     return *this;
@@ -628,6 +1051,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   CastDraft &Priority(Enum::OrderPriority p) noexcept {
     spec_.priority = p;
     return *this;
@@ -636,6 +1065,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   CastDraft &Key(Hash32 key) noexcept {
     spec_.key = key;
     return *this;
@@ -644,6 +1079,12 @@ public:
   // Low-level: поле спеки, без вербов.
   // Cost: ноль.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   CastDraft &Origin(Hash32 origin) noexcept {
     spec_.origin = origin;
     return *this;
@@ -652,6 +1093,12 @@ public:
   // Low-level: присутствие цели/точки по виду K, без вербов.
   // Cost: ноль.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   fn::Result<OrderSpec, orders::OrderError> Build() const noexcept {
     using orders::OrderError;
     using R = fn::Result<OrderSpec, OrderError>;
@@ -673,6 +1120,12 @@ public:
   // Low-level: dota::Send поверх спеки.
   // Cost: одна отправка; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — одна отправка; без аллокаций и локов.
+  // Source: —
+  // Since: —
   Ticket Submit() const noexcept;
 
 private:
@@ -715,6 +1168,12 @@ public:
   // Low-level: предмет из инвентаря кастера по I::kId, вид из TargetOfItem.
   // Cost: один верб поиска предмета; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Costly — один верб поиска предмета; без аллокаций и локов.
+  // Source: —
+  // Since: —
   template <typename I>
     requires detail_ticket::ItemClass<I>
   CastDraft<traits::TargetOfItem(I::kId)> Use() const noexcept {
@@ -735,21 +1194,45 @@ public:
   // Low-level: OrderSpec{MoveToPosition} + Ticket, без вербов сверх отправки.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — один ордер; без аллокаций и локов.
+  // Source: —
+  // Since: —
   Ticket MoveTo(WorldPos pos) const noexcept;
   // What: приказ атаки цели (простой ордер: спека + тикет).
   // Low-level: OrderSpec{AttackTarget} + Ticket, без вербов сверх отправки.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — один ордер; без аллокаций и локов.
+  // Source: —
+  // Since: —
   Ticket Attack(const CNPC &target) const noexcept;
   // What: приказ остановки (простой ордер: спека + тикет).
   // Low-level: OrderSpec{Stop} + Ticket, без вербов сверх отправки.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — один ордер; без аллокаций и локов.
+  // Source: —
+  // Since: —
   Ticket Stop() const noexcept;
   // What: приказ удержания позиции (простой ордер: спека + тикет).
   // Low-level: OrderSpec{HoldPosition} + Ticket, без вербов сверх отправки.
   // Cost: один ордер; без аллокаций и локов.
   // Thread: игровой.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — один ордер; без аллокаций и локов.
+  // Source: —
+  // Since: —
   Ticket Hold() const noexcept;
 
 private:
@@ -760,12 +1243,24 @@ private:
 // Low-level: OrderRoot{issuer}, без вербов.
 // Cost: ноль.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 inline OrderRoot Order(const CNPC &issuer) noexcept { return OrderRoot{issuer}; }
 
 // What: корень билдера приказов от ручки Live (второй слой).
 // Low-level: CNPC по Handle ручки, без вербов.
 // Cost: ноль.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 template <typename T> inline OrderRoot Order(const Live<T> &unit) noexcept {
   return OrderRoot{CNPC(unit.Id())};
 }
@@ -774,6 +1269,12 @@ template <typename T> inline OrderRoot Order(const Live<T> &unit) noexcept {
 // Low-level: ToBuilder + Orders_SubmitTagged; Failed-тикет без отправки.
 // Cost: одна отправка; без аллокаций и локов.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — одна отправка; без аллокаций и локов.
+// Source: —
+// Since: —
 inline Ticket Send(const OrderSpec &spec) noexcept {
   Ticket t(spec);
   t.EnsureSent();
@@ -784,6 +1285,12 @@ inline Ticket Send(const OrderSpec &spec) noexcept {
 // Low-level: OrderSpec{MoveToPosition} + Ticket, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 inline Ticket OrderRoot::MoveTo(WorldPos pos) const noexcept {
   OrderSpec spec{};
   spec.kind = Enum::UnitOrder::MoveToPosition;
@@ -797,6 +1304,12 @@ inline Ticket OrderRoot::MoveTo(WorldPos pos) const noexcept {
 // Low-level: OrderSpec{AttackTarget} + Ticket, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 inline Ticket OrderRoot::Attack(const CNPC &target) const noexcept {
   OrderSpec spec{};
   spec.kind = Enum::UnitOrder::AttackTarget;
@@ -809,6 +1322,12 @@ inline Ticket OrderRoot::Attack(const CNPC &target) const noexcept {
 // Low-level: OrderSpec{Stop} + Ticket, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 inline Ticket OrderRoot::Stop() const noexcept {
   OrderSpec spec{};
   spec.kind = Enum::UnitOrder::Stop;
@@ -820,6 +1339,12 @@ inline Ticket OrderRoot::Stop() const noexcept {
 // Low-level: OrderSpec{HoldPosition} + Ticket, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 inline Ticket OrderRoot::Hold() const noexcept {
   OrderSpec spec{};
   spec.kind = Enum::UnitOrder::HoldPosition;
@@ -831,6 +1356,12 @@ inline Ticket OrderRoot::Hold() const noexcept {
 // Low-level: Build + dota::Send поверх спеки.
 // Cost: одна отправка; без аллокаций и локов.
 // Thread: игровой.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — одна отправка; без аллокаций и локов.
+// Source: —
+// Since: —
 template <Target K> inline Ticket CastDraft<K>::Submit() const noexcept {
   auto built = Build();
   if (built.IsErr()) {
@@ -850,6 +1381,12 @@ template <Target K> inline Ticket CastDraft<K>::Submit() const noexcept {
 // Low-level: OrderRoot::MoveTo поверх спеки, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T>
 template <typename P>
 inline Ticket Live<T>::MoveTo(const P &pos) const noexcept {
@@ -864,6 +1401,12 @@ inline Ticket Live<T>::MoveTo(const P &pos) const noexcept {
 // Low-level: OrderRoot::Attack поверх спеки, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T>
 template <typename U>
 inline Ticket Live<T>::Attack(const U &target) const noexcept {
@@ -879,6 +1422,12 @@ inline Ticket Live<T>::Attack(const U &target) const noexcept {
 // Low-level: OrderRoot::Stop поверх спеки, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T> inline Ticket Live<T>::Stop() const noexcept {
   static_assert(std::convertible_to<T, CNPC>,
                 "[SAM201-E04] Stop: ручка не юнита — приказ вне уровня");
@@ -889,6 +1438,12 @@ template <typename T> inline Ticket Live<T>::Stop() const noexcept {
 // Low-level: OrderRoot::Hold поверх спеки, без вербов сверх отправки.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T> inline Ticket Live<T>::Hold() const noexcept {
   static_assert(std::convertible_to<T, CNPC>,
                 "[SAM201-E04] Hold: ручка не юнита — приказ вне уровня");
@@ -899,6 +1454,12 @@ template <typename T> inline Ticket Live<T>::Hold() const noexcept {
 // Low-level: CastDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T>
 template <typename A>
 inline Ticket Live<T>::Cast() const noexcept {
@@ -930,6 +1491,12 @@ inline Ticket Live<T>::Cast() const noexcept {
 // Low-level: CastDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T>
 template <typename A, typename U>
 inline Ticket Live<T>::Cast(const U &target) const noexcept {
@@ -974,6 +1541,12 @@ inline Ticket Live<T>::Cast(const U &target) const noexcept {
 // Low-level: CastDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T>
 template <typename I>
 inline Ticket Live<T>::Use() const noexcept {
@@ -1005,6 +1578,12 @@ inline Ticket Live<T>::Use() const noexcept {
 // Low-level: CastDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
 // Cost: один ордер; без аллокаций и локов.
 // Thread: только игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — один ордер; без аллокаций и локов.
+// Source: —
+// Since: —
 template <typename T>
 template <typename I, typename U>
 inline Ticket Live<T>::Use(const U &target) const noexcept {

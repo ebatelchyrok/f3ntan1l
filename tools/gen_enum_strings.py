@@ -227,7 +227,9 @@ def render(all_enums) -> str:
     # keep the file small; typed values come from static_cast in the ops.
     for e in all_enums:
         fqn, name, members = e["fqn"], e["name"], e["members"]
-        lines.append(f"template <> struct ::fn::EnumInfo<{fqn}> {{")
+        # No leading :: on the specialization: elaborated global
+        # qualification (struct ::fn::...) is MSVC-only; GCC rejects it.
+        lines.append(f"template <> struct fn::EnumInfo<{fqn}> {{")
         lines.append(f'    static constexpr std::string_view kName = "{name}";')
         lines.append(f"    static constexpr size_t kCount = {len(members)};")
         vals = ", ".join(str(v) for _, v in members)

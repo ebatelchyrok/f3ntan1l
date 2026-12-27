@@ -84,16 +84,25 @@ struct RetreatVerdict {
   Duration window{1.0f};
   fn::Option<CItem> save{};
 
-  constexpr bool operator==(const RetreatVerdict &) const noexcept = default;
+  // Non-constexpr by necessity: fn::Option<CItem>::operator== is not
+  // constexpr, and MSVC alone accepts the constexpr spelling (GCC/Clang
+  // diagnose the defaulted body). Runtime comparison is unaffected.
+  bool operator==(const RetreatVerdict &) const noexcept = default;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
   RetreatVerdict out{};
   if (!me || !me.IsAlive()) {
     return out;
   }
   const float hp_pct = me.HealthPct();
-  const float hp = static_cast<float>(me.Health().ValueOr(0));
+  const float hp = static_cast<float>(me.Hp().ValueOr(0));
   const Damage incoming = HealthPrediction::IncomingDamage(me, Duration{1.0f});
   const size_t enemies_near = World::EnemyHeroesNearCount(
       me.Pos().ValueOr(Vector{}), me, Distance{1200.0f});
@@ -104,7 +113,7 @@ inline RetreatVerdict ShouldRetreat(CHero me) noexcept {
   const auto threat_saves = me.QueryCapabilitiesVec<traits::IShieldOrSave>(true);
   for (const traits::IShieldOrSave &sv : threat_saves) {
     CItem it(sv.ability.Id());
-    if (it && it.IsReady()) {
+    if (it && it.IsCastable()) {
       out.save = it;
       break;
     }

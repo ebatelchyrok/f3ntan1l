@@ -43,6 +43,12 @@ struct Ray {
   Vec2 dir{1.0f, 0.0f}; // must be normalized
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr Vec2 ClosestPointOnSegment(Vec2 a, Vec2 b, Vec2 p) noexcept {
   const float dx = b.x - a.x;
   const float dy = b.y - a.y;
@@ -54,16 +60,34 @@ constexpr Vec2 ClosestPointOnSegment(Vec2 a, Vec2 b, Vec2 p) noexcept {
   return {a.x + dx * t, a.y + dy * t};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr float DistSqrToSegment(Vec2 a, Vec2 b, Vec2 p) noexcept {
   return ClosestPointOnSegment(a, b, p).DistSqr(p);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Contains(const Circle &c, Vec2 p) noexcept {
   if (!(c.radius > 0.0f))
     return false;
   return c.center.DistSqr(p) <= c.radius * c.radius;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Contains(const Rect &r, Vec2 p) noexcept {
   return r.IsValid() && r.Contains(p);
 }
@@ -87,6 +111,12 @@ constexpr bool InSpan(Vec2 dir, float cos_half, float dx, float dy,
 }
 } // namespace detail_shapes
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Contains(const Cone &c, Vec2 p) noexcept {
   if (!(c.range > 0.0f) ||
       !(c.half_angle_rad > 0.0f && c.half_angle_rad < ::fn::kPi))
@@ -104,6 +134,12 @@ constexpr bool Contains(const Cone &c, Vec2 p) noexcept {
                                dist2);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Contains(const Line &l, Vec2 p) noexcept {
   if (!(l.width >= 0.0f))
     return false;
@@ -111,6 +147,12 @@ constexpr bool Contains(const Line &l, Vec2 p) noexcept {
   return DistSqrToSegment(l.a, l.b, p) <= half * half;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
   if (!(a.radius > 0.0f) || !(b.radius > 0.0f))
     return false;
@@ -118,6 +160,12 @@ constexpr bool Intersects(const Circle &a, const Circle &b) noexcept {
   return a.center.DistSqr(b.center) <= rr * rr;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Intersects(const Circle &c, const Line &l) noexcept {
   if (!(c.radius > 0.0f) || !(l.width >= 0.0f))
     return false;
@@ -125,6 +173,12 @@ constexpr bool Intersects(const Circle &c, const Line &l) noexcept {
   return DistSqrToSegment(l.a, l.b, c.center) <= half * half;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Intersects(const Line &a, const Line &b) noexcept {
   // Segment-segment intersection of the centerlines. Widths only matter for
   // degeneracy here (a beam overlap test is Contains(circle-approx) or
@@ -147,6 +201,12 @@ constexpr bool Intersects(const Line &a, const Line &b) noexcept {
 
 // Ray vs circle: true + entry distance t along dir when the ray hits.
 // Zero dir never hits.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool RayHitsCircle(const Ray &r, const Circle &c,
                              float &t_out) noexcept {
   if (!(c.radius > 0.0f))
@@ -178,6 +238,12 @@ constexpr Vec2 Rotate(Vec2 v, float cos_a, float sin_a) noexcept {
 }
 } // namespace detail_shapes
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool Intersects(const Cone &c, const Circle &s) noexcept {
   if (!(c.range > 0.0f) ||
       !(c.half_angle_rad > 0.0f && c.half_angle_rad < ::fn::kPi) ||
@@ -231,6 +297,12 @@ constexpr bool Intersects(const Cone &c, const Circle &s) noexcept {
 // into out as indices. Returns the TOTAL match count (may exceed out.size();
 // the first out.size() indices are written, so count > out.size() means
 // truncation). Empty out just counts.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename PosOf, typename Pred>
 constexpr size_t CollectIf(std::span<const T> items, PosOf &&pos_of,
                            Pred &&pred, std::span<uint32_t> out) noexcept(
@@ -246,6 +318,12 @@ constexpr size_t CollectIf(std::span<const T> items, PosOf &&pos_of,
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Circle &c,
@@ -254,6 +332,12 @@ CollectInShape(std::span<const T> items, PosOf &&pos_of, const Circle &c,
                    [&](Vec2 p) noexcept { return Contains(c, p); }, out);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Cone &c,
@@ -262,6 +346,12 @@ CollectInShape(std::span<const T> items, PosOf &&pos_of, const Cone &c,
                    [&](Vec2 p) noexcept { return Contains(c, p); }, out);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Line &l,
@@ -270,6 +360,12 @@ CollectInShape(std::span<const T> items, PosOf &&pos_of, const Line &l,
                    [&](Vec2 p) noexcept { return Contains(l, p); }, out);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename PosOf>
 constexpr size_t
 CollectInShape(std::span<const T> items, PosOf &&pos_of, const Rect &r,

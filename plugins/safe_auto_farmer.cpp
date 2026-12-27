@@ -251,7 +251,7 @@ class SafeAutoFarmer {
         if (me.HealthPct() < FarmTuning::kRetreatHpRatio) return false;
         if (!Aggro::IsTargetedByTower(me)) return false;
 
-        auto allied_creep = World::Creeps()
+        auto allied_creep = ::dota::Entities::Creeps()
                                 .AlliesOf(me)
                                 .Alive()
                                 .InRadiusOf(me, scan_r)
@@ -298,7 +298,7 @@ class SafeAutoFarmer {
     bool TryLastHitOrDeny(const CHero& me, Distance scan_r) noexcept {
         if (!me.CanAttack()) return false;
 
-        auto enemy_kill = World::Creeps()
+        auto enemy_kill = ::dota::Entities::Creeps()
                               .EnemiesOf(me)
                               .CanBeAttacked()
                               .InRadiusOf(me, scan_r)
@@ -317,7 +317,7 @@ class SafeAutoFarmer {
         }
 
         if (allow_deny_.Get()) {
-            auto ally_deny = World::Creeps()
+            auto ally_deny = ::dota::Entities::Creeps()
                                  .AlliesOf(me)
                                  .Alive()
                                  .InRadiusOf(me, scan_r)
@@ -338,7 +338,7 @@ class SafeAutoFarmer {
             }
         }
 
-        auto tower_prep = World::Creeps()
+        auto tower_prep = ::dota::Entities::Creeps()
                               .EnemiesOf(me)
                               .CanBeAttacked()
                               .InRadiusOf(me, me.AttackRange() + FarmTuning::kAttackExtraBuffer)
@@ -347,7 +347,7 @@ class SafeAutoFarmer {
                               })
                               .LowestHP();
         if (tower_prep) {
-            const bool has_other_creep = !World::Creeps()
+            const bool has_other_creep = !::dota::Entities::Creeps()
                                               .EnemiesOf(me)
                                               .CanBeAttacked()
                                               .InRadiusOf(me, me.AttackRange() + FarmTuning::kAttackExtraBuffer)
@@ -369,7 +369,7 @@ class SafeAutoFarmer {
         const Distance rune_r = scan_r < FarmTuning::kMaxRuneSearchRadius
                                     ? scan_r
                                     : FarmTuning::kMaxRuneSearchRadius;
-        auto safe_rune = World::Runes()
+        auto safe_rune = ::dota::q::RuneValues()
                              .InRadiusOf(me, rune_r)
                              .Where([&](const CRune& r) noexcept {
                                  if (!r.IsBounty() && !r.IsWater() && !r.IsWisdom()) return false;
@@ -411,7 +411,7 @@ class SafeAutoFarmer {
         if (!allow_spells_.Get() || !me.CanCastSpells() || me.ManaPct() < FarmTuning::kMinSpellManaRatio) {
             return false;
         }
-        auto creeps = World::Creeps()
+        auto creeps = ::dota::Entities::Creeps()
                           .EnemiesOf(me)
                           .CanBeAttacked()
                           .InRadiusOf(me, scan_r);
@@ -419,7 +419,7 @@ class SafeAutoFarmer {
 
         const auto farmer_nukes = me.QueryCapabilitiesVec<traits::INuke>(true);
         for (const auto& nuke : farmer_nukes) {
-            if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.IsReady()) {
+            if (nuke.raw_damage_override < FarmTuning::kMinNukeHpThreshold && !nuke.ability.Ready()) {
                 continue;
             }
             float raw_r = nuke.ability.CastRange();
@@ -428,7 +428,7 @@ class SafeAutoFarmer {
             auto sol = Spatial::BestCircleAoEInto(me.Pos().ValueOr(Vector{}), cast_r, FarmTuning::kDefaultNukeAoERadius, creeps,
                                                   std::span<CNPC>(nuke_targets, 64));
             if (sol.hit_count >= FarmTuning::kMinAoENukeCreeps) {
-                phase_ = World::NeutralCreeps().InRadiusOf(me, scan_r).Empty()
+                phase_ = ::dota::Entities::NeutralCreeps().InRadiusOf(me, scan_r).Empty()
                              ? FarmPhase::LaneWaveClear
                              : FarmPhase::JungleClear;
                 has_active_goal_ = true;
@@ -445,7 +445,7 @@ class SafeAutoFarmer {
 
     bool TryAttackActiveCreep(const CHero& me, Distance scan_r) noexcept {
         if (!me.CanAttack()) return false;
-        auto target = World::Creeps()
+        auto target = ::dota::Entities::Creeps()
                           .EnemiesOf(me)
                           .CanBeAttacked()
                           .InRadiusOf(me, me.AttackRange() + FarmTuning::kAttackExtraBuffer)
@@ -454,7 +454,7 @@ class SafeAutoFarmer {
                           })
                           .LowestHP();
         if (!target) {
-            target = World::Creeps()
+            target = ::dota::Entities::Creeps()
                          .EnemiesOf(me)
                          .CanBeAttacked()
                          .InRadiusOf(me, scan_r)
@@ -558,7 +558,7 @@ public:
 
     void OnTeleportChanged(const monitors::TeleportInfo& tp, bool started) {
         if (!started || !enabled_.Get()) return;
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !tp.hero || !me.IsEnemy(tp.hero)) return;
 
         PushTpDangerObstacle(tp.end_pos);
@@ -569,14 +569,14 @@ public:
     }
 
     void OnFoWCampActivity(monitors::CCamp camp, CHero enemy, Vector /*pos*/) {
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (me && enemy && me.IsEnemy(enemy)) {
             tainted_camps_.InsertOrAssign(camp.id, GameRules::GetGameTime());
         }
     }
 
     void OnFocusFire(const monitors::FocusFireAlert& alert) {
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (me && alert.victim.Id() == me.Id()) {
             phase_ = FarmPhase::Retreat;
             IssueMoveSafe(me, World::AlliedFountainPos(me), Enum::OrderPriority::PanicInterrupt);
@@ -584,7 +584,7 @@ public:
     }
 
     void OnUpdate() {
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!enabled_.Get() || !hotkey_.IsActive() || !me || !me.IsAlive()) {
             phase_           = FarmPhase::Idle;
             has_active_goal_ = false;
@@ -600,7 +600,7 @@ public:
         const Distance hero_danger = EffectiveDangerRadius(Distance{danger_radius_.Get()}, mode);
 
         dota::ScratchScope tick_scratch;
-        const SoAEntityView soa = World::SoA();
+        const SoAEntityView soa = ::dota::q::detail::LiveView();
         last_nearby_density_ = dota::simd::CountInRadius2D(
             soa, me.Pos().ValueOr(Vector{}), scan_r,
             SoAEntityView::kFlagAlive, SoAEntityView::kFlagDormant);
@@ -632,7 +632,7 @@ public:
 
     void OnDraw() {
         if (!draw_overlay_.Get()) return;
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) return;
 
         Color col = PhaseColor(phase_);

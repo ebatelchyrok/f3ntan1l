@@ -83,6 +83,12 @@ inline ChannelVerdict GateChannel(CHero me, CAbility ch,
 
 // Set toggle state without spamming orders: no-op when already `want`.
 // Returns false when `ab` is not a toggle ability.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool EnsureToggle(CAbility ab, bool want) noexcept {
   if (!ab || !ab.IsToggle()) {
     return false;
@@ -96,6 +102,12 @@ inline bool EnsureToggle(CAbility ab, bool want) noexcept {
 
 // Set autocast state without spamming orders: no-op when already `want`.
 // Returns false for an invalid ability.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool EnsureAutoCast(CAbility ab, bool want) noexcept {
   if (!ab) {
     return false;

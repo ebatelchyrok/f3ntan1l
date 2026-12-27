@@ -33,7 +33,7 @@ ID находок даны с префиксом направления: `C-` э
 
 ### 2.2 Жизненный цикл: выгрузка и RAII
 
-```cpp
+```c++
 // sdk: menu_and_callbacks.hpp:1638-1649 — новый порядок OnUnload
 CleanupPluginHooks(); CleanupMenuCallbacks(); CleanupPluginNetInterceptors();
 api->Jobs_CancelByOwner(owner);
@@ -50,7 +50,7 @@ delete obj;
 
 ### 2.3 Корутины и молчаливая потеря логики
 
-```cpp
+```c++
 // fn/result.hpp, fn/option.hpp — корутины строго синхронные
 template <class A> requires (!IsFnOption<std::remove_cvref_t<A>> &&
                              !IsFnResult<std::remove_cvref_t<A>> &&
@@ -92,7 +92,7 @@ void await_transform(A&&) = delete; // "fn::Option/Result coroutines are synchro
 | P0-24 | Fingerprint ABI через существующий X-реестр, без новых макросов (эскиз ниже) | abi_autogen.hpp:9; bridge_def.hpp, 10 коммитов без bump (B-F7, ABI-01) | high / S |
 | P0-25 | `CObject`: удалить `mod_`, module scope передавать параметром schema-verb'ов (G-L-04). Добавить `static_assert` на 8 байт и тривиальное копирование для всех обёрток, включая generated. Удалить мёртвую ветку `sz >= sizeof(CEntity)` | entities.hpp:120-123, 141; menu_and_callbacks.hpp:963, 979; tick.cpp:813-818 (D-F04) | high / M |
 
-```cpp
+```c++
 // detail/abi_fingerprint.hpp — строится тем же DOTA_SDK_API_TABLE(X)
 #define X(ret, name, args) #ret #name #args "\n"
 inline constexpr std::string_view kApiTableText = DOTA_SDK_API_TABLE(X);

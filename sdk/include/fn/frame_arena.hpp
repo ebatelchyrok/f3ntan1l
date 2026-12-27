@@ -24,8 +24,26 @@ public:
         n_((ptr != nullptr && n != 0) ? n : 0), tick_(tick) {}
 
   constexpr T *data() const noexcept { return ptr_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr size_t size() const noexcept { return n_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr uint32_t tick() const noexcept { return tick_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool empty() const noexcept { return n_ == 0; }
   constexpr explicit operator bool() const noexcept { return n_ != 0; }
 
@@ -33,16 +51,40 @@ public:
     FN_ASSERT(i < n_, "fn::FrameSpan index out of bounds");
     return ptr_[i];
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr T &front() const noexcept {
     FN_ASSERT(n_ != 0, "fn::FrameSpan::front on empty span");
     return ptr_[0];
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr T &back() const noexcept {
     FN_ASSERT(n_ != 0, "fn::FrameSpan::back on empty span");
     return ptr_[n_ - 1];
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr T *begin() const noexcept { return ptr_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr T *end() const noexcept {
     return ptr_ != nullptr ? ptr_ + n_ : nullptr;
   }
@@ -62,6 +104,12 @@ template <typename T>
 concept FrameBound = is_frame_bound_v<T>;
 
 class FrameArena {
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   // Bump-allocate count default-constructed T on the current tick half.
   // Empty Option when the host arena is missing or the half is full.
@@ -97,6 +145,12 @@ public:
     return Option<FrameSpan<T>>{FrameSpan<T>{ptr, count, tick}};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static uint32_t Tick() noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     return (api != nullptr && api->GameRules_GetTick != nullptr)
@@ -104,6 +158,12 @@ public:
                : 0;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static size_t UsedBytes() noexcept {
     const ::dota::detail::CoreApiTable *api = ::dota::detail::g_Api;
     return (api != nullptr && api->Arena_GetUsedBytes != nullptr)

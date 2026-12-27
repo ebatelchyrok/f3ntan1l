@@ -12,6 +12,12 @@ concept Formattable =
     FmtSink<Sink> &&
     requires(Sink &s, int prec, const T &v) { FormatValue(s, prec, v); };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sink, typename... A>
 void FormatTo(Sink &s, FmtString<std::type_identity_t<A>...> fmt,
               const A &...args) {
@@ -26,6 +32,12 @@ void FormatTo(Sink &s, FmtString<std::type_identity_t<A>...> fmt,
   AppendFmt(s, fmt, args...);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <size_t N, typename... A>
 StrBuf<N> Format(FmtString<std::type_identity_t<A>...> fmt,
                  const A &...args) {

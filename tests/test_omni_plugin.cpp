@@ -341,7 +341,7 @@ public:
         // Suite 4a аудитит этот .obj: externals обязаны остаться в whitelist.
         fn::Zone update_zone;
 
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) return;
         ++ticks_executed_;
 
@@ -352,7 +352,7 @@ public:
 
         dota::ScratchScope tick_scratch;
         const size_t nearby_count = dota::simd::CountInRadius2D(
-            World::SoA(), me.Pos().ValueOr(Vector{}), TestPluginTuning::kScanRadius);
+            ::dota::q::detail::LiveView(), me.Pos().ValueOr(Vector{}), TestPluginTuning::kScanRadius);
         reload_stats_->last_nearby = nearby_count;
         auto* scratch_probe = tick_scratch.Alloc<uint32_t>(4);
         if (scratch_probe) {
@@ -532,8 +532,8 @@ public:
         (void)TeamActions::ScanCharges();
 
         // World runes & trees + input & line of sight
-        auto closest_rune = World::Runes().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
-        auto closest_tree = World::Trees().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_rune = ::dota::q::RuneValues().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
+        auto closest_tree = ::dota::q::Trees().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me);
         if (closest_tree) {
             (void)closest_tree->IsStanding();
             (void)closest_tree->DistanceTo(me);
@@ -550,7 +550,7 @@ public:
             if (auto popper = me.BestLinkensPopper(*enemy_hero); popper.HasValue() && enemy_hero->HasLinkensProtected()) {
                 (void)dota::combat::TryPopLinkens(me, *enemy_hero);
             }
-        } else if (auto enemy_creep = World::Creeps().EnemiesOf(me).Alive().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me)) {
+        } else if (auto enemy_creep = ::dota::Entities::Creeps().EnemiesOf(me).Alive().InRadiusOf(me, TestPluginTuning::kScanRadius).ClosestTo(me)) {
             target_opt = *enemy_creep;
         }
 
@@ -613,7 +613,7 @@ public:
 
     void OnDraw() {
         if (!enabled_.Get()) return;
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) return;
 
         Draw::Circle3D(me.Pos().ValueOr(Vector{}), TestPluginTuning::kRingRadius, Color::Cyan(), 2.0f);

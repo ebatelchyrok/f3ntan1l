@@ -5,7 +5,8 @@
 // Layer model (owner amendment: no facades, facades banned as wrappers):
 //   L0 low-level  — detail::g_Api->Orders_SubmitTagged / Order_Submit verbs,
 //                   TaggedOrderAbi / OrderEvent raw structs. Nothing hidden.
-//   L1 core here  — OrderTag, OrderBuilder, Orders::Submit, OrderStageEvent.
+//   L1 core here  — OrderTag, Orders::Submit, OrderStageEvent (the order
+//                   description is detail_orders::Order, composed by Draft/Ticket).
 //                   Every function below is a thin transparent wrapper over L0:
 //                   no hidden allocation, no hidden state except the per-module
 //                   tag sequence counter (game thread only, see NextTag).
@@ -26,6 +27,7 @@
 #include "fn/exec.hpp"
 #include "fn/result.hpp"
 
+#include <limits>
 #include <optional>
 #include <type_traits>
 
@@ -52,6 +54,12 @@ struct OrderTag {
   uint32_t module = 0;
   uint32_t seq = 0;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept { return seq != 0; }
   constexpr bool operator==(const OrderTag &) const noexcept = default;
 };
@@ -59,11 +67,23 @@ struct OrderTag {
 // Monotonic per-module sequence source. Game thread only (the game loop is
 // single-threaded); a hot reload restarts the sequence, which is safe
 // because dedup/override keys are (module, seq) pairs scoped by ttl.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline uint32_t NextOrderSeq() noexcept {
   static uint32_t s_seq = 0;
   return ++s_seq;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline OrderTag NextTag(uint32_t module = 0) noexcept {
   return OrderTag{module, NextOrderSeq()};
 }
@@ -71,6 +91,12 @@ inline OrderTag NextTag(uint32_t module = 0) noexcept {
 // Packs an SDK tag into the ABI tag_hash slot. The mix keeps module identity
 // visible to arbitration while spreading sequential seq values; collisions
 // only ever merge dedup windows, never fabricate orders.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Hash32 TagHash(OrderTag tag) noexcept {
   uint32_t h = 2166136261u;
   h ^= tag.module;
@@ -80,62 +106,12 @@ inline Hash32 TagHash(OrderTag tag) noexcept {
   return h != 0u ? h : 1u;
 }
 
-// Designated-init order description (SAM-62 §3.4). No boolean tails: every
-// field is named at the call site. Positions are WorldPos (the verb's own
-// space); the .value()/projection to the ABI Vec3 happens only in Submit.
-//
-// Presence is explicit (std::optional): WorldPos{0,0,0} is a reachable map
-// point (mid-river) and is a legal MoveToPosition/CastPosition target, so a
-// zero vector can never mean "not provided". A verb that requires a position
-// (kOrderArgPos) or a facing (kOrderArgDir) fails closed with BadPosition /
-// BadDirection only when the field is disengaged.
-// B3-24-REMOVE (plan_v3 B3-2 §A-26, Q-30): OrderBuilder помечен к удалению
-// вместе с новым API приказов (глаголы Live<T>, GameCtx::Orders). Новому коду
-// — Draft::Submit() и контекстные глаголы, см. docs/api_migration.md. Сам
-// struct пока без [[deprecated]] (валидация SubmitWithTag ещё на нём), уходит
-// целиком в В3-24.
-struct OrderBuilder {
-  Enum::UnitOrder order = Enum::UnitOrder::None;
-  CEntity issuer{};
-  CEntity target{};
-  std::optional<WorldPos> pos{};
-  std::optional<WorldPos> direction{};
-  CAbility ability{};
-  int32_t num = 0;
-  Enum::OrderPriority priority = Enum::OrderPriority::StandardCast;
-  Duration dedup_window = Duration{0.05f};
-  bool queue = false;
-  bool show_effects = true;
-  bool force_minimap = false;
-  uint32_t module = 0;
+// SAM-216 (plan_v3 B3-24, A-26): the hand-built order description is
+// deleted from the public namespace. The canon is orders::draft
+// factories, Ticket and context verbs (see docs/api_migration.md);
+// the transport core lives in orders::detail_orders::Order below.
 
-  // Low-level equivalent, exposed so authors can bypass Submit and talk to
-  // the L0 verb directly with byte-identical content. ttl_ms defaults to
-  // the host default; pass the SubmitWithTag ttl through here so a custom
-  // ttl renders the same bytes the Submit path emits.
-  TaggedOrderAbi ToAbi(OrderTag tag,
-                       uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
-    const WorldPos p = pos.value_or(WorldPos{});
-    const WorldPos d = direction.value_or(WorldPos{});
-    TaggedOrderAbi req{};
-    req.order.order = order;
-    req.order.issuer = issuer.Id();
-    req.order.target_unit = target.Id();
-    req.order.target_pos = Vec3{p.x, p.y, p.z};
-    req.order.ability = ability.Id();
-    req.order.queue = queue;
-    req.order.is_from_script = true;
-    req.order.vector_direction = Vec3{d.x, d.y, d.z};
-    req.order.int_param = num;
-    req.order.show_effects = show_effects;
-    req.tag_hash = TagHash(tag);
-    req.priority = static_cast<int32_t>(priority);
-    req.ttl_ms = ttl_ms;
-    req.dedup_window_sec = dedup_window.ToSeconds().value();
-    req.force_minimap = force_minimap;
-    return req;
-  }
-};
+
 
 enum class OrderError : uint8_t {
   NoBridge = 0,   // host Orders_SubmitTagged verb absent (MockWorld: unbound)
@@ -159,11 +135,23 @@ enum class OrderError : uint8_t {
   Internal,       // coroutine frame allocation failure and other SDK-internal failures
   Timeout,        // TicketStage wait gave up: V1 transport confirms only the
                   // publish (Acked); Started/Done need a host Note* that never came
+  Stale,          // SAM-204 M-07: target/issuer changed between decision and
+                  // send (optimistic world-version check in OrderCtx::CheckFresh)
+  NoAck,          // SAM-209 M-03: Sent but never Acked within the expected
+                  // confirmation window (default 3x median latency, see
+                  // dota::order_pipe::LatencyEstimator); the intent is
+                  // retried by reconcilers (Y-12), never by hand re-send
 };
 // What: human-readable text for the error value (static string, never null).
 // Low-level: pure switch, no host verbs.
 // Cost: no allocations, no locks, constexpr.
 // Thread: any thread, any tick phase.
+// Unit: —
+// Thread level: Any
+// Phase: any thread, any tick phase.
+// Price: Cheap — no allocations, no locks, constexpr.
+// Source: —
+// Since: —
 constexpr const char *Describe(OrderError e) noexcept {
   switch (e) {
   case OrderError::NoBridge: return "host order verb missing";
@@ -180,6 +168,8 @@ constexpr const char *Describe(OrderError e) noexcept {
   case OrderError::EmptyOption: return "empty Option awaited";
   case OrderError::Internal: return "internal SDK failure";
   case OrderError::Timeout: return "stage wait timed out";
+  case OrderError::Stale: return "target or issuer changed since the decision";
+  case OrderError::NoAck: return "ack never arrived within the expected window";
   }
   return "unknown OrderError";
 }
@@ -188,9 +178,21 @@ constexpr const char *Describe(OrderError e) noexcept {
 
 namespace fn {
 template <> struct ErrorTraits<::dota::orders::OrderError> {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr ::dota::orders::OrderError EmptyOption() noexcept {
     return ::dota::orders::OrderError::EmptyOption;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static constexpr ::dota::orders::OrderError OutOfMemory() noexcept {
     return ::dota::orders::OrderError::Internal;
   }
@@ -208,6 +210,12 @@ struct OrderReceipt {
 // descriptor table (dota/generated/orders.gen.hpp, same IR source as the
 // per-order helpers). Returns 0xFF for unknown ids (fail-closed: the game
 // may have removed the verb, see Submit).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline uint8_t RequiredArgs(Enum::UnitOrder order) noexcept {
   for (const auto &d : Enum::kOrderDescriptors) {
     if (d.id == order)
@@ -217,6 +225,12 @@ inline uint8_t RequiredArgs(Enum::UnitOrder order) noexcept {
 }
 
 // The descriptor row itself, or nullptr for unknown ids.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline const Enum::OrderDescriptor *
 FindDescriptor(Enum::UnitOrder order) noexcept {
   for (const auto &d : Enum::kOrderDescriptors) {
@@ -241,14 +255,92 @@ inline bool PublishesDirection(uint8_t args) noexcept {
   return (args & Enum::kOrderArgDir) != 0;
 }
 
+// What: финитность координаты M-06 fail-closed (NaN И ±Inf — не спека).
+// NaN ловит `v == v`, Inf — сравнение с пределами: <limits> — constexpr,
+// внешних символов не тянет (тот же приём, что в vscript_global.hpp).
+// Low-level: чистые сравнения float, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr bool IsFiniteCoord(float v) noexcept {
+  return v == v && v != std::numeric_limits<float>::infinity() &&
+         v != -std::numeric_limits<float>::infinity();
+}
+
+// What: финитность точки мира (все три компоненты) для спеки и нормализации.
+// Low-level: IsFiniteCoord x/y/z, без вербов хоста.
+// Cost: ноль.
+// Thread: любой поток.
+constexpr bool IsFinitePos(WorldPos p) noexcept {
+  return IsFiniteCoord(p.x) && IsFiniteCoord(p.y) && IsFiniteCoord(p.z);
+}
+
+// Designated-init order description (SAM-62 3.4): transport core of
+// Submit/SubmitWithTag, Draft and Ticket::ToBuilder. No boolean tails: every
+// field is named at the call site. Positions are WorldPos (the verb's own
+// space); the .value()/projection to the ABI Vec3 happens only in Submit.
+//
+// Presence is explicit (std::optional): WorldPos{0,0,0} is a reachable map
+// point (mid-river) and is a legal MoveToPosition/CastPosition target, so a
+// zero vector can never mean "not provided". A verb that requires a position
+// (kOrderArgPos) or a facing (kOrderArgDir) fails closed with BadPosition /
+// BadDirection only when the field is disengaged.
+//
+// SAM-216: the public hand-built spelling (orders::OrderBuilder) is deleted
+// (A-26); the canon is draft factories, Ticket and context verbs. This
+// struct is the shared transport core behind them.
+struct Order {
+  Enum::UnitOrder order = Enum::UnitOrder::None;
+  CEntity issuer{};
+  CEntity target{};
+  std::optional<WorldPos> pos{};
+  std::optional<WorldPos> direction{};
+  CAbility ability{};
+  int32_t num = 0;
+  Enum::OrderPriority priority = Enum::OrderPriority::StandardCast;
+  Duration dedup_window = Duration{0.05f};
+  bool queue = false;
+  bool show_effects = true;
+  bool force_minimap = false;
+  uint32_t module = 0;
+
+  TaggedOrderAbi ToAbi(OrderTag tag,
+                       uint32_t ttl_ms = detail::kDefaultOrderTtlMs) const noexcept {
+    const WorldPos p = pos.value_or(WorldPos{});
+    const WorldPos d = direction.value_or(WorldPos{});
+    TaggedOrderAbi req{};
+    req.order.order = order;
+    req.order.issuer = issuer.Id();
+    req.order.target_unit = target.Id();
+    req.order.target_pos = Vec3{p.x, p.y, p.z};
+    req.order.ability = ability.Id();
+    req.order.queue = queue;
+    req.order.is_from_script = true;
+    req.order.vector_direction = Vec3{d.x, d.y, d.z};
+    req.order.int_param = num;
+    req.order.show_effects = show_effects;
+    req.tag_hash = TagHash(tag);
+    req.priority = static_cast<int32_t>(priority);
+    req.ttl_ms = ttl_ms;
+    req.dedup_window_sec = dedup_window.ToSeconds().value();
+    req.force_minimap = force_minimap;
+    return req;
+  }
+};
+
 } // namespace detail_orders
 
 // The single core submit (SAM-62 §3.4). Validates the builder against the
 // generated descriptor table, emits through the L0 Orders_SubmitTagged verb
 // with the caller-provided tag, and returns the receipt on acceptance, never
 // throws. Use Submit for the common path (it mints the tag for you).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Result<OrderReceipt, OrderError>
-SubmitWithTag(const OrderBuilder &b, OrderTag tag,
+SubmitWithTag(const detail_orders::Order &b, OrderTag tag,
               uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::NoBridge);
@@ -270,7 +362,7 @@ SubmitWithTag(const OrderBuilder &b, OrderTag tag,
   if (detail_orders::PublishesAbility(args) && !b.ability.IsValid())
     return fn::Result<OrderReceipt, OrderError>::MakeErr(OrderError::BadAbility);
   // Every kOrderArgPos/kOrderArgDir bit is enforced against explicit
-  // presence (OrderBuilder::pos/direction are optional): WorldPos{0,0,0} is
+  // presence (detail_orders::Order::pos/direction are optional): WorldPos{0,0,0} is
   // a reachable map point, so a zero vector must submit rather than fail.
   // A disengaged field fails closed instead of emitting a junk order.
   // kOrderArgNum has no fail-closed sentinel: 0 is a legal int_param payload
@@ -287,8 +379,14 @@ SubmitWithTag(const OrderBuilder &b, OrderTag tag,
 }
 
 // Mint-a-tag Submit: assigns the SDK tag, then follows SubmitWithTag.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Result<OrderReceipt, OrderError>
-Submit(const OrderBuilder &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
+Submit(const detail_orders::Order &b, uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
   return SubmitWithTag(b, NextTag(b.module), ttl_ms);
 }
 
@@ -310,7 +408,7 @@ using OrderStage = OrderDecision;
 
 struct OrderStageEvent {
   OrderTag tag{};
-  OrderBuilder proposal{};
+  detail_orders::Order proposal{};
   OrderDecision stage = OrderDecision::Allow;
   const char *reason = nullptr; // static text only, may be null
 };
@@ -320,7 +418,13 @@ struct OrderStageEvent {
 // explicit booleans (call orders::IsUnderManualOverride /
 // IsUnitClaimedByOther above to obtain them); this header stays
 // dependency-free.
-inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
+inline OrderStageEvent ReviewOrder(const detail_orders::Order &proposal,
                                   bool under_manual_override,
                                   bool claimed_by_other) noexcept {
   OrderStageEvent ev{};
@@ -340,6 +444,12 @@ inline OrderStageEvent ReviewOrder(const OrderBuilder &proposal,
   return ev;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Result<OrderReceipt, OrderError>
 ResolveStage(OrderStageEvent &ev) noexcept {
   if (ev.stage == OrderDecision::Veto)
@@ -369,6 +479,12 @@ struct OrderGatePolicy {
   int32_t min_budget = 1; // minimum Humanizer budget left to emit
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SubmitTagged(const TaggedOrderAbi &ord) noexcept {
   if (!detail::g_Api || !detail::g_Api->Orders_SubmitTagged)
     return false;
@@ -424,12 +540,24 @@ inline bool ClaimUnit(CEntity unit, uint64_t owner_token, int32_t priority,
                                          duration.seconds);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void ReleaseUnit(CEntity unit, uint64_t owner_token) noexcept {
   if (unit.IsValid() && detail::g_Api && detail::g_Api->Orders_ReleaseUnit) {
     detail::g_Api->Orders_ReleaseUnit(unit.Id(), owner_token);
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
   if (!unit.IsValid() || !detail::g_Api ||
       !detail::g_Api->Orders_IsUnitClaimedByOther)
@@ -439,6 +567,12 @@ inline bool IsUnitClaimedByOther(CEntity unit, uint64_t owner_token) noexcept {
 
 // Thin wrappers over the Planner_* arbitration verbs (no new ABI): intent
 // submit for one scoped order, plus scope preemption query and release.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask,
                                int32_t priority, uint64_t scope_id,
                                const OrderEvent &order) noexcept {
@@ -449,6 +583,12 @@ inline bool PlannerSubmitIntent(CEntity unit, uint8_t channel_mask,
                                             scope_id, order);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
   if (scope_id == 0 || !detail::g_Api ||
       !detail::g_Api->Planner_IsScopePreempted)
@@ -456,6 +596,12 @@ inline bool PlannerIsScopePreempted(uint64_t scope_id) noexcept {
   return detail::g_Api->Planner_IsScopePreempted(scope_id);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void PlannerReleaseScope(uint64_t scope_id) noexcept {
   if (scope_id != 0 && detail::g_Api && detail::g_Api->Planner_ReleaseScope)
     detail::g_Api->Planner_ReleaseScope(scope_id);
@@ -468,6 +614,12 @@ class UnitLeaseGuard {
 
 public:
   UnitLeaseGuard() noexcept = default;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   UnitLeaseGuard(CEntity unit, uint64_t owner_token, int32_t priority,
                  Duration duration = Duration{0.25f}) noexcept
       : unit_(unit), owner_token_(owner_token) {
@@ -492,9 +644,21 @@ public:
   }
   ~UnitLeaseGuard() noexcept { Release(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Acquired() const noexcept { return acquired_; }
   explicit operator bool() const noexcept { return acquired_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Release() noexcept {
     if (acquired_) {
       ReleaseUnit(unit_, owner_token_);
@@ -507,8 +671,14 @@ public:
 // (канонический дом SubmitTagged/IssueTagged/арбитража выше — перенесено
 // из umbrella_parity.hpp, SAM-63 §4.3)
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Result<OrderReceipt, OrderError>
-SubmitGated(const OrderBuilder &proposal, const OrderGatePolicy &policy,
+SubmitGated(const detail_orders::Order &proposal, const OrderGatePolicy &policy,
             bool under_manual_override, bool claimed_by_other,
             int32_t budget_left) noexcept {
   if (policy.require_orders_phase &&
@@ -534,17 +704,17 @@ struct SubmitSender : fn::exec::detail::SenderTag {
   using error_type = fn::exec::ExecError;
   static constexpr bool kNeedsMainTick = true;
 
-  OrderBuilder builder{};
+  detail_orders::Order builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
   // NOTE: explicit ctor (not aggregate init): the SenderTag base must not
   // consume the first braced element (MSVC C2440).
-  constexpr SubmitSender(const OrderBuilder &b,
+  constexpr SubmitSender(const detail_orders::Order &b,
                          uint32_t ttl = detail::kDefaultOrderTtlMs) noexcept
       : builder(b), ttl_ms(ttl) {}
 
   template <typename Rcvr> struct Op {
-    OrderBuilder builder{};
+    detail_orders::Order builder{};
     uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
     Rcvr rcvr;
 
@@ -564,60 +734,61 @@ struct SubmitSender : fn::exec::detail::SenderTag {
     }
   };
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
     return Op<Rcvr>{builder, ttl_ms, std::move(rcvr)};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
     return Op<Rcvr>{builder, ttl_ms, std::move(rcvr)};
   }
 };
 
-// What: fire-and-forget sender over Submit (receipt следующим тиком).
-// Low-level: SubmitWithTag через Orders_SubmitTagged; без новых вербов.
-// Cost: один верб; no allocation, no locks.
-// Thread: game thread only.
-//
-// B3-24-REMOVE (plan_v3 B3-2 §A-26): помечен к удалению вместе с новым API
-// (глаголы Live<T>/GameCtx::Orders не требуют (void)co_await).
-[[deprecated("orders::SubmitAsync is scheduled for removal in V3-24: use "
-             "Draft::Submit() or GameCtx::Orders()/Live<T> verbs; see "
-             "docs/api_migration.md")]]
-inline SubmitSender
-SubmitAsync(const OrderBuilder &b,
-            uint32_t ttl_ms = detail::kDefaultOrderTtlMs) noexcept {
-  return SubmitSender{b, ttl_ms};
-}
+// SubmitSender — механизм отложенной отправки (receipt следующим тиком);
+// именованной фабрики больше нет (A-26: удалён в В3-24), тесты строят
+// sender напрямую: orders::SubmitSender{b}.
 
 // ---- SAM-75 Part C: typed order factories (opt-in high layer) --------------
 //
-//   co_await orders::draft::CastNoTarget(me, phase)
+//   orders::draft::CastNoTarget(me, phase)
 //       .Priority<Enum::OrderPriority::InstantPhase>()
 //       .Tag<SugarModule::Orbwalk>()
-//       .SubmitAsync();
+//       .Ttl(300_ms)
+//       .Submit();
 //   orders::draft::Move(me, pos).Queue().Ttl(300_ms).Submit();
 //
-// Low-level equivalent (ручной OrderBuilder + Submit, те же байты; транспорт —
-// тот же Orders_SubmitTagged, прямые Order_Submit call-site'ы не трогаем):
-//
-//   orders::OrderBuilder b{};
-//   b.order = Enum::UnitOrder::CastNoTarget; b.issuer = me; b.ability = phase;
-//   b.priority = Enum::OrderPriority::InstantPhase; b.module = 11;
-//   const auto rc = orders::Submit(b);  // или co_await orders::SubmitAsync(b)
-//
-// Имена: фабрики живут в orders::draft::, потому что короткие имена
-// CastTarget/CastPosition/CastNoTarget/Stop уже заняты сгенерированными
-// fire-and-forget хелперами (orders_issue.gen.hpp, правки generated руками
-// запрещены, прогон кодогена — отдельным шагом владельца). Параллельного
-// транспорта/валидации нет: Draft компонует тот же OrderBuilder и тот же
-// Submit/SubmitAsync.
+// Low-level equivalent (тот же detail-билдер + Submit, те же байты;
+// транспорт — тот же Orders_SubmitTagged, прямые Order_Submit call-site'ы
+// не трогаем). Имена: фабрики живут в orders::draft::, потому что короткие
+// имена CastTarget/CastPosition/CastNoTarget/Stop уже заняты
+// сгенерированными fire-and-forget хелперами (orders_issue.gen.hpp, правки
+// generated руками запрещены, прогон кодогена — отдельным шагом владельца).
+// Параллельного транспорта/валидации нет: Draft компонует тот же
+// detail-билдер и тот же Submit.
 //
 // Draft<Kind> содержит только поля, допустимые для этого ордера: наличие
 // Target/Ability/Pos/Dir проверяется requires по generated-дескриптору
 // (Enum::FindOrderDescriptor), поэтому CastNoTarget(...).Target(x) не
-// компилируется. Draft — значение: копируется, Builder() показывает собранные
-// поля, скрытого состояния и аллокаций нет.
+// компилируется. Draft — значение: копируется, собранная заявка уходит
+// в Submit() напрямую; скрытого состояния и аллокаций нет.
 namespace draft_detail {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <Enum::UnitOrder K> consteval uint8_t ArgsOf() noexcept {
   const auto *d = Enum::FindOrderDescriptor(K);
   return d != nullptr ? d->args : 0xFFu;
@@ -636,17 +807,35 @@ concept HasDir = (ArgsOf<K>() & Enum::kOrderArgDir) != 0u;
 namespace draft {
 
 template <Enum::UnitOrder Kind> struct Draft {
-  OrderBuilder builder{};
+  detail_orders::Order builder{};
   uint32_t ttl_ms = detail::kDefaultOrderTtlMs;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Queue(bool q = true) noexcept {
     builder.queue = q;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Enum::OrderPriority P> Draft &Priority() noexcept {
     builder.priority = P;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Priority(Enum::OrderPriority p) noexcept {
     builder.priority = p;
     return *this;
@@ -655,73 +844,109 @@ template <Enum::UnitOrder Kind> struct Draft {
   // приводимая к uint32_t) либо runtime .Tag(module)/.Tag(OrderTag).
   template <auto M>
     requires(requires { static_cast<uint32_t>(M); })  // scoped enums too
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Tag() noexcept {
     builder.module = static_cast<uint32_t>(M);
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Tag(uint32_t m) noexcept {
     builder.module = m;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Tag(OrderTag t) noexcept {
     builder.module = t.module;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Ttl(Duration d) noexcept {
     ttl_ms = d.seconds >= 0.0f
                  ? static_cast<uint32_t>(d.seconds * 1000.0f)
                  : 0u;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Target(CEntity t) noexcept
     requires(draft_detail::HasTarget<Kind>) {
     builder.target = t;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Ability(CAbility a) noexcept
     requires(draft_detail::HasAbility<Kind>) {
     builder.ability = a;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Pos(WorldPos p) noexcept requires(draft_detail::HasPos<Kind>) {
     builder.pos = p;
     return *this;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Draft &Dir(WorldPos d) noexcept requires(draft_detail::HasDir<Kind>) {
     builder.direction = d;
     return *this;
   }
-  const OrderBuilder &Builder() const noexcept { return builder; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Result<OrderReceipt, OrderError> Submit() const noexcept {
     return ::dota::orders::Submit(builder, ttl_ms);
   }
-  // What: B3-24-REMOVE alias of Draft::Submit() as a sender (A-26: no
-  // (void)co_await in new code; receipt следующим тиком, см. Submit()).
-  // Low-level: orders::SubmitAsync, тот же билдер и транспорт.
-  // Cost: один верб; no allocation, no locks.
-  // Thread: game thread only.
-  [[deprecated("orders::draft::Draft::SubmitAsync is scheduled for removal in "
-               "V3-24: use Draft::Submit() or GameCtx::Orders()/Live<T> "
-               "verbs; see docs/api_migration.md")]]
-  SubmitSender SubmitAsync() const noexcept {
-    // Single warning at the user call site: the forward to the equally
-    // deprecated orders::SubmitAsync below is an SDK-internal detail.
-#if defined(_MSC_VER)
-#pragma warning(push)
-#pragma warning(disable : 4996)
-#elif defined(__clang__) || defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-    return ::dota::orders::SubmitAsync(builder, ttl_ms);
-#if defined(_MSC_VER)
-#pragma warning(pop)
-#elif defined(__clang__) || defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
-  }
+  // Async-терминал удалён в В3-24 (A-26): отложенная отправка той же сборки
+  // строится напрямую через orders::SubmitSender{d.builder, d.ttl_ms}.
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer,
                                                   WorldPos pos) noexcept {
   Draft<Enum::UnitOrder::MoveToPosition> d{};
@@ -730,6 +955,12 @@ inline Draft<Enum::UnitOrder::MoveToPosition> Move(CEntity issuer,
   d.builder.pos = pos;
   return d;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer,
                                                   CEntity target) noexcept {
   Draft<Enum::UnitOrder::AttackTarget> d{};
@@ -738,6 +969,12 @@ inline Draft<Enum::UnitOrder::AttackTarget> Attack(CEntity issuer,
   d.builder.target = target;
   return d;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer,
                                                     CAbility ability,
                                                     CEntity target) noexcept {
@@ -748,6 +985,12 @@ inline Draft<Enum::UnitOrder::CastTarget> CastTarget(CEntity issuer,
   d.builder.target = target;
   return d;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::CastPosition>
 CastPosition(CEntity issuer, CAbility ability, WorldPos pos) noexcept {
   Draft<Enum::UnitOrder::CastPosition> d{};
@@ -757,6 +1000,12 @@ CastPosition(CEntity issuer, CAbility ability, WorldPos pos) noexcept {
   d.builder.pos = pos;
   return d;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::CastNoTarget>
 CastNoTarget(CEntity issuer, CAbility ability) noexcept {
   Draft<Enum::UnitOrder::CastNoTarget> d{};
@@ -765,12 +1014,24 @@ CastNoTarget(CEntity issuer, CAbility ability) noexcept {
   d.builder.ability = ability;
   return d;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::HoldPosition> Hold(CEntity issuer) noexcept {
   Draft<Enum::UnitOrder::HoldPosition> d{};
   d.builder.order = Enum::UnitOrder::HoldPosition;
   d.builder.issuer = issuer;
   return d;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Draft<Enum::UnitOrder::Stop> Stop(CEntity issuer) noexcept {
   Draft<Enum::UnitOrder::Stop> d{};
   d.builder.order = Enum::UnitOrder::Stop;

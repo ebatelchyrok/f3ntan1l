@@ -850,12 +850,28 @@ def _read_bytes(path: str) -> bytes:
         raise ReplayError(f"cannot read file: {e}")
 
 
+# SAM-237: a too-new recording tells the user what to do. The ReplayError
+# text itself stays byte-identical (C++ tests pin it), the guidance is a
+# second line pointing at the shared explainer (tools/formats.py).
+_COMPAT_HINT = ("совет: запись новее программы — обновите f3ntan1l, "
+                "подробно: python3 tools/formats.py explain recording")
+
+
+def _invalid(prefix: str, e: ReplayError) -> None:
+    if prefix:
+        print(f"{prefix}: INVALID: {e}")
+    else:
+        print(f"INVALID: {e}")
+    if str(e).startswith("unsupported replay version"):
+        print(_COMPAT_HINT)
+
+
 def cmd_info(path: str) -> int:
     try:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     orders = sum(len(t["orders"]) for t in ticks)
     decisions = sum(len(t["decisions"]) for t in ticks)
@@ -878,7 +894,7 @@ def cmd_verify(path: str) -> int:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     # Re-encode each tick: a genuine recorder file is canonical, so the
     # bytes must round-trip exactly (codec determinism check).
@@ -906,7 +922,7 @@ def cmd_show(path: str, tick_no: int | None, chain: int) -> int:
         data = _read_bytes(path)
         _, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     if not ticks:
         print("empty recording (0 ticks)")
@@ -964,7 +980,7 @@ def cmd_golden(path: str, expected: str) -> int:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     off = HEADER_SIZE
     for tick in ticks:
@@ -1000,7 +1016,7 @@ def cmd_diff(left: str, right: str) -> int:
         _, a = decode_file(_read_bytes(left))
         _, b = decode_file(_read_bytes(right))
     except ReplayError as e:
-        print(f"INVALID: {e}")
+        _invalid("", e)
         return 1
     diff = compare_outputs(a, b)
     if not diff:
@@ -1072,7 +1088,7 @@ def cmd_run(path: str) -> int:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     off = HEADER_SIZE
     for t in ticks:
@@ -1312,6 +1328,21 @@ def self_test() -> int:
             check(f"error {want!r}", False)
         except ReplayError as e:
             check(f"error {want!r}", str(e).startswith(want))
+
+    # 3b. SAM-237: too-new files get the compat hint, other errors stay bare.
+    import io as _io
+    from contextlib import redirect_stdout as _redirect
+    _buf = _io.StringIO()
+    with _redirect(_buf):
+        _invalid("f.fdrp",
+                 ReplayError("unsupported replay version 3 (expected 2)"))
+    check("too-new hint",
+          "unsupported replay version 3 (expected 2)" in _buf.getvalue()
+          and "formats.py explain recording" in _buf.getvalue())
+    _buf2 = _io.StringIO()
+    with _redirect(_buf2):
+        _invalid("f.fdrp", ReplayError("truncated"))
+    check("other errors stay bare", "совет" not in _buf2.getvalue())
 
     # 4. Diff: identical -> "", mutated order -> first tick/field.
     check("diff identical", compare_outputs(got, got) == "")

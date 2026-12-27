@@ -24,14 +24,13 @@ class Sam75SugarReference {
   fn::Edge danger_{};
   fn::Latch<CHero> lock_{2.0_s};
   fn::StableFor channel_safe_{150_ms};
-  Task<void> phase_cast_{};
 
-  // Async-терминал фабрики: тот же Submit, отложенный на игровой тик.
-  Task<void> CastPhase(CHero me, CAbility ability) {
-    auto rc = co_await orders::draft::CastNoTarget(me, ability)
-                  .Priority<Enum::OrderPriority::InstantPhase>()
-                  .Tag<SugarModule::Orbwalk>()
-                  .SubmitAsync();
+  // Синхронный терминал фабрики: квитанция видна в том же тике.
+  void CastPhase(CHero me, CAbility ability) {
+    const auto rc = orders::draft::CastNoTarget(me, ability)
+                        .Priority<Enum::OrderPriority::InstantPhase>()
+                        .Tag<SugarModule::Orbwalk>()
+                        .Submit();
     (void)rc;
   }
 
@@ -59,7 +58,7 @@ class Sam75SugarReference {
       const Vector safe = me.Team() == Enum::TeamNum::Radiant
                               ? map::kRadiantFountain
                               : map::kDireFountain;
-      // core: OrderBuilder{MoveToPosition, issuer, pos, EscapeMove} + Submit.
+      // core: draft::Move(issuer, pos) + EscapeMove + Submit.
       (void)orders::draft::Move(me, safe)
           .Priority(Enum::OrderPriority::EscapeMove)
           .Submit();
@@ -71,15 +70,15 @@ class Sam75SugarReference {
         me.Pos().ValueOr(Vector{}), me, 600_u);
     if (danger_.Rising(nearby > 0)) {
       if (auto phase = me.Item<items::PhaseBoots>();
-          phase && phase->CanTrigger() && !phase_cast_.IsRunning()) {
-        phase_cast_ = CastPhase(me, phase->RawAbility());
+          phase && phase->CanTrigger()) {
+        CastPhase(me, phase->RawAbility());
       }
     }
 
     // 5. Атака удержанной цели, когда она стабильно видима 150 мс
     // (core: ручной таймер с since-флагом).
     if (channel_safe_.Update(visible(held))) {
-      // core: OrderBuilder{AttackTarget, issuer, target, OrbwalkMove} + Submit.
+      // core: draft::Attack(issuer, target) + OrbwalkMove + Submit.
       (void)orders::draft::Attack(me, held)
           .Priority(Enum::OrderPriority::OrbwalkMove)
           .Submit();
@@ -109,28 +108,22 @@ class Sam75SugarReference {
     if (!target)
       return;
 
-    // 3. Тот же ордер ручным OrderBuilder (те же байты, что фабрика).
+    // 3. Тот же ордер фабрикой (те же байты, что сахар выше).
     const float me_ratio = me.HealthPct();
     if (me_ratio * 100.0f < 35.0f) {
-      orders::OrderBuilder b{};
-      b.order = Enum::UnitOrder::MoveToPosition;
-      b.issuer = me;
       const Vector safe_vec = me.Team() == Enum::TeamNum::Radiant
                                   ? map::kRadiantFountain
                                   : map::kDireFountain;
-      b.pos = static_cast<WorldPos>(safe_vec);
-      b.priority = Enum::OrderPriority::EscapeMove;
-      (void)orders::Submit(b);
+      (void)orders::draft::Move(me, static_cast<WorldPos>(safe_vec))
+          .Priority(Enum::OrderPriority::EscapeMove)
+          .Submit();
       return;
     }
 
-    // 5. Та же атака ручным OrderBuilder.
-    orders::OrderBuilder atk{};
-    atk.order = Enum::UnitOrder::AttackTarget;
-    atk.issuer = me;
-    atk.target = target;
-    atk.priority = Enum::OrderPriority::OrbwalkMove;
-    (void)orders::Submit(atk);
+    // 5. Та же атака фабрикой.
+    (void)orders::draft::Attack(me, target)
+        .Priority(Enum::OrderPriority::OrbwalkMove)
+        .Submit();
   }
 
 public:
@@ -138,7 +131,6 @@ public:
     if (!script::Playing())
       return;
     Tick();
-    phase_cast_.Step();
   }
 };
 

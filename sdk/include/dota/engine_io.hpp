@@ -30,12 +30,24 @@ constexpr uint32_t MouseButtonToVk(Enum::MouseButton btn) noexcept {
 
 } // namespace detail_io
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vec2 CursorScreenPos() noexcept {
   return (detail::g_Api && detail::g_Api->Input_GetCursorScreenPos)
              ? detail::g_Api->Input_GetCursorScreenPos()
              : Vec2{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline WorldPos CursorWorldPos() noexcept {
   if (!detail::g_Api || !detail::g_Api->Input_GetCursorWorldPos)
     return WorldPos{};
@@ -43,32 +55,68 @@ inline WorldPos CursorWorldPos() noexcept {
   return WorldPos{v.x, v.y, v.z};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CEntity EntityUnderCursor() noexcept {
   return (detail::g_Api && detail::g_Api->Input_GetEntityUnderCursor)
              ? CEntity(detail::g_Api->Input_GetEntityUnderCursor())
              : CEntity{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsKeyDown(Enum::KeyCode key) noexcept {
   return (detail::g_Api && detail::g_Api->Input_IsKeyDown)
              ? detail::g_Api->Input_IsKeyDown(static_cast<uint32_t>(key))
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool WasKeyPressed(Enum::KeyCode key) noexcept {
   return (detail::g_Api && detail::g_Api->Input_WasKeyPressed)
              ? detail::g_Api->Input_WasKeyPressed(static_cast<uint32_t>(key))
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsKeyDownOnce(Enum::KeyCode key) noexcept {
   return WasKeyPressed(key);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsCursorInRect(Rect rect) noexcept {
   return rect.Contains(CursorScreenPos());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsCaptured() noexcept {
   if (detail::g_Api && detail::g_Api->Input_IsCaptured &&
       detail::g_Api->Input_IsCaptured())
@@ -76,6 +124,12 @@ inline bool IsCaptured() noexcept {
   return false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsMouseDown(Enum::MouseButton button) noexcept {
   const uint32_t vk = detail_io::MouseButtonToVk(button);
   if (vk == 0u)
@@ -89,23 +143,65 @@ inline bool IsMouseDown(Enum::MouseButton button) noexcept {
 
 namespace Camera {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CameraStateAbi State() noexcept {
   return (detail::g_Api && detail::g_Api->Camera_GetState)
              ? detail::g_Api->Camera_GetState()
              : CameraStateAbi{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vec3 Position() noexcept { return State().pos; }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline QAngle Angles() noexcept { return State().angles; }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline float Distance() noexcept { return State().distance; }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline float Fov() noexcept { return State().fov; }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetDistance(float dist) noexcept {
   if (detail::g_Api && detail::g_Api->Camera_SetDistance) {
     detail::g_Api->Camera_SetDistance(dist);
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetDistance(::dota::Distance dist) noexcept {
   SetDistance(dist.units);
 }
@@ -114,43 +210,91 @@ inline void SetDistance(::dota::Distance dist) noexcept {
 
 namespace ConVar {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline float GetFloat(Hash32 cvar_hash, float fallback = 0.0f) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_GetFloat)
              ? detail::g_Api->ConVar_GetFloat(cvar_hash, fallback)
              : fallback;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline int32_t GetInt(Hash32 cvar_hash, int32_t fallback = 0) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_GetInt)
              ? detail::g_Api->ConVar_GetInt(cvar_hash, fallback)
              : fallback;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool GetBool(Hash32 cvar_hash, bool fallback = false) noexcept {
   return GetInt(cvar_hash, fallback ? 1 : 0) != 0;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view GetString(Hash32 cvar_hash) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_GetString)
              ? detail::g_Api->ConVar_GetString(cvar_hash)
              : std::string_view{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 [[deprecated("Pass Hash32 or Hash(\"...\") at compile time")]]
 inline float GetFloat(std::string_view name, float fallback = 0.0f) noexcept {
   return GetFloat(Hash(name), fallback);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 [[deprecated("Pass Hash32 or Hash(\"...\") at compile time")]]
 inline int32_t GetInt(std::string_view name, int32_t fallback = 0) noexcept {
   return GetInt(Hash(name), fallback);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 [[deprecated("Pass Hash32 or Hash(\"...\") at compile time")]]
 inline bool GetBool(std::string_view name, bool fallback = false) noexcept {
   return GetBool(Hash(name), fallback);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 [[deprecated("Pass Hash32 or Hash(\"...\") at compile time")]]
 inline std::string_view GetString(std::string_view name) noexcept {
   return GetString(Hash(name));
@@ -158,28 +302,58 @@ inline std::string_view GetString(std::string_view name) noexcept {
 
 // --- Safe write layer (permission-gated, registry-resolved names) ---
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool Exists(Hash32 cvar_hash) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_FindVar)
              ? detail::g_Api->ConVar_FindVar(cvar_hash)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetFloat(Hash32 cvar_hash, float value) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_SetVarFloat)
              ? detail::g_Api->ConVar_SetVarFloat(cvar_hash, value)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetInt(Hash32 cvar_hash, int32_t value) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_SetVarInt)
              ? detail::g_Api->ConVar_SetVarInt(cvar_hash, value)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetBool(Hash32 cvar_hash, bool value) noexcept {
   return SetInt(cvar_hash, value ? 1 : 0);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetString(Hash32 cvar_hash, std::string_view value) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_SetVarString)
              ? detail::g_Api->ConVar_SetVarString(cvar_hash, value)
@@ -188,44 +362,104 @@ inline bool SetString(Hash32 cvar_hash, std::string_view value) noexcept {
 
 // True when `child` is registered as a child command of `parent` and the
 // current permission tier may execute it.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool HasChildCommand(Hash32 parent_hash, Hash32 child_hash) noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_FindChildCommand)
              ? detail::g_Api->ConVar_FindChildCommand(parent_hash, child_hash)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool Exists(Enum::ConVarId id) noexcept {
   return Exists(static_cast<Hash32>(id));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetFloat(Enum::ConVarId id, float value) noexcept {
   return SetFloat(static_cast<Hash32>(id), value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetInt(Enum::ConVarId id, int32_t value) noexcept {
   return SetInt(static_cast<Hash32>(id), value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetBool(Enum::ConVarId id, bool value) noexcept {
   return SetBool(static_cast<Hash32>(id), value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline float GetFloat(Enum::ConVarId id, float fallback = 0.0f) noexcept {
   return GetFloat(static_cast<Hash32>(id), fallback);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline int32_t GetInt(Enum::ConVarId id, int32_t fallback = 0) noexcept {
   return GetInt(static_cast<Hash32>(id), fallback);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool GetBool(Enum::ConVarId id, bool fallback = false) noexcept {
   return GetBool(static_cast<Hash32>(id), fallback);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view GetString(Enum::ConVarId id) noexcept {
   return GetString(static_cast<Hash32>(id));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool HasChildCommand(Enum::ConVarId parent,
                             Enum::ConVarId child) noexcept {
   return HasChildCommand(static_cast<Hash32>(parent),
@@ -235,12 +469,24 @@ inline bool HasChildCommand(Enum::ConVarId parent,
 // Read-only enumeration over the compile-time registry (+ session overrides).
 // No Permission gate: enumeration never writes. Live engine-backed values
 // stay UNVERIFIED (see host ConVar_Get*); names resolve via FindConVarSpec.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t Count() noexcept {
   return (detail::g_Api && detail::g_Api->ConVar_Count)
              ? detail::g_Api->ConVar_Count()
              : 0;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t EnumerateInto(std::span<ConVarInfoAbi> out) noexcept {
   if (!detail::g_Api || !detail::g_Api->ConVar_Enumerate || out.empty())
     return 0;
@@ -253,6 +499,12 @@ inline size_t EnumerateInto(std::span<ConVarInfoAbi> out) noexcept {
 
 namespace Permission {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Enum::PermissionTier GetTier() noexcept {
   const uint8_t raw = (detail::g_Api && detail::g_Api->Permission_GetTier)
                           ? detail::g_Api->Permission_GetTier()
@@ -262,22 +514,46 @@ inline Enum::PermissionTier GetTier() noexcept {
              : Enum::PermissionTier::Maxed;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetTier(Enum::PermissionTier tier) noexcept {
   return (detail::g_Api && detail::g_Api->Permission_SetTier)
              ? detail::g_Api->Permission_SetTier(static_cast<uint8_t>(tier))
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsMaxed() noexcept {
   return GetTier() == Enum::PermissionTier::Maxed;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsSvCheatsEnabled() noexcept {
   return (detail::g_Api && detail::g_Api->Permission_IsSvCheatsEnabled)
              ? detail::g_Api->Permission_IsSvCheatsEnabled()
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CanWriteConVars() noexcept {
   return (detail::g_Api && detail::g_Api->Permission_CanWriteConVars)
              ? detail::g_Api->Permission_CanWriteConVars()
@@ -288,28 +564,58 @@ inline bool CanWriteConVars() noexcept {
 
 namespace Panorama {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsPanelVisible(Hash32 panel_id_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Panorama_IsPanelVisible)
              ? detail::g_Api->Panorama_IsPanelVisible(panel_id_hash)
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Rect GetPanelRect(Hash32 panel_id_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Panorama_GetPanelRect)
              ? detail::g_Api->Panorama_GetPanelRect(panel_id_hash)
              : Rect{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsShopOpen() noexcept {
   static constexpr Hash32 kShopHash = Hash("shop");
   return IsPanelVisible(kShopHash);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsScoreboardOpen() noexcept {
   static constexpr Hash32 kScoreboardHash = Hash("scoreboard");
   return IsPanelVisible(kScoreboardHash);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsChatOpen() noexcept {
   static constexpr Hash32 kHudChatHash = Hash("HudChat");
   static constexpr Hash32 kChatHash = Hash("Chat");
@@ -318,6 +624,12 @@ inline bool IsChatOpen() noexcept {
 
 enum class HudPanel : uint8_t { Shop, Scoreboard, Chat, Minimap, Hud };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Hash32 HudPanelId(HudPanel panel) noexcept {
   switch (panel) {
   case HudPanel::Shop:
@@ -334,10 +646,22 @@ inline Hash32 HudPanelId(HudPanel panel) noexcept {
   return 0u;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool Visible(HudPanel panel) noexcept {
   return IsPanelVisible(HudPanelId(panel));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Rect Bounds(HudPanel panel) noexcept {
   return GetPanelRect(HudPanelId(panel));
 }
@@ -352,41 +676,83 @@ public:
   constexpr uint64_t Id() const noexcept { return id_; }
   constexpr explicit operator bool() const noexcept { return id_ != 0; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Panel Parent() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Panorama_Parent || !id_)
       return {};
     return Panel(detail::g_Api->Panorama_Parent(id_));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Panel Child(Hash32 name) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Panorama_Child || !id_)
       return {};
     return Panel(detail::g_Api->Panorama_Child(id_, name));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t ChildCount() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Panorama_ChildCount || !id_)
       return 0;
     return detail::g_Api->Panorama_ChildCount(id_);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Panel ChildAt(size_t index) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Panorama_ChildAt || !id_)
       return {};
     return Panel(detail::g_Api->Panorama_ChildAt(id_, index));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Visible() const noexcept {
     return detail::g_Api && detail::g_Api->Panorama_PanelVisible && id_ &&
            detail::g_Api->Panorama_PanelVisible(id_);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Rect Bounds() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Panorama_PanelRect || !id_)
       return {};
     return detail::g_Api->Panorama_PanelRect(id_);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::StrBuf<96> Text() const noexcept {
     fn::StrBuf<96> out;
     if (!detail::g_Api || !detail::g_Api->Panorama_GetText || !id_)
@@ -397,87 +763,177 @@ public:
     return out;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SetText(std::string_view text) const noexcept {
     if (detail::g_Api && detail::g_Api->Panorama_SetText && id_)
       detail::g_Api->Panorama_SetText(id_, text);
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Panel Find(Hash32 id) noexcept {
   if (!detail::g_Api || !detail::g_Api->Panorama_Find)
     return {};
   return Panel(detail::g_Api->Panorama_Find(id));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Panel Find(HudPanel panel) noexcept { return Find(HudPanelId(panel)); }
 
 } // namespace Panorama
 
 namespace feed {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Chat(Hash32 channel, Handle sender,
                  std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostChat)
     detail::g_Api->Events_PostChat(channel, sender, text);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Overhead(Handle unit, Hash32 alert, int32_t value) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostOverhead)
     detail::g_Api->Events_PostOverhead(unit, alert, value);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Text(uint32_t codepoint, uint16_t vk = 0) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostText)
     detail::g_Api->Events_PostText(codepoint, vk);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Game(Hash32 name, Handle entity, int32_t n = 0,
                  float f = 0.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostGame)
     detail::g_Api->Events_PostGame(name, entity, n, f);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Gesture(Handle unit, int32_t activity, float rate = 1.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Events_PostGesture)
     detail::g_Api->Events_PostGesture(unit, activity, rate);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentChat(ChatLineEvent *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopyChat)
     return 0;
   return detail::g_Api->Events_CopyChat(out, max_count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentOverhead(OverheadEvent *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopyOverhead)
     return 0;
   return detail::g_Api->Events_CopyOverhead(out, max_count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentText(TextInputEvent *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopyText)
     return 0;
   return detail::g_Api->Events_CopyText(out, max_count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentGame(GameEventAbi *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopyGame)
     return 0;
   return detail::g_Api->Events_CopyGame(out, max_count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentGesture(GestureEvent *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopyGesture)
     return 0;
   return detail::g_Api->Events_CopyGesture(out, max_count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentSpawned(Handle *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopySpawned)
     return 0;
   return detail::g_Api->Events_CopySpawned(out, max_count);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t RecentDying(Handle *out, size_t max_count) noexcept {
   if (!detail::g_Api || !detail::g_Api->Events_CopyDying)
     return 0;
@@ -488,12 +944,24 @@ inline size_t RecentDying(Handle *out, size_t max_count) noexcept {
 
 namespace Trace {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline float GroundHeight(Vec2 xy) noexcept {
   return (detail::g_Api && detail::g_Api->Trace_GroundHeight)
              ? detail::g_Api->Trace_GroundHeight(xy)
              : 0.0f;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline WorldPos SnapToGround(WorldPos pos) noexcept {
   if (!detail::g_Api || !detail::g_Api->Trace_GroundHeight)
     return pos;
@@ -501,6 +969,12 @@ inline WorldPos SnapToGround(WorldPos pos) noexcept {
                   detail::g_Api->Trace_GroundHeight(Vec2{pos.x, pos.y})};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool HasLineOfSight(WorldPos a, WorldPos b,
                            bool ignore_trees = false) noexcept {
   if (!detail::g_Api || !detail::g_Api->Trace_HasLineOfSight)
@@ -509,16 +983,34 @@ inline bool HasLineOfSight(WorldPos a, WorldPos b,
                                              Vec3{b.x, b.y, b.z}, ignore_trees);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsHighGround(WorldPos pos, float threshold_z = 256.0f) noexcept {
   const float z = (pos.z != 0.0f) ? pos.z : GroundHeight(Vec2{pos.x, pos.y});
   return z >= threshold_z;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool HasHeightAdvantage(WorldPos attacker_pos, WorldPos target_pos,
                                float min_delta_z = 64.0f) noexcept {
   return (attacker_pos.z - target_pos.z) >= min_delta_z;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline RayCastResultAbi RayCastWorld(WorldPos origin, Vec3 dir,
                                      Distance max_dist) noexcept {
   if (!detail::g_Api || !detail::g_Api->Trace_RayCastWorld)
@@ -656,18 +1148,36 @@ inline constexpr Hash32 kResourceHandleUtils = Hash("ResourceHandleUtils001");
 
 namespace Engine {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline uint32_t InterfaceStatus(Hash32 interface_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Interface_GetStatus)
              ? detail::g_Api->Interface_GetStatus(interface_hash)
              : 0u;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void *AcquireInterface(Hash32 interface_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Interface_Acquire)
              ? detail::g_Api->Interface_Acquire(interface_hash)
              : nullptr;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CallByHash(Hash32 interface_hash, Hash32 method_hash,
                        const void *args_blob, size_t args_size, void *out_ret,
                        size_t ret_size) noexcept {
@@ -678,12 +1188,24 @@ inline bool CallByHash(Hash32 interface_hash, Hash32 method_hash,
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void *Global(Hash32 global_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Global_Get)
              ? detail::g_Api->Global_Get(global_hash)
              : nullptr;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void *Resource(Hash32 resource_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Resource_Acquire)
              ? detail::g_Api->Resource_Acquire(resource_hash)
@@ -694,6 +1216,12 @@ inline void *Resource(Hash32 resource_hash) noexcept {
 
 namespace Schema {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline int32_t ResolveOffsetByHash(Hash32 mod_hash, Hash32 class_hash,
                                    Hash32 field_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Schema_ResolveOffsetByHash)
@@ -702,6 +1230,12 @@ inline int32_t ResolveOffsetByHash(Hash32 mod_hash, Hash32 class_hash,
              : -1;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool GetStatic(Hash32 mod_hash, Hash32 class_hash, Hash32 field_hash,
                       void *out_bytes, size_t size) noexcept {
   return (detail::g_Api && detail::g_Api->Schema_GetStatic)
@@ -717,6 +1251,12 @@ namespace CvarProbe {
 // Interface lookup only: VEngineCvar007 exposes FindCommandBase (slot 11),
 // FindConVar (slot 17) and handle -> record (slot 44). Value get/set is not on
 // the interface and is intentionally absent here.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool FindConVar(const char *name, bool allow_hidden,
                        uint16_t &out_handle) noexcept {
   detail::engine_io_abi::CvarLookupArgs args{name, allow_hidden ? 1 : 0};
@@ -729,6 +1269,12 @@ inline bool FindConVar(const char *name, bool allow_hidden,
   return ret.handle != static_cast<uint16_t>(~uint16_t{0});
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool FindCommand(const char *name, bool allow_hidden,
                         uint32_t &out_handle) noexcept {
   detail::engine_io_abi::CvarCommandArgs args{name, allow_hidden ? 1 : 0};
@@ -741,6 +1287,12 @@ inline bool FindCommand(const char *name, bool allow_hidden,
   return ret.handle != ~uint32_t{0};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void *CommandBase(uint16_t handle) noexcept {
   detail::engine_io_abi::CvarHandleArgs args{handle, 0};
   detail::engine_io_abi::CvarHandleRet ret{};
@@ -760,6 +1312,12 @@ namespace Localize {
 // Returns a token translation. On a miss the engine echoes the input token
 // (FindSafe contract), so this is not an existence test. The pointer is owned
 // by the engine and must not outlive the calling frame.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view Find(Hash32 token_hash, bool safe = true) noexcept {
   (void)safe;
   return (detail::g_Api && detail::g_Api->Localizer_FindToken)
@@ -767,6 +1325,12 @@ inline std::string_view Find(Hash32 token_hash, bool safe = true) noexcept {
              : std::string_view{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindSafe(const char *token) noexcept {
   detail::engine_io_abi::LocalizeLookupArgs args{token};
   detail::engine_io_abi::LocalizeLookupRet ret{};
@@ -777,6 +1341,12 @@ inline std::string_view FindSafe(const char *token) noexcept {
   return std::string_view(ret.text);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindToken(const char *token) noexcept {
   detail::engine_io_abi::LocalizeLookupArgs args{token};
   detail::engine_io_abi::LocalizeLookupRet ret{};
@@ -787,6 +1357,12 @@ inline std::string_view FindToken(const char *token) noexcept {
   return std::string_view(ret.text);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view Language() noexcept {
   detail::engine_io_abi::LocalizeLanguageRet ret{};
   if (!Engine::CallByHash(detail::engine_io_abi::kLocalize,
@@ -803,6 +1379,12 @@ namespace Input {
 
 // Raw 512-bit button-set bit test (InputSystemVersion001 slots 19-22, exposed
 // as an index; set_index 0..3, unknown indices return false).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool RawButtonState(int32_t set_index, int32_t button) noexcept {
   detail::engine_io_abi::InputButtonArgs args{set_index, button};
   detail::engine_io_abi::InputBoolRet ret{};
@@ -814,6 +1396,12 @@ inline bool RawButtonState(int32_t set_index, int32_t button) noexcept {
 }
 
 // GetCursorPosition (slot 47): engine window-bias/scale aware cursor position.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CursorPosition(float &out_x, float &out_y,
                            void *hwnd = nullptr) noexcept {
   detail::engine_io_abi::InputCursorArgs args{hwnd};
@@ -828,6 +1416,12 @@ inline bool CursorPosition(float &out_x, float &out_y,
 }
 
 // Reads the current window bias/scale (slot 63).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CursorBias(void *&out_hwnd, int32_t &out_x, int32_t &out_y,
                        int32_t &out_scale_x, int32_t &out_scale_y) noexcept {
   detail::engine_io_abi::InputBiasRet ret{};
@@ -844,6 +1438,12 @@ inline bool CursorBias(void *&out_hwnd, int32_t &out_x, int32_t &out_y,
 }
 
 // Writes the window bias/scale (slot 64).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool SetCursorBias(void *hwnd, float x, float y, float scale_x,
                           float scale_y) noexcept {
   detail::engine_io_abi::InputBiasArgs args{hwnd, x, y, scale_x, scale_y};
@@ -875,6 +1475,12 @@ inline int32_t CreateHashed(std::string_view vpcf,
 }
 
 // ParticleSystemMgr003 slot 14: name -> collection asset.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool FindSystem(const char *name, bool allow_missing,
                        void *&out_collection) noexcept {
   detail::engine_io_abi::ParticleFindArgs args{name, allow_missing ? 1 : 0};
@@ -889,6 +1495,12 @@ inline bool FindSystem(const char *name, bool allow_missing,
 
 // ParticleSystemMgr003 slot 17: one-call create; an unknown name does not
 // fail, the engine substitutes error.vpcf.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
   detail::engine_io_abi::ParticleCreateArgs args{name, 0, 0, 0, 0, 0};
   detail::engine_io_abi::ParticleCreateRet ret{};
@@ -909,6 +1521,12 @@ inline bool CreateCollection(const char *name, void *&out_effect) noexcept {
 
 namespace Engine {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetQuickBuy(ItemId id, bool reset = true) noexcept {
   if (detail::g_Api && detail::g_Api->Engine_SetQuickBuy) {
     detail::g_Api->Engine_SetQuickBuy(static_cast<Hash32>(id), reset);
@@ -919,10 +1537,22 @@ inline void SetQuickBuy(ItemId id, bool reset = true) noexcept {
 
 namespace Panorama {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsPanelVisible(Enum::PanelId id) noexcept {
   return IsPanelVisible(static_cast<Hash32>(id));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Rect GetPanelRect(Enum::PanelId id) noexcept {
   return GetPanelRect(static_cast<Hash32>(id));
 }
@@ -931,6 +1561,12 @@ inline Rect GetPanelRect(Enum::PanelId id) noexcept {
 
 namespace MiniMap {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Ping(Vector world_pos,
                  Enum::PingType type = Enum::PingType::Normal) noexcept {
   if (detail::g_Api && detail::g_Api->MiniMap_Ping) {
@@ -938,6 +1574,12 @@ inline void Ping(Vector world_pos,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void DrawCircle(Vector world_pos, Color col,
                        float size = 6.0f) noexcept {
   if (detail::g_Api && detail::g_Api->MiniMap_DrawCircle) {
@@ -945,6 +1587,12 @@ inline void DrawCircle(Vector world_pos, Color col,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Line(Vector from, Vector to, Color col,
                  float thickness = 2.0f) noexcept {
   if (detail::g_Api && detail::g_Api->MiniMap_DrawLine) {
@@ -955,6 +1603,12 @@ inline void Line(Vector from, Vector to, Color col,
   DrawCircle(to, col, thickness);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void DrawHeroIcon(HeroId hero_id, Vector world_pos,
                          Color col = Color::White(),
                          float size = 24.0f) noexcept {
@@ -964,18 +1618,36 @@ inline void DrawHeroIcon(HeroId hero_id, Vector world_pos,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsCursorOnMinimap() noexcept {
   return (detail::g_Api && detail::g_Api->MiniMap_IsCursorOnMinimap)
              ? detail::g_Api->MiniMap_IsCursorOnMinimap()
              : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vec2 WorldToMinimap(Vector world_pos) noexcept {
   return (detail::g_Api && detail::g_Api->Gui_WorldToMinimap)
              ? detail::g_Api->Gui_WorldToMinimap(world_pos)
              : Vec2{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vector MinimapToWorld(Vec2 screen_pt) noexcept {
   return (detail::g_Api && detail::g_Api->Gui_MinimapToWorld)
              ? detail::g_Api->Gui_MinimapToWorld(screen_pt)
@@ -986,30 +1658,60 @@ inline Vector MinimapToWorld(Vec2 screen_pt) noexcept {
 
 namespace GameLocalizer {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindToken(Hash32 token_hash) noexcept {
   return (detail::g_Api && detail::g_Api->Localizer_FindToken)
              ? detail::g_Api->Localizer_FindToken(token_hash)
              : std::string_view{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindAbilityName(AbilityId id) noexcept {
   return (detail::g_Api && detail::g_Api->Localizer_FindAbilityName)
              ? detail::g_Api->Localizer_FindAbilityName(static_cast<Hash32>(id))
              : std::string_view{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindItemName(ItemId id) noexcept {
   return (detail::g_Api && detail::g_Api->Localizer_FindItemName)
              ? detail::g_Api->Localizer_FindItemName(static_cast<Hash32>(id))
              : std::string_view{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindNpcName(HeroId id) noexcept {
   return (detail::g_Api && detail::g_Api->Localizer_FindNpcName)
              ? detail::g_Api->Localizer_FindNpcName(static_cast<Hash32>(id))
              : std::string_view{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::string_view FindNpcName(UnitClassId id) noexcept {
   return (detail::g_Api && detail::g_Api->Localizer_FindNpcName)
              ? detail::g_Api->Localizer_FindNpcName(static_cast<Hash32>(id))
@@ -1022,6 +1724,12 @@ namespace Localizer = GameLocalizer;
 
 namespace Chat {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void PrintClient(std::string_view channel,
                         std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Chat_PrintClient) {
@@ -1029,27 +1737,57 @@ inline void PrintClient(std::string_view channel,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Say(std::string_view channel, std::string_view text) noexcept {
   if (detail::g_Api && detail::g_Api->Chat_Say) {
     detail::g_Api->Chat_Say(channel, text);
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void PrintClient(Enum::ChatChannel channel,
                         std::string_view text) noexcept {
   PrintClient(Enum::ChatChannelName(channel), text);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Say(Enum::ChatChannel channel, std::string_view text) noexcept {
   Say(Enum::ChatChannelName(channel), text);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Roll(int32_t min_val, int32_t max_val) noexcept {
   if (detail::g_Api && detail::g_Api->Chat_Roll) {
     detail::g_Api->Chat_Roll(min_val, max_val);
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Flip() noexcept {
   if (detail::g_Api && detail::g_Api->Chat_Flip) {
     detail::g_Api->Chat_Flip();

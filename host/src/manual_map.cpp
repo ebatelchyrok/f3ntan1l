@@ -4,6 +4,7 @@
 
 #include "manual_map.hpp"
 
+#include "dota/order_pipeline.hpp"
 #include "host_core.hpp"
 
 #include <delayimp.h>
@@ -810,6 +811,16 @@ bool ManualMapLoad(const std::wstring &path,
     bool modes_done = false;
     const char *plugin_name = nullptr;
     bool name_done = false;
+    // SAM-204: звенья конвейера (опциональный экспорт DotaPluginOrderLinks,
+    // data export, never called; тот же контракт, что у LoadLibrary-пути).
+    // Каноническое имя — из dota::coff, без локального дубликата.
+    const char *order_links = nullptr;
+    bool links_done = false;
+    // SAM-230: издание API (опциональный экспорт DotaPluginEdition, uint32
+    // LE data export, never called; тот же контракт). Каноническое имя —
+    // из dota::coff, без локального дубликата.
+    uint32_t edition_val = 0;
+    bool edition_done = false;
     for (DWORD i = 0; i < exp.NumberOfNames; ++i) {
       DWORD name_rva = 0;
       std::memcpy(&name_rva, image + exp.AddressOfNames + i * 4, 4);
@@ -823,8 +834,15 @@ bool ManualMapLoad(const std::wstring &path,
                                              sizeof(kModesName));
       const size_t pname_len = BoundedStrlen(image, h.image_size, name_rva,
                                              sizeof(kPluginName));
+      const size_t links_len = BoundedStrlen(
+          image, h.image_size, name_rva,
+          sizeof(dota::coff::kManifestOrderLinksSymbol));
+      const size_t edition_len = BoundedStrlen(
+          image, h.image_size, name_rva,
+          sizeof(dota::coff::kManifestEditionSymbol));
       if (entry_len == SIZE_MAX && req_len == SIZE_MAX &&
-          modes_len == SIZE_MAX && pname_len == SIZE_MAX)
+          modes_len == SIZE_MAX && pname_len == SIZE_MAX &&
+          links_len == SIZE_MAX && edition_len == SIZE_MAX)
         continue;
       const bool is_entry =
           entry_len != SIZE_MAX &&
@@ -839,7 +857,18 @@ bool ManualMapLoad(const std::wstring &path,
       const bool is_pname =
           !is_entry && !is_requires && !is_modes && pname_len != SIZE_MAX &&
           std::memcmp(image + name_rva, kPluginName, sizeof(kPluginName)) == 0;
-      if (!is_entry && !is_requires && !is_modes && !is_pname)
+      const bool is_links =
+          !is_entry && !is_requires && !is_modes && !is_pname &&
+          links_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, dota::coff::kManifestOrderLinksSymbol,
+                      sizeof(dota::coff::kManifestOrderLinksSymbol)) == 0;
+      const bool is_edition =
+          !is_entry && !is_requires && !is_modes && !is_pname && !is_links &&
+          edition_len != SIZE_MAX &&
+          std::memcmp(image + name_rva, dota::coff::kManifestEditionSymbol,
+                      sizeof(dota::coff::kManifestEditionSymbol)) == 0;
+      if (!is_entry && !is_requires && !is_modes && !is_pname && !is_links &&
+          !is_edition)
         continue;
       WORD ordinal = 0;
       std::memcpy(&ordinal, image + exp.AddressOfNameOrdinals + i * 2, 2);
@@ -877,11 +906,22 @@ bool ManualMapLoad(const std::wstring &path,
           std::memcpy(&modes_val, image + func_rva, sizeof(modes_val));
           modes_done = true;
         }
-      } else {
+      } else if (is_pname) {
         plugin_name = reinterpret_cast<const char *>(image + func_rva);
         name_done = true;
+      } else if (is_links) {
+        order_links = reinterpret_cast<const char *>(image + func_rva);
+        links_done = true;
+      } else {
+        // uint32 LE data export: out-of-image tail reads as absent, not
+        // as a truncated edition (same shape as modes above).
+        if (InImage(h.image_size, func_rva, sizeof(uint32_t))) {
+          std::memcpy(&edition_val, image + func_rva, sizeof(edition_val));
+          edition_done = true;
+        }
       }
-      if (found && abi_requires && modes_done && name_done)
+      if (found && abi_requires && modes_done && name_done && links_done &&
+          edition_done)
         break;
     }
     if (!found)
@@ -889,6 +929,8 @@ bool ManualMapLoad(const std::wstring &path,
     mod.entry = found;
     mod.abi_requires = abi_requires;
     mod.manifest_modes = modes_done ? modes_val : ::fn::kModeAny;
+    mod.manifest_edition = edition_done ? edition_val : 0;
+    mod.manifest_edition_found = edition_done;
     // Name export is a bounded NUL-terminated string like the LoadLibrary
     // path (AbiRequiresImageView bounds it to the image); garbage names
     // fall back to empty (ps then shows the file stem).
@@ -908,6 +950,32 @@ bool ManualMapLoad(const std::wstring &path,
       }
       if (ok)
         mod.manifest_name.assign(plugin_name, n);
+    }
+    // SAM-204: звенья конвейера — ограниченная NUL-строка, как имя выше.
+    // Единый гейт M-18 с COFF/DLL-путями: битый текст, звено без прав или
+    // цикл — отказ загрузки до OnLoad. Manual-map получает полную таблицу
+    // без фильтрации, поэтому эффективный грант — все известные права
+    // (kCapKnownMask); EngineGuard при этом всё равно только хосту.
+    if (links_done && order_links != nullptr) {
+      const size_t n = BoundedStrlen(
+          image, h.image_size,
+          static_cast<uint64_t>(order_links -
+                                reinterpret_cast<const char *>(image)),
+          1024);
+      if (n != SIZE_MAX && n != 0) {
+        const std::string_view v(order_links, n);
+        if (dota::coff::ValidateManifestOrderLinks(v) != nullptr)
+          return fail(L"manualmap: bad DotaPluginOrderLinks manifest");
+        mod.manifest_order_links.assign(v.data(), v.size());
+        const dota::order_pipe::ManifestLinksVerdict gate =
+            dota::order_pipe::CheckManifestLinks<dota::order_pipe::OrderCtx>(
+                mod.manifest_order_links, dota::coff::kCapKnownMask,
+                /*is_host=*/false);
+        if (gate.error != nullptr)
+          return fail(L"manualmap: bad DotaPluginOrderLinks manifest");
+      } else if (n == SIZE_MAX) {
+        return fail(L"manualmap: bad DotaPluginOrderLinks manifest");
+      }
     }
   }
 
@@ -1047,6 +1115,17 @@ bool ModuleManager::LoadPluginManual(const std::wstring &path) {
     const char *bad = dota::coff::ValidateManifestModes(mod.manifest_modes);
     if (bad != nullptr) {
       host::SetLastErrorStr(bad);
+      ManualMapUnload(mod);
+      return false;
+    }
+    // SAM-230 (plan_v3 V-03): издание manual-map модуля (опциональный
+    // экспорт DotaPluginEdition, как в LoadLibrary-пути). Legacy без
+    // экспорта грузится как раньше; чужое издание — отказ ДО OnLoad
+    // с командой миграции.
+    const std::string edition_refuse = host::EditionGateCheck(
+        mod.manifest_edition_found, mod.manifest_edition);
+    if (!edition_refuse.empty()) {
+      host::SetLastErrorStr(edition_refuse);
       ManualMapUnload(mod);
       return false;
     }

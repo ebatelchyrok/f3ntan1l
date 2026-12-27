@@ -37,6 +37,12 @@ struct Tag {
 // Decodes one varint at *p, advancing p past it. False on truncation,
 // 11+ byte varints, or bits past bit 63. Overlong (non-minimal) encodings
 // are accepted, matching spec parsers. Fail-closed: out is untouched.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool DecodeVarint(const uint8_t *&p, const uint8_t *end,
                          uint64_t &out) noexcept {
   uint64_t v = 0;
@@ -73,13 +79,31 @@ struct WireReader {
         end_(static_cast<const uint8_t *>(data) + (data != nullptr ? size : 0)) {
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool Done() const noexcept { return cur_ == end_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr size_t Remaining() const noexcept {
     return static_cast<size_t>(end_ - cur_);
   }
 
   // Reads the next tag. False at the end or on a corrupt tag (field 0,
   // wire values 6/7). Fail-closed: tag is untouched.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Next(Tag &tag) noexcept {
     if (cur_ == end_)
       return false;
@@ -95,10 +119,22 @@ struct WireReader {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool ReadVarint(uint64_t &out) noexcept {
     return DecodeVarint(cur_, end_, out);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool ReadFixed32(uint32_t &out) noexcept {
     if (Remaining() < 4)
       return false;
@@ -110,6 +146,12 @@ struct WireReader {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool ReadFixed64(uint64_t &out) noexcept {
     if (Remaining() < 8)
       return false;
@@ -122,6 +164,12 @@ struct WireReader {
   }
 
   // LEN field: out points into the message (no copy). False on truncation.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool ReadBytes(const uint8_t *&ptr, size_t &len) noexcept {
     uint64_t n = 0;
     if (!DecodeVarint(cur_, end_, n))
@@ -136,6 +184,12 @@ struct WireReader {
 
   // Skips one value of the given tag's wire type. Groups (deprecated) and
   // unknown wire types report false: the scan aborts fail-closed.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Skip(const Tag &tag) noexcept {
     uint64_t dummy = 0;
     uint32_t dummy32 = 0;
@@ -169,9 +223,21 @@ struct WireWriter {
       : buf_(buf), cap_((buf != nullptr) ? cap : 0) {}
 
   constexpr size_t Size() const noexcept { return size_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool Ok() const noexcept { return ok_; }
   constexpr explicit operator bool() const noexcept { return ok_; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WriteTag(uint32_t field, WireType wire) noexcept {
     // Protobuf field numbers are 1 .. 2^29 - 1.
     if (field == 0 || field >= (1u << 29))
@@ -180,6 +246,12 @@ struct WireWriter {
                        static_cast<uint64_t>(wire));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WriteVarint(uint64_t v) noexcept {
     while (v >= 0x80u) {
       if (!Push(static_cast<uint8_t>(v | 0x80u)))
@@ -189,10 +261,22 @@ struct WireWriter {
     return Push(static_cast<uint8_t>(v));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WriteVarint32(uint32_t v) noexcept {
     return WriteVarint(static_cast<uint64_t>(v));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WriteFixed32(uint32_t v) noexcept {
     for (int i = 0; i < 4; ++i) {
       if (!Push(static_cast<uint8_t>(v >> (8 * i))))
@@ -201,6 +285,12 @@ struct WireWriter {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WriteFixed64(uint64_t v) noexcept {
     for (int i = 0; i < 8; ++i) {
       if (!Push(static_cast<uint8_t>(v >> (8 * i))))
@@ -209,6 +299,12 @@ struct WireWriter {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WriteBytes(const void *ptr, size_t len) noexcept {
     if (ptr == nullptr && len != 0)
       return Fail();
@@ -223,11 +319,23 @@ struct WireWriter {
     return true;
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 private:
   constexpr bool Room(size_t n) const noexcept {
     return ok_ && buf_ != nullptr && n <= cap_ - size_;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Push(uint8_t b) noexcept {
     if (!Room(1))
       return Fail();
@@ -235,6 +343,12 @@ private:
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Fail() noexcept {
     ok_ = false;
     return false;
@@ -254,9 +368,21 @@ struct ProtoView {
         size_((data != nullptr) ? size : 0) {}
 
   constexpr const uint8_t *Data() const noexcept { return data_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr size_t Size() const noexcept { return size_; }
 
   // True when every tag/value pair is well-formed (a full scan passes).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Valid() const noexcept {
     if (data_ == nullptr && size_ != 0)
       return false;
@@ -269,6 +395,12 @@ struct ProtoView {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool FindVarint(uint32_t field, uint64_t &out) const noexcept {
     WireReader r{data_, size_};
     Tag tag{};
@@ -288,6 +420,12 @@ struct ProtoView {
   }
 
   // Varint that also fits 32 bits. False when absent, truncated, or > 32b.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool FindVarint32(uint32_t field, uint32_t &out) const noexcept {
     uint64_t v = 0;
     if (!FindVarint(field, v) || v > 0xFFFFFFFFull)
@@ -296,6 +434,12 @@ struct ProtoView {
     return true;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool FindFixed32(uint32_t field, uint32_t &out) const noexcept {
     WireReader r{data_, size_};
     Tag tag{};
@@ -314,6 +458,12 @@ struct ProtoView {
     return found;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool FindFixed64(uint32_t field, uint64_t &out) const noexcept {
     WireReader r{data_, size_};
     Tag tag{};
@@ -333,6 +483,12 @@ struct ProtoView {
   }
 
   // LEN field: out points into the message (no copy).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool FindBytes(uint32_t field, const uint8_t *&ptr,
                  size_t &len) const noexcept {
     WireReader r{data_, size_};

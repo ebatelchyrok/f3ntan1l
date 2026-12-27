@@ -19,6 +19,7 @@
 
 #include "dota/awareness.hpp"
 #include "dota/monitors.hpp"
+#include "dota/q.hpp"
 #include "dota/query.hpp"
 #include "dota/services.hpp"
 
@@ -121,11 +122,17 @@ inline float SampleDanger(Vector p, Enum::TeamNum local_team,
 } // namespace detail_map_aware
 
 // Average danger along a->b plus the least-dangerous sampled point.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline DangerField PathDanger(Vector a, Vector b) noexcept {
   DangerField out{};
   out.safest = a;
 
-  const CHero local = World::LocalHero();
+  const CHero local = ::dota::Heroes::GetLocal();
   const Enum::TeamNum local_team =
       local ? local.Team() : Enum::TeamNum::None;
 
@@ -156,12 +163,18 @@ inline DangerField PathDanger(Vector a, Vector b) noexcept {
 // Heuristic ward spot near `zone` (UNVERIFIED: no ward-spot DB in ABI).
 // Observer: traversable point with line of sight to `zone`, preferring
 // distance from known wards; sentry: closest traversable point to `zone`.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
   constexpr float kRadii[2] = {350.0f, 700.0f};
   constexpr size_t kDirs = 8;
   constexpr float kTwoPi = 6.28318530717958647692f;
 
-  const CHero local = World::LocalHero();
+  const CHero local = ::dota::Heroes::GetLocal();
   const Enum::TeamNum local_team =
       local ? local.Team() : Enum::TeamNum::None;
 
@@ -179,7 +192,7 @@ inline fn::Option<Vector> WardSpot(Vector zone, bool sentry) noexcept {
         return;
       }
       score = cand.Dist2D(zone);
-      for (const CWard &w : ::dota::World::detail_q::FetchAbiObjects<CWard, WardInfoAbi, 64>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetWards : nullptr)) {
+      for (const CWard &w : ::dota::q::Wards()) {
         if (!w) {
           continue;
         }
@@ -217,6 +230,12 @@ struct ObjectiveTimer {
 
 // Nearest visible rune (in == 0), else the earliest upcoming rune timer.
 // Future-spawn `pos` falls back to the requester (documented simplification).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
   if (!me) {
     return {};
@@ -225,7 +244,7 @@ inline fn::Option<ObjectiveTimer> NextObjective(CHero me) noexcept {
 
   std::array<CRune, 32> runes{};
   size_t n = 0;
-  for (const CRune &r : ::dota::World::detail_q::FetchAbiObjects<CRune, RuneInfoAbi, 32>(::dota::detail::g_Api ? ::dota::detail::g_Api->World_GetRunes : nullptr)) {
+  for (const CRune &r : ::dota::q::RuneValues()) {
     if (n >= runes.size()) {
       break;
     }

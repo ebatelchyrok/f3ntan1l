@@ -37,6 +37,12 @@ struct HeroPack {
   // Low-level: null check on the spec pointer; no verbs.
   // Cost: O(1), no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), no allocation.
+  // Source: —
+  // Since: —
   constexpr bool valid() const noexcept { return spec != nullptr; }
 
   // What: Compares two packs field-by-field (MSVC rejects defaulted ==
@@ -110,6 +116,12 @@ struct HeroPack {
 // Low-level: db::FindHero/FindHeroRoles/TalentsFor/FacetsFor over constexpr tables.
 // Cost: no allocation; binary searches, free at runtime after const-eval.
 // Thread: any thread; table rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Free — no allocation; binary searches, free at runtime after const-eval.
+// Source: db::FindHero
+// Since: —
 inline HeroPack For(HeroId hero) noexcept {
   HeroPack out{};
   out.hero = hero;
@@ -127,6 +139,12 @@ inline HeroPack For(HeroId hero) noexcept {
 // Low-level: forwards to For(HeroT::kHeroId); no verbs beyond the id overload.
 // Cost: no allocation; same as For(HeroId).
 // Thread: any thread; table rows are immutable for the process lifetime.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation; same as For(HeroId).
+// Source: —
+// Since: —
 template <typename HeroT> inline HeroPack For() noexcept {
   return For(HeroT::kHeroId);
 }
@@ -136,6 +154,12 @@ template <typename HeroT> inline HeroPack For() noexcept {
 //   talents and non-active/unknown abilities are skipped, order is stable per rank.
 // Cost: no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation; one entity read plus one spec lookup per ability, all caller-owned buffers.
+// Source: —
+// Since: —
 inline size_t ComboSeed(HeroId hero, CHero me, CAbility *out,
                         size_t cap) noexcept {
   if (out == nullptr || cap == 0 || !me) {

@@ -49,6 +49,12 @@ public:
     SpinLock(const SpinLock&) = delete;
     SpinLock& operator=(const SpinLock&) = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void lock() noexcept {
         // Быстрый путь — однократный захват; медленный — пауза, затем yield.
         // YieldNow возвращает true, когда задаче пора сворачиваться (stop при
@@ -74,10 +80,22 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool try_lock() noexcept {
         return !flag_.test_and_set(std::memory_order_acquire);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void unlock() noexcept { flag_.clear(std::memory_order_release); }
 };
 
@@ -97,6 +115,12 @@ private:
 // (тело Jobs_Spawn/Jobs_ParallelFor/SpawnThunk): на игровом потоке —
 // FN_ASSERT. Без хост-верба Jobs_IsMainThread проверить нечего —
 // возвращаем тег молча (задач без пула не существует, всё уже main).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline WorkerTag OnWorker() noexcept {
     const auto* api = ::dota::detail::g_Api;
     if (api && api->Jobs_IsMainThread) {
@@ -138,6 +162,12 @@ class Mutex {
     // Low-level: один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
     // Cost: один предикат + верб при захвате/освобождении, без локов и аллокаций.
     // Thread: воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: один предикат + верб при захвате/освобождении, без локов и аллокаций.
+    // Source: —
+    // Since: —
     static uint64_t CurrentTask() noexcept {
         const auto* api = ::dota::detail::g_Api;
         if (api && api->Jobs_CurrentTask)
@@ -150,6 +180,12 @@ public:
     Mutex(const Mutex&) = delete;
     Mutex& operator=(const Mutex&) = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Lock(WorkerTag) noexcept {
         // Тег можно пронести на игровой поток (он копируемый — захват
         // задачей), поэтому поток перепроверяется здесь, а не только в
@@ -225,6 +261,12 @@ public:
     // переносит, поэтому она живёт здесь, в шапке доки и в fn_runtime.md.
     void Lock() = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool TryLock() noexcept {
         if (flag_.test_and_set(std::memory_order_acquire))
             return false;
@@ -232,6 +274,12 @@ public:
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Unlock() noexcept {
         // Держателя снимаем до флага: ждущий видит либо 0 (донация
         // пропускается), либо уже нового держателя — stale-донация
@@ -240,6 +288,12 @@ public:
         flag_.clear(std::memory_order_release);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     uint64_t YieldCount() const noexcept {
         return yields_.load(std::memory_order_relaxed);
     }
@@ -283,6 +337,12 @@ public:
 
     explicit AtomicCell(T v) noexcept { Store(v); }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     T Load() const noexcept {
         if constexpr (kNarrow) {
             return storage_.load(std::memory_order_acquire);
@@ -315,6 +375,12 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Store(T v) noexcept {
         if constexpr (kNarrow) {
             storage_.store(v, std::memory_order_release);
@@ -340,6 +406,12 @@ public:
     }
 
     // Контракт CAS: при неудаче expected перезаписывается текущим.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool CompareExchange(T& expected, T desired) noexcept {
         if constexpr (kNarrow) {
             return storage_.compare_exchange_strong(expected, desired, std::memory_order_acq_rel);
@@ -366,12 +438,29 @@ public:
         }
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
 private:
 #ifdef _MSC_VER
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     volatile int64_t* WideDst() const noexcept {
         return reinterpret_cast<volatile int64_t*>(const_cast<unsigned char*>(storage_.bytes));
     }
 #else
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     __int128* WideDst128() const noexcept {
         return reinterpret_cast<__int128*>(const_cast<unsigned char*>(storage_.bytes));
     }
@@ -399,6 +488,12 @@ public:
     // IsDone() уже true: быстрый путь не ждёт нигде).
     // true = fn выполнен этим вызовом; false = уже было готово (или другой
     // поток выполняет прямо сейчас — тогда ждём и возвращаем false).
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename Fn>
     bool CallOnce(Fn&& fn) noexcept {
         static_assert(std::is_nothrow_invocable_v<Fn&>,
@@ -431,6 +526,12 @@ public:
     // готово — см. IsDone() — либо другой поток выполняет прямо сейчас,
     // тогда повторите позже или дождитесь готовности на воркере через
     // CallOnce).
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename Fn>
     bool TryCallOnce(Fn&& fn) noexcept {
         static_assert(std::is_nothrow_invocable_v<Fn&>,
@@ -445,6 +546,12 @@ public:
         return false;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool IsDone() const noexcept {
         return state_.load(std::memory_order_acquire) == 2;
     }

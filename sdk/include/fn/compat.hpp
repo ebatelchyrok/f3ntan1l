@@ -103,6 +103,12 @@ concept BitCastable = (sizeof(To) == sizeof(From)) &&
 // Low-level: __assume (MSVC) или __builtin_unreachable (Clang/GCC).
 // Cost: ноль в рантайме; подсказка оптимизатору.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль в рантайме; подсказка оптимизатору.
+// Source: —
+// Since: —
 [[noreturn]] inline void Unreachable() noexcept {
 #if defined(_MSC_VER)
   __assume(false);
@@ -119,6 +125,12 @@ concept BitCastable = (sizeof(To) == sizeof(From)) &&
 // Unreachable-ветвью (та же семантика: ложь недостижима).
 // Cost: ноль; подсказка оптимизатору.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль; подсказка оптимизатору.
+// Source: —
+// Since: —
 inline void Assume(bool cond) noexcept {
   if constexpr (kHasAssumeAttr) {
 #if defined(__cpp_assume_attribute)
@@ -145,6 +157,12 @@ inline void Assume(bool cond) noexcept {
 // Note: тип возврата — deduced `auto`, а не std::underlying_type_t<E> в
 // сигнатуре: иначе при E=non-enum подстановка падает в самой сигнатуре
 // (MSVC C2672) и static_assert с [SAM188-E06] никогда не инстанцируется.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль; чистое чтение.
+// Source: —
+// Since: —
 template <typename E>
 constexpr auto ToUnderlying(E e) noexcept {
   static_assert(std::is_enum_v<E>,
@@ -162,6 +180,12 @@ constexpr auto ToUnderlying(E e) noexcept {
 // Low-level: std::bit_cast там, где есть, иначе memcpy.
 // Cost: копия sizeof(To) байт, без аллокаций.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — копия sizeof(To) байт, без аллокаций.
+// Source: —
+// Since: —
 template <typename To, typename From>
 constexpr To BitCast(const From& src) noexcept {
   static_assert(BitCastable<To, From>,
@@ -182,6 +206,12 @@ constexpr To BitCast(const From& src) noexcept {
 // всегда false (ветка считается рантаймовой).
 // Cost: ноль.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль.
+// Source: —
+// Since: —
 constexpr bool InConsteval() noexcept {
   if constexpr (kHasIfConsteval) {
 #if defined(__cpp_if_consteval) && (__cpp_if_consteval >= 202106L)
@@ -210,6 +240,12 @@ struct SelfValue {
   // Low-level: чтение поля через forwarding-получатель.
   // Cost: ноль.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   template <typename Self>
   constexpr int Get(this Self&& self) noexcept {
     return self.v;
@@ -219,6 +255,12 @@ struct SelfValue {
   // Low-level: чтение поля, та же семантика, что у явного this выше.
   // Cost: ноль.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: ноль.
+  // Source: —
+  // Since: —
   constexpr int Get() const noexcept { return v; }
 #endif
 };

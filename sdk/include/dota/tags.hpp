@@ -56,6 +56,12 @@ public:
   // Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
   // Cost: O(Cap) scan; no allocation, no locks.
   // Thread: game thread (marks are tick-local plugin state).
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread (marks are tick-local plugin state).
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
+  // Source: —
+  // Since: —
   void Mark(CNPC target, T value, Duration ttl) noexcept {
     const float now = Now();
     const float expire = now + ttl.seconds;
@@ -89,6 +95,12 @@ public:
   // Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
   // Cost: O(Cap) scan; no allocation, no locks.
   // Thread: game thread (marks are tick-local plugin state).
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread (marks are tick-local plugin state).
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
+  // Source: —
+  // Since: —
   fn::Option<T> Get(CNPC target) noexcept {
     const float now = Now();
     for (size_t i = 0; i < Cap; ++i) {
@@ -107,12 +119,24 @@ public:
   // Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
   // Cost: O(Cap) scan; no allocation, no locks.
   // Thread: game thread (marks are tick-local plugin state).
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread (marks are tick-local plugin state).
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
+  // Source: —
+  // Since: —
   bool Has(CNPC target) noexcept { return Get(target).HasValue(); }
 
   // What: drop the mark on `target` (no-op when absent).
   // Low-level: slot scan only; no verbs.
   // Cost: O(Cap) scan; no allocation, no locks.
   // Thread: game thread (marks are tick-local plugin state).
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread (marks are tick-local plugin state).
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
+  // Source: —
+  // Since: —
   void Clear(CNPC target) noexcept {
     for (size_t i = 0; i < Cap; ++i) {
       if (slots_[i].used && slots_[i].target == target.Id()) {
@@ -126,6 +150,12 @@ public:
   // Low-level: one GameRules_GetGameTime verb; slot scan, no other verbs.
   // Cost: O(Cap) scan; no allocation, no locks.
   // Thread: game thread (marks are tick-local plugin state).
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread (marks are tick-local plugin state).
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
+  // Source: —
+  // Since: —
   void Sweep() noexcept {
     const float now = Now();
     for (size_t i = 0; i < Cap; ++i) {
@@ -138,6 +168,12 @@ public:
   // Low-level: slot scan only; no verbs, no clock read.
   // Cost: O(Cap) scan; no allocation, no locks.
   // Thread: any thread (reads instance memory only).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(Cap) scan; no allocation, no locks.
+  // Source: —
+  // Since: —
   size_t Size() const noexcept {
     size_t n = 0;
     for (size_t i = 0; i < Cap; ++i)
@@ -157,6 +193,12 @@ private:
   // Low-level: one GameRules_GetGameTime verb (0.0 when the bridge is absent).
   // Cost: one verb; no allocation, no locks.
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: Cheap — one verb; no allocation, no locks.
+  // Source: —
+  // Since: —
   static float Now() noexcept {
     return detail::g_Api && detail::g_Api->GameRules_GetGameTime
                ? detail::g_Api->GameRules_GetGameTime()

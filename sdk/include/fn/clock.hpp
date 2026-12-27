@@ -62,6 +62,12 @@ struct Tick {
   // Low-level: чистое constexpr-умножение, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: Duration (тип возврата)
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   constexpr Duration ToDuration() const noexcept {
     return Duration{static_cast<float>(count_) / kDefaultTickHz};
   }
@@ -70,6 +76,12 @@ struct Tick {
   // Low-level: чистое constexpr-умножение, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   static constexpr Tick FromDuration(Duration d) noexcept {
     return Tick{detail_clock::RoundToTicks(d.Raw())};
   }
@@ -123,6 +135,12 @@ struct GameTime {
   // Low-level: тонкая обёртка, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   static constexpr GameTime FromSeconds(float seconds) noexcept {
     return GameTime{seconds};
   }
@@ -131,6 +149,12 @@ struct GameTime {
   // Low-level: чистое constexpr-умножение, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   constexpr Tick ToTick() const noexcept {
     return Tick{detail_clock::RoundToTicks(seconds_)};
   }
@@ -139,6 +163,12 @@ struct GameTime {
   // Low-level: чистое constexpr-деление, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   static constexpr GameTime FromTick(Tick t) noexcept {
     return GameTime{static_cast<float>(t.Count()) / kDefaultTickHz};
   }
@@ -196,6 +226,12 @@ struct EngineTime {
   // Low-level: тонкая обёртка, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   static constexpr EngineTime FromSeconds(float seconds) noexcept {
     return EngineTime{seconds};
   }
@@ -253,6 +289,12 @@ struct WallTime {
   // Low-level: тонкая обёртка, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any (обычно поток профайлера/логов); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   static constexpr WallTime FromSeconds(double seconds) noexcept {
     return WallTime{seconds};
   }

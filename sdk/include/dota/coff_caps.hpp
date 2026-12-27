@@ -124,6 +124,42 @@ inline constexpr char kManifestNameSymbol[] = "DotaPluginName";
 // экспортов ловит ревью, а не компилятор.
 inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 
+// SAM-204 (plan_v3 M-01/M-18): `const char DotaPluginOrderLinks[]` — звенья
+// конвейера приказов в порядке объявления (грамматика fn::CheckManifest:
+// `name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y],...`).
+// Отсутствие/пусто = звеньев нет. Хост читает экспорт до выполнения кода
+// (PreRead + LoadInto): битый текст — E1019, копия — в env, права и порядок —
+// через CheckManifestLinks при загрузке (AuthorizeOrderLinks по выданным
+// caps + ResolveOrder: дубликаты/рёбра/циклы). Single-source rule, как у
+// имени/зависимостей: экспорт обязан повторять kManifest.order_links —
+// зафиксировать через static_assert рядом с экспортом СТРОКОВЫМ ЛИТЕРАЛОМ:
+// static_assert(fn::ManifestOrderLinksMatch("<links>", kManifest)).
+inline constexpr char kManifestOrderLinksSymbol[] = "DotaPluginOrderLinks";
+
+// What: предикат ошибки загрузки E1019 для экспорта звеньев — тот же код, что
+// хост выполняет в LoadInto/PreRead: текст вне грамматики записей звеньев
+// (см. fn::detail_manifest::IsOrderLinksList).
+// Пустой текст (отсутствие звеньев, legacy без конвейера) — валиден.
+// Возвращает текст ошибки или nullptr, когда экспорт чист.
+// Low-level: чистый constexpr, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
+constexpr const char *
+ValidateManifestOrderLinks(std::string_view text) noexcept {
+  if (text.empty())
+    return nullptr;
+  if (!::fn::detail_manifest::IsOrderLinksList(text))
+    return "bad order link entry in plugin manifest (DotaPluginOrderLinks): "
+           "want name[:scope[/op]][:stage=S][:prio=N][:before=X][:after=Y],...";
+  return nullptr;
+}
+
 // What: предикат ошибки загрузки E1019 для бит режимов — тот же код, что
 // хост выполняет в MapAndProtect: чужой бит в DotaPluginModes.
 // fn::kModeAny (дефолт отсутствующего экспорта, legacy без переимен) —
@@ -132,6 +168,12 @@ inline constexpr char kManifestDepsSymbol[] = "DotaPluginDeps";
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   if (modes == ::fn::kModeAny)
     return nullptr;
@@ -145,15 +187,51 @@ constexpr const char *ValidateManifestModes(uint32_t modes) noexcept {
   return nullptr;
 }
 
+// What: разрешены ли глаголы ордеров в режиме хоста (plan_v3 K-15, SAM-220):
+// allow-list Match|Test — только там ордера имеют смысл (Test собирает их,
+// не отправляя). Menu (мира нет) и Lobby (только выбор/бан через интерфейс,
+// не глаголы ордеров), Demo и Spectate — отказ: Orders_SubmitTagged кодом,
+// void-вербы дропаются молча. Ноль, kModeAny и мультибиты — тоже отказ
+// (fail closed: хост хранит один бит, SetHostMode мультибиты режет).
+// Единое правило для хоста и плагинов (обработчик OnModeChanged гасит
+// подачу сам).
+// Low-level: чистое сравнение битов, без вербов хоста.
+// Cost: нет аллокаций, нет блокировок.
+// Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
+constexpr bool ModeAllowsOrders(uint32_t mode) noexcept {
+  return mode == ::fn::kModeMatch || mode == ::fn::kModeTest;
+}
+
 // SAM-191 (plan_v3 K-09): `const uint32_t DotaPluginRestart` — сырое значение
 // fn::RestartStrategy из манифеста (one_for_one/rest_for_one/one_for_all).
 // Отсутствие экспорта = OneForOne (дефолт). Чужое значение — E1019.
 inline constexpr char kManifestRestartSymbol[] = "DotaPluginRestart";
 
+// SAM-230 (plan_v3 V-03): `const uint32_t DotaPluginEdition` — издание API
+// из манифеста (fn::kCurrentEdition у новых плагинов). Отсутствие экспорта =
+// legacy (0): грузится как раньше, без гейта изданий. Хост сверяет значение
+// до выполнения кода: старое — отказ с командой `f3n migrate`, из будущего —
+// отказ с требованием нового хоста. Single-source rule, как у имени:
+// экспорт обязан повторять kManifest.edition — зафиксировать через
+// static_assert(fn::ManifestEditionMatch(<литерал>, kManifest.edition)).
+inline constexpr char kManifestEditionSymbol[] = "DotaPluginEdition";
+
 // What: предикат ошибки загрузки E1019 для стратегии супервизии из манифеста.
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
   if (v > 2)
     return "unknown restart strategy in plugin manifest (DotaPluginRestart): "
@@ -173,6 +251,12 @@ constexpr const char *ValidateManifestRestart(uint32_t v) noexcept {
 // Low-level: чистое constexpr-сравнение, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only.
+// Source: —
+// Since: —
 constexpr bool ManifestRestartMatches(uint32_t restart_export,
                                       const ::fn::Manifest &m) noexcept {
   return restart_export == static_cast<uint32_t>(m.restart);
@@ -195,6 +279,12 @@ constexpr bool ManifestRestartMatches(uint32_t restart_export,
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
   uint64_t groups = 0;
   if ((rights & kCapDraw) != 0)
@@ -216,6 +306,12 @@ constexpr uint64_t RightsToGroups(uint64_t rights) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr const char *ValidateManifestCaps(uint64_t required,
                                            uint64_t optional) noexcept {
   if (((required | optional) & ~(kCapKnownMask | kCapLegacyGroupMask)) != 0)

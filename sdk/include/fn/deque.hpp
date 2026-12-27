@@ -30,18 +30,36 @@ class Deque {
     // Low-level: masked add (capacity stays pow2), no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Phys(uint32_t i) const noexcept { return (head_ + i) & (cap_ - 1); }
 
     // What: bump the mutation generation after a mutating op.
     // Low-level: counter increment, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     void Bump() noexcept { ++mut_; }
 
     // What: move all elements onto a bigger pow2 buffer.
     // Low-level: policy Alloc/Free plus moves, no host verbs.
     // Cost: O(count) moves, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(count) moves, no locks.
+    // Source: —
+    // Since: —
     void Realloc(uint32_t new_cap) {
         FN_ASSERT(new_cap > cap_, "fn::Deque::Realloc requires growth");
         FN_ASSERT(new_cap > 0 && (new_cap & (new_cap - 1u)) == 0u, "fn::Deque capacity must stay pow2");
@@ -63,6 +81,12 @@ class Deque {
     // Low-level: policy Alloc/Free plus moves, no host verbs.
     // Cost: O(count) moves on growth, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(count) moves on growth, no locks.
+    // Source: —
+    // Since: —
     template <typename... Args>
     T& GrowBack(Args&&... args) {
         const uint32_t next_cap = cap_ == 0 ? 8u : cap_ * 2u;
@@ -88,6 +112,12 @@ class Deque {
     // Low-level: policy Alloc/Free plus moves, no host verbs.
     // Cost: O(count) moves on growth, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(count) moves on growth, no locks.
+    // Source: —
+    // Since: —
     template <typename... Args>
     T& GrowFront(Args&&... args) {
         const uint32_t next_cap = cap_ == 0 ? 8u : cap_ * 2u;
@@ -164,6 +194,12 @@ public:
     // Low-level: policy Alloc plus placement-copy, no host verbs.
     // Cost: O(count) copies plus one allocation, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Heavy — O(count) copies plus one allocation, no locks.
+    // Source: —
+    // Since: —
     Deque Clone() const noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         Deque out;
@@ -179,6 +215,12 @@ public:
     // Low-level: T dtors only, no host verbs.
     // Cost: O(count) destructor calls, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(count) destructor calls, no locks.
+    // Source: —
+    // Since: —
     void Clear() noexcept {
         for (uint32_t i = 0; i < count_; ++i) (*this)[i].~T();
         if (count_ > 0) Bump();
@@ -190,6 +232,12 @@ public:
     // Low-level: policy Alloc/Free plus moves, no host verbs.
     // Cost: O(count) moves on growth, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(count) moves on growth, no locks.
+    // Source: —
+    // Since: —
     void Reserve(uint32_t want) {
         if (want <= cap_) return;
         uint32_t next = cap_ == 0 ? 8u : cap_;
@@ -204,6 +252,12 @@ public:
     // Low-level: placement-copy plus policy growth, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void PushBack(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         if (count_ < cap_) {
@@ -219,6 +273,12 @@ public:
     // Low-level: placement-move plus policy growth, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void PushBack(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ < cap_) {
             ::new (&buf_[Phys(count_)]) T(std::move(v));
@@ -233,6 +293,12 @@ public:
     // Low-level: forwards to PushBack, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void push_back(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         PushBack(v);
@@ -242,6 +308,12 @@ public:
     // Low-level: forwards to PushBack, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void push_back(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         PushBack(std::move(v));
     }
@@ -250,6 +322,12 @@ public:
     // Low-level: placement-copy plus policy growth, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void PushFront(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         if (count_ < cap_) {
@@ -266,6 +344,12 @@ public:
     // Low-level: placement-move plus policy growth, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void PushFront(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (count_ < cap_) {
             head_ = (head_ + cap_ - 1u) & (cap_ - 1u);
@@ -281,6 +365,12 @@ public:
     // Low-level: forwards to PushFront, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void push_front(const T& v) noexcept(std::is_nothrow_copy_constructible_v<T>)
         requires std::is_copy_constructible_v<T> {
         PushFront(v);
@@ -290,6 +380,12 @@ public:
     // Low-level: forwards to PushFront, no host verbs.
     // Cost: amortized O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1), no locks.
+    // Source: —
+    // Since: —
     void push_front(T&& v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         PushFront(std::move(v));
     }
@@ -298,6 +394,12 @@ public:
     // Low-level: placement-new plus policy growth, no host verbs.
     // Cost: amortized O(1) plus the T constructor, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1) plus the T constructor, no locks.
+    // Source: —
+    // Since: —
     template <typename... Args>
     T& EmplaceBack(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (count_ < cap_) {
@@ -313,6 +415,12 @@ public:
     // Low-level: placement-new plus policy growth, no host verbs.
     // Cost: amortized O(1) plus the T constructor, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — amortized O(1) plus the T constructor, no locks.
+    // Source: —
+    // Since: —
     template <typename... Args>
     T& EmplaceFront(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args&&...>) {
         if (count_ < cap_) {
@@ -329,6 +437,12 @@ public:
     // Low-level: one T dtor, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     void PopBack() noexcept {
         FN_ASSERT(count_ > 0, "Deque::PopBack on empty deque");
         buf_[Phys(count_ - 1)].~T();
@@ -340,6 +454,12 @@ public:
     // Low-level: one T dtor, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     void PopFront() noexcept {
         FN_ASSERT(count_ > 0, "Deque::PopFront on empty deque");
         buf_[head_].~T();
@@ -370,6 +490,12 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Option<T*> At(size_t i) noexcept {
         if (i >= count_) return {};
         return Option<T*>{&buf_[Phys(static_cast<uint32_t>(i))]};
@@ -379,6 +505,12 @@ public:
     // Low-level: bounds compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the deque is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Option<const T*> At(size_t i) const noexcept {
         if (i >= count_) return {};
         return Option<const T*>{&buf_[Phys(static_cast<uint32_t>(i))]};
@@ -388,6 +520,12 @@ public:
     // Low-level: head deref, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     T& Front() noexcept {
         FN_ASSERT(count_ > 0, "Deque::Front on empty deque");
         return buf_[head_];
@@ -397,6 +535,12 @@ public:
     // Low-level: masked tail deref, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     T& Back() noexcept {
         FN_ASSERT(count_ > 0, "Deque::Back on empty deque");
         return buf_[Phys(count_ - 1)];
@@ -406,42 +550,84 @@ public:
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Len() const noexcept { return count_; }
 
     // What: live element count, std spelling.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     size_t size() const noexcept { return count_; }
 
     // What: live element count, sized spelling.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Size() const noexcept { return count_; }
 
     // What: allocated slots (always pow2 once allocated).
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Capacity() const noexcept { return cap_; }
 
     // What: true when no elements are live, fn spelling.
     // Low-level: header compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     bool IsEmpty() const noexcept { return count_ == 0; }
 
     // What: true when no elements are live, std spelling.
     // Low-level: header compare, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     bool empty() const noexcept { return count_ == 0; }
 
     // What: mutation generation, bumps on every mutating op.
     // Low-level: header load, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     uint32_t Mutation() const noexcept { return mut_; }
 
     template <bool IsConst>
@@ -455,6 +641,12 @@ public:
         // Low-level: generation compare, no host verbs.
         // Cost: one branch, no locks.
         // Thread: owning thread only.
+        // Unit: —
+        // Thread level: Any
+        // Phase: —
+        // Price: Cheap — one branch, no locks.
+        // Source: —
+        // Since: —
         void Check() const noexcept {
             FN_ASSERT(d_ != nullptr, "Deque iterator is null");
             FN_ASSERT(gen_ == d_->mut_, "Deque iterator invalidated by mutation");
@@ -516,36 +708,72 @@ public:
     // Low-level: index walk with a generation snapshot, no host verbs.
     // Cost: O(1) per step plus one generation compare, no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
+    // Source: —
+    // Since: —
     Iterator begin() noexcept { return Iterator(this, 0); }
 
     // What: end sentinel matching begin().
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: owning thread only.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     Iterator end() noexcept { return Iterator(this, count_); }
 
     // What: checked const forward iterator over logical order.
     // Low-level: index walk with a generation snapshot, no host verbs.
     // Cost: O(1) per step plus one generation compare, no locks.
     // Thread: any thread while the deque is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1) per step plus one generation compare, no locks.
+    // Source: —
+    // Since: —
     ConstIterator begin() const noexcept { return ConstIterator(this, 0); }
 
     // What: const end sentinel matching begin().
     // Low-level: constant, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     ConstIterator end() const noexcept { return ConstIterator(this, count_); }
 
     // What: const begin for explicit const iteration.
     // Low-level: forwards to begin, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread while the deque is not mutated.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     ConstIterator cbegin() const noexcept { return ConstIterator(this, 0); }
 
     // What: const end for explicit const iteration.
     // Low-level: forwards to end, no host verbs.
     // Cost: O(1), no locks.
     // Thread: any thread.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(1), no locks.
+    // Source: —
+    // Since: —
     ConstIterator cend() const noexcept { return ConstIterator(this, count_); }
 };
 

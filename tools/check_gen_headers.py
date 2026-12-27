@@ -539,7 +539,89 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # 11863955 at 88 files, re-measured via this tool's output on the merged
 # tree (per-side deltas add exactly, file count unchanged, omni ratio steady
 # at ~2.26x); re-pinned to fact.
-CLOSURE_BYTES_PIN = 11863955
+# SAM-215 (plan_v3 B5-1): 11863955 -> 11869307 (+5352 at 88 files, only
+# closure members changed: buff_types.hpp state-source table + entities.hpp
+# CNPC::Why/StateWhy; world_graph.hpp stays outside the lion closure, omni
+# ratio steady at ~2.26x); re-measured via this tool's output, re-pinned
+# to fact.
+# SAM-213 (plan_v3 B4-1): 11869307 -> 11869568 (+261 at 88 files; GCC-compat
+# fixes unblocking just f3n-check: span-wrapped Schema_* calls in
+# entities.hpp/raw.hpp, two-phase-lookup fixes in async.hpp/phase.hpp/
+# net.hpp/live.hpp/hero_base.hpp/threat.hpp, generator-faithful
+# enum_strings.gen.hpp without MSVC-only struct :: qualification);
+# re-measured via this tool's output, re-pinned to fact.
+# SAM-216 (plan_v3 B3-24): 11869568 -> 11869897 (+329 at 88 files; only
+# closure members changed: core_entities.hpp gains canonical
+# CAbilityBase::Ready() for generated wrappers (+329), entities.hpp net 0
+# (Health/MaxHealth -> Hp/MaxHp renames offset the HasLinkensProtected
+# verb-keep comment); omni ratio steady at ~2.30x); re-measured via this
+# tool's output, re-pinned to fact.
+# SAM-216 review fix 1 (B3-24 breaking-removal release): 11869897 ->
+# 11870622 (+725 at 88 files; only closure members changed:
+# abi_autogen.hpp +721 for the mandated kCurrentApiVersion 0x001E'000D ->
+# 0x001E'000E breaking-removal bump + justification comment, entities.hpp
+# +4 for the Ready() -> IsReady() review renames; no new header enters
+# the closure, omni ratio steady at ~2.30x); re-measured via this tool's
+# output, re-pinned to fact.
+# SAM-216 review fix 2 (B3-24 wording accuracy, no behavior change):
+# 11870622 -> 11871068 (+446 at 88 files; only closure members changed:
+# query.hpp/arena_soa.hpp World:: deprecated attributes state removal
+# after V3-24 as manual remainder instead of the stale "in V3-24",
+# abi_autogen.hpp documents the non-removed remainder set; no new header
+# enters the closure, omni ratio steady at ~2.30x); re-measured via this
+# tool's output, re-pinned to fact.
+# SAM-216 review fix 3 (B3-24 breaking-removal release): 11871068 ->
+# 11871252 (+184 at 88 files; only closure members changed: arena_soa.hpp,
+# context.hpp, query.hpp, snapshot.hpp, abi_autogen.hpp review wording on
+# the removed World::/getter names; no new header enters the closure, omni
+# ratio steady at ~2.30x); re-measured via this tool's output, re-pinned
+# to fact.
+# SAM-216 CI fix (B3-24 breaking-removal release): 11871252 -> 11871836
+# (+584 at 88 files; only closure members changed: entities.hpp/core_entities.hpp
+# Ready()/Owner()/Name()/Ability()/Caster()/Parent() removal wording and the
+# Watchdog_SetBudgetUs verb-row deletion; no new header enters the closure,
+# omni ratio steady at ~2.30x); re-measured via this tool's output,
+# re-pinned to fact.
+# SAM-216 CI fix 3 (B3-24 breaking-removal release): 11871836 -> 11872059
+# (+223 at 88 files; only closure member changed: abi_autogen.hpp +223
+# removal-remainder wording on orders::SubmitAsync/Draft::SubmitAsync vs
+# OrderBuilder transport core; orders.hpp itself stays outside the lion
+# closure, no new header enters the closure, omni ratio steady at ~2.30x);
+# re-measured via this tool's output, re-pinned to fact.
+# SAM-222 (plan_v3 B4-6/U-12): 11869568 -> 11874668 (+5100 at 88 files,
+# comment-only: Unit/Thread-level/Phase/Price/Source doc blocks on
+# data_host.hpp host_data accessors + hero_base.hpp + special.hpp +
+# core_entities.hpp, required by the api-docs completeness gate; no new
+# headers enter the closure, omni ratio steady at ~2.30x); re-measured
+# via this tool's output, re-pinned to fact.
+# SAM-222 review fix 3: 11874668 -> 11901986 (+27318 at 88 files,
+# comment-only: Unit/Thread-level/Phase/Price/Source doc blocks across
+# fn/*.hpp + remaining dota headers, required by the api-docs completeness
+# gate; no new headers enter the closure, file count unchanged, omni ratio
+# steady at ~2.31x); re-measured via this tool's output, re-pinned to fact.
+# SAM-222 CI fix 1 (review fix 1 follow-up): 11901986 -> 11907451 (+5465 at
+# 88 files, comment-only: Unit/Thread-level/Phase/Price/Source doc blocks
+# from review fix 1 across fn/*.hpp + dota headers, required by the api-docs
+# completeness gate; no new headers enter the closure, file count unchanged,
+# omni ratio steady at ~2.31x); re-measured via this tool's output,
+# re-pinned to fact.
+# SAM-222 CI fix: 11907451 -> 12026493 (comment-only codegen blocks incl.
+# fn/sync.hpp WideDst, minus 60 macro-body lines that broke MSVC/f3n;
+# no new headers, file count 88 unchanged, omni ratio ~2.32x);
+# re-measured via this tool's output, re-pinned to fact.
+# SAM-222 CI fix (attempt 1): 12026493 -> 12030998 (+4505 at 88 files,
+# comment-only: annotate-headers codegen blocks for the api-docs gate
+# (Thread level/Price incl. FnFormat/sample) + GameRules::GetEngineTime
+# rename to EngineTime per A-25; no new headers enter the closure, file
+# count 88 unchanged, omni ratio steady at ~2.32x); re-measured via this
+# tool's output, re-pinned to fact.
+# SAM-222 CI fix 3: 12030998 -> 12055201 (+24203 at 88 files,
+# comment-only: remaining Unit/Thread-level/Phase/Price/Source doc blocks
+# for the api-docs completeness gate; GetEngineTime deprecated alias
+# dropped per A-25 (outside the lion closure); file count 88 unchanged,
+# omni ratio steady at ~2.32x); re-measured via this tool's output,
+# re-pinned to fact.
+CLOSURE_BYTES_PIN = 12055201
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

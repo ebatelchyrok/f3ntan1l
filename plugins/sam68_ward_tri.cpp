@@ -41,7 +41,12 @@ class Sam68WardTri {
     // when the sighting is already a fog estimate.
     static float SpotScore(const map_data::MapWardSpot &spot) noexcept {
         float score = 0.0f;
-        for (CHero e : World::Heroes().EnemiesOf(World::LocalHero()).Alive()) {
+        // Без валидного локального героя вражда неопределима: оцениваем
+        // всех героев, как делал удалённый World::EnemyHeroes().
+        auto heroes = ::dota::Entities::Heroes();
+        if (const CHero local = ::dota::Heroes::GetLocal(); local.IsValid())
+            heroes.EnemiesOf(local);
+        for (CHero e : heroes.Alive()) {
             auto seen = awareness::LastSeen(e);
             if (!seen || !seen->is_valid) continue;
             const float age = seen->TimeSinceSeen().seconds;
@@ -56,7 +61,7 @@ class Sam68WardTri {
     }
 
     static bool CoveredByOwnWard(Vector spot, Enum::TeamNum own_team) noexcept {
-        for (const CWard &w : World::Wards()) {
+        for (const CWard &w : ::dota::q::Wards()) {
             if (!w) continue;
             if (w.Team() != own_team) continue; // enemy ward never blocks our plant
             if (w.Pos().Dist2D(spot) <= WardTriTuning::kReplantRadius.units) {
@@ -68,7 +73,7 @@ class Sam68WardTri {
 
 public:
     void OnUpdate() {
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive() || me.IsDisabled()) return;
 
         const map_data::MapWardSpot *best = nullptr;
@@ -86,7 +91,7 @@ public:
 
         CItem obs = dx::Item(me, ItemId::WardObserver, true);
         if (!obs) obs = dx::Item(me, ItemId::WardSentry, true);
-        if (!obs || !obs.IsReady()) return;
+        if (!obs || !obs.IsCastable()) return;
 
         orders::CastPosition(me, obs, best->pos, WardTriTuning::kOrderTag,
                              Enum::OrderPriority::StandardCast);

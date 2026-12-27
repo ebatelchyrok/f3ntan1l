@@ -3,9 +3,9 @@
 
 Reads the JSON snapshot produced by the host export `FentanylPluginsPsJson`
 (`WritePluginPsJson` schema: {"plugins":[{name,state,loaded,faulted,
-fault_code,widgets,hooks,quota_used,quota_limit}]}) and prints a table.
-Truncated buffers stay valid JSON by construction (rows that do not fit are
-dropped whole), so a short read still parses.
+fault_code,widgets,hooks,quota_used,quota_limit,order_links}]}) and prints
+a table. Truncated buffers stay valid JSON by construction (rows that do not
+fit are dropped whole), so a short read still parses.
 
 Usage:
   python3 tools/f3n_ps.py dump.json        # pretty table + summary
@@ -16,7 +16,7 @@ import json
 import sys
 
 REQUIRED = ("name", "state", "loaded", "faulted", "fault_code", "widgets",
-            "hooks", "quota_used", "quota_limit")
+            "hooks", "quota_used", "quota_limit", "order_links")
 
 
 def _is_int(v):
@@ -45,6 +45,10 @@ def parse(text):
             raise ValueError(f"plugins[{i}].name must be a string")
         if not isinstance(p["state"], str):
             raise ValueError(f"plugins[{i}].state must be a string")
+        # SAM-204: сырой текст DotaPluginOrderLinks (порядок звеньев виден
+        # в ps); пусто — звеньев нет.
+        if not isinstance(p["order_links"], str):
+            raise ValueError(f"plugins[{i}].order_links must be a string")
         for k in ("loaded", "faulted"):
             if not isinstance(p[k], bool):
                 raise ValueError(f"plugins[{i}].{k} must be a bool")
@@ -60,10 +64,11 @@ def parse(text):
 def render(plugins):
     rows = [(p["name"], p["state"], "Y" if p["loaded"] else "-",
              "F%d" % p["fault_code"] if p["faulted"] else "-",
-             p["widgets"], p["hooks"], p["quota_used"], p["quota_limit"])
+             p["widgets"], p["hooks"], p["quota_used"], p["quota_limit"],
+             p["order_links"] if p["order_links"] else "-")
             for p in plugins]
     head = ("NAME", "STATE", "LOADED", "FAULT", "WIDGETS", "HOOKS",
-            "QUOTA_USED", "QUOTA_LIMIT")
+            "QUOTA_USED", "QUOTA_LIMIT", "ORDER_LINKS")
     cols = [[len(str(c))] for c in head]
     for r in rows:
         for i, c in enumerate(r):
@@ -89,11 +94,13 @@ def self_test():
 
     one = ('{"plugins":[{"name":"evade","state":"Running","loaded":true,'
            '"faulted":false,"fault_code":0,"widgets":3,"hooks":5,'
-           '"quota_used":100,"quota_limit":1000}]}')
+           '"quota_used":100,"quota_limit":1000,'
+           '"order_links":"audit:global/observe"}]}')
     ps = parse(one)
     check(len(ps) == 1 and ps[0]["name"] == "evade", "basic parse")
     check("evade" in render(ps) and "1 plugin(s), 0 faulted" in render(ps),
           "render")
+    check("audit:global/observe" in render(ps), "order_links rendered")
     check(parse('{"plugins":[]}') == [], "empty list")
     for bad in ('{}', '{"plugins":{}}', '{"plugins":[],"x":1}',
                 '{"plugins":[{"name":"a"}]}', 'not json'):
@@ -105,7 +112,7 @@ def self_test():
     # Row-atomic truncation: a dropped tail row keeps the prefix valid.
     full = ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
             '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
-            '"quota_used":0,"quota_limit":0}]}')
+            '"quota_used":0,"quota_limit":0,"order_links":""}]}')
     check(len(parse(full)) == 1, "single row valid")
     # A byte-torn buffer (cut mid-row, as a short read could deliver if the
     # writer did not drop whole rows) must fail cleanly, not crash render.
@@ -119,27 +126,31 @@ def self_test():
     # valid JSON and parses to exactly the surviving rows.
     two = ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
            '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
-           '"quota_used":0,"quota_limit":0},'
+           '"quota_used":0,"quota_limit":0,"order_links":""},'
            '{"name":"b","state":"Suspended","loaded":true,'
            '"faulted":false,"fault_code":0,"widgets":1,"hooks":2,'
-           '"quota_used":3,"quota_limit":4}]}')
+           '"quota_used":3,"quota_limit":4,'
+           '"order_links":"no-spam:plugin/filter:stage=dedupe"}]}')
     check(len(parse(two)) == 2, "two rows valid")
     short = ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
              '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
-             '"quota_used":0,"quota_limit":0}]}')
+             '"quota_used":0,"quota_limit":0,"order_links":""}]}')
     kept = parse(short)
     check(len(kept) == 1 and kept[0]["name"] == "a",
           "row-atomic prefix keeps whole rows")
     # Wrong-typed values fail in parse with ValueError, never in render.
     bad_rows = [('{"plugins":[{"name":"a","state":"Running","loaded":true,'
                  '"faulted":false,"fault_code":"x","widgets":0,"hooks":0,'
-                 '"quota_used":0,"quota_limit":0}]}'),
+                 '"quota_used":0,"quota_limit":0,"order_links":""}]}'),
                 ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
                  '"faulted":false,"fault_code":0,"widgets":"3","hooks":0,'
-                 '"quota_used":0,"quota_limit":0}]}'),
+                 '"quota_used":0,"quota_limit":0,"order_links":""}]}'),
                 ('{"plugins":[{"name":"a","state":"Running","loaded":1,'
                  '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
-                 '"quota_used":0,"quota_limit":0}]}')]
+                 '"quota_used":0,"quota_limit":0,"order_links":""}]}'),
+                ('{"plugins":[{"name":"a","state":"Running","loaded":true,'
+                 '"faulted":false,"fault_code":0,"widgets":0,"hooks":0,'
+                 '"quota_used":0,"quota_limit":0,"order_links":5}]}')]
     for bad_row in bad_rows:
         try:
             parse(bad_row)
