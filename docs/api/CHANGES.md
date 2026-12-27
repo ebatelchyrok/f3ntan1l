@@ -18,6 +18,7 @@ none
 
 ## Commits
 
+- 0895537cb242 2026-12-27 [SAM-222] Review fix 1
 - 36a7e1e3fdcd 2026-12-26 [SAM-222] CI fix 5: codegen + header gates (linux)
 - 63c8c03679f1 2026-12-26 [SAM-222] Review fix 2
 - e481054d60bc 2026-12-25 [SAM-222] CI fix 3: changelog copy, drop GetEngineTime alias (A-25), re-pin closure and fn budgets
