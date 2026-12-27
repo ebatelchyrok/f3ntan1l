@@ -46289,6 +46289,47 @@ bool AllBasesHex18(const char *s) {
   }
   return true;
 }
+// Parse a JSON number that follows key at or after p.
+bool JsonNumAfter(const char *p, const char *key, double &out) {
+  p = std::strstr(p, key);
+  if (!p)
+    return false;
+  p += std::strlen(key);
+  bool neg = false, any = false, frac = false;
+  if (*p == '-') {
+    neg = true;
+    ++p;
+  }
+  double v = 0.0, scale = 1.0;
+  while (*p) {
+    if (*p >= '0' && *p <= '9') {
+      any = true;
+      if (!frac) {
+        v = v * 10.0 + static_cast<double>(*p - '0');
+      } else {
+        scale /= 10.0;
+        v += static_cast<double>(*p - '0') * scale;
+      }
+    } else if (*p == '.' && !frac) {
+      frac = true;
+    } else {
+      break;
+    }
+    ++p;
+  }
+  if (!any)
+    return false;
+  out = neg ? -v : v;
+  return true;
+}
+// Chrome-trace "X" event: ts (start) and dur (length) of the named event.
+bool JsonEventTsDur(const char *s, const char *name, double &ts, double &dur) {
+  const std::string key = std::string("\"name\":\"") + name + "\"";
+  const char *p = std::strstr(s, key.c_str());
+  if (!p)
+    return false;
+  return JsonNumAfter(p, "\"ts\":", ts) && JsonNumAfter(p, "\"dur\":", dur);
+}
 } // namespace sam217_detail
 
 bool RunSuiteSam217(const HostBindings &host,
@@ -46408,6 +46449,32 @@ bool RunSuiteSam217(const HostBindings &host,
       CHECK(sam217_detail::BalancedJson(small.c_str()));
       CHECK(small.compare(0, 12, "{\"plugins\":[") == 0);
     }
+    // Tasks snapshot (U-03/R-16): a task's suspended async stack published
+    // through fn::AsyncStackTrace lands in the inspector JSON while open
+    // and clears when the task ends or the inspector closes.
+    const bool was_open = api->DevTools_IsInspectorOpen();
+    api->DevTools_SetInspectorOpen(true);
+    fn::AsyncFrame task_frame{};
+    task_frame.file = "sam217_task.cpp";
+    task_frame.line = 77;
+    api->Inspector_PublishTaskStack(0x1234, &task_frame);
+    const size_t tfull = host.InspectorSnapshotJson(nullptr, 0);
+    std::string tdoc(tfull + 1, '\0');
+    CHECK(host.InspectorSnapshotJson(tdoc.data(), tdoc.size()) == tfull);
+    tdoc.resize(std::strlen(tdoc.data()));
+    CHECK(sam217_detail::BalancedJson(tdoc.c_str()));
+    CHECK(tdoc.find("\"tasks\":[{\"key\":4660,") != std::string::npos);
+    CHECK(tdoc.find("\"file\":\"sam217_task.cpp\",\"line\":77") !=
+          std::string::npos);
+    api->Inspector_PublishTaskStack(0x1234, nullptr);
+    api->DevTools_SetInspectorOpen(false);
+    const size_t cfull = host.InspectorSnapshotJson(nullptr, 0);
+    std::string cdoc(cfull + 1, '\0');
+    CHECK(host.InspectorSnapshotJson(cdoc.data(), cdoc.size()) == cfull);
+    cdoc.resize(std::strlen(cdoc.data()));
+    CHECK(cdoc.find("\"tasks\":[]") != std::string::npos);
+    if (was_open)
+      api->DevTools_SetInspectorOpen(true);
     api->Inspector_UnregisterPlugin(ph);
     dota::OrderEvent popped[8]{};
     host.MockPopOrders(popped, 8);
@@ -46444,6 +46511,29 @@ bool RunSuiteSam217(const HostBindings &host,
     CHECK(doc.find("\"name\":\"sam217_over250\"") != std::string::npos);
     CHECK(doc.find("\"over250ms\":true") != std::string::npos);
     CHECK(doc.find("\"traceEvents\":[") != std::string::npos);
+
+    // Chrome-trace "X" invariant: ts is the zone START. Two zones back to
+    // back: B's start cannot precede A's end; the old ts=qpc_end put B's
+    // ts ~dur(A) before A ended.
+    const uint64_t ta = api->Profiler_BeginZone("sam217_seq_a");
+    CHECK(ta != 0);
+    Sleep(30);
+    api->Profiler_EndZone(ta);
+    const uint64_t tb = api->Profiler_BeginZone("sam217_seq_b");
+    CHECK(tb != 0);
+    Sleep(30);
+    api->Profiler_EndZone(tb);
+    const size_t sfull = host.ProfilerSnapshotJson(nullptr, 0);
+    std::string seq(sfull + 1, '\0');
+    CHECK(host.ProfilerSnapshotJson(seq.data(), seq.size()) == sfull);
+    seq.resize(std::strlen(seq.data()));
+    double tsa = 0.0, dura = 0.0, tsb = 0.0, durb = 0.0;
+    CHECK(sam217_detail::JsonEventTsDur(seq.c_str(), "sam217_seq_a", tsa,
+                                        dura));
+    CHECK(sam217_detail::JsonEventTsDur(seq.c_str(), "sam217_seq_b", tsb,
+                                        durb));
+    CHECK(dura >= 20000.0 && durb >= 20000.0);
+    CHECK(tsb + 1000.0 >= tsa + dura);
   }
 
   // 4. Debugger section map: valid JSON, exact hex bases, snprintf length.
@@ -46458,6 +46548,8 @@ bool RunSuiteSam217(const HostBindings &host,
     CHECK(sam217_detail::BalancedJson(doc.c_str()));
     CHECK(sam217_detail::AllBasesHex18(doc.c_str()));
     if (full > 32) {
+      CHECK(doc.find("\"sections\":[") != std::string::npos);
+      CHECK(doc.find("\"lines\":[") != std::string::npos);
       std::string small(32, '\0');
       CHECK(host.DebugModulesJson(small.data(), small.size()) == full);
       small.resize(std::strlen(small.data()));

@@ -460,6 +460,8 @@ f3n-check:
     $ErrorActionPreference = 'Stop'
     python tools/f3n.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/f3n.py debug --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -1457,7 +1459,6 @@ fn-budget-check:
     # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
     # required by the api-docs completeness gate (D-22); tier/dota edges
     # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
-    # re-pinned to fact.
     # Merge SAM-217 + dev (this merge, union): all 1707214 = 1706004 (dev
     # pin: SAM-222 CI fix 3) + 1210 (SAM-217-only fn/coro.hpp growth:
     # AsyncStackTrace/AsyncFrame async-stack export + re-annotated header

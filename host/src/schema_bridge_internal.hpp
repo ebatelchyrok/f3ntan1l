@@ -443,7 +443,7 @@ struct OmniRuntimeState {
   uint64_t drop_chat_say = 0;
   uint64_t drop_panorama_live = 0;
   uint64_t drop_camera_live = 0;
-  bool inspector_open = false;
+  std::atomic<bool> inspector_open{false};
   uint64_t zone_depth = 0;
   std::unordered_map<uint64_t, std::pair<std::string, uint64_t>> active_zones;
   // SAM-217: completed profiler zones (bands by tick phase / plugin).
@@ -453,6 +453,7 @@ struct OmniRuntimeState {
   struct ProfilerCompletedZone {
     char name[48]{};
     uint64_t dur_ns = 0;
+    uint64_t qpc_begin = 0;
     uint64_t qpc_end = 0;
     uint64_t qpc_freq = 0;
     uint8_t depth = 0;
@@ -466,7 +467,22 @@ struct OmniRuntimeState {
   // SAM-217: debug overlays (plugin Render_* verbs) enabled by menu command.
   // Atomic: Record() on the tick path reads it lock-free while SetEnabled
   // writes it under g_Omni.mtx.
+#ifdef NDEBUG
+  // plan_v3 U-11: debug overlays stripped from user (release) builds.
+  std::atomic<bool> debug_overlays_enabled{false};
+#else
   std::atomic<bool> debug_overlays_enabled{true};
+#endif
+  // SAM-217 U-03/R-16: suspended coroutine tasks published by the SDK
+  // (fn::AsyncStackTrace walk, innermost first). Guarded by mtx; bounded.
+  struct AsyncTaskStackEntry {
+    uint64_t owner = 0;
+    uint64_t task_key = 0;
+    std::vector<std::pair<std::string, uint32_t>> frames;
+  };
+  static constexpr size_t kAsyncTaskStackCap = 64;
+  static constexpr size_t kAsyncTaskFrameCap = 16;
+  std::vector<AsyncTaskStackEntry> async_task_stacks;
 };
 
 // moved verbatim: schema_bridge.cpp:775-787
@@ -6187,16 +6203,30 @@ struct ProfilerSnapshot {
   size_t stored = 0;
   char max_name[48]{};
 };
-ProfilerSnapshot Profiler_SnapshotForTest();
-void Profiler_ResetForTest();
 size_t Profiler_ExportJson(char *out, size_t cap);
 // SAM-217: debug-overlay enable flag (menu command; Render_* verbs gate on
-// it, default on so headless/telemetry behavior is unchanged).
+// it, default on in debug builds, off under NDEBUG per plan_v3 U-11).
 bool DebugOverlays_IsEnabled();
 void DebugOverlays_SetEnabled(bool on);
 void Trace_ZoneBegin(const char *name, const char *file,
                      uint32_t line); // SAM-119: fn::Zone
 void Trace_ZoneEnd(); // SAM-119: fn::Zone
+// SAM-217 U-03/R-16: plugin Task publishes its suspended async stack
+// (nullptr/empty erases the entry). Owner resolved like Trace_ZoneBegin.
+void Inspector_PublishTaskStack(uint64_t task_key,
+                                const fn::AsyncFrame *frame);
+struct InspectorTaskView {
+  uint64_t task_key = 0;
+  uint64_t owner = 0;
+  uint32_t frame_count = 0;
+};
+struct InspectorTaskFrameInfo {
+  char file[96] = {};
+  uint32_t line = 0;
+};
+size_t Inspector_TaskStackCount();
+bool Inspector_TaskStackAt(size_t index, InspectorTaskView *out,
+                           InspectorTaskFrameInfo *frames, size_t cap);
 bool DevTools_IsInspectorOpen(); // host/src/detail/omni_pillars.inl:648
 void DevTools_SetInspectorOpen(
     bool open); // host/src/detail/omni_pillars.inl:653

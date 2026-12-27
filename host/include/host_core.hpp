@@ -410,6 +410,20 @@ public:
 
 class CoffLoader {
 public:
+  // SAM-217 U-03: COFF section map + address->file:line map decoded from
+  // .debug$S (DEBUG_S_LINES / string table / file checksums) at load.
+  struct SectionMapEntry {
+    std::string name;
+    uint64_t rva = 0;
+    uint64_t size = 0;
+  };
+  struct LineMapEntry {
+    uint64_t rva = 0;
+    uint32_t size = 0;
+    std::string file;
+    uint32_t line = 0;
+  };
+
   struct LoadedCoff {
     HANDLE heap = nullptr;
     void *image_base = nullptr;
@@ -420,6 +434,8 @@ public:
     // Null when the object carried no usable .pdata.
     void *func_table = nullptr;
     uint32_t func_table_count = 0;
+    std::vector<SectionMapEntry> sections;
+    std::vector<LineMapEntry> lines;
   };
 
   // Machine-checkable audit outcome for AuditBuffer().

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -716,8 +717,18 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
     uint32_t tag = 0;
     float game_time = 0.0f;
   };
+  struct TaskFrameRow {
+    std::string file;
+    uint32_t line = 0;
+  };
+  struct TaskRow {
+    uint64_t owner = 0;
+    uint64_t key = 0;
+    std::vector<TaskFrameRow> frames;
+  };
   std::vector<PlugRow> plugs;
   std::vector<OrdRow> ords;
+  std::vector<TaskRow> tasks;
   bool overlays = true;
   ProfilerSnapshot prof{};
   {
@@ -765,6 +776,20 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
     prof.total = host::g_Omni.profiler_zones_total;
     prof.over_budget = host::g_Omni.profiler_zones_over_budget;
     prof.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
+    tasks.reserve(host::g_Omni.async_task_stacks.size());
+    for (const auto &t : host::g_Omni.async_task_stacks) {
+      TaskRow r{};
+      r.owner = t.owner;
+      r.key = t.task_key;
+      r.frames.reserve(t.frames.size());
+      for (const auto &fr : t.frames) {
+        TaskFrameRow f{};
+        f.file = fr.first;
+        f.line = fr.second;
+        r.frames.push_back(std::move(f));
+      }
+      tasks.push_back(std::move(r));
+    }
   }
   // Row builder: every row commits whole or not at all (valid JSON always);
   // the return is the full length (snprintf semantics). Section heads and
@@ -776,9 +801,17 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
       const char c = p[i];
       if (c == '\0')
         break;
-      if (c == '"' || c == '\\')
+      if (c == '"' || c == '\\') {
         s += '\\';
-      s += c;
+        s += c;
+      } else if (static_cast<unsigned char>(c) < 0x20) {
+        char u[7]{};
+        std::snprintf(u, sizeof(u), "\\u%04x",
+                      static_cast<unsigned>(static_cast<unsigned char>(c)));
+        s += u;
+      } else {
+        s += c;
+      }
     }
   };
   auto append_u64 = [](std::string &s, uint64_t v) {
@@ -801,6 +834,10 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
   auto append_flt = [](std::string &s, float v) {
     // Sized formatting: %.3f of a large-magnitude float exceeds any small
     // fixed buffer, so measure first instead of risking an over-read.
+    if (!std::isfinite(static_cast<double>(v))) {
+      s += "0.000"; // JSON has no NaN/Inf; non-finite coords clamp to 0
+      return;
+    }
     const int n = std::snprintf(nullptr, 0, "%.3f", static_cast<double>(v));
     if (n <= 0) {
       s += "0.000";
@@ -820,7 +857,31 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
   append_u64(tail, prof.over_budget);
   tail += ",\"max_ns\":";
   append_u64(tail, prof.max_dur_ns);
-  tail += "}}";
+  tail += "},\"tasks\":[";
+  bool first_task = true;
+  for (const TaskRow &t : tasks) {
+    if (!first_task)
+      tail += ',';
+    first_task = false;
+    tail += "{\"key\":";
+    append_u64(tail, t.key);
+    tail += ",\"owner\":";
+    append_u64(tail, t.owner);
+    tail += ",\"frames\":[";
+    bool first_frame = true;
+    for (const TaskFrameRow &f : t.frames) {
+      if (!first_frame)
+        tail += ',';
+      first_frame = false;
+      tail += "{\"file\":\"";
+      append_esc(tail, f.file.data(), f.file.size());
+      tail += "\",\"line\":";
+      append_u64(tail, f.line);
+      tail += '}';
+    }
+    tail += "]}";
+  }
+  tail += "]}";
   const std::string orders_head("],\"orders\":[");
   const bool measuring = (out == nullptr || cap == 0);
   std::string doc("{\"plugins\":[");
@@ -908,6 +969,38 @@ size_t Inspector_ExportSnapshotJson(char *out, size_t cap) {
     }
   }
   return full;
+}
+
+size_t Inspector_TaskStackCount() {
+  std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+  return host::g_Omni.async_task_stacks.size();
+}
+
+bool Inspector_TaskStackAt(size_t index, InspectorTaskView *out,
+                           InspectorTaskFrameInfo *frames, size_t cap) {
+  std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+  const auto &list = host::g_Omni.async_task_stacks;
+  if (index >= list.size())
+    return false;
+  const auto &t = list[index];
+  if (out) {
+    out->task_key = t.task_key;
+    out->owner = t.owner;
+    out->frame_count = static_cast<uint32_t>(t.frames.size());
+  }
+  if (frames != nullptr) {
+    const size_t n = (std::min)(cap, t.frames.size());
+    for (size_t i = 0; i < n; ++i) {
+      InspectorTaskFrameInfo &f = frames[i];
+      f = {};
+      const std::string &src = t.frames[i].first;
+      const size_t k = (std::min)(src.size(), sizeof(f.file) - 1);
+      std::memcpy(f.file, src.data(), k);
+      f.file[k] = '\0';
+      f.line = t.frames[i].second;
+    }
+  }
+  return true;
 }
 
 // Called from FrameTickArm (tick thread, between ticks): queued overlay edits

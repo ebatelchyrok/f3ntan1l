@@ -18,6 +18,7 @@
   python3 tools/f3n.py explain <КОД>
   python3 tools/f3n.py doctor [--pkg <пакет.f3p>] [--store <каталог>]
   python3 tools/f3n.py ps --input <снимок.json>
+  python3 tools/f3n.py debug <снимок.json>... | --self-test
   python3 tools/f3n.py docs --check
   python3 tools/f3n.py watch --src <obj> --dest <obj> [--once] [--run CMD --cycle-out FILE]
 
@@ -56,6 +57,7 @@ import codemod_sam216  # noqa: E402
 import f3n_catalog  # noqa: E402
 import f3n_explain  # noqa: E402
 import f3n_keys  # noqa: E402
+import f3n_debug  # noqa: E402
 import f3n_ps  # noqa: E402
 import f3n_watch  # noqa: E402
 import f3p  # noqa: E402
@@ -63,33 +65,13 @@ import patch_day  # noqa: E402
 
 # Y-04 формы плагина: один манифест, одни права, один COFF-маппинг.
 FORMS = (
-    "plugin",
-    "free",
-    "coroutine",
-    "systems",
-    "reactive",
-    "brain",
-    "data",
-    "features",
-    "extension",
-    "service",
-    "middleware",
+    "plugin", "free", "coroutine", "systems", "reactive", "brain",
+    "data", "features", "extension", "service", "middleware",
 )
 # Y-03 стили записи: каждый — полноценная форма выражения поведения.
 STYLES = (
-    "think",
-    "script",
-    "on",
-    "rx",
-    "systems",
-    "chart",
-    "tree",
-    "utility",
-    "rules",
-    "intent",
-    "elm",
-    "actor",
-    "dataflow",
+    "think", "script", "on", "rx", "systems", "chart", "tree",
+    "utility", "rules", "intent", "elm", "actor", "dataflow",
     "constraints",
 )
 NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,30}")
@@ -170,14 +152,10 @@ def _strip_code(text: str, keep_strings: bool = False) -> str:
 _PREFLIGHT = [
     (re.compile(r"\b(throw|try|catch)\b"), "исключения запрещены (AGENTS.md §3)"),
     (re.compile(r"\b(dynamic_cast|typeid)\b"), "RTTI запрещён (AGENTS.md §3)"),
-    (
-        re.compile(
-            r"\bstd\s*::\s*(vector|string|deque|list|forward_list|map|set|multimap|"
-            r"multiset|unordered_map|unordered_set|unordered_multimap|"
-            r"unordered_multiset|stack|queue|priority_queue|function)\b"
-        ),
-        "std-контейнеры запрещены, используйте fn:: (AGENTS.md §3)",
-    ),
+    (re.compile(r"\bstd\s*::\s*(vector|string|deque|list|forward_list|map|set|multimap|"
+                r"multiset|unordered_map|unordered_set|unordered_multimap|"
+                r"unordered_multiset|stack|queue|priority_queue|function)\b"),
+     "std-контейнеры запрещены, используйте fn:: (AGENTS.md §3)"),
 ]
 _STR_CALL = (
     re.compile(r'\b(GetItem|GetAbility|GetModifier|Special)\s*\(\s*"'),
@@ -208,22 +186,12 @@ _STR_CALL = (
 # Исключений для ```cpp по файлам нет; неизвестный ```cpp info-суффикс —
 # находка. Полные TU плагинов собирает build-test в CI.
 DOCS_EXAMPLE_FILES = (
-    "docs/SDK-DESIGN-RU.md",
-    "docs/codegen_v4.md",
-    "docs/cookbook.md",
-    "docs/core-objects.md",
-    "docs/dx_quickstart.md",
-    "docs/fn_runtime.md",
-    "docs/migrate.md",
-    "docs/migration_live.md",
-    "docs/paradigms.md",
-    "docs/plan_v3.md",
-    "docs/plugin-authoring.md",
-    "docs/sdk_ideal_gap.md",
-    "docs/sdk_improvement_plan.md",
-    "docs/sdk_native_api_design.md",
-    "docs/sdk_v4_runtime_and_dx.md",
-    "docs/systems_graph.md",
+    "docs/SDK-DESIGN-RU.md", "docs/codegen_v4.md", "docs/cookbook.md",
+    "docs/core-objects.md", "docs/dx_quickstart.md", "docs/fn_runtime.md",
+    "docs/migrate.md", "docs/migration_live.md", "docs/paradigms.md",
+    "docs/plan_v3.md", "docs/plugin-authoring.md", "docs/sdk_ideal_gap.md",
+    "docs/sdk_improvement_plan.md", "docs/sdk_native_api_design.md",
+    "docs/sdk_v4_runtime_and_dx.md", "docs/systems_graph.md",
     "docs/value_kinds.md",
 )
 
@@ -250,168 +218,49 @@ def _docs_example_files(root: Path) -> list[str]:
             p.relative_to(root).as_posix()
             for p in docs.rglob("*.md")
             if p.relative_to(root).as_posix() not in DOCS_EXAMPLE_FILES
-            and p.relative_to(docs).parts[0] not in _DOCS_EXAMPLE_SKIP_DIRS
-        )
+            and p.relative_to(docs).parts[0] not in _DOCS_EXAMPLE_SKIP_DIRS)
     except OSError:
         extra = []
     return names + extra
 
-
 # Единицы измерения со строгими типами (explicit-конструкторы, AGENTS.md §4):
 # голый числовой литерал или чужая единица на их месте не компилируется.
-_UNITS = frozenset(
-    {
-        "Distance",
-        "Duration",
-        "Damage",
-        "Mana",
-        "Health",
-        "Gold",
-        "Percent",
-        "Speed",
-        "Angle",
-        "AngleDeg",
-    }
-)
+_UNITS = frozenset({
+    "Distance", "Duration", "Damage", "Mana", "Health", "Gold", "Percent",
+    "Speed", "Angle", "AngleDeg",
+})
 # Слова, не являющиеся именами для _check_names.
-_NAME_KEYWORDS = frozenset(
-    {
-        "alignas",
-        "alignof",
-        "and",
-        "and_eq",
-        "asm",
-        "auto",
-        "bitand",
-        "bitor",
-        "bool",
-        "break",
-        "case",
-        "catch",
-        "char",
-        "char8_t",
-        "char16_t",
-        "char32_t",
-        "class",
-        "compl",
-        "concept",
-        "const",
-        "consteval",
-        "constexpr",
-        "constinit",
-        "const_cast",
-        "continue",
-        "co_await",
-        "co_return",
-        "co_yield",
-        "decltype",
-        "default",
-        "delete",
-        "do",
-        "double",
-        "dynamic_cast",
-        "else",
-        "enum",
-        "explicit",
-        "export",
-        "extern",
-        "false",
-        "float",
-        "for",
-        "friend",
-        "goto",
-        "if",
-        "inline",
-        "int",
-        "long",
-        "mutable",
-        "namespace",
-        "new",
-        "noexcept",
-        "not",
-        "not_eq",
-        "nullptr",
-        "operator",
-        "or",
-        "or_eq",
-        "private",
-        "protected",
-        "public",
-        "register",
-        "reinterpret_cast",
-        "requires",
-        "return",
-        "short",
-        "signed",
-        "sizeof",
-        "static",
-        "static_assert",
-        "static_cast",
-        "struct",
-        "switch",
-        "template",
-        "this",
-        "thread_local",
-        "throw",
-        "true",
-        "try",
-        "typedef",
-        "typeid",
-        "typename",
-        "union",
-        "unsigned",
-        "using",
-        "virtual",
-        "void",
-        "volatile",
-        "wchar_t",
-        "while",
-        "xor",
-        "xor_eq",
-        "size_t",
-        "uint8_t",
-        "uint16_t",
-        "uint32_t",
-        "uint64_t",
-        "int8_t",
-        "int16_t",
-        "int32_t",
-        "int64_t",
-        "uintptr_t",
-        "intptr_t",
-    }
-)
+_NAME_KEYWORDS = frozenset({
+    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor",
+    "bool", "break", "case", "catch", "char", "char8_t", "char16_t",
+    "char32_t", "class", "compl", "concept", "const", "consteval",
+    "constexpr", "constinit", "const_cast", "continue", "co_await",
+    "co_return", "co_yield", "decltype", "default", "delete", "do",
+    "double", "dynamic_cast", "else", "enum", "explicit", "export",
+    "extern", "false", "float", "for", "friend", "goto", "if", "inline",
+    "int", "long", "mutable", "namespace", "new", "noexcept", "not",
+    "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected",
+    "public", "register", "reinterpret_cast", "requires", "return",
+    "short", "signed", "sizeof", "static", "static_assert", "static_cast",
+    "struct", "switch", "template", "this", "thread_local", "throw",
+    "true", "try", "typedef", "typeid", "typename", "union", "unsigned",
+    "using", "virtual", "void", "volatile", "wchar_t", "while", "xor",
+    "xor_eq", "size_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
+    "int8_t", "int16_t", "int32_t", "int64_t", "uintptr_t", "intptr_t",
+})
 # Фундаментальные типы для позиции типа в объявлении.
-_NAME_FUND = frozenset(
-    {
-        "void",
-        "bool",
-        "char",
-        "int",
-        "float",
-        "double",
-        "auto",
-        "size_t",
-        "uint8_t",
-        "uint16_t",
-        "uint32_t",
-        "uint64_t",
-        "int8_t",
-        "int16_t",
-        "int32_t",
-        "int64_t",
-        "uintptr_t",
-        "intptr_t",
-    }
-)
+_NAME_FUND = frozenset({
+    "void", "bool", "char", "int", "float", "double", "auto",
+    "size_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
+    "int8_t", "int16_t", "int32_t", "int64_t", "uintptr_t", "intptr_t",
+})
 
 _NAME_QUAL_RE = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_]\w*(?:::\w+)+)")
 _NAME_CALL_RE = re.compile(r"(?<![A-Za-z0-9_:.>])([A-Za-z_]\w*)\s*\(")
 # Вызовы членов: `me.Foo(`, `p->Foo(`, `a.b.c(` (проверяются по тем же
 # символам SDK, а не вырезаются).
 _MEMBER_CALL_RE = re.compile(
-    r"(?:(?<=[A-Za-z0-9_)\]\}'])\s*\.\s*|->\s*)([A-Za-z_]\w*)\s*\("
-)
+    r"(?:(?<=[A-Za-z0-9_)\]\}'])\s*\.\s*|->\s*)([A-Za-z_]\w*)\s*\(")
 # Голые использования (не вызовы, не члены, не квалификаторы): `return x;`,
 # `x + 1`, размеры массивов. Исключены заранее: ключевые слова, вызовы
 # (`(?!\s*\()`), члены (`.`/`->`/`::` слева).
@@ -425,8 +274,7 @@ _BIND_RE = re.compile(r"\bauto\s*(?:const\s+)?(?:&\s*)?\[([^\]]+)\]")
 _STR_ASSIGN_RE = re.compile(
     r"\b(u?int\d*_t|int|float|double|bool|char|size_t|"
     r"Distance|Duration|Damage|Mana|Health|Gold|Percent|Speed|"
-    r"Angle|AngleDeg)\s+\w+\s*[{=]\s*\""
-)
+    r"Angle|AngleDeg)\s+\w+\s*[{=]\s*\"")
 _NAME_VAR_RE = re.compile(
     r"(?:^|[;{}(),=])\s*(?:(?:const|constexpr|static|inline|thread_local|"
     r"unsigned|signed|long|short|[A-Z][A-Z0-9_]*)\s+)*"
@@ -435,15 +283,13 @@ _NAME_VAR_RE = re.compile(
     # `(` в lookahead — прямое конструирование `T v(...)`: объявления
     # функций (`Ret f(...)`) отсеиваются по `after == "("` (сканеры
     # объявлений их пропускают, гейт разбирает отдельно).
-    r"([A-Za-z_]\w*)\s*(?=[=;,){}\[(])"
-)
+    r"([A-Za-z_]\w*)\s*(?=[=;,){}\[(])")
 # Слова, способные начинать объявление (`auto x`, `int n`, `unsigned k`):
 # остальное ключевое слово в типовой позиции (`return foo;`) — не объявление.
 _DECL_STARTERS = _NAME_FUND | {"unsigned", "signed", "long", "short"}
 _NAME_FUNC_PREFIX_RE = re.compile(
     r"(^|[\s,;{}])((?:const\s+)?(?:unsigned\s+)?[\w:]+"
-    r"(?:\s*<[^;{}()<>]*>)?\s*[*&]*\s*)$"
-)
+    r"(?:\s*<[^;{}()<>]*>)?\s*[*&]*\s*)$")
 
 
 @functools.lru_cache(maxsize=1)
@@ -470,7 +316,6 @@ def _sdk_names():
     гейт остаётся fail closed.
     """
     import api_docs as _ad
-
     quals, qsuffix = set(), set()
     by_qual: dict[str, list] = {}
     by_short: dict[str, list] = {}
@@ -499,7 +344,8 @@ def _sdk_names():
                     by_short[_short].append(_arity)
                     pk_by_short.setdefault(_short, []).append(_kinds)
             rets_by_qual.setdefault(_f["qual"], set()).add(_ret)
-            rets_by_short.setdefault(_f["qual"].split("::")[-1], set()).add(_ret)
+            rets_by_short.setdefault(
+                _f["qual"].split("::")[-1], set()).add(_ret)
 
     for _rel, funcs in _ad.collect().items():
         _take(funcs)
@@ -542,10 +388,8 @@ def _sdk_names():
                             ns_stack.append((seg, depth))
                 else:
                     for m in re.finditer(
-                        r"(class|struct|enum(?:\s+class|\s+struct)?|"
-                        r"union)\s+(\w+)",
-                        code,
-                    ):
+                            r"(class|struct|enum(?:\s+class|\s+struct)?|"
+                            r"union)\s+(\w+)", code):
                         kind, name = m.group(1), m.group(2)
                         # `friend class X;` — не вложение X в текущий класс,
                         # такое имя пропускаем. `template <...> class X`
@@ -554,12 +398,14 @@ def _sdk_names():
                         if code.lstrip().startswith("friend"):
                             continue
                         types.add(name)
-                        types_ns.add("::".join([n for n, _ in ns_stack] + [name]))
+                        types_ns.add("::".join(
+                            [n for n, _ in ns_stack] + [name]))
                         if kind.startswith("enum"):
                             enums.add(name)
                     for m in re.finditer(r"using\s+(\w+)\s*=", code):
                         types.add(m.group(1))
-                        types_ns.add("::".join([n for n, _ in ns_stack] + [m.group(1)]))
+                        types_ns.add("::".join(
+                            [n for n, _ in ns_stack] + [m.group(1)]))
                     # SAM-222 fix: `using buffs::X;` внутри `namespace dota::modifiers`
                     # (канонический неймспейс из tags.hpp) вводит X в dota::modifiers;
                     # парсер классов этого не видит, поэтому регистрируем вручную.
@@ -573,7 +419,8 @@ def _sdk_names():
                         if len(segs) < 2 or segs[-1] == segs[-2]:
                             continue
                         types.add(segs[-1])
-                        types_ns.add("::".join([n for n, _ in ns_stack] + [segs[-1]]))
+                        types_ns.add("::".join(
+                            [n for n, _ in ns_stack] + [segs[-1]]))
                 depth += code.count("{") - code.count("}")
                 while ns_stack and ns_stack[-1][1] >= depth:
                     ns_stack.pop()
@@ -582,30 +429,21 @@ def _sdk_names():
             for m in re.finditer(r"[A-Za-z_]\w*", _strip_code(noc)):
                 if m.group(0) not in _NAME_KEYWORDS:
                     idents.add(m.group(0))
-    return {
-        "quals": quals,
-        "qsuffix": qsuffix,
-        "types": types,
-        "types_ns": types_ns,
-        "macros": macros,
-        "idents": idents,
-        "enums": enums,
-        "tmpl_req": tmpl_req,
-        "bare_fns": {q.split("::")[-1] for q in quals},
-        "sigs": {
-            "by_qual": by_qual,
-            "by_short": by_short,
-            "rets_by_qual": rets_by_qual,
-            "rets_by_short": rets_by_short,
-            "pk_by_qual": pk_by_qual,
-            "pk_by_short": pk_by_short,
-        },
-    }
+    return {"quals": quals, "qsuffix": qsuffix, "types": types,
+            "types_ns": types_ns, "macros": macros, "idents": idents,
+            "enums": enums, "tmpl_req": tmpl_req,
+            "bare_fns": {q.split("::")[-1] for q in quals},
+            "sigs": {"by_qual": by_qual, "by_short": by_short,
+                     "rets_by_qual": rets_by_qual,
+                     "rets_by_short": rets_by_short,
+                     "pk_by_qual": pk_by_qual,
+                     "pk_by_short": pk_by_short}}
 
 
 # Параметр со строковым типом: вызов со строковым литералом в такую
 # позицию компилируется; в любую другую — нет.
-_STRING_PARAM_RE = re.compile(r"char\s*\*|string_view|std::string|\bstring\b")
+_STRING_PARAM_RE = re.compile(
+    r"char\s*\*|string_view|std::string|\bstring\b")
 # Классы ошибок, которые ловит настоящий компилятор, а словарь имён — нет.
 _MISSING_INIT_RE = re.compile(r"=\s*;")
 _DANGLING_OP_RE = re.compile(r"(?<![-+*/%&|^!~,])[-+*/%&|^!~,]\s*;")
@@ -614,8 +452,7 @@ _DANGLING_OP_RE = re.compile(r"(?<![-+*/%&|^!~,])[-+*/%&|^!~,]\s*;")
 _MISSING_SEMI_RE = re.compile(
     r"=[^;{}()]*?\b(?:int|float|double|bool|char|auto|unsigned|long|short|"
     r"size_t|u?int\d+_t|Distance|Duration|Damage|Mana|Health|Gold|Percent|"
-    r"Speed|Angle|AngleDeg)\s+[A-Za-z_]\w*\s*[=;(]"
-)
+    r"Speed|Angle|AngleDeg)\s+[A-Za-z_]\w*\s*[=;(]")
 # Два литерала подряд (`int x = 1 2;`): после `=` число, затем снова
 # число/имя без оператора — компилятор здесь ждёт `;`/оператор.
 _STACKED_LIT_RE = re.compile(r"=[^;{}()]*?\b\d[\w'.]*\s+(?=\d|[A-Za-z_])")
@@ -623,8 +460,7 @@ _STACKED_LIT_RE = re.compile(r"=[^;{}()]*?\b\d[\w'.]*\s+(?=\d|[A-Za-z_])")
 # Проверяется только позиция унарного оператора (после другого оператора,
 # `(`, `,` или `=`), поэтому `5 * 2` молчит, а `+ * 2` — находка.
 _BAD_DEREF_RE = re.compile(
-    r"(?m)(?:^|[+\-*/%&|^!(,=<>?])\s*\*\s*(?:0x[\da-fA-F']+|\d[\w'.]*)"
-)
+    r"(?m)(?:^|[+\-*/%&|^!(,=<>?])\s*\*\s*(?:0x[\da-fA-F']+|\d[\w'.]*)")
 # `...`-плейсхолдер в инициализаторе (`{..., .edition = 2}`): валиден
 # только в паке (`args...`), первым элементом списка он не бывает.
 _ELLIPSIS_INIT_RE = re.compile(r"\{\s*\.\.\.|,\s*\.\.\.\s*,")
@@ -638,13 +474,11 @@ _CORO_RE = re.compile(r"\bco_(?:await|return|yield)\b")
 _TMPL_CALL_RE = re.compile(r"(?<![.\w])([A-Za-z_]\w*)\s*<([^;{}()<>]*?)>\s*\(")
 _TMPL_MEMBER_RE = re.compile(
     r"(?:(?<=[A-Za-z0-9_)\]}'])\s*\.\s*|->\s*)([A-Za-z_]\w*)\s*"
-    r"<([^;{}()<>]*?)>\s*\("
-)
+    r"<([^;{}()<>]*?)>\s*\(")
 # Голый числовой литерал (целый, дробный, hex): кандидат в неверный
 # аргумент строгого параметра.
-_NUM_LIT_RE = re.compile(r"^[+-]?(?:0x[\da-fA-F']+|\d[\w'.]*)$")
-
-
+_NUM_LIT_RE = re.compile(
+    r"^[+-]?(?:0x[\da-fA-F']+|\d[\w'.]*)$")
 # Шаблон класса/алиаса (`template <...>` + class/struct/union/using):
 # голое использование без `<>` не компилируется, когда хотя бы у одного
 # параметра нет default-значения. Имена — квалифицированные
@@ -668,7 +502,7 @@ def _template_split(line):
         elif line[j] == ">":
             depth -= 1
             if depth == 0:
-                return line[m.end() : j], line[j + 1 :]
+                return line[m.end():j], line[j + 1:]
         j += 1
     return "", ""
 
@@ -691,7 +525,6 @@ def _scan_templates(noc):
     ns, depth = [], 0
     pend: str | None = None  # закрытые params, чьё объявление ниже
     acc: str | None = None  # накапливаемый многострочный заголовок
-
     def _consume(params, code):
         name = None
         m = _TMPL_DECL_RE.match(code)
@@ -708,17 +541,9 @@ def _scan_templates(noc):
                 out.add("::".join([n for n, _ in ns] + [name]))
 
     def _drop_line(code):
-        return (
-            "(" in code
-            or ";" in code
-            or re.match(
-                r"^\s*(concept|static_assert|typedef|friend|"
-                r"namespace|template)\b",
-                code,
-            )
-            is not None
-        )
-
+        return ("(" in code or ";" in code
+                or re.match(r"^\s*(concept|static_assert|typedef|friend|"
+                            r"namespace|template)\b", code) is not None)
     for raw in noc.split("\n"):
         code = raw
         s = code.strip()
@@ -743,7 +568,8 @@ def _scan_templates(noc):
             # Строка после закрытого заголовка: объявление — потребить,
             # чужое объявление/конец — сбросить, макросы/атрибуты/пустые —
             # держать (DOTA_EXPORT между template и class легален).
-            if _TMPL_DECL_RE.match(code) or re.match(r"^\s*using\s+(\w+)\s*=", code):
+            if _TMPL_DECL_RE.match(code) or re.match(
+                    r"^\s*using\s+(\w+)\s*=", code):
                 _consume(pend, code)
                 pend = None
             elif s and _drop_line(code):
@@ -771,8 +597,6 @@ def _scan_templates(noc):
         while ns and ns[-1][1] > depth:
             ns.pop()
     return out
-
-
 # Заголовок for/if/switch со скобками: объявления внутри (`for (int i..)`,
 # `if (int x = f())`) живут в своей области и в поиске повторных
 # объявлений не участвуют.
@@ -782,10 +606,7 @@ _COND_HEAD_RE = re.compile(r"\b(?:for|if|switch)\s*\(")
 _LOCAL_DEF_RE = re.compile(
     r"(?:^|[;{}])\s*(?:(?:const|constexpr|unsigned|signed|long|short)\s+)*"
     r"([A-Za-z_][\w:<>]*)\s*[*&]*\s+([A-Za-z_]\w*)\s*\([^;{}()]*\)"
-    r"\s*(?:const\s*)?(?:noexcept\s*)?(?:->\s*([A-Za-z_][\w:<>]*))?\s*\{"
-)
-
-
+    r"\s*(?:const\s*)?(?:noexcept\s*)?(?:->\s*([A-Za-z_][\w:<>]*))?\s*\{")
 def _split_top(body):
     """Сплит по запятым верхнего уровня (вложенность и кавычки — атомы).
 
@@ -881,7 +702,7 @@ def _parse_sig_params(sig):
         j += 1
     if j >= n or depth != 0:
         return None
-    parts = _split_top(sig[i + 1 : j])
+    parts = _split_top(sig[i + 1:j])
     if len(parts) == 1 and parts[0].strip() in ("", "void"):
         return (0, 0, False)
     lo, has_str = 0, False
@@ -927,26 +748,13 @@ def _ret_head(sig):
                 if depth == 0:
                     break
             j += 1
-        head = head[: tm.start()] + " " + head[j + 1 :]
+        head = head[:tm.start()] + " " + head[j + 1:]
     head = re.sub(r"<[^<>]*>", " ", head)
     toks = re.findall(r"[A-Za-z_][A-Za-z_0-9:]*|\*", head)
-    skip = {
-        "static",
-        "constexpr",
-        "const",
-        "inline",
-        "virtual",
-        "friend",
-        "explicit",
-        "noexcept",
-        "typename",
-        "nodiscard",
-        "namespace",
-        "template",
-        "concept",
-        "requires",
-        "decltype",
-    }
+    skip = {"static", "constexpr", "const", "inline", "virtual",
+            "friend", "explicit", "noexcept", "typename",
+            "nodiscard", "namespace", "template", "concept", "requires",
+            "decltype"}
     toks = [t for t in toks if t not in skip]
     if len(toks) >= 2:
         toks = toks[:-1]  # последний токен головы — имя функции
@@ -983,7 +791,7 @@ def _parse_sig_param_kinds(sig):
         j += 1
     if j >= n or depth != 0:
         return []
-    parts = _split_top(sig[i + 1 : j])
+    parts = _split_top(sig[i + 1:j])
     if len(parts) == 1 and parts[0].strip() in ("", "void"):
         return []
     kinds = []
@@ -992,12 +800,9 @@ def _parse_sig_param_kinds(sig):
         if not ps or ps == "..." or ps.endswith("..."):
             kinds.append("")
             continue
-        m = re.match(
-            r"(?:(?:const|constexpr|volatile|unsigned|signed|"
-            r"long|short|struct|class|enum)\s+)*"
-            r"([A-Za-z_][A-Za-z_0-9:]*)",
-            ps,
-        )
+        m = re.match(r"(?:(?:const|constexpr|volatile|unsigned|signed|"
+                     r"long|short|struct|class|enum)\s+)*"
+                     r"([A-Za-z_][A-Za-z_0-9:]*)", ps)
         kinds.append(m.group(1) if m else "")
     return kinds
 
@@ -1017,7 +822,7 @@ def _call_args_at(text, open_idx):
         elif text[j] == ")":
             depth -= 1
             if depth == 0:
-                return text[open_idx + 1 : j], j + 1
+                return text[open_idx + 1:j], j + 1
         j += 1
     return None, open_idx
 
@@ -1027,26 +832,20 @@ def _arity_findings(label, name, args_text, args_raw, cands):
     if args_text is None:
         return []
     argc = 0 if not args_text.strip() else len(_split_top(args_text))
-    if not any(lo <= argc and (hi is None or argc <= hi) for lo, hi, *_ in cands):
-        want = sorted(
-            {(lo, hi) for lo, hi, *_ in cands},
-            key=lambda t: (t[0], t[1] is None, t[1] or 0),
-        )
-        exp = ", ".join(
-            "≥%d" % lo
-            if hi is None
-            else ("%d" % lo if lo == hi else "%d..%d" % (lo, hi))
-            for lo, hi in want
-        )
+    if not any(lo <= argc and (hi is None or argc <= hi)
+               for lo, hi, *_ in cands):
+        want = sorted({(lo, hi) for lo, hi, *_ in cands},
+                      key=lambda t: (t[0], t[1] is None, t[1] or 0))
+        exp = ", ".join("≥%d" % lo if hi is None else
+                        ("%d" % lo if lo == hi else "%d..%d" % (lo, hi))
+                        for lo, hi in want)
         return [f"{label}: `{name}` takes {exp} arg(s), got {argc}"]
     if args_raw is not None:
         for part in _split_top(args_raw):
             if part.strip().startswith('"'):
                 if not any(s for *_, s in cands):
-                    return [
-                        f"{label}: `{name}` takes no string "
-                        "parameter, got a string literal"
-                    ]
+                    return [f"{label}: `{name}` takes no string "
+                            "parameter, got a string literal"]
                 break
     return []
 
@@ -1090,16 +889,14 @@ def _numeric_arg_findings(label, name, args_raw, cands, kind_lists, idx):
                 out.append(
                     f"{label}: `{name}` takes {want} at "
                     f"position {i + 1}, got `{arg.strip()}` "
-                    "(does not compile)"
-                )
+                    "(does not compile)")
             continue
         if kinds and kinds <= {"unit", "class", "enum"}:
             want = sorted(kinds)
             out.append(
                 f"{label}: `{name}` takes {', '.join(want)} at "
                 f"position {i + 1}, got numeric literal `{arg.strip()}` "
-                "(does not compile)"
-            )
+                "(does not compile)")
     return out
 
 
@@ -1113,7 +910,8 @@ def _single_ret(name, rets):
 def _block_text(code):
     """Код блока без комментариев/литералов и препроцессорных строк."""
     stripped = _strip_code(code, keep_strings=False)
-    lines = ["" if ln.lstrip().startswith("#") else ln for ln in stripped.splitlines()]
+    lines = ["" if ln.lstrip().startswith("#") else ln
+             for ln in stripped.splitlines()]
     return "\n".join(lines)
 
 
@@ -1125,13 +923,9 @@ def _scan_decls(text, idx):
     `lion` из соседнего фрагмента не считался неизвестным.
     """
     types, idents = idx["types"], idx["idents"]
-    local_types = set(
-        re.findall(
-            r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
-            r"union)\s+(\w+)",
-            text,
-        )
-    )
+    local_types = set(re.findall(
+        r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
+        r"union)\s+(\w+)", text))
     local_types.update(re.findall(r"(?:^|[\s;{}])using\s+(\w+)\s*=", text))
     declared = set()
     for m in re.finditer(r"for\s*\([^;:]*?([A-Za-z_]\w*)\s*:", text):
@@ -1149,13 +943,15 @@ def _scan_decls(text, idx):
             if not p or p in ("=", "this", "*this"):
                 continue
             name = p.split("=")[0].strip()
-            if re.fullmatch(r"[A-Za-z_]\w*", name or "") and name not in _NAME_KEYWORDS:
+            if re.fullmatch(r"[A-Za-z_]\w*", name or "") \
+                    and name not in _NAME_KEYWORDS:
                 declared.add(name)
     # Структурные привязки: `auto [a, b] = ...`.
     for m in _BIND_RE.finditer(text):
         for p in m.group(1).split(","):
             name = p.strip()
-            if re.fullmatch(r"[A-Za-z_]\w*", name or "") and name not in _NAME_KEYWORDS:
+            if re.fullmatch(r"[A-Za-z_]\w*", name or "") \
+                    and name not in _NAME_KEYWORDS:
                 declared.add(name)
     for m in re.finditer(r"template\s*<([^;{}]*?)>", text):
         for p in m.group(1).split(","):
@@ -1170,21 +966,16 @@ def _scan_decls(text, idx):
         segs = base.split("::")
         if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
             continue  # `return foo;`, `mutable`, ... — не объявление
-        if re.match(r"\s*\(", text[m.end(1) :]):
+        if re.match(r"\s*\(", text[m.end(1):]):
             continue  # `Foo(bar)` — вызов, типовая позиция мнимая
         _after = m.end()
         while _after < len(text) and text[_after] in " \t\n":
             _after += 1
         if _after < len(text) and text[_after] == "(":
             continue  # `Ret f(...)` / `T v(...)` — не переменная
-        if any(
-            s not in _NAME_FUND
-            and s not in types
-            and s not in local_types
-            and s not in idents
-            and s not in _NAME_KEYWORDS
-            for s in segs
-        ):
+        if any(s not in _NAME_FUND and s not in types
+               and s not in local_types and s not in idents
+               and s not in _NAME_KEYWORDS for s in segs):
             continue  # чужой/неизвестный тип: не объявление (см. гейт типов)
         declared.add(nm)
     # Определения функций (в т.ч. позже по тексту/файлу, чем вызов):
@@ -1202,37 +993,20 @@ def _scan_decls(text, idx):
             elif text[k] == ")":
                 depth -= 1
             k += 1
-        rest = text[k : k + 16].lstrip()
+        rest = text[k:k + 16].lstrip()
         line_start = text.rfind("\n", 0, m.start()) + 1
-        pm = _NAME_FUNC_PREFIX_RE.search(text[line_start : m.start()])
+        pm = _NAME_FUNC_PREFIX_RE.search(text[line_start:m.start()])
         if pm:
-            toks = [
-                x
-                for x in pm.group(2).replace("*", " ").replace("&", " ").split()
-                if x
-                not in (
-                    "const",
-                    "constexpr",
-                    "static",
-                    "inline",
-                    "virtual",
-                    "explicit",
-                    "friend",
-                    "unsigned",
-                    "signed",
-                    "long",
-                    "short",
-                )
-            ]
-            if toks and (
-                toks[0] in _NAME_FUND
-                or toks[0] in types
-                or toks[0] in local_types
-                or "::" in toks[0]
-            ):
+            toks = [x for x in pm.group(2).replace("*", " ").replace(
+                "&", " ").split() if x not in (
+                    "const", "constexpr", "static", "inline", "virtual",
+                    "explicit", "friend", "unsigned", "signed", "long",
+                    "short")]
+            if toks and (toks[0] in _NAME_FUND or toks[0] in types
+                         or toks[0] in local_types or "::" in toks[0]):
                 declared.add(name)  # объявление/определение — не вызов
                 continue
-        head = text[k : k + 64].split(";", 1)[0]
+        head = text[k:k + 64].split(";", 1)[0]
         if "{" in head or rest.startswith(":"):
             declared.add(name)  # определение (в т.ч. `) noexcept {`)
     return declared, local_types
@@ -1251,13 +1025,9 @@ def _scan_var_types(text, idx):
     ловилось и когда `CHero me` объявлен в соседнем фрагменте.
     """
     types, idents = idx["types"], idx["idents"]
-    local_types = set(
-        re.findall(
-            r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
-            r"union)\s+(\w+)",
-            text,
-        )
-    )
+    local_types = set(re.findall(
+        r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
+        r"union)\s+(\w+)", text))
     local_types.update(re.findall(r"(?:^|[\s;{}])using\s+(\w+)\s*=", text))
     out: dict[str, str] = {}
     for m in _NAME_VAR_RE.finditer(text):
@@ -1268,21 +1038,16 @@ def _scan_var_types(text, idx):
         segs = base.split("::")
         if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
             continue
-        if re.match(r"\s*\(", text[m.end(1) :]):
+        if re.match(r"\s*\(", text[m.end(1):]):
             continue  # `Foo(bar)` — вызов, типовая позиция мнимая
         _after = m.end()
         while _after < len(text) and text[_after] in " \t\n":
             _after += 1
         if _after < len(text) and text[_after] == "(":
             continue  # `Ret f(...)` / `T v(...)` — не переменная
-        if any(
-            s not in _NAME_FUND
-            and s not in types
-            and s not in local_types
-            and s not in idents
-            and s not in _NAME_KEYWORDS
-            for s in segs
-        ):
+        if any(s not in _NAME_FUND and s not in types
+               and s not in local_types and s not in idents
+               and s not in _NAME_KEYWORDS for s in segs):
             continue
         out.setdefault(nm, _short_type(base))
     return out
@@ -1295,13 +1060,9 @@ def _scan_const_vars(text, idx):
     файл-агрегат, и на блок (вызывающий объединяет множества).
     """
     types, idents = idx["types"], idx["idents"]
-    local_types = set(
-        re.findall(
-            r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
-            r"union)\s+(\w+)",
-            text,
-        )
-    )
+    local_types = set(re.findall(
+        r"(?:^|[\s;{}])(?:class|struct|enum(?:\s+class|\s+struct)?|"
+        r"union)\s+(\w+)", text))
     local_types.update(re.findall(r"(?:^|[\s;{}])using\s+(\w+)\s*=", text))
     out: set[str] = set()
     for m in _NAME_VAR_RE.finditer(text):
@@ -1312,23 +1073,18 @@ def _scan_const_vars(text, idx):
         segs = base.split("::")
         if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
             continue
-        if re.match(r"\s*\(", text[m.end(1) :]):
+        if re.match(r"\s*\(", text[m.end(1):]):
             continue  # `Foo(bar)` — вызов, типовая позиция мнимая
         _after = m.end()
         while _after < len(text) and text[_after] in " \t\n":
             _after += 1
         if _after < len(text) and text[_after] == "(":
             continue  # `Ret f(...)` / `T v(...)` — не переменная
-        if any(
-            s not in _NAME_FUND
-            and s not in types
-            and s not in local_types
-            and s not in idents
-            and s not in _NAME_KEYWORDS
-            for s in segs
-        ):
+        if any(s not in _NAME_FUND and s not in types
+               and s not in local_types and s not in idents
+               and s not in _NAME_KEYWORDS for s in segs):
             continue
-        pre = m.group(0)[: m.start(1) - m.start(0)]
+        pre = m.group(0)[:m.start(1) - m.start(0)]
         if re.search(r"(?<![A-Za-z_])const(?:expr)?(?![A-Za-z_])", pre):
             out.add(nm)
     return out
@@ -1388,11 +1144,13 @@ def _kind_of(short, idx):
         return ""
     # Параметр шаблона (`T`, `U`, `EnumT`, `AbilityT`): вид зависит от
     # подстановки в вызове, по объявлению неизвестен — не строгий.
-    if re.fullmatch(r"[A-Z]", short) or re.fullmatch(r"[A-Z][A-Za-z0-9]*[a-z]T", short):
+    if re.fullmatch(r"[A-Z]", short) or re.fullmatch(
+            r"[A-Z][A-Za-z0-9]*[a-z]T", short):
         return ""
     if short in _UNITS:
         return "unit"
-    if short in _NAME_FUND or short in ("unsigned", "signed", "long", "short"):
+    if short in _NAME_FUND or short in ("unsigned", "signed", "long",
+                                       "short"):
         return "fund"
     if short in idx.get("enums", ()):
         return "enum"
@@ -1403,15 +1161,9 @@ def _kind_of(short, idx):
     return ""
 
 
-def _check_names(
-    code,
-    label,
-    idx,
-    extra_declared=frozenset(),
-    extra_types=frozenset(),
-    extra_var_types=None,
-    extra_const=frozenset(),
-):
+def _check_names(code, label, idx, extra_declared=frozenset(),
+                 extra_types=frozenset(), extra_var_types=None,
+                 extra_const=frozenset()):
     """Проверка примера как компилируемого фрагмента (пусто = соберётся).
 
     extra_declared/extra_types/extra_var_types/extra_const — объявления
@@ -1452,10 +1204,9 @@ def _check_names(
     text = _block_text(code)
     # Тот же текст, но с литералами (комментарии и директивы вычищены
     # так же, длины строк совпадают — смещения из text применимы к raw).
-    raw = "\n".join(
-        "" if ln.lstrip().startswith("#") else ln
-        for ln in _strip_code(code, keep_strings=True).splitlines()
-    )
+    raw = "\n".join("" if ln.lstrip().startswith("#") else ln
+                    for ln in _strip_code(code,
+                                         keep_strings=True).splitlines())
     declared, local_types = _scan_decls(text, idx)
     declared |= set(extra_declared)
     local_types |= set(extra_types)
@@ -1493,7 +1244,7 @@ def _check_names(
         _a_text, end = _call_args_at(text, open_idx)
         if _a_text is None:
             return None, None
-        a_raw = raw[open_idx + 1 : end - 1]
+        a_raw = raw[open_idx + 1:end - 1]
         return a_raw, a_raw
 
     def _init_after(pos):
@@ -1541,8 +1292,8 @@ def _check_names(
             return set(), True
         out = set(rets_by_short.get(name, set()))
         return {_short_type(r) for r in out if r}, any(
-            not r or r == "auto" or not _kind_of(_short_type(r), idx) for r in out
-        )
+            not r or r == "auto" or not _kind_of(_short_type(r), idx)
+            for r in out)
 
     def _rets_compatible(rets, t_short, t_kind):
         """Хоть один известный возврат конвертируется в цель (иначе — ошибка).
@@ -1573,7 +1324,8 @@ def _check_names(
         """
         e = init.strip()
         for _ in range(3):
-            m = re.match(r"^([A-Za-z_][\w:]*)\s*[\(\{]\s*(.*?)\s*[\)\}]$", e, re.S)
+            m = re.match(r"^([A-Za-z_][\w:]*)\s*[\(\{]\s*(.*?)\s*[\)\}]$",
+                         e, re.S)
             if m and _short_type(m.group(1)) == varname:
                 e = m.group(2).strip()
                 continue
@@ -1592,18 +1344,10 @@ def _check_names(
         """
         if not t_short or not init:
             return []
-        m_call0 = re.match(
-            r"^(?:([A-Za-z_][\w:]*)\s*(?:\.|->)\s*)?"
-            r"([A-Za-z_]\w*)\s*\(.*\)\s*$",
-            init,
-            re.S,
-        )
-        m_qcall0 = re.match(
-            r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w*)+)\s*"
-            r"\(.*\)\s*$",
-            init,
-            re.S,
-        )
+        m_call0 = re.match(r"^(?:([A-Za-z_][\w:]*)\s*(?:\.|->)\s*)?"
+                           r"([A-Za-z_]\w*)\s*\(.*\)\s*$", init, re.S)
+        m_qcall0 = re.match(r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w*)+)\s*"
+                            r"\(.*\)\s*$", init, re.S)
         # Локальное определение прячет одноимённый тип SDK (`void Sink()`
         # в блоке + `int n = Sink();`): это вызов, не конструирование.
         # Ресивер (`me.Item(...)`) — тоже всегда вызов: конструирование
@@ -1612,30 +1356,22 @@ def _check_names(
         callee0 = m_call0.group(2) if m_call0 else ""
         has_recv0 = bool(m_call0 and m_call0.group(1))
         is_local_fn = bool(m_call0) and callee0 in local_rets
-        if (
-            m_call0
-            and (
-                has_recv0
-                or is_local_fn
-                or (
-                    callee0 not in types
-                    and callee0 not in local_types
-                    and callee0 not in macros
-                )
-            )
-        ) or m_qcall0:
+        if (m_call0 and (has_recv0 or is_local_fn or (callee0 not in types
+                and callee0 not in local_types
+                and callee0 not in macros))) or m_qcall0:
             # Вызов, чей возврат известен: `void`-возврат как значение —
             # ошибка при ЛЮБОМ объявленном типе (включая `auto`).
             if m_qcall0:
-                rets = {_short_type(r) for r in _rets_for_qual(m_qcall0.group(1))}
-                unknown = any(
-                    not r or r == "auto" or not _kind_of(_short_type(r), idx)
-                    for r in _rets_for_qual(m_qcall0.group(1))
-                )
+                rets = {_short_type(r)
+                        for r in _rets_for_qual(m_qcall0.group(1))}
+                unknown = any(not r or r == "auto"
+                              or not _kind_of(_short_type(r), idx)
+                              for r in _rets_for_qual(m_qcall0.group(1)))
             else:
                 rets, unknown = _call_rets(m_call0.group(2))
             if rets == {"void"} and not unknown:
-                return [f"{label}: {what} uses void-returning call (does not compile)"]
+                return [f"{label}: {what} uses void-returning call "
+                        "(does not compile)"]
         if t_short == "auto":
             return []
         t_kind = _kind_of(t_short, idx)
@@ -1648,43 +1384,31 @@ def _check_names(
             # unit/enum (`dota::Distance d = true` — explicit-конструктор)
             # литерал не компилируется.
             if t_kind in ("unit", "enum"):
-                return [
-                    f"{label}: {what} from `{lit}` "
-                    f"(does not compile: `{t_short}` has no "
-                    "bool constructor)"
-                ]
+                return [f"{label}: {what} from `{lit}` "
+                        f"(does not compile: `{t_short}` has no "
+                        "bool constructor)"]
             return []
-        m_ctor = re.match(r"^([A-Za-z_][\w:]*)\s*[{]", init, re.S)
-        m_paren = re.match(r"^([A-Za-z_][\w:]*)\s*\((.*)\)\s*$", init, re.S)
-        if (
-            m_ctor
-            and (not is_local_fn or m_ctor.group(1) not in local_rets)
-            or (
-                m_paren
-                and _short_type(m_paren.group(1)) in types
-                and m_paren.group(1) not in declared
-                and m_paren.group(1) not in local_rets
-            )
-        ):
+        m_ctor = re.match(r"^([A-Za-z_][\w:]*)\s*[{]",
+                          init, re.S)
+        m_paren = re.match(r"^([A-Za-z_][\w:]*)\s*\((.*)\)\s*$",
+                           init, re.S)
+        if (m_ctor and (not is_local_fn or m_ctor.group(1) not in local_rets)
+                or (m_paren and _short_type(m_paren.group(1)) in types
+                    and m_paren.group(1) not in declared
+                    and m_paren.group(1) not in local_rets)):
             # Явное конструирование `Other{...}` / `Other(...)`.
             o_short = _short_type((m_ctor or m_paren).group(1))
             if t_kind == "unit" and o_short != t_short:
-                return [
-                    f"{label}: {what} builds `{o_short}`, "
-                    f"cannot convert to `{t_short}` (does not compile)"
-                ]
+                return [f"{label}: {what} builds `{o_short}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
             if t_kind == "fund" and _kind_of(o_short, idx) == "unit":
-                return [
-                    f"{label}: {what} builds unit `{o_short}`, "
-                    f"cannot convert to `{t_short}` (does not compile)"
-                ]
+                return [f"{label}: {what} builds unit `{o_short}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
             return []
         if _NUM_LIT_RE.match(lit):
             if t_kind == "unit":
-                return [
-                    f"{label}: {what} from numeric literal `{lit}` "
-                    f"(does not compile: use `{t_short}`{{...}})"
-                ]
+                return [f"{label}: {what} from numeric literal `{lit}` "
+                        f"(does not compile: use `{t_short}`{{...}})"]
             return []
         if re.fullmatch(r"[A-Za-z_]\w*", init):
             # Голое имя: тип известен из соседних объявлений.
@@ -1692,20 +1416,13 @@ def _check_names(
             if not v_short:
                 return []
             v_kind = _kind_of(v_short, idx)
-            if (
-                t_kind == "unit"
-                and v_short != t_short
-                and v_kind in ("unit", "fund", "class")
-            ):
-                return [
-                    f"{label}: {what} from `{v_short} {init}`, "
-                    f"cannot convert to `{t_short}` (does not compile)"
-                ]
+            if t_kind == "unit" and v_short != t_short and v_kind in (
+                    "unit", "fund", "class"):
+                return [f"{label}: {what} from `{v_short} {init}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
             if t_kind == "fund" and v_kind in ("unit", "class"):
-                return [
-                    f"{label}: {what} from `{v_short} {init}`, "
-                    f"cannot convert to `{t_short}` (does not compile)"
-                ]
+                return [f"{label}: {what} from `{v_short} {init}`, "
+                        f"cannot convert to `{t_short}` (does not compile)"]
             return []
         m_call = m_call0
         m_qcall = m_qcall0
@@ -1714,18 +1431,14 @@ def _check_names(
         if m_qcall:
             raw_rets = _rets_for_qual(m_qcall.group(1))
             rets = {_short_type(r) for r in raw_rets}
-            unknown = any(
-                not r or r == "auto" or not _kind_of(_short_type(r), idx)
-                for r in raw_rets
-            )
+            unknown = any(not r or r == "auto"
+                          or not _kind_of(_short_type(r), idx)
+                          for r in raw_rets)
         elif m_call:
             callee = m_call.group(2)
             has_recv = bool(m_call.group(1))
-            if (
-                not has_recv
-                and (callee in types or callee in local_types)
-                and callee not in local_rets
-            ):
+            if not has_recv and (callee in types or callee in local_types) \
+                    and callee not in local_rets:
                 return []  # конструирование (карты конструкторов нет)
             rets, unknown = _call_rets(callee)
         if not rets or unknown:
@@ -1738,10 +1451,8 @@ def _check_names(
             if not all(_kind_of(r, idx) == "unit" for r in rets):
                 return []
         want = ", ".join(sorted(rets)[:3])
-        return [
-            f"{label}: {what} from call returning `{want}`, "
-            f"cannot convert to `{t_short}` (does not compile)"
-        ]
+        return [f"{label}: {what} from call returning `{want}`, "
+                f"cannot convert to `{t_short}` (does not compile)"]
 
     def _unit_of(expr):
         """Строгий тип-единица выражения (`''` — неизвестен/не единица).
@@ -1782,12 +1493,8 @@ def _check_names(
         if re.fullmatch(r"[A-Za-z_]\w*", e):
             v = var_types.get(e)
             return v if v in _UNITS else ""
-        m = re.match(
-            r"^(?:[A-Za-z_][\w:]*\s*(?:\.|->)\s*)?"
-            r"([A-Za-z_]\w*)\s*\(.*\)\s*$",
-            e,
-            re.S,
-        )
+        m = re.match(r"^(?:[A-Za-z_][\w:]*\s*(?:\.|->)\s*)?"
+                     r"([A-Za-z_]\w*)\s*\(.*\)\s*$", e, re.S)
         if m:
             callee = m.group(1)
             if callee in types or callee in local_types:
@@ -1797,12 +1504,8 @@ def _check_names(
                 if _short_type(ret) in _UNITS:
                     return _short_type(ret)
             return ""
-        m = re.match(
-            r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w+)+)\s*"
-            r"\(.*\)\s*$",
-            e,
-            re.S,
-        )
+        m = re.match(r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w+)+)\s*"
+                     r"\(.*\)\s*$", e, re.S)
         if m:
             ret = _single_ret(m.group(1), _rets_for_qual(m.group(1)))
             if _short_type(ret) in _UNITS:
@@ -1829,14 +1532,13 @@ def _check_names(
                 if ch == "-" and j + 1 < n and text[j + 1] == ">":
                     pass  # `->`, не граница
                 elif ch in "+-" and (
-                    (j > 0 and text[j - 1] in "+-")
-                    or (j + 1 < n and text[j + 1] in "+-")
-                ):
+                        (j > 0 and text[j - 1] in "+-") or
+                        (j + 1 < n and text[j + 1] in "+-")):
                     pass  # `++`/`--`, не граница
                 else:
                     break
             j -= 1
-        left = text[j + 1 : pos]
+        left = text[j + 1:pos]
         k = pos + 1
         while k < n and text[k] in " \t\n+-":
             k += 1
@@ -1877,10 +1579,8 @@ def _check_names(
             left, right = _operands_at(i)
             lu, ru = _unit_of(left), _unit_of(right)
             if lu and ru and lu != ru:
-                out.append(
-                    f"{label}: mixes `{lu}` and `{ru}` in "
-                    f"`{text[i]}` (does not compile: E1203)"
-                )
+                out.append(f"{label}: mixes `{lu}` and `{ru}` in "
+                           f"`{text[i]}` (does not compile: E1203)")
         return out
 
     def _unit_arg_findings(call_label, args_raw, cands, kind_lists):
@@ -1907,18 +1607,18 @@ def _check_names(
                 if not (lo <= len(args) and (hi is None or len(args) <= hi)):
                     continue
                 if i < len(kl) and kl[i]:
-                    pos.append((_kind_of(_short_type(kl[i]), idx), _short_type(kl[i])))
+                    pos.append((_kind_of(_short_type(kl[i]), idx),
+                                _short_type(kl[i])))
             known = [(k, s) for k, s in pos if k]
             if not known:
                 continue
-            if {k for k, _ in known} <= {"unit", "class", "enum", "fund"} and all(
-                s != u and not (u == "Duration" and s == "GameDur") for _, s in known
-            ):
+            if ({k for k, _ in known} <= {"unit", "class", "enum", "fund"}
+                    and all(s != u and not (u == "Duration"
+                                            and s == "GameDur")
+                            for _, s in known)):
                 want = ", ".join(sorted({s for _, s in pos}))
-                out.append(
-                    f"{label}: `{call_label}` takes `{want}` at "
-                    f"position {i + 1}, got `{u}` (does not compile)"
-                )
+                out.append(f"{label}: `{call_label}` takes `{want}` at "
+                           f"position {i + 1}, got `{u}` (does not compile)")
         return out
 
     def _cands_for_qual(chain):
@@ -1951,21 +1651,16 @@ def _check_names(
         segs = base.split("::")
         if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
             continue  # `return foo;`, `mutable`, ... — не объявление
-        if re.match(r"\s*\(", text[m.end(1) :]):
+        if re.match(r"\s*\(", text[m.end(1):]):
             continue  # `Foo(bar)` — вызов, типовая позиция мнимая
-        if text[m.start()] == "=" and m.start() > 0 and text[m.start() - 1] in "=!<>":
+        if text[m.start()] == "=" and m.start() > 0 \
+                and text[m.start() - 1] in "=!<>":
             continue  # `==`/`!=`/`<=`/`>=`: `a == B && c` — выражение,
             # а не объявление `B c` (иначе `static_assert` с `&&`
             # давал бы и «неизвестный тип», и ложный повтор).
-        unknown = [
-            s
-            for s in segs
-            if s not in _NAME_FUND
-            and s not in types
-            and s not in local_types
-            and s not in idents
-            and s not in _NAME_KEYWORDS
-        ]
+        unknown = [s for s in segs if s not in _NAME_FUND
+                   and s not in types and s not in local_types
+                   and s not in idents and s not in _NAME_KEYWORDS]
         if unknown:
             findings.append(f"{label}: unknown type `{base}`")
             continue
@@ -1992,22 +1687,13 @@ def _check_names(
             tm = [q for q in tmpl_req if q == b or q.endswith("::" + b)]
             is_ptr = bool(re.search(r"[*&]", sep))
             list_init = after == "{" or (
-                after == "=" and text[k + 1 : k + 16].lstrip()[:1] == "{"
-            )
-            if (
-                tm
-                and _short_type(b) not in local_types
-                and not any(
+                after == "=" and text[k + 1:k + 16].lstrip()[:1] == "{")
+            if tm and _short_type(b) not in local_types and not any(
                     t not in tmpl_req and (t == b or t.endswith("::" + b))
-                    for t in types_ns
-                )
-                and (is_ptr or not list_init)
-            ):
-                findings.append(
-                    f"{label}: `{b}` is a template, "
-                    "missing arguments (does not compile: "
-                    f"use `{b}<...>` instead)"
-                )
+                    for t in types_ns) and (is_ptr or not list_init):
+                findings.append(f"{label}: `{b}` is a template, "
+                                "missing arguments (does not compile: "
+                                f"use `{b}<...>` instead)")
                 continue
         # Строковый литерал в переменную именованного SDK-типа здесь НЕ
         # ловим: у конфиг-типов (`HotState`, `UI::Var`, `dx::Toggle`,
@@ -2024,23 +1710,17 @@ def _check_names(
             # и списки из нескольких аргументов — не инициализатор.
             content, end = _call_args_at(text, k)
             if content is not None:
-                rest = text[end : end + 16].lstrip()
-                declish = bool(
-                    re.match(
-                        r"^(?:const\s+)?[A-Za-z_][\w:]*\s+[A-Za-z_]\w*\s*[,)=]", content
-                    )
-                )
-                if (
-                    not rest.startswith("{")
-                    and not rest.startswith(":")
-                    and not declish
-                    and len(_split_top(content)) == 1
-                ):
+                rest = text[end:end + 16].lstrip()
+                declish = bool(re.match(
+                    r"^(?:const\s+)?[A-Za-z_][\w:]*\s+[A-Za-z_]\w*\s*[,)=]",
+                    content))
+                if (not rest.startswith("{") and not rest.startswith(":")
+                        and not declish
+                        and len(_split_top(content)) == 1):
                     init = content.strip()
         if init is not None:
-            findings.extend(
-                _check_init_type(_short_type(base), init, f"`{base.strip()} {nm}`")
-            )
+            findings.extend(_check_init_type(_short_type(base), init,
+                                             f"`{base.strip()} {nm}`"))
     for m in _NAME_CALL_RE.finditer(text):
         name = m.group(1)
         if name in _NAME_KEYWORDS or name in declared or name in macros:
@@ -2052,37 +1732,20 @@ def _check_names(
             elif text[k] == ")":
                 depth -= 1
             k += 1
-        rest = text[k : k + 16].lstrip()
+        rest = text[k:k + 16].lstrip()
         line_start = text.rfind("\n", 0, m.start()) + 1
-        pm = _NAME_FUNC_PREFIX_RE.search(text[line_start : m.start()])
+        pm = _NAME_FUNC_PREFIX_RE.search(text[line_start:m.start()])
         if pm:
-            toks = [
-                x
-                for x in pm.group(2).replace("*", " ").replace("&", " ").split()
-                if x
-                not in (
-                    "const",
-                    "constexpr",
-                    "static",
-                    "inline",
-                    "virtual",
-                    "explicit",
-                    "friend",
-                    "unsigned",
-                    "signed",
-                    "long",
-                    "short",
-                )
-            ]
-            if toks and (
-                toks[0] in _NAME_FUND
-                or toks[0] in types
-                or toks[0] in local_types
-                or "::" in toks[0]
-            ):
+            toks = [x for x in pm.group(2).replace("*", " ").replace(
+                "&", " ").split() if x not in (
+                    "const", "constexpr", "static", "inline", "virtual",
+                    "explicit", "friend", "unsigned", "signed", "long",
+                    "short")]
+            if toks and (toks[0] in _NAME_FUND or toks[0] in types
+                         or toks[0] in local_types or "::" in toks[0]):
                 declared.add(name)  # `Type name(` — объявление
                 continue
-        head = text[k : k + 64].split(";", 1)[0]
+        head = text[k:k + 64].split(";", 1)[0]
         if "{" in head or rest.startswith(":"):
             declared.add(name)  # определение (в т.ч. `) noexcept {`)
             continue
@@ -2094,27 +1757,30 @@ def _check_names(
         cands = by_short.get(name)
         if cands:
             a_text, a_raw = _args(m.end() - 1)
-            findings.extend(_arity_findings(label, name, a_text, a_raw, cands))
             findings.extend(
-                _numeric_arg_findings(
-                    label, name, a_raw, cands, pk_by_short.get(name, []), idx
-                )
-            )
+                _arity_findings(label, name, a_text, a_raw, cands))
             findings.extend(
-                _unit_arg_findings(name, a_raw, cands, pk_by_short.get(name, []))
-            )
+                _numeric_arg_findings(label, name, a_raw, cands,
+                                      pk_by_short.get(name, []), idx))
+            findings.extend(
+                _unit_arg_findings(name, a_raw, cands,
+                                   pk_by_short.get(name, [])))
     # Вызовы с явными шаблонными аргументами (`GetAbility<T>(...)`):
     # арность сверяется как у обычных вызовов, когда сигнатура известна
     # (ресивер фрагмента нетипизирован — та же консервативность, что ниже).
-    for tmpl_re, dot in ((_TMPL_CALL_RE, ""), (_TMPL_MEMBER_RE, ".")):
+    for tmpl_re, dot in ((_TMPL_CALL_RE, ""),
+                         (_TMPL_MEMBER_RE, ".")):
         for m in tmpl_re.finditer(text):
             name = m.group(1)
-            if name in _NAME_KEYWORDS or name in declared or name in macros:
+            if name in _NAME_KEYWORDS or name in declared \
+                    or name in macros:
                 continue
-            if not dot and text[max(0, m.start() - 5) : m.start()].endswith("std::"):
+            if not dot and text[max(0, m.start() - 5):m.start()] \
+                    .endswith("std::"):
                 continue  # `std::span<T>(...)`: не символ SDK
             if name not in idents and name not in bare_fns:
-                findings.append(f"{label}: unknown call `{dot}{name}`")
+                findings.append(
+                    f"{label}: unknown call `{dot}{name}`")
                 continue
             if name in types or name in local_types:
                 continue
@@ -2122,44 +1788,33 @@ def _check_names(
             if cands:
                 a_text, a_raw = _args(m.end() - 1)
                 findings.extend(
-                    _arity_findings(label, dot + name + "<...>", a_text, a_raw, cands)
-                )
+                    _arity_findings(label, dot + name + "<...>",
+                                    a_text, a_raw, cands))
                 findings.extend(
-                    _unit_arg_findings(
-                        dot + name + "<...>", a_raw, cands, pk_by_short.get(name, [])
-                    )
-                )
+                    _unit_arg_findings(dot + name + "<...>", a_raw, cands,
+                                       pk_by_short.get(name, [])))
     for m in _NAME_QUAL_RE.finditer(text):
         chain = m.group(1)
         if chain in quals or chain in qsuffix:
             tail = chain.split("::")[-1]
             if tail not in types and tail not in local_types:
-                rest_q = text[m.end() :]
+                rest_q = text[m.end():]
                 stripped_q = rest_q.lstrip()
                 if stripped_q.startswith("("):
                     open_idx = m.end() + (len(rest_q) - len(stripped_q))
                     a_text, a_raw = _args(open_idx)
                     pairs = _cands_for_qual(chain)
                     findings.extend(
-                        _arity_findings(
-                            label, chain, a_text, a_raw, [a for a, _ in pairs]
-                        )
-                    )
+                        _arity_findings(label, chain, a_text, a_raw,
+                                        [a for a, _ in pairs]))
                     findings.extend(
-                        _numeric_arg_findings(
-                            label,
-                            chain,
-                            a_raw,
-                            [a for a, _ in pairs],
-                            [k for _, k in pairs],
-                            idx,
-                        )
-                    )
+                        _numeric_arg_findings(label, chain, a_raw,
+                                              [a for a, _ in pairs],
+                                              [k for _, k in pairs], idx))
                     findings.extend(
-                        _unit_arg_findings(
-                            chain, a_raw, [a for a, _ in pairs], [k for _, k in pairs]
-                        )
-                    )
+                        _unit_arg_findings(chain, a_raw,
+                                           [a for a, _ in pairs],
+                                           [k for _, k in pairs]))
             continue
         segs = chain.split("::")
         if segs[0] in declared or segs[0] in local_types:
@@ -2175,47 +1830,33 @@ def _check_names(
                 break
         if not resolved:
             if segs[-1] in bare_fns and all(
-                s in types or s in macros or s in idents or s in _NAME_KEYWORDS
-                for s in segs
-            ):
+                    s in types or s in macros or s in idents
+                    or s in _NAME_KEYWORDS for s in segs):
                 continue  # известная функция (неймспейс мог съехать в парсере)
             if segs[-1] in types:
-                if any(t == chain or t.endswith("::" + chain) for t in types_ns):
+                if any(t == chain or t.endswith("::" + chain)
+                       for t in types_ns):
                     continue  # короткая форма под `using namespace dota`
-                owned = [t for t in types_ns if t.split("::")[-1] == segs[-1]]
+                owned = [t for t in types_ns
+                         if t.split("::")[-1] == segs[-1]]
                 if owned:
                     findings.append(
                         f"{label}: unknown name `{chain}` "
-                        f"(did you mean `{sorted(owned)[0]}`?)"
-                    )
+                        f"(did you mean `{sorted(owned)[0]}`?)")
                     continue
-            if all(
-                s in types or s in macros or s in idents or s in _NAME_KEYWORDS
-                for s in segs
-            ):
+            if all(s in types or s in macros or s in idents
+                   or s in _NAME_KEYWORDS for s in segs):
                 continue
-            bad = [
-                s
-                for s in segs
-                if s not in types
-                and s not in macros
-                and s not in idents
-                and s not in _NAME_KEYWORDS
-            ][0]
+            bad = [s for s in segs if s not in types and s not in macros
+                   and s not in idents and s not in _NAME_KEYWORDS][0]
             findings.append(f"{label}: unknown name `{chain}` (no `{bad}`)")
             continue
         # Ведущий путь резолвится (тип/функция), а вся цепочка — нет:
         # хвост обязан быть известным членом (World::NoSuchMethodXYZ).
         tail = segs[-1]
-        if (
-            tail in bare_fns
-            or tail in macros
-            or tail in idents
-            or tail in types
-            or tail in declared
-            or tail in local_types
-            or tail in _NAME_KEYWORDS
-        ):
+        if tail in bare_fns or tail in macros or tail in idents \
+                or tail in types or tail in declared \
+                or tail in local_types or tail in _NAME_KEYWORDS:
             continue
         findings.append(f"{label}: unknown name `{chain}`")
     # Вызовы членов (`me.Foo(`, `p->Foo(`): имя обязано быть символом SDK
@@ -2238,87 +1879,68 @@ def _check_names(
         cands = by_short.get(name)
         if cands:
             a_text, a_raw = _args(m.end() - 1)
-            findings.extend(_arity_findings(label, "." + name, a_text, a_raw, cands))
             findings.extend(
-                _numeric_arg_findings(
-                    label, "." + name, a_raw, cands, pk_by_short.get(name, []), idx
-                )
-            )
+                _arity_findings(label, "." + name, a_text, a_raw, cands))
             findings.extend(
-                _unit_arg_findings("." + name, a_raw, cands, pk_by_short.get(name, []))
-            )
+                _numeric_arg_findings(label, "." + name, a_raw, cands,
+                                      pk_by_short.get(name, []), idx))
+            findings.extend(
+                _unit_arg_findings("." + name, a_raw, cands,
+                                   pk_by_short.get(name, [])))
     # Голые использования (`return x;`, `x + 1`): имя обязано быть объявлено
     # в блоке, словом SDK, макросом или типом; иначе пример не соберётся.
     for m in _BARE_USE_RE.finditer(text):
         name = m.group(1)
-        if (
-            name in _NAME_KEYWORDS
-            or name in declared
-            or name in macros
-            or name in idents
-            or name in types
-            or name in local_types
-        ):
+        if name in _NAME_KEYWORDS or name in declared or name in macros \
+                or name in idents or name in types or name in local_types:
             continue
         findings.append(f"{label}: unknown name `{name}`")
     # Синтаксические классы ошибок компилятора (вне комментариев/директив;
     # литералы: `= "..."` — валидно, проверяется raw-текстом с литералами).
     for m in _MISSING_INIT_RE.finditer(raw):
-        findings.append(f"{label}: `=` without an expression (does not compile)")
+        findings.append(f"{label}: `=` without an expression "
+                        "(does not compile)")
     for m in _DANGLING_OP_RE.finditer(text):
-        findings.append(f"{label}: dangling operator before `;` (does not compile)")
+        findings.append(f"{label}: dangling operator before `;` "
+                        "(does not compile)")
     for line in text.splitlines():
         if _MISSING_SEMI_RE.search(line):
-            findings.append(
-                f"{label}: missing `;` between declarations (does not compile)"
-            )
+            findings.append(f"{label}: missing `;` between declarations "
+                            "(does not compile)")
             break
     for line in text.splitlines():
         if _STACKED_LIT_RE.search(line):
-            findings.append(
-                f"{label}: stacked literals without an operator (does not compile)"
-            )
+            findings.append(f"{label}: stacked literals without an operator "
+                            "(does not compile)")
             break
     if _BAD_DEREF_RE.search(text):
-        findings.append(
-            f"{label}: unary `*` before a numeric literal (does not compile)"
-        )
+        findings.append(f"{label}: unary `*` before a numeric literal "
+                        "(does not compile)")
     if _ELLIPSIS_INIT_RE.search(text):
-        findings.append(
-            f"{label}: `...` placeholder in an initializer "
-            "(does not compile: fill it in or sketch "
-            "it as ```c++)"
-        )
-    if (
-        _CORO_RE.search(text)
-        and "Task<" not in text
-        and re.search(r"\)\s*(?:const\s*)?(?:noexcept\s*)?\{", text)
-    ):
+        findings.append(f"{label}: `...` placeholder in an initializer "
+                        "(does not compile: fill it in or sketch "
+                        "it as ```c++)")
+    if _CORO_RE.search(text) and "Task<" not in text and re.search(
+            r"\)\s*(?:const\s*)?(?:noexcept\s*)?\{", text):
         # Только когда блок показывает целую функцию (есть `) {` тела):
         # фрагмент-выдержка без определения может быть телом корутины,
         # а целая функция без Task< — точно нет.
-        findings.append(
-            f"{label}: co_await/co_return/co_yield outside "
-            "a coroutine (does not compile)"
-        )
+        findings.append(f"{label}: co_await/co_return/co_yield outside "
+                        "a coroutine (does not compile)")
     # Статический гейт строки-в-число — тоже здесь, чтобы прямые пробы
     # _check_names ловили `Health h = "hello"` без обёртки _check_docs_dir
     # (в _check_docs_dir для примеров он не дублируется).
     findings.extend(
         f"{label}: string literal into `{m.group(1)}` (does not compile)"
-        for m in _STR_ASSIGN_RE.finditer(code)
-    )
+        for m in _STR_ASSIGN_RE.finditer(code))
     # Смешение единиц в бинарных `+`/`-` (E1203): `d + t`, `Distance{..} +
     # Duration{..}` — ни члены, ни свободные операторы units.hpp такого нет.
     findings.extend(_unit_binop_findings())
     # Присваивание чужой единицы после объявления (`d = Duration{...}`,
     # `d += t`): инициализатор в объявлении уже покрыт _check_init_type,
     # поэтому строки-объявления (`Type name =`) здесь пропускаются.
-    for m in re.finditer(
-        r"(?<![A-Za-z0-9_:])([A-Za-z_]\w*)\s*"
-        r"([+-]?=)(?![=>])",
-        text,
-    ):
+    for m in re.finditer(r"(?<![A-Za-z0-9_:])([A-Za-z_]\w*)\s*"
+                         r"([+-]?=)(?![=>])", text):
         op_at = m.start(2)
         if op_at > 0 and text[op_at - 1] in "<>=!+-*/%&|^":
             continue  # `<=`/`==` — сравнение, а не присваивание
@@ -2333,9 +1955,8 @@ def _check_names(
             # `const int x = 1`): настоящий компилятор отклоняет.
             # Объявления (`Type name =`) отсеяны выше j-проверкой,
             # init-capture (`[x = ...]`) — своей областью.
-            findings.append(
-                f"{label}: `{name}` is const, assignment (does not compile)"
-            )
+            findings.append(f"{label}: `{name}` is const, assignment "
+                            "(does not compile)")
             continue
         want = var_types.get(name)
         if want not in _UNITS:
@@ -2352,25 +1973,19 @@ def _check_names(
             elif ch == ";" and depth == 0:
                 break
             k += 1
-        got = _unit_of(text[m.end() : k])
+        got = _unit_of(text[m.end():k])
         if got and got != want:
-            findings.append(
-                f"{label}: `{name}` is `{want}`, assigned `{got}` (does not compile)"
-            )
+            findings.append(f"{label}: `{name}` is `{want}`, assigned "
+                            f"`{got}` (does not compile)")
     # Возврат из функции с известным типом (обобщённый, не только единицы):
     # `return;` в не-void, значение в void, чужой литерал/тип в
     # типизированную (`return true;` из `Distance`, `return h;` (`CHero`)
     # из `int`, `return Duration{...}` из `Distance`). Без предшествующего
     # определения (фрагмент без сигнатуры) и при недоказуемом выражении
     # (арифметика, тернарники, неизвестные имена) гейт молчит.
-    def_spans = [
-        d
-        for d in re.finditer(
-            r"([A-Za-z_][\w:]*)\s+[A-Za-z_]\w*\s*\([^;{}]*\)\s*"
-            r"(?:const\s*)?(?:noexcept\s*)?\{",
-            text,
-        )
-    ]
+    def_spans = [d for d in re.finditer(
+        r"([A-Za-z_][\w:]*)\s+[A-Za-z_]\w*\s*\([^;{}]*\)\s*"
+        r"(?:const\s*)?(?:noexcept\s*)?\{", text)]
 
     def _expr_rets(expr, eraw):
         """(rets, unknown): известные типы return-выражения + недоказуемость.
@@ -2396,29 +2011,22 @@ def _check_names(
         if _NUM_LIT_RE.match(lit):
             return {"lit:num"}, False
         m_ctor = re.match(r"^([A-Za-z_][\w:]*)\s*[\(\{]", e)
-        if (
-            m_ctor
-            and _short_type(m_ctor.group(1)) in types
-            and m_ctor.group(1) not in declared
-        ):
+        if m_ctor and _short_type(m_ctor.group(1)) in types \
+                and m_ctor.group(1) not in declared:
             return {_short_type(m_ctor.group(1))}, False
         if re.fullmatch(r"[A-Za-z_]\w*", e):
-            return ({var_types[e]}, False) if e in var_types else (set(), True)
-        m_qcall = re.match(r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w*)+)\s*\(", e)
+            return ({var_types[e]}, False) if e in var_types \
+                else (set(), True)
+        m_qcall = re.match(r"^([A-Za-z_][\w:]*(?:::[A-Za-z_]\w*)+)\s*\(",
+                           e)
         if m_qcall:
             raw_rets = _rets_for_qual(m_qcall.group(1))
-            return (
-                {_short_type(r) for r in raw_rets},
-                any(
-                    not r or r == "auto" or not _kind_of(_short_type(r), idx)
-                    for r in raw_rets
-                ),
-            )
-        m_call = re.match(
-            r"^(?:[A-Za-z_][\w:]*\s*(?:\.|->)\s*)?"
-            r"([A-Za-z_]\w*)\s*\(",
-            e,
-        )
+            return ({_short_type(r) for r in raw_rets},
+                    any(not r or r == "auto"
+                        or not _kind_of(_short_type(r), idx)
+                        for r in raw_rets))
+        m_call = re.match(r"^(?:[A-Za-z_][\w:]*\s*(?:\.|->)\s*)?"
+                          r"([A-Za-z_]\w*)\s*\(", e)
         if m_call:
             callee = m_call.group(1)
             if callee in types or callee in local_types:
@@ -2430,7 +2038,7 @@ def _check_names(
         if any(ls <= m.start() < le for ls, le in lambda_spans):
             continue  # возврат лямбды: её тип сверху недоказуем
         expr = m.group(1)
-        eraw = raw[m.start(1) : m.end(1)]
+        eraw = raw[m.start(1):m.end(1)]
         want = ""
         for d in def_spans:
             if d.start() < m.start():
@@ -2440,61 +2048,45 @@ def _check_names(
         wk = _kind_of(want, idx)
         if not expr.strip():
             if want != "void":
-                findings.append(
-                    f"{label}: returns nothing from `{want}` "
-                    "function (does not compile)"
-                )
+                findings.append(f"{label}: returns nothing from `{want}` "
+                                "function (does not compile)")
             continue
         rets, unknown = _expr_rets(expr, eraw)
         if want == "void":
             if not unknown and rets and rets != {"void"}:
-                findings.append(
-                    f"{label}: returns `{sorted(rets)[0]}` "
-                    "from void function (does not compile)"
-                )
+                findings.append(f"{label}: returns `{sorted(rets)[0]}` "
+                                "from void function (does not compile)")
             continue
         if "lit:str" in rets:
             if wk in ("unit", "fund", "enum"):
-                findings.append(
-                    f"{label}: returns a string from `{want}` "
-                    "function (does not compile)"
-                )
+                findings.append(f"{label}: returns a string from `{want}` "
+                                "function (does not compile)")
             continue
         if "lit:num" in rets or "lit:bool" in rets:
             if wk in ("unit", "enum"):
-                findings.append(
-                    f"{label}: returns `{sorted(rets)[0]}` "
-                    f"from `{want}` function (does not compile)"
-                )
+                findings.append(f"{label}: returns `{sorted(rets)[0]}` "
+                                f"from `{want}` function (does not compile)")
             continue
         if not rets or unknown:
             continue
         if any(r == want for r in rets):
             continue
         if wk == "fund":
-            bad = [r for r in rets if _kind_of(r, idx) in ("unit", "class")]
+            bad = [r for r in rets
+                   if _kind_of(r, idx) in ("unit", "class")]
             if bad and len(bad) == len(rets):
-                findings.append(
-                    f"{label}: returns `{sorted(bad)[0]}` "
-                    f"from `{want}` function (does not compile)"
-                )
+                findings.append(f"{label}: returns `{sorted(bad)[0]}` "
+                                f"from `{want}` function (does not compile)")
         elif wk == "unit":
-            findings.append(
-                f"{label}: returns `{sorted(rets)[0]}` "
-                f"from `{want}` function (does not compile)"
-            )
+            findings.append(f"{label}: returns `{sorted(rets)[0]}` "
+                            f"from `{want}` function (does not compile)")
         elif wk in ("class", "enum"):
-            bad = [
-                r
-                for r in rets
-                if _kind_of(r, idx) in ("unit", "fund")
-                or (wk == "enum" and _kind_of(r, idx) == "class")
-            ]
+            bad = [r for r in rets
+                   if _kind_of(r, idx) in ("unit", "fund")
+                   or (wk == "enum" and _kind_of(r, idx) == "class")]
             if bad and len(bad) == len(rets):
-                findings.append(
-                    f"{label}: returns `{sorted(bad)[0]}` "
-                    f"from `{want}` function (does not compile)"
-                )
+                findings.append(f"{label}: returns `{sorted(bad)[0]}` "
+                                f"from `{want}` function (does not compile)")
     # Повторное объявление в том же скоупе (`int probe_x; int probe_x;`):
     # настоящая ошибка компилятора. Параметры (после них `,`/`)`),
     # объявления в заголовках for/if/switch (своя область) и повторы
@@ -2505,11 +2097,8 @@ def _check_names(
     next_scope = 1
     pos = 0
     for m in _NAME_VAR_RE.finditer(scrubbed):
-        if (
-            scrubbed[m.start()] == "="
-            and m.start() > 0
-            and scrubbed[m.start() - 1] in "=!<>"
-        ):
+        if scrubbed[m.start()] == "=" and m.start() > 0 \
+                and scrubbed[m.start() - 1] in "=!<>":
             continue  # `==`/`!=`/`<=`/`>=` — выражение, не объявление
         # (тот же гард, что в гейте типов выше).
         # Разделитель (`{`/`;`/...) принадлежит объемлющему синтаксису:
@@ -2527,7 +2116,7 @@ def _check_names(
         k = m.end()
         while k < len(scrubbed) and scrubbed[k] in " \t\n":
             k += 1
-        if (scrubbed[k : k + 1] or " ") not in "=;[{":
+        if (scrubbed[k:k + 1] or " ") not in "=;[{":
             continue  # параметр, вызов, поле-присваивание — не счёт
         nm = m.group(3)
         if nm in _NAME_KEYWORDS:
@@ -2536,22 +2125,16 @@ def _check_names(
         segs = base.split("::")
         if segs[0] in _NAME_KEYWORDS and segs[0] not in _DECL_STARTERS:
             continue
-        if re.match(r"\s*\(", scrubbed[m.end(1) :]):
+        if re.match(r"\s*\(", scrubbed[m.end(1):]):
             continue
-        if any(
-            s not in _NAME_FUND
-            and s not in types
-            and s not in local_types
-            and s not in idents
-            and s not in _NAME_KEYWORDS
-            for s in segs
-        ):
+        if any(s not in _NAME_FUND and s not in types
+               and s not in local_types and s not in idents
+               and s not in _NAME_KEYWORDS for s in segs):
             continue  # чужой тип: не объявление (см. гейт типов выше)
         key = (scope_stack[-1], nm)
         if key in seen_scopes:
-            findings.append(
-                f"{label}: `{nm}` redeclared in the same scope (does not compile)"
-            )
+            findings.append(f"{label}: `{nm}` redeclared in the same scope "
+                            "(does not compile)")
         else:
             seen_scopes[key] = True
     return findings
@@ -2564,10 +2147,9 @@ def _check_str_assign(code, label):
     легальны (`HotState`, `UI::Var`, `dx::Toggle`), а без карты
     конструкторов это были бы ложные находки.
     """
-    return [
-        f"{label}: string literal into `{m.group(1)}`(does not compile)"
-        for m in _STR_ASSIGN_RE.finditer(code)
-    ]
+    return [f"{label}: string literal into `{m.group(1)}`"
+            "(does not compile)"
+            for m in _STR_ASSIGN_RE.finditer(code)]
 
 
 def _lint_text(text: str, label: str, base: int = 0) -> list[str]:
@@ -2578,7 +2160,8 @@ def _lint_text(text: str, label: str, base: int = 0) -> list[str]:
             if rx.search(line):
                 findings.append(f"{label}:{base + n}: {msg}")
     rx, msg = _STR_CALL
-    for n, line in enumerate(_strip_code(text, keep_strings=True).splitlines(), 1):
+    for n, line in enumerate(
+            _strip_code(text, keep_strings=True).splitlines(), 1):
         if rx.search(line):
             findings.append(f"{label}:{base + n}: {msg}")
     return findings
@@ -2601,9 +2184,9 @@ def _check_balance(text: str, label: str, base: int = 0) -> list[str]:
     return []
 
 
-def _docs_examples(
-    root: Path,
-) -> tuple[list[tuple[str, int, str]], list[tuple[str, int, str]], list[str]]:
+def _docs_examples(root: Path
+                   ) -> tuple[list[tuple[str, int, str]],
+                              list[tuple[str, int, str]], list[str]]:
     """(examples, illustrations, unreadable-file/stale-fence findings).
 
     examples — каждый ```cpp блок (ровно этот fence, без info-строки) из
@@ -2636,8 +2219,7 @@ def _docs_examples(
             missing.append(
                 f"{name}:{ln}: unknown ```cpp info `{m.group(1).strip()}` "
                 "(use bare ```cpp for a compiling example or ```c++ "
-                "for a future-API illustration)"
-            )
+                "for a future-API illustration)")
     return examples, illustrations, missing
 
 
@@ -2687,17 +2269,9 @@ def _check_docs_dir(root: Path) -> list[str]:
             file_vars.update(_scan_var_types(block, idx))
             file_const |= _scan_const_vars(block, idx)
         for first, code in strict:
-            findings.extend(
-                _check_names(
-                    code,
-                    f"{rel}:{first}",
-                    idx,
-                    file_declared,
-                    file_types,
-                    file_vars,
-                    file_const,
-                )
-            )
+            findings.extend(_check_names(code, f"{rel}:{first}", idx,
+                                         file_declared, file_types,
+                                         file_vars, file_const))
     return findings
 
 
@@ -2713,52 +2287,41 @@ _DOCS_COMPILE_PRELUDE = (
     "using namespace dota::literals;\n"
 )
 _DOCS_COMPILE_FLAGS = (
-    "-std=c++20",
-    "-fno-exceptions",
-    "-fno-rtti",
+    "-std=c++20", "-fno-exceptions", "-fno-rtti",
     "-Wno-deprecated-declarations",
 )
 _DOCS_ILLUSTRATIONS = Path("docs") / "illustrations.json"
 
 
-def _compile_one_docs_example(
-    cxx: str,
-    inc: Path,
-    pch: str | None,
-    td: Path,
-    idx: int,
-    first: int,
-    rel: str,
-    code: str,
-) -> str | None:
+def _compile_one_docs_example(cxx: str, inc: Path, pch: str | None,
+                              td: Path, idx: int, first: int, rel: str,
+                              code: str) -> str | None:
     """None when the block compiles, else one finding line."""
     modes = [("global", code)]
     if "#include" not in code:
-        body = "\n".join(
-            ln for ln in code.splitlines() if not ln.strip().startswith("#include")
-        )
+        body = "\n".join(ln for ln in code.splitlines()
+                            if not ln.strip().startswith("#include"))
         modes.append(("func", "void __doc_probe() {\n" + body + "\n}\n"))
     errors: list[tuple[str, str]] = []
     for mode, body in modes:
-        src = body if pch else _DOCS_COMPILE_PRELUDE + "\n" + body
+        src = (body if pch else _DOCS_COMPILE_PRELUDE + "\n" + body)
         path = td / f"example_{idx}_{mode}.cpp"
         path.write_text(src, encoding="utf-8")
-        cmd = [cxx, *_DOCS_COMPILE_FLAGS, "-fsyntax-only", "-I", str(inc)]
+        cmd = [cxx, *_DOCS_COMPILE_FLAGS, "-fsyntax-only",
+               "-I", str(inc)]
         if pch:
             cmd += ["-include-pch", pch]
         cmd.append(str(path))
         try:
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=120)
         except (OSError, subprocess.TimeoutExpired) as e:
             errors.append((mode, f"compiler did not finish ({e})"))
             continue
         if proc.returncode == 0:
             return None
-        errs = [
-            ln.strip().replace(str(path), f"{rel}:{first}")
-            for ln in proc.stderr.splitlines()
-            if "error:" in ln
-        ]
+        errs = [ln.strip().replace(str(path), f"{rel}:{first}")
+                for ln in proc.stderr.splitlines() if "error:" in ln]
         if not errs:
             errs = [ln.strip() for ln in proc.stderr.splitlines()[:3]]
         errors.append((mode, "; ".join(errs[:3])))
@@ -2766,13 +2329,13 @@ def _compile_one_docs_example(
     return f"{rel}:{first}: example does not compile ({mode}): {msg}"
 
 
-def _compile_docs_examples(
-    root: Path, examples: list[tuple[str, int, str]]
-) -> list[str]:
+def _compile_docs_examples(root: Path,
+                           examples: list[tuple[str, int, str]]) -> list[str]:
     """Real compile gate: every ```cpp block as a syntax-only TU over SDK."""
     if not examples:
         return []
-    cxx = next((shutil.which(n) for n in ("clang++", "g++") if shutil.which(n)), None)
+    cxx = next((shutil.which(n) for n in ("clang++", "g++")
+                if shutil.which(n)), None)
     if not cxx:
         return ["docs: no clang++/g++ found for the example compile gate"]
     inc = root / "sdk" / "include"
@@ -2785,41 +2348,29 @@ def _compile_docs_examples(
             pre = td / "prelude.hpp"
             pre.write_text(_DOCS_COMPILE_PRELUDE, encoding="utf-8")
             pch_path = td / "prelude.pch"
-            cmd = [
-                cxx,
-                *_DOCS_COMPILE_FLAGS,
-                "-I",
-                str(inc),
-                "-x",
-                "c++-header",
-                str(pre),
-                "-o",
-                str(pch_path),
-            ]
+            cmd = [cxx, *_DOCS_COMPILE_FLAGS, "-I", str(inc),
+                   "-x", "c++-header", str(pre), "-o", str(pch_path)]
             try:
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+                proc = subprocess.run(cmd, capture_output=True, text=True,
+                                      timeout=240)
             except (OSError, subprocess.TimeoutExpired) as e:
                 return [f"docs: prelude compile failed ({e})"]
             if proc.returncode != 0:
-                msg = "; ".join(
-                    ln.strip() for ln in proc.stderr.splitlines() if "error:" in ln
-                )[:300]
+                msg = "; ".join(ln.strip() for ln in proc.stderr.splitlines()
+                                if "error:" in ln)[:300]
                 return [f"docs: prelude compile failed: {msg}"]
             pch = str(pch_path)
         workers = max(1, min(4, os.cpu_count() or 2))
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            fut = [
-                pool.submit(
-                    _compile_one_docs_example, cxx, inc, pch, td, i, first, rel, code
-                )
-                for i, (rel, first, code) in enumerate(examples)
-            ]
+            fut = [pool.submit(_compile_one_docs_example, cxx, inc, pch,
+                               td, i, first, rel, code)
+                   for i, (rel, first, code) in enumerate(examples)]
             return [r for f in fut if (r := f.result()) is not None]
 
 
-def _check_docs_illustrations(
-    root: Path, illustrations: list[tuple[str, int, str]]
-) -> list[str]:
+def _check_docs_illustrations(root: Path,
+                              illustrations: list[tuple[str, int, str]]
+                              ) -> list[str]:
     """```c++ sketches are bounded: explicitly listed with a reason, exact
     per-file count in docs/illustrations.json. Any new ```c++ block fails
     until the manifest is updated and justified."""
@@ -2840,67 +2391,58 @@ def _check_docs_illustrations(
         if not isinstance(ent, dict):
             findings.append(
                 f"{rel}: {n} ```c++ illustration(s) not listed in "
-                f"{_DOCS_ILLUSTRATIONS.as_posix()}"
-            )
+                f"{_DOCS_ILLUSTRATIONS.as_posix()}")
             continue
         if not str(ent.get("reason", "")).strip():
-            findings.append(
-                f"{rel}: illustration reason is empty in "
-                f"{_DOCS_ILLUSTRATIONS.as_posix()}"
-            )
+            findings.append(f"{rel}: illustration reason is empty in "
+                            f"{_DOCS_ILLUSTRATIONS.as_posix()}")
             continue
         if ent.get("count") != n:
             findings.append(
                 f"{rel}: {n} ```c++ illustration(s), manifest says "
                 f"{ent.get('count')}; update {_DOCS_ILLUSTRATIONS.as_posix()} "
-                "with a reason"
-            )
+                "with a reason")
     for rel in sorted(files):
         if rel not in actual:
             findings.append(
-                f"{_DOCS_ILLUSTRATIONS.as_posix()}: lists {rel} with no ```c++ blocks"
-            )
+                f"{_DOCS_ILLUSTRATIONS.as_posix()}: lists {rel} with no "
+                "```c++ blocks")
     return findings
 
 
 def cmd_docs(args: argparse.Namespace) -> int:
     as_json = getattr(args, "json", False)
     if not getattr(args, "check", False):
-        return _fail(
-            "F3N_USAGE",
-            "usage: f3n docs --check",
-            as_json,
-            "проверка примеров и свежести страниц API",
-        )
+        return _fail("F3N_USAGE", "usage: f3n docs --check", as_json,
+                      "проверка примеров и свежести страниц API")
     findings = _check_docs_dir(REPO)
     examples, illustrations, _ = _docs_examples(REPO)
     findings.extend(_check_docs_illustrations(REPO, illustrations))
     findings.extend(_compile_docs_examples(REPO, examples))
     try:
         import api_docs as _ad
-
         for name in _ad.check_fresh(_ad.collect()):
-            findings.append(
-                f"docs/api/{name}: stale, run python tools/api_docs.py --gen"
-            )
+            findings.append(f"docs/api/{name}: stale, "
+                            "run python tools/api_docs.py --gen")
     except Exception as e:  # noqa: BLE001 — битый IR/JSON тоже находка
         findings.append(f"docs/api: freshness unreadable ({e})")
     scope = f"{len(examples)} examples, {len(illustrations)} illustrations"
     if findings:
         if as_json:
-            _emit({"ok": False, "findings": findings, "scope": scope}, True)
+            _emit({"ok": False, "findings": findings, "scope": scope},
+                  True)
         else:
-            print(f"f3n docs --check FAIL: {len(findings)} finding(s) ({scope}):")
+            print(f"f3n docs --check FAIL: {len(findings)} finding(s) "
+                  f"({scope}):")
             for f in findings:
                 print("  " + f)
         return 1
     if as_json:
-        _emit(
-            {"ok": True, "scope": scope, "hint": "examples compile, api pages fresh"},
-            True,
-        )
+        _emit({"ok": True, "scope": scope,
+               "hint": "examples compile, api pages fresh"}, True)
     else:
-        print(f"ok f3n docs --check: examples compile, api pages fresh ({scope})")
+        print(f"ok f3n docs --check: examples compile, api pages fresh "
+              f"({scope})")
     return 0
 
 
@@ -3089,10 +2631,10 @@ def _editions() -> dict:
     and run_apply_on(files, dry_run) -> exit code; comments and string
     literals are never rewritten (same masking discipline as fix_api)."""
     try:
-        data = json.loads(
-            (REPO / "docs" / "api" / "editions.json").read_text(encoding="utf-8")
-        )
-        if isinstance(data, dict) and isinstance(data.get("current_edition"), int):
+        data = json.loads((REPO / "docs" / "api" / "editions.json").read_text(
+            encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(
+                data.get("current_edition"), int):
             return data
     except (OSError, ValueError):
         pass
@@ -3108,9 +2650,8 @@ def _current_edition() -> int:
         return 2
 
 
-def _render_plugin(
-    name: str, form: str, style: str, caps: list[str], edition: int | None = None
-) -> str:
+def _render_plugin(name: str, form: str, style: str, caps: list[str],
+                   edition: int | None = None) -> str:
     struct = "".join(w[:1].upper() + w[1:] for w in name.split("_"))
     snippet = _STYLE_SNIPPETS[style].replace("BODY", struct)
     body = _form_body(struct, form)
@@ -3218,26 +2759,14 @@ inline constexpr fn::test::Suite kTests{{"{name}", kPluginCases}};
 def cmd_new(args: argparse.Namespace) -> int:
     name = args.name
     if not NAME_RE.fullmatch(name):
-        return _fail(
-            "F3N_USAGE",
-            f"bad plugin name {name!r} (want [a-z][a-z0-9_]*, ≤31)",
-            args.json,
-            "f3n new my_plugin --form plugin --style think",
-        )
+        return _fail("F3N_USAGE", f"bad plugin name {name!r} (want [a-z][a-z0-9_]*, ≤31)",
+                     args.json, "f3n new my_plugin --form plugin --style think")
     if args.form not in FORMS:
-        return _fail(
-            "F3N_USAGE",
-            f"unknown form {args.form!r}",
-            args.json,
-            f"forms: {','.join(FORMS)}",
-        )
+        return _fail("F3N_USAGE", f"unknown form {args.form!r}",
+                     args.json, f"forms: {','.join(FORMS)}")
     if args.style not in STYLES:
-        return _fail(
-            "F3N_USAGE",
-            f"unknown style {args.style!r}",
-            args.json,
-            f"styles: {','.join(STYLES)}",
-        )
+        return _fail("F3N_USAGE", f"unknown style {args.style!r}",
+                     args.json, f"styles: {','.join(STYLES)}")
     seen: set[str] = set()
     caps_req: list[str] = []
     # None (флаг не передан) — дефолт; "" (передан пустым) — usage-ошибка,
@@ -3249,110 +2778,50 @@ def cmd_new(args: argparse.Namespace) -> int:
         seen.add(c)
         caps_req.append(c)
     if not caps_req:
-        return _fail(
-            "F3N_USAGE",
-            f"empty capability list {args.caps!r} "
-            "(want comma-separated kCap*, default kCapOrders)",
-            args.json,
-            f"caps: {','.join(f3p.CAP_NAMES)}",
-        )
+        return _fail("F3N_USAGE", f"empty capability list {args.caps!r} "
+                     "(want comma-separated kCap*, default kCapOrders)",
+                     args.json, f"caps: {','.join(f3p.CAP_NAMES)}")
     for c in caps_req:
         if c not in f3p.CAP_NAMES:
-            return _fail(
-                "F3N_USAGE",
-                f"unknown capability {c!r}",
-                args.json,
-                f"caps: {','.join(f3p.CAP_NAMES)}",
-            )
+            return _fail("F3N_USAGE", f"unknown capability {c!r}",
+                         args.json, f"caps: {','.join(f3p.CAP_NAMES)}")
     caps_req = sorted(caps_req)
     out = Path(args.dir or name)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
-        return _fail(
-            "F3N_EXISTS",
-            f"{out} already exists and is not empty",
-            args.json,
-            f"remove it or pass --dir <empty-dir>",
-        )
+        return _fail("F3N_EXISTS", f"{out} already exists and is not empty",
+                     args.json, f"remove it or pass --dir <empty-dir>")
     out.mkdir(parents=True, exist_ok=True)
     ed = _current_edition()
     (out / "plugin.cpp").write_text(
-        _render_plugin(name, args.form, args.style, caps_req, ed), encoding="utf-8"
-    )
-    (out / ".f3n.manifest").write_text(
-        json.dumps(
-            {
-                "format_version": 1,
-                "name": name,
-                "version": "0.1.0",
-                "caps_required": sorted(caps_req),
-                "caps_optional": [],
-                "deps": [],
-                "form": args.form,
-                "style": args.style,
-                "edition": ed,
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    (out / "settings_schema.json").write_text(
-        json.dumps(
-            {
-                "enabled": {"type": "toggle", "default": True},
-                "search_radius": {
-                    "type": "slider",
-                    "unit": "Distance",
-                    "default": 900,
-                    "min": 300,
-                    "max": 1500,
-                },
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-    (out / "scene.json").write_text(
-        json.dumps(
-            {
-                "scene": "lion_vs_axe_mid",
-                "ticks": 3,
-                "expect": "one AttackTarget at nearest enemy hero",
-            },
-            indent=2,
-            sort_keys=True,
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+        _render_plugin(name, args.form, args.style, caps_req, ed),
+        encoding="utf-8")
+    (out / ".f3n.manifest").write_text(json.dumps({
+        "format_version": 1, "name": name, "version": "0.1.0",
+        "caps_required": sorted(caps_req), "caps_optional": [],
+        "deps": [], "form": args.form, "style": args.style,
+        "edition": ed,
+    }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out / "settings_schema.json").write_text(json.dumps({
+        "enabled": {"type": "toggle", "default": True},
+        "search_radius": {"type": "slider", "unit": "Distance",
+                          "default": 900, "min": 300, "max": 1500},
+    }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out / "scene.json").write_text(json.dumps({
+        "scene": "lion_vs_axe_mid", "ticks": 3,
+        "expect": "one AttackTarget at nearest enemy hero",
+    }, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     meta = out / "meta"
     meta.mkdir(exist_ok=True)
-    (meta / "tool.txt").write_text(
-        f"created by f3n new ({args.form}/{args.style})\n", encoding="utf-8"
-    )
+    (meta / "tool.txt").write_text(f"created by f3n new ({args.form}/{args.style})\n",
+                                    encoding="utf-8")
     if not args.json:
-        print(
-            f"f3n new: {out}/ (plugin.cpp, .f3n.manifest, "
-            f"settings_schema.json, scene.json, meta/)"
-        )
-        print(
-            f"next: f3n build --dir {out} && f3n test --dir {out} "
-            f"&& f3n pack {out} {name}.f3p"
-        )
+        print(f"f3n new: {out}/ (plugin.cpp, .f3n.manifest, "
+              f"settings_schema.json, scene.json, meta/)")
+        print(f"next: f3n build --dir {out} && f3n test --dir {out} "
+              f"&& f3n pack {out} {name}.f3p")
     else:
-        _emit(
-            {
-                "ok": True,
-                "dir": str(out),
-                "form": args.form,
-                "style": args.style,
-                "caps": sorted(caps_req),
-            },
-            True,
-        )
+        _emit({"ok": True, "dir": str(out), "form": args.form,
+               "style": args.style, "caps": sorted(caps_req)}, True)
     return 0
 
 
@@ -3374,60 +2843,20 @@ _MAX_IMAGE_BYTES = 64 * 1024 * 1024
 
 # Белый список внешних символов CoffLoader::LookupSafeCoffExternal
 # (+ __ImageBase); зеркало host/src/coff_loader.cpp, таблица COFF_EXT.
-_SAFE_EXTERNAL = frozenset(
-    {
-        "??2@YAPEAX_K@Z",
-        "??2@YAPEAX_KW4align_val_t@std@@@Z",
-        "??3@YAXPEAX@Z",
-        "??3@YAXPEAXW4align_val_t@std@@@Z",
-        "??3@YAXPEAX_K@Z",
-        "??_U@YAPEAX_K@Z",
-        "??_V@YAXPEAX@Z",
-        "??_V@YAXPEAX_K@Z",
-        "?_Xlength_error@std@@YAXPEBD@Z",
-        "?_Xout_of_range@std@@YAXPEBD@Z",
-        "__chkstk",
-        "__std_min_1u",
-        "__std_min_element_1",
-        "__std_terminate",
-        "__stdio_common_vsprintf",
-        "_fltused",
-        "_hypotf",
-        "_invalid_parameter_noinfo_noreturn",
-        "_invoke_watson",
-        "_vsnprintf",
-        "acosf",
-        "asinf",
-        "atan2f",
-        "atanf",
-        "atexit",
-        "calloc",
-        "ceilf",
-        "cosf",
-        "fabsf",
-        "floorf",
-        "fmodf",
-        "free",
-        "hypotf",
-        "malloc",
-        "memcmp",
-        "memcpy",
-        "memmove",
-        "memset",
-        "realloc",
-        "roundf",
-        "sinf",
-        "snprintf",
-        "sqrtf",
-        "strcmp",
-        "strlen",
-        "strncmp",
-        "strnlen",
-        "tanf",
-        "vsnprintf",
-        "__ImageBase",
-    }
-)
+_SAFE_EXTERNAL = frozenset({
+    "??2@YAPEAX_K@Z", "??2@YAPEAX_KW4align_val_t@std@@@Z",
+    "??3@YAXPEAX@Z", "??3@YAXPEAXW4align_val_t@std@@@Z",
+    "??3@YAXPEAX_K@Z", "??_U@YAPEAX_K@Z", "??_V@YAXPEAX@Z",
+    "??_V@YAXPEAX_K@Z", "?_Xlength_error@std@@YAXPEBD@Z",
+    "?_Xout_of_range@std@@YAXPEBD@Z", "__chkstk", "__std_min_1u",
+    "__std_min_element_1", "__std_terminate", "__stdio_common_vsprintf",
+    "_fltused", "_hypotf", "_invalid_parameter_noinfo_noreturn",
+    "_invoke_watson", "_vsnprintf", "acosf", "asinf", "atan2f", "atanf",
+    "atexit", "calloc", "ceilf", "cosf", "fabsf", "floorf", "fmodf", "free",
+    "hypotf", "malloc", "memcmp", "memcpy", "memmove", "memset", "realloc",
+    "roundf", "sinf", "snprintf", "sqrtf", "strcmp", "strlen", "strncmp",
+    "strnlen", "tanf", "vsnprintf", "__ImageBase",
+})
 
 
 def _tier_pins() -> tuple[int, int, int]:
@@ -3466,13 +2895,12 @@ def _sym_name(data: bytes, raw8: bytes, strtab: int) -> str | None:
         end = data.find(b"\0", strtab + stro)
         if end < 0 or strtab + stro >= len(data):
             return None
-        return data[strtab + stro : end].decode("ascii", "replace")
+        return data[strtab + stro:end].decode("ascii", "replace")
     return raw8.split(b"\0")[0].decode("ascii", "replace")
 
 
-def _check_image(
-    path: Path, req: list | None = None, opt: list | None = None
-) -> list[tuple[str, str]]:
+def _check_image(path: Path, req: list | None = None,
+                 opt: list | None = None) -> list[tuple[str, str]]:
     """COFF image audit -> [(code, text)]; empty = clean (E1000).
 
     U-02: запретные секции/импорты, счётчики hostile-cap, лимиты загрузчика
@@ -3488,20 +2916,15 @@ def _check_image(
     if len(data) < 20:
         return [("E1001", "объект усечён (< 20 байт COFF-заголовка)")]
     if len(data) > _MAX_OBJ_FILE_BYTES:
-        return [
-            (
-                "E1012",
-                f"объект {len(data)} байт > лимита загрузчика ({_MAX_OBJ_FILE_BYTES})",
-            )
-        ]
+        return [("E1012", f"объект {len(data)} байт > лимита загрузчика "
+                          f"({_MAX_OBJ_FILE_BYTES})")]
     try:
         machine, nsec, _, symptr, nsyms, _, _ = struct.unpack_from("<HHIIIHH", data, 0)
     except struct.error:
         return [("E1001", "объект усечён (не читается COFF-заголовок)")]
     if machine != 0x8664:
-        return [
-            ("E1002", f"не AMD64 COFF (machine={machine:#x}; загрузчик требует AMD64)")
-        ]
+        return [("E1002", f"не AMD64 COFF (machine={machine:#x}; "
+                          f"загрузчик требует AMD64)")]
     if nsec > _MAX_OBJ_SECTIONS:
         return [("E1011", f"секций {nsec} > hostile-cap {_MAX_OBJ_SECTIONS}")]
     if nsyms > _MAX_OBJ_SYMBOLS:
@@ -3523,33 +2946,25 @@ def _check_image(
         # Зеркало host/src/coff_loader.cpp: W^X — WRITE(0x80000000) +
         # EXECUTE(0x20000000); сброшенные секции не маппятся и exempt.
         # MEM_READ — 0x40000000, путать с EXECUTE нельзя (.data — WRITE|READ).
-        if (
-            not (chars & (0x800 | 0x2000000))
-            and chars & 0x80000000
-            and chars & 0x20000000
-        ):
+        if not (chars & (0x800 | 0x2000000)) and \
+                chars & 0x80000000 and chars & 0x20000000:
             findings.append(("E1003", f"секция {sname!r} просит W+X"))
-        if (
-            sname == b".tls"
-            or sname.startswith(b".tls$")
-            or sname in (b"$TSS", b".tdata", b".tbss")
-        ):
+        if sname == b".tls" or sname.startswith(b".tls$") or \
+                sname in (b"$TSS", b".tdata", b".tbss"):
             findings.append(("E1004", "TLS-секция запрещена"))
         if sname.startswith(b".CRT$XCU"):
             # Загрузчик терпит нулевой payload (мёртвый слот без CRT-инита)
             # и режет только ненулевой.
             nonzero = False
-            if raw_ptr != 0 and raw_ptr + raw_size <= len(data) and not (chars & 0x80):
-                seg = data[raw_ptr : raw_ptr + raw_size]
+            if raw_ptr != 0 and raw_ptr + raw_size <= len(data) and \
+                    not (chars & 0x80):
+                seg = data[raw_ptr:raw_ptr + raw_size]
                 nonzero = any(c != 0 for c in seg)
             if nonzero:
-                findings.append(
-                    ("E1005", "ненулевой .CRT$XCU (глобальные конструкторы)")
-                )
+                findings.append(("E1005", "ненулевой .CRT$XCU "
+                                          "(глобальные конструкторы)"))
     if raw_total > _MAX_IMAGE_BYTES:
-        findings.append(
-            ("E1013", f"образ {raw_total} байт > hostile-cap {_MAX_IMAGE_BYTES}")
-        )
+        findings.append(("E1013", f"образ {raw_total} байт > hostile-cap {_MAX_IMAGE_BYTES}"))
     low = data.lower()
     for marker, code, text in (
         (b"__cxxframehandler4", "E1006", "запрещённый импорт: исключения/RTTI"),
@@ -3572,11 +2987,9 @@ def _check_image(
         if base + 18 > len(data):
             sym_ok = False
             break
-        raw8 = data[base : base + 8]
+        raw8 = data[base:base + 8]
         try:
-            _value, secnum, _typ, cls, aux = struct.unpack_from(
-                "<IHHBB", data, base + 8
-            )
+            _value, secnum, _typ, cls, aux = struct.unpack_from("<IHHBB", data, base + 8)
         except struct.error:
             sym_ok = False
             break
@@ -3593,17 +3006,11 @@ def _check_image(
     if not sym_ok:
         return [("E1001", "объект усечён (запись символа)")] + findings
     for sname in sorted(set(undefined)):
-        findings.append(
-            (
-                "E1007",
-                f"импорт {sname!r} вне белого списка "
-                f"LookupSafeCoffExternal (подробнее: f3n explain E1007)",
-            )
-        )
+        findings.append(("E1007", f"импорт {sname!r} вне белого списка "
+                                  f"LookupSafeCoffExternal (подробнее: f3n explain E1007)"))
     if not entry_found:
-        findings.append(
-            ("E1010", "нет точки входа DotaPluginEntry (подробнее: f3n explain E1010)")
-        )
+        findings.append(("E1010", "нет точки входа DotaPluginEntry "
+                                  "(подробнее: f3n explain E1010)"))
     if req is not None or opt is not None:
         try:
             f3p._check_image_link(data, req or [], opt or [])
@@ -3618,9 +3025,8 @@ def _emit_image_findings(findings: list[tuple[str, str]], as_json: bool) -> int:
             print(f"build image FAIL [{code}]: {text}")
             print(f"  = подробнее: f3n explain {code}")
     else:
-        _emit(
-            {"ok": False, "image": [{"code": c, "error": t} for c, t in findings]}, True
-        )
+        _emit({"ok": False, "image": [{"code": c, "error": t}
+                                      for c, t in findings]}, True)
     return 1
 
 
@@ -3642,38 +3048,19 @@ def _try_syntax_compile(src: Path) -> tuple[bool | None, str]:
         cxx = shutil.which("cl") or shutil.which("clang-cl")
         if not cxx:
             return None, "no cl/clang-cl on PATH"
-        cmd = [
-            cxx,
-            "/nologo",
-            "/std:c++20",
-            "/Zs",
-            "/DDOTA_BUILD_COFF",
-            "/DDOTA_BACKEND_BRIDGE",
-            f"/I{inc}",
-            str(src),
-        ]
+        cmd = [cxx, "/nologo", "/std:c++20", "/Zs",
+               "/DDOTA_BUILD_COFF", "/DDOTA_BACKEND_BRIDGE",
+               f"/I{inc}", str(src)]
     else:
-        cxx = (
-            os.environ.get("CXX")
-            or shutil.which("c++")
-            or shutil.which("g++")
-            or shutil.which("clang++")
-        )
+        cxx = os.environ.get("CXX") or shutil.which("c++") or \
+            shutil.which("g++") or shutil.which("clang++")
         if not cxx:
             return None, "no C++ compiler on PATH"
-        cmd = [
-            cxx,
-            "-fsyntax-only",
-            "-std=c++20",
-            "-DDOTA_BUILD_COFF",
-            "-DDOTA_BACKEND_BRIDGE",
-            f"-I{inc}",
-            str(src),
-        ]
+        cmd = [cxx, "-fsyntax-only", "-std=c++20", "-DDOTA_BUILD_COFF",
+               "-DDOTA_BACKEND_BRIDGE", f"-I{inc}", str(src)]
     try:
-        proc = subprocess.run(
-            cmd, cwd=REPO, capture_output=True, text=True, timeout=300
-        )
+        proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True,
+                              timeout=300)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, f"compiler failed to run: {e}"
     log = (proc.stderr or proc.stdout)[-2000:]
@@ -3707,21 +3094,21 @@ def _edition_link(man: dict, src_text: str) -> tuple[bool, str]:
     """
     man_ed = man.get("edition")
     if isinstance(man_ed, bool) or (
-        man_ed is not None and (not isinstance(man_ed, int) or man_ed < 1)
-    ):
-        return False, (f"bad 'edition' {man_ed!r} in .f3n.manifest (want integer >= 1)")
+            man_ed is not None and (not isinstance(man_ed, int)
+                                    or man_ed < 1)):
+        return False, (f"bad 'edition' {man_ed!r} in .f3n.manifest "
+                       f"(want integer >= 1)")
     m = _EDITION_EXPORT_RE.search(_strip_code(src_text))
-    code_ed = int(m.group(0)[len(m.group(1)) :]) if m is not None else None
+    code_ed = int(m.group(0)[len(m.group(1)):]) if m is not None else None
     if man_ed is None and code_ed is None:
         return True, "no edition anywhere (legacy)"
     if man_ed is None or code_ed is None:
-        return True, ("edition one-sided (legacy transitional; host gates at load)")
+        return True, ("edition one-sided (legacy transitional; "
+                      "host gates at load)")
     if man_ed != code_ed:
-        return False, (
-            f"manifest edition {man_ed} != code "
-            f"DotaPluginEdition {code_ed} "
-            f"(run f3n migrate --dir <dir>)"
-        )
+        return False, (f"manifest edition {man_ed} != code "
+                       f"DotaPluginEdition {code_ed} "
+                       f"(run f3n migrate --dir <dir>)")
     return True, f"edition {man_ed}"
 
 
@@ -3751,12 +3138,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     if args.plugin:
         plug = REPO / "plugins" / f"{args.plugin}.cpp"
         if not plug.is_file():
-            return _fail(
-                "F3N_USAGE",
-                f"no plugins/{args.plugin}.cpp in this repo",
-                args.json,
-                "f3n build --plugin <имя из plugins/> или --dir <каталог>",
-            )
+            return _fail("F3N_USAGE", f"no plugins/{args.plugin}.cpp in this repo",
+                         args.json, "f3n build --plugin <имя из plugins/> или --dir <каталог>")
         findings = _preflight(plug)
         if findings:
             if not args.json:
@@ -3767,49 +3150,30 @@ def cmd_build(args: argparse.Namespace) -> int:
             return 1
         buck = shutil.which("buck2")
         if not buck:
-            return _fail(
-                "F3N_TOOLCHAIN",
-                "buck2 not found: DLL+COFF сборка доступна в Windows-окружении",
-                args.json,
-                "установите buck2 или соберите в CI (just build-plugins)",
-            )
-        cmd = [
-            buck,
-            "build",
-            "-j",
-            "8",
-            f"//plugins:{args.plugin}_dll",
-            f"//plugins:{args.plugin}_obj",
-            "--show-output",
-        ]
+            return _fail("F3N_TOOLCHAIN",
+                         "buck2 not found: DLL+COFF сборка доступна в Windows-окружении",
+                         args.json, "установите buck2 или соберите в CI (just build-plugins)")
+        cmd = [buck, "build", "-j", "8",
+               f"//plugins:{args.plugin}_dll", f"//plugins:{args.plugin}_obj",
+               "--show-output"]
         if not args.json:
             print(f"f3n build: {' '.join(cmd)}")
         try:
-            proc = subprocess.run(
-                cmd, cwd=REPO, capture_output=True, text=True, timeout=600
-            )
+            proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, timeout=600)
         except (OSError, subprocess.TimeoutExpired) as e:
             return _fail("F3N_TOOLCHAIN", f"buck2 failed to run: {e}", args.json, "")
         if proc.returncode != 0:
-            return _fail(
-                "F3N_BUILD",
-                (proc.stderr or proc.stdout)[-2000:],
-                args.json,
-                "исправьте ошибки компилятора выше",
-            )
+            return _fail("F3N_BUILD", (proc.stderr or proc.stdout)[-2000:],
+                         args.json, "исправьте ошибки компилятора выше")
         # U-02: образ проверяется после сборки — аудит реального артефакта.
         # Fail closed: buck2 ok без .obj в --show-output означает, что
         # проверить нечего, а не что проверять не нужно.
         tokens = proc.stdout.strip().split()
         obj = _audit_paths(tokens)
         if obj is None:
-            return _fail(
-                "F3N_BUILD",
-                "buck2 ok, но .obj не найден в выводе "
-                "--show-output (аудит образа невозможен)",
-                args.json,
-                "проверьте цель //plugins:<имя>_obj в plugins/BUCK",
-            )
+            return _fail("F3N_BUILD", "buck2 ok, но .obj не найден в выводе "
+                         "--show-output (аудит образа невозможен)",
+                         args.json, "проверьте цель //plugins:<имя>_obj в plugins/BUCK")
         try:
             src_text = plug.read_text(encoding="utf-8")
         except OSError:
@@ -3819,30 +3183,18 @@ def cmd_build(args: argparse.Namespace) -> int:
         if img_findings:
             return _emit_image_findings(img_findings, args.json)
         if not args.json:
-            print(
-                f"f3n build: {args.plugin} ok "
-                f"(buck2 + image E1000, тир {_image_tier(obj.stat().st_size)})"
-            )
+            print(f"f3n build: {args.plugin} ok "
+                  f"(buck2 + image E1000, тир {_image_tier(obj.stat().st_size)})")
         else:
-            _emit(
-                {
-                    "ok": True,
-                    "plugin": args.plugin,
-                    "output": proc.stdout.strip()[-500:],
-                    "tier": _image_tier(obj.stat().st_size),
-                },
-                True,
-            )
+            _emit({"ok": True, "plugin": args.plugin,
+                   "output": proc.stdout.strip()[-500:],
+                   "tier": _image_tier(obj.stat().st_size)}, True)
         return 0
     srcdir = Path(args.dir or ".")
     src = srcdir / "plugin.cpp"
     if not src.is_file():
-        return _fail(
-            "F3N_USAGE",
-            f"{src} not found (f3n new --dir?)",
-            args.json,
-            f"f3n new demo --dir {srcdir}",
-        )
+        return _fail("F3N_USAGE", f"{src} not found (f3n new --dir?)",
+                     args.json, f"f3n new demo --dir {srcdir}")
     findings = _preflight(src)
     if findings and not args.stub_ok:
         if not args.json:
@@ -3853,33 +3205,22 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 1
     compiled, log = _try_syntax_compile(src)
     if compiled is False:
-        return _fail(
-            "F3N_BUILD",
-            f"plugin.cpp не компилируется: {log}",
-            args.json,
-            "исправьте ошибки компилятора выше",
-        )
+        return _fail("F3N_BUILD", f"plugin.cpp не компилируется: {log}",
+                     args.json, "исправьте ошибки компилятора выше")
     try:
         man = json.loads((srcdir / ".f3n.manifest").read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        return _fail(
-            "F3P_02",
-            f"corrupt package: .f3n.manifest unreadable ({e})",
-            args.json,
-            "f3n new заново или проверьте JSON",
-        )
+        return _fail("F3P_02", f"corrupt package: .f3n.manifest unreadable ({e})",
+                     args.json, "f3n new заново или проверьте JSON")
     try:
         src_text = src.read_text(encoding="utf-8")
     except OSError as e:
-        return _fail("F3N_USAGE", f"cannot read {src}: {e}", args.json, "")
+        return _fail("F3N_USAGE", f"cannot read {src}: {e}",
+                     args.json, "")
     link_ok, link_note = _edition_link(man, src_text)
     if not link_ok:
-        return _fail(
-            "F3P_05",
-            f"invalid manifest: {link_note}",
-            args.json,
-            "run f3n migrate to sync the edition",
-        )
+        return _fail("F3P_05", f"invalid manifest: {link_note}",
+                     args.json, "run f3n migrate to sync the edition")
     req = man.get("caps_required", [])
     opt = man.get("caps_optional", [])
     obj = srcdir / "plugin.obj"
@@ -3894,41 +3235,27 @@ def cmd_build(args: argparse.Namespace) -> int:
         (meta / "stub.txt").write_text(
             "STUB: syntax-compiled image "
             "(real DLL+COFF needs buck2/MSVC, see f3n doctor)\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
     else:
         (meta / "stub.txt").write_text(
             f"STUB: preflight-only image ({log}; "
             "real DLL+COFF needs buck2/MSVC, see f3n doctor)\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
     tier = _image_tier(obj.stat().st_size) if obj.is_file() else "T0"
     img_findings = _check_image(obj, req, opt)
     if img_findings:
         return _emit_image_findings(img_findings, args.json)
     if not args.json:
         if compiled:
-            print(
-                f"f3n build: {obj} ok (syntax compile + preflight clean, "
-                f"image E1000, тир {tier})"
-            )
+            print(f"f3n build: {obj} ok (syntax compile + preflight clean, "
+                  f"image E1000, тир {tier})")
         else:
-            print(
-                f"f3n build: {obj} ok (preflight clean, image E1000, тир {tier}; "
-                f"STUB — настоящая сборка: buck2 //plugins, см. f3n doctor)"
-            )
+            print(f"f3n build: {obj} ok (preflight clean, image E1000, тир {tier}; "
+                  f"STUB — настоящая сборка: buck2 //plugins, см. f3n doctor)")
     else:
-        _emit(
-            {
-                "ok": True,
-                "obj": str(obj),
-                "stub": True,
-                "compiled": compiled,
-                "tier": tier,
-                "caps": sorted(req),
-            },
-            True,
-        )
+        _emit({"ok": True, "obj": str(obj), "stub": True,
+               "compiled": compiled,
+               "tier": tier, "caps": sorted(req)}, True)
     return 0
 
 
@@ -3968,8 +3295,7 @@ def cmd_test(args: argparse.Namespace) -> int:
 
 
 _EDITION_EXPORT_RE = re.compile(
-    r"(DOTA_EXPORT_ATTR\s+const\s+uint32_t\s+DotaPluginEdition\s*=\s*)\d+"
-)
+    r"(DOTA_EXPORT_ATTR\s+const\s+uint32_t\s+DotaPluginEdition\s*=\s*)\d+")
 _EDITION_INIT_RE = re.compile(r"(\.edition\s*=\s*)\d+")
 _EDITION_MATCH_RE = re.compile(r"(ManifestEditionMatch\()\d+")
 # Files a plugin migration rewrites (same text-file scope as `f3n test`
@@ -3977,9 +3303,8 @@ _EDITION_MATCH_RE = re.compile(r"(ManifestEditionMatch\()\d+")
 _MIGRATE_GLOBS = ("*.cpp", "*.hpp")
 
 
-def _sub_code_only(
-    text: str, rx: re.Pattern, repl: str, span: tuple[int, int] | None = None
-) -> tuple[str, bool]:
+def _sub_code_only(text: str, rx: re.Pattern, repl: str,
+                   span: tuple[int, int] | None = None) -> tuple[str, bool]:
     """Replace the first rx hit outside comments/strings (SAM-230 review).
 
     _strip_code blanks comments and literals in place, so a match on the
@@ -3992,7 +3317,7 @@ def _sub_code_only(
     m = rx.search(stripped, start, end)
     if m is None:
         return text, False
-    return text[: m.start()] + m.expand(repl) + text[m.end() :], True
+    return text[: m.start()] + m.expand(repl) + text[m.end():], True
 
 
 def _manifest_init_span(stripped: str) -> tuple[int, int] | None:
@@ -4043,123 +3368,93 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     srcdir = Path(args.dir or ".")
     plugin_cpp = srcdir / "plugin.cpp"
     if not plugin_cpp.is_file():
-        return _fail(
-            "F3N_USAGE",
-            f"{plugin_cpp} not found (f3n new --dir?)",
-            args.json,
-            f"f3n new demo --dir {srcdir}",
-        )
+        return _fail("F3N_USAGE", f"{plugin_cpp} not found (f3n new --dir?)",
+                     args.json, f"f3n new demo --dir {srcdir}")
     data = _editions()
     if not data:
-        return _fail(
-            "F3N_USAGE",
-            "codemod registry unreadable (docs/api/editions.json)",
-            args.json,
-            "restore docs/api/editions.json from dev",
-        )
+        return _fail("F3N_USAGE", "codemod registry unreadable "
+                     "(docs/api/editions.json)",
+                     args.json, "restore docs/api/editions.json from dev")
     current = int(data.get("current_edition", 0))
     target = int(args.edition) if args.edition else current
     if target < 1 or target > current:
-        return _fail(
-            "F3N_USAGE",
-            f"bad target edition {args.edition!r} (want 1..{current})",
-            args.json,
-            f"omit --edition to migrate to {current}",
-        )
+        return _fail("F3N_USAGE",
+                     f"bad target edition {args.edition!r} "
+                     f"(want 1..{current})",
+                     args.json, f"omit --edition to migrate to {current}")
     manifest_path = srcdir / ".f3n.manifest"
     man: dict = {}
     if manifest_path.is_file():
         try:
             man = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (ValueError, OSError) as e:
-            return _fail(
-                "F3P_02",
-                f"corrupt package: .f3n.manifest unreadable ({e})",
-                args.json,
-                "f3n new заново или проверьте JSON",
-            )
+            return _fail("F3P_02",
+                         f"corrupt package: .f3n.manifest unreadable ({e})",
+                         args.json, "f3n new заново или проверьте JSON")
         if not isinstance(man, dict):
-            return _fail(
-                "F3P_05",
-                "invalid manifest: top-level JSON must be an object",
-                args.json,
-                "",
-            )
+            return _fail("F3P_05", "invalid manifest: top-level JSON "
+                         "must be an object", args.json, "")
     try:
         src_text = plugin_cpp.read_text(encoding="utf-8")
     except OSError as e:
-        return _fail("F3N_USAGE", f"cannot read {plugin_cpp}: {e}", args.json, "")
+        return _fail("F3N_USAGE", f"cannot read {plugin_cpp}: {e}",
+                     args.json, "")
     code_ed: int | None = None
     m = _EDITION_EXPORT_RE.search(_strip_code(src_text))
     if m is not None:
         # The match ends with the digits (the group is the kept prefix).
-        code_ed = int(m.group(0)[len(m.group(1)) :])
+        code_ed = int(m.group(0)[len(m.group(1)):])
     man_raw = man.get("edition")
     man_ed: int | None = None
     if man_raw is not None:
         # A present-but-bad card fails like _edition_link (cmd_build gates
         # the same way): silently defaulting it would loop build<->migrate.
-        if isinstance(man_raw, bool) or not isinstance(man_raw, int) or man_raw < 1:
-            return _fail(
-                "F3P_05",
-                f"invalid manifest: bad 'edition' {man_raw!r} (want integer >= 1)",
-                args.json,
-                "fix .f3n.manifest, then rerun f3n migrate",
-            )
+        if (isinstance(man_raw, bool) or not isinstance(man_raw, int)
+                or man_raw < 1):
+            return _fail("F3P_05",
+                         f"invalid manifest: bad 'edition' {man_raw!r} "
+                         f"(want integer >= 1)",
+                         args.json,
+                         "fix .f3n.manifest, then rerun f3n migrate")
         man_ed = man_raw
-    if man_ed is not None and code_ed is not None and man_ed != code_ed:
+    if (man_ed is not None and code_ed is not None
+            and man_ed != code_ed):
         # Both sides present but disagreeing: the card and the image would
         # ship different editions (same coherence as _edition_link, and what
         # cmd_build gates). Fail closed instead of stamping a lie — the code
         # export is what the host reads, so the card is aligned to it.
-        return _fail(
-            "F3P_05",
-            f"invalid manifest: manifest edition {man_ed} != code "
-            f"DotaPluginEdition {code_ed} (set both to the code "
-            f"edition {code_ed}, then run f3n migrate --dir "
-            f"{srcdir})",
-            args.json,
-            "docs/migrate.md",
-        )
+        return _fail("F3P_05",
+                     f"invalid manifest: manifest edition {man_ed} != code "
+                     f"DotaPluginEdition {code_ed} (set both to the code "
+                     f"edition {code_ed}, then run f3n migrate --dir "
+                     f"{srcdir})",
+                     args.json, "docs/migrate.md")
     # No edition anywhere = pre-edition code (edition 1, the wave-3
     # spellings): migrate it, then stamp the target.
-    from_ed = man_ed if man_ed is not None else (code_ed if code_ed is not None else 1)
+    from_ed = man_ed if man_ed is not None else (
+        code_ed if code_ed is not None else 1)
     if from_ed < 1 or from_ed > current:
-        return _fail(
-            "F3N_USAGE",
-            f"plugin edition {from_ed} unknown to this SDK "
-            f"(current {current}; take a newer f3n)",
-            args.json,
-            "docs/migrate.md",
-        )
+        return _fail("F3N_USAGE",
+                     f"plugin edition {from_ed} unknown to this SDK "
+                     f"(current {current}; take a newer f3n)",
+                     args.json, "docs/migrate.md")
     if from_ed == target:
         if not args.json:
             print(f"f3n migrate: already at edition {target}, nothing to do")
         else:
-            _emit(
-                {
-                    "ok": True,
-                    "from": from_ed,
-                    "to": target,
-                    "dry_run": bool(args.dry_run),
-                    "files": [],
-                    "rewrites": 0,
-                    "manual": [],
-                    "blocked": [],
-                },
-                True,
-            )
+            _emit({"ok": True, "from": from_ed, "to": target,
+                   "dry_run": bool(args.dry_run), "files": [],
+                   "rewrites": 0, "manual": [], "blocked": []}, True)
         return 0
     if from_ed > target:
-        return _fail(
-            "F3N_USAGE",
-            f"downgrade {from_ed} -> {target} unsupported (editions only move forward)",
-            args.json,
-            "drop --edition to migrate forward",
-        )
+        return _fail("F3N_USAGE",
+                     f"downgrade {from_ed} -> {target} unsupported "
+                     f"(editions only move forward)",
+                     args.json, "drop --edition to migrate forward")
     files = _migrate_files(srcdir)
     if not files:
-        return _fail("F3N_USAGE", f"no plugin sources in {srcdir}", args.json, "")
+        return _fail("F3N_USAGE", f"no plugin sources in {srcdir}",
+                     args.json, "")
     touched: list[dict] = []
     manual: list[str] = []
     blocked: list[str] = []
@@ -4174,35 +3469,24 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     saved: dict[Path, str] = {}
     for step in range(from_ed, target):
         cfg = data.get("steps", {}).get(str(step))
-        if (
-            not isinstance(cfg, dict)
-            or cfg.get("to") != step + 1
-            or not cfg.get("codemod")
-        ):
-            return _fail(
-                "F3N_USAGE",
-                f"no codemod step {step} -> {step + 1} (add docs/api/editions.json)",
-                args.json,
-                "docs/migrate.md",
-            )
+        if not isinstance(cfg, dict) or cfg.get("to") != step + 1 or \
+                not cfg.get("codemod"):
+            return _fail("F3N_USAGE",
+                         f"no codemod step {step} -> {step + 1} "
+                         f"(add docs/api/editions.json)",
+                         args.json, "docs/migrate.md")
         try:
             mod = _step_module(str(cfg["codemod"]))
         except ImportError as e:
-            return _fail(
-                "F3N_USAGE",
-                f"cannot load codemod {cfg['codemod']!r}: {e}",
-                args.json,
-                "",
-            )
+            return _fail("F3N_USAGE",
+                         f"cannot load codemod {cfg['codemod']!r}: {e}",
+                         args.json, "")
         for need in ("process_text", "findings"):
             if not hasattr(mod, need):
-                return _fail(
-                    "F3N_USAGE",
-                    f"codemod {cfg['codemod']!r} has no {need}() "
-                    f"(want the codemod_sam216 contract)",
-                    args.json,
-                    "",
-                )
+                return _fail("F3N_USAGE",
+                             f"codemod {cfg['codemod']!r} has no {need}() "
+                             f"(want the codemod_sam216 contract)",
+                             args.json, "")
         for path in files:
             if path in overlay:
                 text = overlay[path]
@@ -4210,36 +3494,30 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                 try:
                     text = path.read_text(encoding="utf-8")
                 except OSError as e:
-                    return _fail("F3N_USAGE", f"cannot read {path}: {e}", args.json, "")
+                    return _fail("F3N_USAGE", f"cannot read {path}: {e}",
+                                 args.json, "")
             is_md = path.suffix == ".md"
             try:
                 new_text, n = mod.process_text(text, is_md)
             except (ValueError, re.error) as e:
-                return _fail(
-                    "F3N_BUILD",
-                    f"codemod {cfg['codemod']!r} failed on {path}: {e}",
-                    args.json,
-                    "",
-                )
+                return _fail("F3N_BUILD",
+                             f"codemod {cfg['codemod']!r} failed "
+                             f"on {path}: {e}",
+                             args.json, "")
             if n:
                 try:
                     rel = path.relative_to(REPO).as_posix()
                 except ValueError:
                     rel = path.name
                 if not args.json:
-                    print(
-                        f"{'would rewrite' if args.dry_run else 'rewrote'} "
-                        f"{rel}: {n} site(s)"
-                    )
+                    print(f"{'would rewrite' if args.dry_run else 'rewrote'} "
+                          f"{rel}: {n} site(s)")
                     for line in difflib.unified_diff(
-                        text.splitlines(),
-                        new_text.splitlines(),
-                        fromfile=rel,
-                        tofile=rel,
-                        lineterm="",
-                    ):
+                            text.splitlines(), new_text.splitlines(),
+                            fromfile=rel, tofile=rel, lineterm=""):
                         print(line)
-                touched.append({"file": rel, "sites": n, "step": f"{step}->{step + 1}"})
+                touched.append({"file": rel, "sites": n,
+                                "step": f"{step}->{step + 1}"})
                 rewrites += n
                 overlay[path] = new_text
                 if n and not args.dry_run:
@@ -4252,9 +3530,9 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                     try:
                         path.write_text(out_text, encoding="utf-8")
                     except OSError as e:
-                        return _fail(
-                            "F3N_BUILD", f"cannot write {path}: {e}", args.json, ""
-                        )
+                        return _fail("F3N_BUILD",
+                                     f"cannot write {path}: {e}",
+                                     args.json, "")
             # Remainder is reported against the post-state (what the codemod
             # could not rewrite itself), like codemod --report. Deleted
             # names the codemod only detects (DELETED_RES with no AUTO_RULE:
@@ -4276,41 +3554,33 @@ def cmd_migrate(args: argparse.Namespace) -> int:
                     rel = path.name
                 manual.append(f"{rel}:{h}")
         if not args.json:
-            print(f"f3n migrate: step {step} -> {step + 1} ({cfg['codemod']}) done")
+            print(f"f3n migrate: step {step} -> {step + 1} "
+                  f"({cfg['codemod']}) done")
     # Deleted-but-not-rewritable sites block the edition bump: the auto
     # rewrites above are kept on disk (a rerun skips them), the JSON card
     # and the code export stay on the old edition, and the rerun after
     # hand-fixing (docs/api_migration.md) completes the migration.
     if blocked:
         if not args.json:
-            print(
-                f"f3n migrate BLOCKED: edition stays {from_ed}, "
-                f"{rewrites} auto site(s) in {len(touched)} file(s), "
-                f"{len(blocked)} deleted site(s) need hand migration"
-            )
+            print(f"f3n migrate BLOCKED: edition stays {from_ed}, "
+                  f"{rewrites} auto site(s) in {len(touched)} file(s), "
+                  f"{len(blocked)} deleted site(s) need hand migration")
             for b in blocked:
                 print(f"  blocked: {b}")
             for h in manual:
                 print(f"  manual: {h}")
-            print(f"next: fix the blocked sites, then rerun f3n migrate --dir {srcdir}")
+            print(f"next: fix the blocked sites, then rerun f3n migrate "
+                  f"--dir {srcdir}")
         else:
-            _emit(
-                {
-                    "ok": False,
-                    "code": "F3N_BUILD",
-                    "error": f"{len(blocked)} deleted site(s) need hand "
-                    f"migration (edition stays {from_ed})",
-                    "from": from_ed,
-                    "to": target,
-                    "dry_run": bool(args.dry_run),
-                    "files": touched,
-                    "rewrites": rewrites,
-                    "manual": manual,
-                    "blocked": blocked,
-                    "hint": "fix the blocked sites, then rerun f3n migrate",
-                },
-                True,
-            )
+            _emit({"ok": False, "code": "F3N_BUILD",
+                   "error": f"{len(blocked)} deleted site(s) need hand "
+                   f"migration (edition stays {from_ed})",
+                   "from": from_ed, "to": target,
+                   "dry_run": bool(args.dry_run), "files": touched,
+                   "rewrites": rewrites, "manual": manual,
+                   "blocked": blocked,
+                   "hint": "fix the blocked sites, then rerun f3n migrate"},
+                  True)
         return 1
     # Bump the edition: JSON card + code export + manifest init stay in sync
     # (the scaffold static_asserts the pair); dry-run writes nothing. The
@@ -4318,10 +3588,8 @@ def cmd_migrate(args: argparse.Namespace) -> int:
     # so a comment, a literal, or a foreign struct's `.edition` can never
     # be restamped by accident.
     stripped_src = _strip_code(src_text)
-    has_init = (
-        _EDITION_INIT_RE.search(stripped_src) is not None
-        or _EDITION_MATCH_RE.search(stripped_src) is not None
-    )
+    has_init = _EDITION_INIT_RE.search(stripped_src) is not None or \
+        _EDITION_MATCH_RE.search(stripped_src) is not None
     hints: list[str] = []
     man_before: str | None = None
     if not args.dry_run:
@@ -4329,59 +3597,53 @@ def cmd_migrate(args: argparse.Namespace) -> int:
             try:
                 man_before = manifest_path.read_text(encoding="utf-8")
             except OSError as e:
-                return _fail(
-                    "F3N_USAGE", f"cannot read {manifest_path}: {e}", args.json, ""
-                )
+                return _fail("F3N_USAGE",
+                             f"cannot read {manifest_path}: {e}",
+                             args.json, "")
             man["edition"] = target
             try:
-                manifest_path.write_text(
-                    json.dumps(man, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-                )
+                manifest_path.write_text(json.dumps(
+                    man, indent=2, sort_keys=True) + "\n", encoding="utf-8")
             except OSError as e:
-                return _fail(
-                    "F3N_BUILD", f"cannot write {manifest_path}: {e}", args.json, ""
-                )
+                return _fail("F3N_BUILD",
+                             f"cannot write {manifest_path}: {e}",
+                             args.json, "")
         if code_ed is not None:
             if plugin_cpp not in saved:
                 # Original disk bytes for the rollback below (the step
                 # loop records them on its first write; a file it never
                 # touched is still pristine).
                 try:
-                    saved[plugin_cpp] = plugin_cpp.read_text(encoding="utf-8")
+                    saved[plugin_cpp] = plugin_cpp.read_text(
+                        encoding="utf-8")
                 except OSError as e:
-                    return _fail(
-                        "F3N_USAGE", f"cannot read {plugin_cpp}: {e}", args.json, ""
-                    )
+                    return _fail("F3N_USAGE",
+                                 f"cannot read {plugin_cpp}: {e}",
+                                 args.json, "")
             text = overlay.get(plugin_cpp, saved[plugin_cpp])
-            bumped, _ = _sub_code_only(text, _EDITION_EXPORT_RE, rf"\g<1>{target}")
+            bumped, _ = _sub_code_only(text, _EDITION_EXPORT_RE,
+                                       rf"\g<1>{target}")
             span = _manifest_init_span(_strip_code(bumped))
-            bumped, _ = _sub_code_only(
-                bumped, _EDITION_INIT_RE, rf"\g<1>{target}", span
-            )
-            bumped, _ = _sub_code_only(bumped, _EDITION_MATCH_RE, rf"\g<1>{target}")
+            bumped, _ = _sub_code_only(bumped, _EDITION_INIT_RE,
+                                       rf"\g<1>{target}", span)
+            bumped, _ = _sub_code_only(bumped, _EDITION_MATCH_RE,
+                                       rf"\g<1>{target}")
             try:
                 plugin_cpp.write_text(bumped, encoding="utf-8")
             except OSError as e:
-                return _fail(
-                    "F3N_BUILD", f"cannot write {plugin_cpp}: {e}", args.json, ""
-                )
+                return _fail("F3N_BUILD", f"cannot write {plugin_cpp}: {e}",
+                             args.json, "")
             if not has_init:
-                hints.append(
-                    "add `.edition = <N>` to kPluginManifest "
-                    "(single-source with DotaPluginEdition)"
-                )
+                hints.append("add `.edition = <N>` to kPluginManifest "
+                             "(single-source with DotaPluginEdition)")
         else:
-            hints.append(
-                f"add `DOTA_EXPORT_ATTR const uint32_t "
-                f"DotaPluginEdition = {target};` to plugin.cpp "
-                f"(host gates the edition before OnLoad)"
-            )
+            hints.append(f"add `DOTA_EXPORT_ATTR const uint32_t "
+                         f"DotaPluginEdition = {target};` to plugin.cpp "
+                         f"(host gates the edition before OnLoad)")
     else:
         if code_ed is None:
-            hints.append(
-                f"would need `DOTA_EXPORT_ATTR const uint32_t "
-                f"DotaPluginEdition = {target};` in plugin.cpp"
-            )
+            hints.append(f"would need `DOTA_EXPORT_ATTR const uint32_t "
+                         f"DotaPluginEdition = {target};` in plugin.cpp")
 
     def _restore() -> None:
         # Best-effort rollback after a failed syntax check: the tree is
@@ -4410,27 +3672,17 @@ def cmd_migrate(args: argparse.Namespace) -> int:
             if not ok:
                 _restore()
                 if not args.json:
-                    print(
-                        f"f3n migrate FAIL: migrated {plugin_cpp} does "
-                        f"not compile, changes rolled back:\n{log}"
-                    )
+                    print(f"f3n migrate FAIL: migrated {plugin_cpp} does "
+                          f"not compile, changes rolled back:\n{log}")
                 else:
-                    _emit(
-                        {
-                            "ok": False,
-                            "code": "F3N_BUILD",
-                            "error": f"migrated {plugin_cpp} does not "
-                            f"compile (changes rolled back): {log}",
-                        },
-                        True,
-                    )
+                    _emit({"ok": False, "code": "F3N_BUILD",
+                           "error": f"migrated {plugin_cpp} does not "
+                           f"compile (changes rolled back): {log}"}, True)
                 return 1
     if not args.json:
-        print(
-            f"f3n migrate: edition {from_ed} -> {target} "
-            f"({'dry-run' if args.dry_run else 'applied'}), "
-            f"{rewrites} site(s) in {len(touched)} file(s)"
-        )
+        print(f"f3n migrate: edition {from_ed} -> {target} "
+              f"({'dry-run' if args.dry_run else 'applied'}), "
+              f"{rewrites} site(s) in {len(touched)} file(s)")
         for h in manual:
             print(f"  manual: {h}")
         for h in hints:
@@ -4438,28 +3690,16 @@ def cmd_migrate(args: argparse.Namespace) -> int:
         if compiled:
             print("f3n migrate: migrated plugin syntax-compiles")
         elif compile_note:
-            print(
-                f"f3n migrate: compile skipped ({compile_note}; "
-                f"run f3n build --dir {srcdir})"
-            )
+            print(f"f3n migrate: compile skipped ({compile_note}; "
+                  f"run f3n build --dir {srcdir})")
         if not args.dry_run:
-            print(f"next: f3n build --dir {srcdir} && f3n test --dir {srcdir}")
+            print(f"next: f3n build --dir {srcdir} && f3n test --dir "
+                  f"{srcdir}")
     else:
-        _emit(
-            {
-                "ok": True,
-                "from": from_ed,
-                "to": target,
-                "dry_run": bool(args.dry_run),
-                "files": touched,
-                "rewrites": rewrites,
-                "manual": manual,
-                "blocked": [],
-                "hints": hints,
-                "compiled": compiled,
-            },
-            True,
-        )
+        _emit({"ok": True, "from": from_ed, "to": target,
+               "dry_run": bool(args.dry_run), "files": touched,
+               "rewrites": rewrites, "manual": manual, "blocked": [],
+               "hints": hints, "compiled": compiled}, True)
     return 0
 
 
@@ -4494,21 +3734,12 @@ def cmd_pack(args: argparse.Namespace) -> int:
     src = Path(args.src)
     out = Path(args.out)
     if not (src / "plugin.obj").is_file():
-        return _fail(
-            "F3N_USAGE",
-            f"{src}/plugin.obj not found",
-            args.json,
-            f"сначала f3n build --dir {src}",
-        )
+        return _fail("F3N_USAGE", f"{src}/plugin.obj not found",
+                     args.json, f"сначала f3n build --dir {src}")
     try:
         sign_with = _load_private_keys(args.sign_key)
     except f3p.F3PError as e:
-        return _fail(
-            e.code,
-            e.text,
-            args.json,
-            "сгенерируйте ключ: f3n keygen --key-id ID --out key.json",
-        )
+        return _fail(e.code, e.text, args.json, "сгенерируйте ключ: f3n keygen --key-id ID --out key.json")
     try:
         with tempfile.TemporaryDirectory() as td:
             stage = Path(td)
@@ -4522,42 +3753,25 @@ def cmd_pack(args: argparse.Namespace) -> int:
                     shutil.copytree(p, stage / name)
             f3p.pack(stage, out, sign_with=sign_with or None)
     except f3p.F3PError as e:
-        return _fail(
-            e.code,
-            e.text,
-            args.json,
-            "исправьте пакет и повторите; права/манифест образа: f3n explain E1019",
-        )
+        return _fail(e.code, e.text, args.json,
+                     "исправьте пакет и повторите; права/манифест образа: f3n explain E1019")
     try:
         report = f3p.verify(out)
     except f3p.F3PError as e:
         return _fail(e.code, f"packed but verify failed: {e.text}", args.json, "")
     trust = report.get("trust", "unsigned") if isinstance(report, dict) else "unsigned"
-    by = ", ".join(
-        (report.get("verified_signatures", []) or [])
-        if isinstance(report, dict)
-        else []
-    )
+    by = ", ".join((report.get("verified_signatures", []) or []) if isinstance(report, dict) else [])
     if not by and sign_with:
         by = ", ".join(k for k, _ in sign_with)
     if not args.json:
         if by:
             print(f"f3n pack: {out} ok (подписан: {by}; без ключницы trust: {trust})")
         else:
-            print(
-                f"f3n pack: {out} ok (без подписи — только локальная установка с предупреждением)"
-            )
+            print(f"f3n pack: {out} ok (без подписи — только локальная установка с предупреждением)")
     else:
-        _emit(
-            {
-                "ok": True,
-                "package": str(out),
-                "trust": trust,
-                "signed_by": by,
-                "report": report if isinstance(report, dict) else {},
-            },
-            True,
-        )
+        _emit({"ok": True, "package": str(out), "trust": trust,
+               "signed_by": by,
+               "report": report if isinstance(report, dict) else {}}, True)
     return 0
 
 
@@ -4569,28 +3783,16 @@ def cmd_keygen(args: argparse.Namespace) -> int:
     try:
         kid = f3n_keys.check_key_id(args.key_id)
     except ValueError as e:
-        return _fail(
-            "F3N_USAGE",
-            str(e),
-            args.json,
-            "f3n keygen --key-id author-key --out key.json",
-        )
+        return _fail("F3N_USAGE", str(e), args.json, "f3n keygen --key-id author-key --out key.json")
     out = Path(args.out)
     if out.exists():
-        return _fail(
-            "F3N_EXISTS",
-            f"{out} already exists",
-            args.json,
-            "удалите файл или укажите другой --out",
-        )
+        return _fail("F3N_EXISTS", f"{out} already exists", args.json, "удалите файл или укажите другой --out")
     key = f3n_keys.keygen(kid)
     f3n_keys.write_private(out, key)
     if not args.json:
         print(f"f3n keygen: {kid} -> {out} (приватный ключ никому не показывайте)")
     else:
-        _emit(
-            {"ok": True, "key_id": kid, "out": str(out), "public": key["public"]}, True
-        )
+        _emit({"ok": True, "key_id": kid, "out": str(out), "public": key["public"]}, True)
     return 0
 
 
@@ -4601,23 +3803,14 @@ def cmd_publish(args: argparse.Namespace) -> int:
         return _fail(e.code, e.text, args.json, "")
     try:
         entry = f3n_catalog.make_entry(
-            args.pkg,
-            ring,
-            revoked,
-            summary=args.summary or "",
-            author=args.author or "",
-            location=args.location,
-            compat={"game": args.game or "", "sdk": args.sdk or ""},
-        )
+            args.pkg, ring, revoked, summary=args.summary or "",
+            author=args.author or "", location=args.location,
+            compat={"game": args.game or "", "sdk": args.sdk or ""})
         f3n_catalog.publish_entry(args.index, entry)
     except f3p.F3PError as e:
-        return _fail(
-            e.code, e.text, args.json, "подпишите пакет: f3n pack --sign-key key.json"
-        )
+        return _fail(e.code, e.text, args.json, "подпишите пакет: f3n pack --sign-key key.json")
     if not args.json:
-        print(
-            f"f3n publish: {entry['name']} {entry['version']} -> {args.index} (ключ {entry['key_id']})"
-        )
+        print(f"f3n publish: {entry['name']} {entry['version']} -> {args.index} (ключ {entry['key_id']})")
     else:
         _emit({"ok": True, "index": str(args.index), "entry": entry}, True)
     return 0
@@ -4632,48 +3825,27 @@ def cmd_install(args: argparse.Namespace) -> int:
     try:
         if args.name:
             rep = f3n_catalog.install_from_catalog(
-                args.index, args.name, store, args.version, ring or None, tuple(revoked)
-            )
+                args.index, args.name, store, args.version,
+                ring or None, tuple(revoked))
         elif args.pkg:
             rep = f3n_catalog.install_local(
-                args.pkg,
-                store,
-                trusted_keys=ring,
-                local_keys=tuple(ring),
-                revoked=tuple(revoked),
-                allow_unsigned=args.allow_unsigned,
-            )
+                args.pkg, store, trusted_keys=ring,
+                local_keys=tuple(ring), revoked=tuple(revoked),
+                allow_unsigned=args.allow_unsigned)
         else:
-            return _fail(
-                "F3N_USAGE",
-                "install needs PKG or --name",
-                args.json,
-                "f3n install pkg.f3p | f3n install --name demo --index catalog.json",
-            )
+            return _fail("F3N_USAGE", "install needs PKG or --name",
+                         args.json, "f3n install pkg.f3p | f3n install --name demo --index catalog.json")
     except f3p.F3PError as e:
-        hint = (
-            ("проверьте подпись/хеш; локальный без подписи — только с --allow-unsigned")
-            if e.code == "F3P_03"
-            else ""
-        )
+        hint = ("проверьте подпись/хеш; локальный без подписи — "
+                "только с --allow-unsigned") if e.code == "F3P_03" else ""
         return _fail(e.code, e.text, args.json, hint)
     card = rep.get("rights_card", "")
     if not args.json:
         print(card)
-        print(
-            f"f3n install: {rep['name']} {rep['version']} -> {store} (доверие: {rep['trust']})"
-        )
+        print(f"f3n install: {rep['name']} {rep['version']} -> {store} (доверие: {rep['trust']})")
     else:
-        _emit(
-            {
-                "ok": True,
-                "name": rep["name"],
-                "version": rep["version"],
-                "trust": rep["trust"],
-                "rights_card": card,
-            },
-            True,
-        )
+        _emit({"ok": True, "name": rep["name"], "version": rep["version"],
+               "trust": rep["trust"], "rights_card": card}, True)
     return 0
 
 
@@ -4684,29 +3856,18 @@ def cmd_update(args: argparse.Namespace) -> int:
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json, "")
     try:
-        rep = f3n_catalog.update_plugin(
-            args.index, args.name, store, ring or None, tuple(revoked)
-        )
+        rep = f3n_catalog.update_plugin(args.index, args.name, store,
+                                        ring or None, tuple(revoked))
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json, "")
     card = rep.get("rights_card", "")
     if not args.json:
         print(card)
-        print(
-            f"f3n update: {rep['name']} {rep.get('updated_from')} -> {rep['version']} (доверие: {rep['trust']})"
-        )
+        print(f"f3n update: {rep['name']} {rep.get('updated_from')} -> {rep['version']} (доверие: {rep['trust']})")
     else:
-        _emit(
-            {
-                "ok": True,
-                "name": rep["name"],
-                "version": rep["version"],
-                "updated_from": rep.get("updated_from"),
-                "trust": rep["trust"],
-                "rights_card": card,
-            },
-            True,
-        )
+        _emit({"ok": True, "name": rep["name"], "version": rep["version"],
+               "updated_from": rep.get("updated_from"), "trust": rep["trust"],
+               "rights_card": card}, True)
     return 0
 
 
@@ -4717,9 +3878,7 @@ def cmd_rollback(args: argparse.Namespace) -> int:
     except f3p.F3PError as e:
         return _fail(e.code, e.text, args.json, "")
     if not args.json:
-        print(
-            f"f3n rollback: {rep['name']} -> {rep['current']} (было {rep['previous']})"
-        )
+        print(f"f3n rollback: {rep['name']} -> {rep['current']} (было {rep['previous']})")
     else:
         _emit({"ok": True, **rep}, True)
     return 0
@@ -4733,7 +3892,8 @@ _CXX_FLOORS = {
     "clang": (12, 0),
     "appleclang": (13, 0),
 }
-_CXX_FLOOR_HINT = "обновите компилятор (нужен C++20: MSVC 19.28+, GCC 10+, Clang 12+)"
+_CXX_FLOOR_HINT = ("обновите компилятор (нужен C++20: "
+                   "MSVC 19.28+, GCC 10+, Clang 12+)")
 
 
 def _cxx_floor_status(detail: str) -> bool | None:
@@ -4758,9 +3918,7 @@ def _cxx_floor_status(detail: str) -> bool | None:
         if m:
             ver, floor = (int(m.group(1)), int(m.group(2))), _CXX_FLOORS["clang"]
     elif "g++" in low or "gcc" in low:
-        m = re.search(
-            r"(\d+)\.(\d+)(?:\.\d+)?\s*$", detail.splitlines()[0] if detail else ""
-        )
+        m = re.search(r"(\d+)\.(\d+)(?:\.\d+)?\s*$", detail.splitlines()[0] if detail else "")
         if m:
             ver, floor = (int(m.group(1)), int(m.group(2))), _CXX_FLOORS["gcc"]
     if ver is None or floor is None:
@@ -4770,35 +3928,23 @@ def _cxx_floor_status(detail: str) -> bool | None:
 
 def _doctor_checks() -> list[dict]:
     checks: list[dict] = []
-    checks.append(
-        {
-            "name": "python",
-            "ok": sys.version_info >= (3, 10),
-            "detail": f"python {sys.version.split()[0]}",
-            "fix": "" if sys.version_info >= (3, 10) else "обновите python до 3.10+",
-        }
-    )
+    checks.append({
+        "name": "python", "ok": sys.version_info >= (3, 10),
+        "detail": f"python {sys.version.split()[0]}",
+        "fix": "" if sys.version_info >= (3, 10) else "обновите python до 3.10+",
+    })
     buck = shutil.which("buck2")
     # buck2 нужен только для build --plugin (DLL+COFF); new/build --dir,
     # test и pack работают без него — вне Windows его отсутствие лишь
     # предупреждение, а не провал (иначе doctor красный на машине, где
     # весь scaffold-конвейер зелёный).
-    checks.append(
-        {
-            "name": "buck2",
-            "ok": buck is not None,
-            "optional": os.name != "nt",
-            "detail": buck
-            or (
-                "not in PATH (нужен только для build --plugin)"
-                if os.name != "nt"
-                else "not in PATH"
-            ),
-            "fix": ""
-            if buck
-            else "установите buck2 или добавьте в PATH (Windows: tools/buck2.exe, $env:BUCK2)",
-        }
-    )
+    checks.append({
+        "name": "buck2", "ok": buck is not None,
+        "optional": os.name != "nt",
+        "detail": buck or ("not in PATH (нужен только для build --plugin)"
+                           if os.name != "nt" else "not in PATH"),
+        "fix": "" if buck else "установите buck2 или добавьте в PATH (Windows: tools/buck2.exe, $env:BUCK2)",
+    })
     cl = shutil.which("cl.exe") or shutil.which("clang-cl")
     cxx_ver = ""
     if cl is not None:
@@ -4812,12 +3958,9 @@ def _doctor_checks() -> list[dict]:
         host_cxx = shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")
         if host_cxx is not None:
             try:
-                proc = subprocess.run(
-                    [host_cxx, "--version"], capture_output=True, text=True, timeout=30
-                )
-                cxx_ver = (
-                    (proc.stdout or "").splitlines()[0].strip() if proc.stdout else ""
-                )
+                proc = subprocess.run([host_cxx, "--version"], capture_output=True,
+                                      text=True, timeout=30)
+                cxx_ver = (proc.stdout or "").splitlines()[0].strip() if proc.stdout else ""
             except (OSError, subprocess.TimeoutExpired, IndexError):
                 cxx_ver = ""
     floor_ok = _cxx_floor_status(cxx_ver)
@@ -4825,51 +3968,32 @@ def _doctor_checks() -> list[dict]:
         detail = cl + (f" ({cxx_ver})" if cxx_ver else "")
         if floor_ok is False:
             detail += " (ниже минимума C++20)"
-        checks.append(
-            {
-                "name": "msvc",
-                "ok": floor_ok is not False,
-                "detail": detail,
-                "fix": _CXX_FLOOR_HINT if floor_ok is False else "",
-            }
-        )
+        checks.append({
+            "name": "msvc", "ok": floor_ok is not False, "detail": detail,
+            "fix": _CXX_FLOOR_HINT if floor_ok is False else "",
+        })
     elif os.name != "nt":
-        detail = "not needed on non-Windows (сборка COFF — в CI/Windows)" + (
-            f"; host syntax check: {cxx_ver}" if cxx_ver else ""
-        )
+        detail = ("not needed on non-Windows (сборка COFF — в CI/Windows)"
+                  + (f"; host syntax check: {cxx_ver}" if cxx_ver else ""))
         if floor_ok is False:
             detail += " (ниже минимума C++20 для syntax check)"
-        checks.append(
-            {
-                "name": "msvc",
-                "ok": floor_ok is not False,
-                "detail": detail,
-                "fix": _CXX_FLOOR_HINT if floor_ok is False else "",
-            }
-        )
+        checks.append({
+            "name": "msvc", "ok": floor_ok is not False, "detail": detail,
+            "fix": _CXX_FLOOR_HINT if floor_ok is False else "",
+        })
     else:
-        checks.append(
-            {
-                "name": "msvc",
-                "ok": False,
-                "detail": "нет cl.exe/clang-cl",
-                "fix": "запустите из Developer PowerShell (vcvars64) или choco install llvm",
-            }
-        )
+        checks.append({
+            "name": "msvc", "ok": False, "detail": "нет cl.exe/clang-cl",
+            "fix": "запустите из Developer PowerShell (vcvars64) или choco install llvm",
+        })
     try:
         with tempfile.NamedTemporaryFile(prefix="f3n-doc-", delete=True) as tmp:
             tmp.write(b"w")
         writable_ok, writable_detail = True, "временный файл создаётся"
     except OSError as e:
         writable_ok, writable_detail = False, f"нет доступа на запись: {e}"
-    checks.append(
-        {
-            "name": "writable",
-            "ok": writable_ok,
-            "detail": writable_detail,
-            "fix": "" if writable_ok else "проверьте права на каталог/диск",
-        }
-    )
+    checks.append({"name": "writable", "ok": writable_ok, "detail": writable_detail,
+                   "fix": "" if writable_ok else "проверьте права на каталог/диск"})
     reg = REPO / "docs" / "errors" / "registry.json"
     try:
         codes = json.loads(reg.read_text(encoding="utf-8")).get("codes", [])
@@ -4877,51 +4001,25 @@ def _doctor_checks() -> list[dict]:
         detail = f"{len(codes)} кодов в docs/errors/registry.json"
     except (OSError, ValueError) as e:
         ok, detail = False, f"registry unreadable: {e}"
-    checks.append(
-        {
-            "name": "error-registry",
-            "ok": ok,
-            "detail": detail,
-            "fix": "" if ok else "git checkout docs/errors/registry.json с origin/dev",
-        }
-    )
+    checks.append({"name": "error-registry", "ok": ok, "detail": detail,
+                   "fix": "" if ok else "git checkout docs/errors/registry.json с origin/dev"})
     bridge = REPO / "sdk" / "include" / "dota" / "detail" / "abi_autogen.hpp"
     ver = ""
     try:
-        m = re.search(
-            r"kCurrentApiVersion\s*=\s*([^;]+);", bridge.read_text(encoding="utf-8")
-        )
+        m = re.search(r"kCurrentApiVersion\s*=\s*([^;]+);", bridge.read_text(encoding="utf-8"))
         ver = m.group(1).strip() if m else ""
     except OSError:
         pass
-    checks.append(
-        {
-            "name": "sdk-version",
-            "ok": bool(ver),
-            "detail": ver or "abi_autogen.hpp unreadable",
-            "fix": ""
-            if ver
-            else "git checkout sdk/include/dota/detail/abi_autogen.hpp с origin/dev",
-        }
-    )
+    checks.append({"name": "sdk-version", "ok": bool(ver), "detail": ver or "abi_autogen.hpp unreadable",
+                   "fix": "" if ver else "git checkout sdk/include/dota/detail/abi_autogen.hpp с origin/dev"})
     game = os.environ.get("FENTANYL_DOTA_DIR", "")
     if not game:
-        cands = [
-            Path.home() / ".steam" / "steam" / "steamapps" / "common" / "dota 2 beta",
-            Path("C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta"),
-        ]
+        cands = [Path.home() / ".steam" / "steam" / "steamapps" / "common" / "dota 2 beta",
+                 Path("C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta")]
         game = next((str(p) for p in cands if p.is_dir()), "")
-    checks.append(
-        {
-            "name": "game-path",
-            "ok": bool(game),
-            "optional": True,
-            "detail": game or "FENTANYL_DOTA_DIR не задан, каталог Steam не найден",
-            "fix": ""
-            if game
-            else "set FENTANYL_DOTA_DIR=<путь к 'dota 2 beta'> (путь игры нужен только для запуска, не для сборки)",
-        }
-    )
+    checks.append({"name": "game-path", "ok": bool(game), "optional": True,
+                   "detail": game or "FENTANYL_DOTA_DIR не задан, каталог Steam не найден",
+                   "fix": "" if game else "set FENTANYL_DOTA_DIR=<путь к 'dota 2 beta'> (путь игры нужен только для запуска, не для сборки)"})
     return checks
 
 
@@ -4934,52 +4032,29 @@ def _sig_checks(args: argparse.Namespace) -> list[dict]:
     try:
         ring, revoked = _load_keyring(getattr(args, "keyring", None))
     except f3p.F3PError as e:
-        return [
-            {
-                "name": "sig-keyring",
-                "ok": False,
-                "detail": str(e),
-                "fix": "проверьте --keyring файл (f3n keygen --key-id ID --out key.json)",
-            }
-        ]
+        return [{"name": "sig-keyring", "ok": False, "detail": str(e),
+                 "fix": "проверьте --keyring файл (f3n keygen --key-id ID --out key.json)"}]
     out: list[dict] = []
 
     def _push(name: str, r: dict, sign_hint: str) -> None:
         if r["ok"] and not r.get("warning"):
             out.append({"name": name, "ok": True, "detail": r["detail"], "fix": ""})
         elif r["ok"]:
-            out.append(
-                {
-                    "name": name,
-                    "ok": False,
-                    "optional": True,
-                    "detail": r["detail"],
-                    "fix": sign_hint,
-                }
-            )
+            out.append({"name": name, "ok": False, "optional": True,
+                        "detail": r["detail"], "fix": sign_hint})
         else:
-            out.append(
-                {
-                    "name": name,
-                    "ok": False,
-                    "detail": r["detail"],
-                    "fix": "переустановите пакет из доверенного источника",
-                }
-            )
+            out.append({"name": name, "ok": False,
+                        "detail": r["detail"],
+                        "fix": "переустановите пакет из доверенного источника"})
 
     for pkg in pkgs:
-        _push(
-            f"sig:{pkg}",
-            f3n_catalog.check_package_file(pkg, ring, revoked),
-            "подпишите пакет: f3n pack --sign-key key.json",
-        )
+        _push(f"sig:{pkg}",
+              f3n_catalog.check_package_file(pkg, ring, revoked),
+              "подпишите пакет: f3n pack --sign-key key.json")
     if store:
         for r in f3n_catalog.check_store(store, ring, revoked):
-            _push(
-                f"store:{r.get('plugin', '?')}",
-                r,
-                "подпишите пакет: f3n pack --sign-key key.json",
-            )
+            _push(f"store:{r.get('plugin', '?')}", r,
+                  "подпишите пакет: f3n pack --sign-key key.json")
     return out
 
 
@@ -5004,19 +4079,11 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 def cmd_ps(args: argparse.Namespace) -> int:
     try:
-        text = (
-            Path(args.input).read_text(encoding="utf-8")
-            if args.input
-            else sys.stdin.read()
-        )
+        text = Path(args.input).read_text(encoding="utf-8") if args.input else sys.stdin.read()
         plugins = f3n_ps.parse(text)
     except (OSError, ValueError) as e:
-        return _fail(
-            "F3N_PS",
-            f"bad ps snapshot: {e}",
-            args.json,
-            "дайте JSON хоста (FentanylPluginsPsJson) файлом --input или stdin",
-        )
+        return _fail("F3N_PS", f"bad ps snapshot: {e}", args.json,
+                     "дайте JSON хоста (FentanylPluginsPsJson) файлом --input или stdin")
     if args.json:
         _emit({"ok": True, "plugins": plugins}, True)
     else:
@@ -5024,13 +4091,42 @@ def cmd_ps(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_debug(args: argparse.Namespace) -> int:
+    if args.debug_self_test:
+        return 1 if f3n_debug.self_test() else 0
+    if not args.files:
+        return _fail("F3N_DEBUG", "no snapshot files", args.json,
+                     "usage: f3n debug SNAPSHOT.json ... | --self-test "
+                     "(inspector/profile/modules/ps snapshots)")
+    snaps = []
+    for path in args.files:
+        try:
+            kind, doc = f3n_debug.detect(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return _fail("F3N_DEBUG", f"bad snapshot {path}: {e}", args.json,
+                         "pass JSON exported by Fentanyl*Json, one or more files")
+        if args.json:
+            snaps.append({"path": str(path), "kind": kind, "doc": doc})
+            continue
+        print(f"== {path} ({kind}) ==")
+        if kind == "profiler":
+            sys.stdout.write(f3n_debug.render_profile(doc))
+        elif kind == "modules":
+            sys.stdout.write(f3n_debug.render_debug(doc))
+        elif kind == "inspector":
+            sys.stdout.write(f3n_debug.render_inspector(doc))
+        else:
+            sys.stdout.write(f3n_ps.render(doc))
+    if args.json:
+        _emit({"ok": True, "snapshots": snaps}, True)
+    return 0
+
+
 def cmd_explain(args: argparse.Namespace) -> int:
     if args.all:
         reg = REPO / "docs" / "errors" / "registry.json"
         try:
-            codes = [
-                c["code"] for c in json.loads(reg.read_text(encoding="utf-8"))["codes"]
-            ]
+            codes = [c["code"] for c in json.loads(reg.read_text(encoding="utf-8"))["codes"]]
         except (OSError, ValueError, KeyError) as e:
             return _fail("F3N_EXPLAIN", f"registry unreadable: {e}", args.json, "")
         bad = []
@@ -5050,16 +4146,10 @@ def cmd_explain(args: argparse.Namespace) -> int:
     try:
         page = f3n_explain.explain(args.code.strip().upper())
     except KeyError as e:
-        return _fail(
-            "F3N_EXPLAIN",
-            str(e),
-            args.json,
-            "код вида E1203; все коды: f3n explain --all",
-        )
+        return _fail("F3N_EXPLAIN", str(e), args.json,
+                     "код вида E1203; все коды: f3n explain --all")
     except FileNotFoundError as e:
-        return _fail(
-            "F3N_EXPLAIN", f"registry/page missing: {e.filename}", args.json, ""
-        )
+        return _fail("F3N_EXPLAIN", f"registry/page missing: {e.filename}", args.json, "")
     if args.json:
         _emit({"ok": True, "code": args.code.strip().upper(), "page": page}, True)
     else:
@@ -5070,36 +4160,25 @@ def cmd_explain(args: argparse.Namespace) -> int:
 def cmd_watch(args: argparse.Namespace) -> int:
     if not args.src or not args.dest:
         if args.json:
-            _emit(
-                {
-                    "ok": False,
-                    "code": "F3N_USAGE",
-                    "error": "watch needs --src and --dest",
-                },
-                True,
-            )
+            _emit({"ok": False, "code": "F3N_USAGE",
+                   "error": "watch needs --src and --dest"}, True)
         else:
-            print(
-                "usage: f3n watch --src <fresh .obj> --dest <watch path> [--once]",
-                file=sys.stderr,
-            )
+            print("usage: f3n watch --src <fresh .obj> --dest <watch path> [--once]",
+                  file=sys.stderr)
         return 2
     cycle = Path(args.cycle_out) if args.cycle_out else None
     if not args.json:
-        return f3n_watch.watch(
-            Path(args.src), Path(args.dest), args.poll, args.once, args.run, cycle
-        )
+        return f3n_watch.watch(Path(args.src), Path(args.dest), args.poll,
+                               args.once, args.run, cycle)
     # --json: one JSON object per sync event (CI-readable hot-reload log).
     # Тот же цикл, что f3n_watch.watch: edit-cycle считается от предыдущего
     # сканирования (ожидание поллинга + sync + rerun) и пишется всегда,
     # а не только при --run.
     import time as _time
-
     src, dest = Path(args.src), Path(args.dest)
     if args.poll <= 0:
-        _emit(
-            {"ok": False, "code": "F3N_USAGE", "error": "--poll must be positive"}, True
-        )
+        _emit({"ok": False, "code": "F3N_USAGE",
+               "error": "--poll must be positive"}, True)
         return 1
     known: str | None = None
     rerun_code = 0
@@ -5109,27 +4188,14 @@ def cmd_watch(args: argparse.Namespace) -> int:
             scan_start = _time.perf_counter()
             known, changed, note = f3n_watch.sync_once(src, dest, known)
             if note != "unchanged":
-                _emit(
-                    {
-                        "ok": True,
-                        "synced": changed,
-                        "src": str(src),
-                        "dest": str(dest),
-                        "note": note,
-                    },
-                    True,
-                )
+                _emit({"ok": True, "synced": changed, "src": str(src),
+                       "dest": str(dest), "note": note}, True)
             if changed and args.run:
                 rerun_code, _ = f3n_watch.run_rerun(args.run)
                 if rerun_code != 0:
-                    _emit(
-                        {
-                            "ok": False,
-                            "code": "F3N_BUILD",
-                            "error": f"rerun exited {rerun_code}, keeping watch",
-                        },
-                        True,
-                    )
+                    _emit({"ok": False, "code": "F3N_BUILD",
+                           "error": f"rerun exited {rerun_code}, keeping watch"},
+                          True)
             if changed:
                 base = prev_scan if prev_scan is not None else scan_start
                 f3n_watch.record_cycle(cycle, _time.perf_counter() - base, note)
@@ -5150,12 +4216,9 @@ def cmd_patch_day(args: argparse.Namespace) -> int:
         argv.append("--check")
     else:
         if not args.old or not args.new:
-            return _fail(
-                "F3N_USAGE",
-                "patch-day needs <old> <new> or --check",
-                args.json,
-                "f3n patch-day old-ir.json new-ir.json [--report-out F]",
-            )
+            return _fail("F3N_USAGE", "patch-day needs <old> <new> or --check",
+                         args.json,
+                         "f3n patch-day old-ir.json new-ir.json [--report-out F]")
         argv += [args.old, args.new]
         if args.report_out:
             argv += ["--report-out", args.report_out]
@@ -5165,13 +4228,10 @@ def cmd_patch_day(args: argparse.Namespace) -> int:
             argv += ["--disable-header-out", args.disable_header_out]
     if args.json:
         argv.append("--json")
-    if args.check and (args.report_out or args.verbs_out or args.disable_header_out):
-        return _fail(
-            "F3N_USAGE",
-            "--check takes no output files",
-            args.json,
-            "drop --report-out/--verbs-out/--disable-header-out",
-        )
+    if args.check and (args.report_out or args.verbs_out or
+                       args.disable_header_out):
+        return _fail("F3N_USAGE", "--check takes no output files", args.json,
+                     "drop --report-out/--verbs-out/--disable-header-out")
     try:
         return patch_day.main(argv)
     except SystemExit as e:
@@ -5179,47 +4239,17 @@ def cmd_patch_day(args: argparse.Namespace) -> int:
 
 
 def _ns(**kw) -> argparse.Namespace:
-    base = {
-        "json": False,
-        "form": "plugin",
-        "style": "think",
-        "caps": None,
-        "dir": None,
-        "plugin": None,
-        "stub_ok": False,
-        "src": None,
-        "out": None,
-        "input": None,
-        "code": None,
-        "all": False,
-        "dest": None,
-        "poll": 0.5,
-        "once": False,
-        "run": None,
-        "cycle_out": None,
-        "sign_key": None,
-        "key_id": None,
-        "keyring": None,
-        "summary": "",
-        "author": "",
-        "location": None,
-        "index": None,
-        "game": "",
-        "sdk": "",
-        "pkg": None,
-        "name": None,
-        "version": None,
-        "store": None,
-        "allow_unsigned": False,
-        "edition": None,
-        "dry_run": False,
-        "old": None,
-        "new": None,
-        "check": False,
-        "report_out": None,
-        "verbs_out": None,
-        "disable_header_out": None,
-    }
+    base = {"json": False, "form": "plugin", "style": "think", "caps": None,
+            "dir": None, "plugin": None, "stub_ok": False, "src": None,
+            "out": None, "input": None, "code": None, "all": False,
+            "dest": None, "poll": 0.5, "once": False, "run": None,
+            "cycle_out": None, "sign_key": None, "key_id": None,
+            "keyring": None, "summary": "", "author": "", "location": None,
+            "index": None, "game": "", "sdk": "", "pkg": None, "name": None,
+            "version": None, "store": None, "allow_unsigned": False,
+            "edition": None, "dry_run": False, "old": None, "new": None,
+            "check": False, "report_out": None, "verbs_out": None,
+            "disable_header_out": None}
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -5229,11 +4259,7 @@ def self_test() -> int:
 
     def check(name: str, cond: bool, extra: str = "") -> None:
         nonlocal failures
-        print(
-            ("PASS " if cond else "FAIL ")
-            + name
-            + (f" ({extra})" if extra and not cond else "")
-        )
+        print(("PASS " if cond else "FAIL ") + name + (f" ({extra})" if extra and not cond else ""))
         if not cond:
             failures += 1
 
@@ -5241,30 +4267,13 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as td:
         d = str(Path(td) / "demo")
         check("new-ok", cmd_new(_ns(name="demo_x", dir=d)) == 0)
-        check(
-            "new-files",
-            all(
-                (Path(d) / f).exists()
-                for f in (
-                    "plugin.cpp",
-                    ".f3n.manifest",
-                    "settings_schema.json",
-                    "scene.json",
-                    "meta/tool.txt",
-                )
-            ),
-        )
+        check("new-files", all((Path(d) / f).exists() for f in
+                               ("plugin.cpp", ".f3n.manifest", "settings_schema.json",
+                                "scene.json", "meta/tool.txt")))
         check("new-bad-name", cmd_new(_ns(name="Bad Name!", dir=d + "2")) != 0)
-        check(
-            "new-bad-form", cmd_new(_ns(name="demo_x", dir=d + "3", form="nope")) != 0
-        )
-        check(
-            "new-bad-style", cmd_new(_ns(name="demo_x", dir=d + "4", style="nope")) != 0
-        )
-        check(
-            "new-bad-cap",
-            cmd_new(_ns(name="demo_x", dir=d + "5", caps="kCapNope")) != 0,
-        )
+        check("new-bad-form", cmd_new(_ns(name="demo_x", dir=d + "3", form="nope")) != 0)
+        check("new-bad-style", cmd_new(_ns(name="demo_x", dir=d + "4", style="nope")) != 0)
+        check("new-bad-cap", cmd_new(_ns(name="demo_x", dir=d + "5", caps="kCapNope")) != 0)
         # every form/style pair renders a scaffold that passes the same
         # gates as examples (U-01): preflight + macro gate, Suite arity from
         # the header, entry point, manifest caps == requested caps.
@@ -5275,14 +4284,10 @@ def self_test() -> int:
             _mg = None  # type: ignore[assignment]
         try:
             _suite_src = (REPO / "sdk" / "include" / "fn" / "test.hpp").read_text(
-                encoding="utf-8"
-            )
+                encoding="utf-8")
             _m = re.search(r"struct Suite \{(.*?)\n\};", _suite_src, re.S)
-            suite_fields = (
-                len([ln for ln in _m.group(1).splitlines() if ln.strip().endswith(";")])
-                if _m
-                else 2
-            )
+            suite_fields = len([ln for ln in _m.group(1).splitlines()
+                                if ln.strip().endswith(";")]) if _m else 2
         except OSError:
             suite_fields = 2
         ok = True
@@ -5290,18 +4295,8 @@ def self_test() -> int:
         for form in FORMS:
             for style in STYLES:
                 dd = str(Path(td) / f"t_{form}_{style}")
-                if (
-                    cmd_new(
-                        _ns(
-                            name="t",
-                            dir=dd,
-                            form=form,
-                            style=style,
-                            caps="kCapOrders,kCapDraw",
-                        )
-                    )
-                    != 0
-                ):
+                if cmd_new(_ns(name="t", dir=dd, form=form, style=style,
+                               caps="kCapOrders,kCapDraw")) != 0:
                     ok = False
                     worst.append(f"{form}/{style}: new failed")
                     continue
@@ -5310,8 +4305,7 @@ def self_test() -> int:
                     ok = False
                     worst.append(f"{form}/{style}: preflight hit own template")
                 if _mg is not None and _mg.scan(
-                    f"f3n-template/{form}-{style}.cpp", src, set()
-                ):
+                        f"f3n-template/{form}-{style}.cpp", src, set()):
                     ok = False
                     worst.append(f"{form}/{style}: macro gate hit own template")
                 inits = re.findall(r"kTests\s*\{([^}]*)\}", src)
@@ -5327,61 +4321,45 @@ def self_test() -> int:
                         worst.append(f"{form}/{style}: caps not in manifest")
                 if "fn::Chart" in src or "fn::bt::" in src:
                     ok = False
-                    worst.append(
-                        f"{form}/{style}: phantom SDK type (not in sdk/include)"
-                    )
+                    worst.append(f"{form}/{style}: phantom SDK type (not in sdk/include)")
         check("new-all-forms-styles", ok, "; ".join(worst[:3]))
         if _mg is not None:
             sys.path.remove(str(REPO / "tools" / "check"))
         # data form embeds its rules (kFormRules): no sidecar file that
         # pack would reject and no silent divergence from the template.
-        check(
-            "new-data-rules",
-            "kFormRules"
-            in (Path(td) / "t_data_think" / "plugin.cpp").read_text(encoding="utf-8")
-            and not (Path(td) / "t_data_think" / "rules.json").exists(),
-        )
-        check(
-            "new-free-fns",
-            "FreeInit"
-            in (Path(td) / "t_free_think" / "plugin.cpp").read_text(encoding="utf-8"),
-        )
+        check("new-data-rules",
+              "kFormRules" in (Path(td) / "t_data_think" / "plugin.cpp").read_text(
+                  encoding="utf-8") and
+              not (Path(td) / "t_data_think" / "rules.json").exists())
+        check("new-free-fns",
+              "FreeInit" in (Path(td) / "t_free_think" / "plugin.cpp").read_text(
+                  encoding="utf-8"))
         # --caps dedupes: repeats pass new/build/pack (F3P_05 otherwise).
         dup = str(Path(td) / "dupcaps")
-        check(
-            "new-dup-caps",
-            cmd_new(_ns(name="dup", dir=dup, caps="kCapOrders,kCapOrders")) == 0,
-        )
+        check("new-dup-caps", cmd_new(_ns(name="dup", dir=dup,
+                                          caps="kCapOrders,kCapOrders")) == 0)
         man_dup = json.loads((Path(dup) / ".f3n.manifest").read_text(encoding="utf-8"))
         check("new-dup-caps-once", man_dup.get("caps_required") == ["kCapOrders"])
         check("build-dup-caps", cmd_build(_ns(dir=dup)) == 0)
-        check(
-            "pack-dup-caps", cmd_pack(_ns(src=dup, out=str(Path(td) / "dup.f3p"))) == 0
-        )
+        check("pack-dup-caps",
+              cmd_pack(_ns(src=dup, out=str(Path(td) / "dup.f3p"))) == 0)
         # --dir over an existing file fails closed (no traceback).
         fpath = Path(td) / "afile"
         fpath.write_text("x", encoding="utf-8")
         check("new-over-file", cmd_new(_ns(name="t", dir=str(fpath))) == 1)
         # Empty rights list is a usage error, never a compilable template.
-        check(
-            "new-empty-caps",
-            cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps"), caps=",")) == 2,
-        )
-        check(
-            "new-empty-caps-blanks",
-            cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps2"), caps=" , ,")) == 2,
-        )
+        check("new-empty-caps",
+              cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps"), caps=",")) == 2)
+        check("new-empty-caps-blanks",
+              cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps2"), caps=" , ,")) == 2)
         # An explicitly passed --caps "" must not silently become the
         # default: it is the same usage error as ",".
-        check(
-            "new-empty-caps-str",
-            cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps3"), caps="")) == 2,
-        )
+        check("new-empty-caps-str",
+              cmd_new(_ns(name="t", dir=str(Path(td) / "emptycaps3"), caps="")) == 2)
         check("caps-expr-empty", _caps_expr([]) == "0")
         # Declared caps parse out of the scaffold for the --plugin E1019 link.
-        req, opt = _source_caps(
-            _render_plugin("t", "plugin", "think", ["kCapOrders", "kCapDraw"])
-        )
+        req, opt = _source_caps(_render_plugin("t", "plugin", "think",
+                                              ["kCapOrders", "kCapDraw"]))
         check("source-caps", req == ["kCapDraw", "kCapOrders"] and opt == [])
         check("source-caps-absent", _source_caps("int f();\n") == (None, None))
         check("audit-paths-none", _audit_paths(["x.dll", "show/output"]) is None)
@@ -5399,12 +4377,11 @@ def self_test() -> int:
             check("chain-verify", False, str(e))
         # SAM-230 (plan_v3 V-03/V-04): editions + f3n migrate.
         edata = _editions()
-        check(
-            "editions-current",
-            edata.get("current_edition") == 2
-            and edata.get("steps", {}).get("1", {}).get("to") == 2,
-        )
-        step_path = REPO / str(edata.get("steps", {}).get("1", {}).get("codemod", ""))
+        check("editions-current",
+              edata.get("current_edition") == 2 and
+              edata.get("steps", {}).get("1", {}).get("to") == 2)
+        step_path = REPO / str(edata.get("steps", {}).get("1", {}).get(
+            "codemod", ""))
         check("editions-codemod-exists", step_path.is_file())
         # editions.json current pins fn::kCurrentEdition (the JSON is the
         # runner-side source, the header the host-side truth).
@@ -5412,84 +4389,59 @@ def self_test() -> int:
             mhead = re.search(
                 r"kCurrentEdition\s*=\s*(\d+)",
                 (REPO / "sdk" / "include" / "fn" / "manifest.hpp").read_text(
-                    encoding="utf-8"
-                ),
-            )
+                    encoding="utf-8"))
             head_ed = int(mhead.group(1)) if mhead else -1
         except OSError:
             head_ed = -1
-        check(
-            "editions-header-sync",
-            head_ed == edata.get("current_edition"),
-            f"json={edata.get('current_edition')} header={head_ed}",
-        )
+        check("editions-header-sync",
+              head_ed == edata.get("current_edition"),
+              f"json={edata.get('current_edition')} header={head_ed}")
         # Scaffold stamps the current edition in code + JSON card, linked.
         ed = _current_edition()
         demo_src = (Path(d) / "plugin.cpp").read_text(encoding="utf-8")
-        check(
-            "new-edition-stamped",
-            f"DotaPluginEdition = {ed}" in demo_src
-            and f".edition = {ed}" in demo_src
-            and "ManifestEditionMatch" in demo_src,
-        )
-        check(
-            "new-edition-manifest",
-            json.loads((Path(d) / ".f3n.manifest").read_text(encoding="utf-8")).get(
-                "edition"
-            )
-            == ed,
-        )
-        check(
-            "edition-link-ok",
-            _edition_link(
-                {"edition": ed},
-                f"DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = {ed};",
-            )[0],
-        )
-        check(
-            "edition-link-mismatch",
-            not _edition_link(
-                {"edition": ed},
-                "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;",
-            )[0],
-        )
+        check("new-edition-stamped",
+              f"DotaPluginEdition = {ed}" in demo_src and
+              f".edition = {ed}" in demo_src and
+              "ManifestEditionMatch" in demo_src)
+        check("new-edition-manifest",
+              json.loads((Path(d) / ".f3n.manifest").read_text(
+                  encoding="utf-8")).get("edition") == ed)
+        check("edition-link-ok", _edition_link(
+            {"edition": ed}, "DOTA_EXPORT_ATTR const uint32_t "
+            f"DotaPluginEdition = {ed};")[0])
+        check("edition-link-mismatch", not _edition_link(
+            {"edition": ed}, "DOTA_EXPORT_ATTR const uint32_t "
+            "DotaPluginEdition = 1;")[0])
         check("edition-link-legacy", _edition_link({}, "int f();\n")[0])
-        check(
-            "edition-link-bad",
-            not _edition_link({"edition": "2"}, "")[0]
-            and not _edition_link({"edition": True}, "")[0]
-            and not _edition_link({"edition": 0}, "")[0],
-        )
+        check("edition-link-bad", not _edition_link(
+            {"edition": "2"}, "")[0] and not _edition_link(
+            {"edition": True}, "")[0] and not _edition_link(
+            {"edition": 0}, "")[0])
         # Golden fixture: old plugin -> expected diff, result builds.
         gold = REPO / "tests" / "f3n_migrate_golden"
         gdir = Path(td) / "migrate_probe"
         gdir.mkdir()
         (gdir / "plugin.cpp").write_text(
-            (gold / "plugin_before.cpp").read_text(encoding="utf-8"), encoding="utf-8"
-        )
+            (gold / "plugin_before.cpp").read_text(encoding="utf-8"),
+            encoding="utf-8")
         (gdir / ".f3n.manifest").write_text(
             (gold / "manifest_before.json").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
-        check("migrate-dry-run", cmd_migrate(_ns(dir=str(gdir), dry_run=True)) == 0)
-        check(
-            "migrate-dry-run-clean",
-            (gdir / "plugin.cpp").read_text(encoding="utf-8")
-            == (gold / "plugin_before.cpp").read_text(encoding="utf-8")
-            and (gdir / ".f3n.manifest").read_text(encoding="utf-8")
-            == (gold / "manifest_before.json").read_text(encoding="utf-8"),
-        )
-        check("migrate-apply", cmd_migrate(_ns(dir=str(gdir))) == 0)
-        check(
-            "migrate-diff",
-            (gdir / "plugin.cpp").read_text(encoding="utf-8")
-            == (gold / "plugin_after.cpp").read_text(encoding="utf-8"),
-        )
-        check(
-            "migrate-manifest",
-            (gdir / ".f3n.manifest").read_text(encoding="utf-8")
-            == (gold / "manifest_after.json").read_text(encoding="utf-8"),
-        )
+            encoding="utf-8")
+        check("migrate-dry-run",
+              cmd_migrate(_ns(dir=str(gdir), dry_run=True)) == 0)
+        check("migrate-dry-run-clean",
+              (gdir / "plugin.cpp").read_text(encoding="utf-8") ==
+              (gold / "plugin_before.cpp").read_text(encoding="utf-8") and
+              (gdir / ".f3n.manifest").read_text(encoding="utf-8") ==
+              (gold / "manifest_before.json").read_text(encoding="utf-8"))
+        check("migrate-apply",
+              cmd_migrate(_ns(dir=str(gdir))) == 0)
+        check("migrate-diff",
+              (gdir / "plugin.cpp").read_text(encoding="utf-8") ==
+              (gold / "plugin_after.cpp").read_text(encoding="utf-8"))
+        check("migrate-manifest",
+              (gdir / ".f3n.manifest").read_text(encoding="utf-8") ==
+              (gold / "manifest_after.json").read_text(encoding="utf-8"))
         # The migrated result carries no auto-rewritable site (it would
         # fail codemod --check), no deleted name, and needs no further
         # manual step.
@@ -5500,28 +4452,26 @@ def self_test() -> int:
         # The migrated result still builds (skipped without a toolchain,
         # same contract as f3n build --dir).
         okc, logc = _try_syntax_compile(gdir / "plugin.cpp")
-        check(
-            "migrate-compiles",
-            okc is not False,
-            "" if okc is not False else logc[-500:],
-        )
+        check("migrate-compiles", okc is not False,
+              "" if okc is not False else logc[-500:])
         # Second run is a no-op; downgrade and unknown targets fail closed.
-        check("migrate-idempotent", cmd_migrate(_ns(dir=str(gdir))) == 0)
-        check("migrate-downgrade", cmd_migrate(_ns(dir=str(gdir), edition=1)) != 0)
-        check("migrate-bad-target", cmd_migrate(_ns(dir=str(gdir), edition=99)) != 0)
+        check("migrate-idempotent",
+              cmd_migrate(_ns(dir=str(gdir))) == 0)
+        check("migrate-downgrade",
+              cmd_migrate(_ns(dir=str(gdir), edition=1)) != 0)
+        check("migrate-bad-target",
+              cmd_migrate(_ns(dir=str(gdir), edition=99)) != 0)
         # JSON report shape.
         jdir = Path(td) / "migrate_json"
         jdir.mkdir()
         (jdir / "plugin.cpp").write_text(
-            (gold / "plugin_before.cpp").read_text(encoding="utf-8"), encoding="utf-8"
-        )
+            (gold / "plugin_before.cpp").read_text(encoding="utf-8"),
+            encoding="utf-8")
         (jdir / ".f3n.manifest").write_text(
             (gold / "manifest_before.json").read_text(encoding="utf-8"),
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         import io as _iom
         import contextlib as _ctxm
-
         _bufm = _iom.StringIO()
         with _ctxm.redirect_stdout(_bufm):
             _rcm = cmd_migrate(_ns(dir=str(jdir), json=True))
@@ -5529,72 +4479,55 @@ def self_test() -> int:
             _jdoc = json.loads(_bufm.getvalue())
         except ValueError:
             _jdoc = None
-        check(
-            "migrate-json",
-            _rcm == 0
-            and isinstance(_jdoc, dict)
-            and _jdoc.get("from") == 1
-            and _jdoc.get("to") == ed
-            and _jdoc.get("rewrites", 0) > 0
-            and _jdoc.get("blocked", []) == [],
-        )
+        check("migrate-json",
+              _rcm == 0 and isinstance(_jdoc, dict) and
+              _jdoc.get("from") == 1 and _jdoc.get("to") == ed and
+              _jdoc.get("rewrites", 0) > 0 and
+              _jdoc.get("blocked", []) == [])
         # Deleted-but-not-rewritable spellings (GetOwner/GetAbility/...,
         # SubmitAsync: DELETED_RES with no AUTO_RULE) fail closed: the
         # edition is NOT bumped, so a half-migrated tree never ships as
         # the new edition; a rerun after hand-fixing finishes the job.
         bdir = Path(td) / "migrate_blocked"
         bdir.mkdir()
-        _BPROBE = (
-            "void F(CEntity e, CModifier m) {\n"
-            "  auto hs = World::Heroes();\n"
-            "  auto o = e.GetOwner();\n"
-            "  auto a = m.GetAbility();\n"
-            "  (void)orders::SubmitAsync(b);\n"
-            "}\n"
-            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n"
-            "inline constexpr fn::Manifest kM{"
-            '.name = "b", .version = {0, 1, 0}, .edition = 1};\n'
-        )
+        _BPROBE = ("void F(CEntity e, CModifier m) {\n"
+                   "  auto hs = World::Heroes();\n"
+                   "  auto o = e.GetOwner();\n"
+                   "  auto a = m.GetAbility();\n"
+                   "  (void)orders::SubmitAsync(b);\n"
+                   "}\n"
+                   "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n"
+                   "inline constexpr fn::Manifest kM{"
+                   ".name = \"b\", .version = {0, 1, 0}, .edition = 1};\n")
         (bdir / "plugin.cpp").write_text(_BPROBE, encoding="utf-8")
         (bdir / ".f3n.manifest").write_text(
-            json.dumps({"edition": 1}), encoding="utf-8"
-        )
-        check("migrate-blocked", cmd_migrate(_ns(dir=str(bdir))) != 0)
-        _bman = json.loads((bdir / ".f3n.manifest").read_text(encoding="utf-8"))
+            json.dumps({"edition": 1}), encoding="utf-8")
+        check("migrate-blocked",
+              cmd_migrate(_ns(dir=str(bdir))) != 0)
+        _bman = json.loads((bdir / ".f3n.manifest").read_text(
+            encoding="utf-8"))
         _bsrc = (bdir / "plugin.cpp").read_text(encoding="utf-8")
-        check(
-            "migrate-blocked-keeps-edition",
-            _bman.get("edition") == 1
-            and "DotaPluginEdition = 1" in _bsrc
-            and ".edition = 1" in _bsrc,
-        )
-        check(
-            "migrate-blocked-keeps-auto",
-            "::dota::Entities::Heroes()" in _bsrc and "GetOwner()" in _bsrc,
-        )
+        check("migrate-blocked-keeps-edition",
+              _bman.get("edition") == 1 and
+              "DotaPluginEdition = 1" in _bsrc and ".edition = 1" in _bsrc)
+        check("migrate-blocked-keeps-auto",
+              "::dota::Entities::Heroes()" in _bsrc and
+              "GetOwner()" in _bsrc)
         # Same probe via --dry-run: report is nonzero, disk untouched.
         rdir = Path(td) / "migrate_blocked_dry"
         rdir.mkdir()
         (rdir / "plugin.cpp").write_text(_BPROBE, encoding="utf-8")
         (rdir / ".f3n.manifest").write_text(
-            json.dumps({"edition": 1}), encoding="utf-8"
-        )
-        check(
-            "migrate-blocked-dry-run",
-            cmd_migrate(_ns(dir=str(rdir), dry_run=True)) != 0,
-        )
-        check(
-            "migrate-blocked-dry-clean",
-            (rdir / "plugin.cpp").read_text(encoding="utf-8") == _BPROBE
-            and json.loads((rdir / ".f3n.manifest").read_text(encoding="utf-8")).get(
-                "edition"
-            )
-            == 1,
-        )
+            json.dumps({"edition": 1}), encoding="utf-8")
+        check("migrate-blocked-dry-run",
+              cmd_migrate(_ns(dir=str(rdir), dry_run=True)) != 0)
+        check("migrate-blocked-dry-clean",
+              (rdir / "plugin.cpp").read_text(encoding="utf-8") == _BPROBE
+              and json.loads((rdir / ".f3n.manifest").read_text(
+                  encoding="utf-8")).get("edition") == 1)
         # JSON shape of the blocked report.
         import io as _iob
         import contextlib as _ctxb
-
         _bufb = _iob.StringIO()
         with _ctxb.redirect_stdout(_bufb):
             _rcb = cmd_migrate(_ns(dir=str(rdir), json=True, dry_run=True))
@@ -5602,154 +4535,97 @@ def self_test() -> int:
             _jblocked = json.loads(_bufb.getvalue())
         except ValueError:
             _jblocked = None
-        check(
-            "migrate-blocked-json",
-            _rcb != 0
-            and isinstance(_jblocked, dict)
-            and len(_jblocked.get("blocked", [])) > 0
-            and _jblocked.get("dry_run") is True,
-        )
+        check("migrate-blocked-json",
+              _rcb != 0 and isinstance(_jblocked, dict) and
+              len(_jblocked.get("blocked", [])) > 0 and
+              _jblocked.get("dry_run") is True)
         # Card/code disagreement fails closed (same coherence as
         # _edition_link): neither side is stamped, nothing is written.
         xdir = Path(td) / "migrate_mismatch"
         xdir.mkdir()
         (xdir / "plugin.cpp").write_text(
-            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n", encoding="utf-8"
-        )
+            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n",
+            encoding="utf-8")
         (xdir / ".f3n.manifest").write_text(
-            json.dumps({"edition": 2}), encoding="utf-8"
-        )
-        check("migrate-mismatch", cmd_migrate(_ns(dir=str(xdir))) != 0)
-        check(
-            "migrate-mismatch-clean",
-            (xdir / "plugin.cpp").read_text(encoding="utf-8")
-            == "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n"
-            and json.loads((xdir / ".f3n.manifest").read_text(encoding="utf-8")).get(
-                "edition"
-            )
-            == 2,
-        )
+            json.dumps({"edition": 2}), encoding="utf-8")
+        check("migrate-mismatch",
+              cmd_migrate(_ns(dir=str(xdir))) != 0)
+        check("migrate-mismatch-clean",
+              (xdir / "plugin.cpp").read_text(encoding="utf-8") ==
+              "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n"
+              and json.loads((xdir / ".f3n.manifest").read_text(
+                  encoding="utf-8")).get("edition") == 2)
         # A present-but-bad card edition fails like _edition_link, it is
         # never silently defaulted (that would loop build<->migrate).
         ydir = Path(td) / "migrate_bad_ed"
         ydir.mkdir()
         (ydir / "plugin.cpp").write_text(
-            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n", encoding="utf-8"
-        )
+            "DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 1;\n",
+            encoding="utf-8")
         (ydir / ".f3n.manifest").write_text(
-            json.dumps({"edition": "2"}), encoding="utf-8"
-        )
-        check("migrate-bad-edition", cmd_migrate(_ns(dir=str(ydir))) != 0)
+            json.dumps({"edition": "2"}), encoding="utf-8")
+        check("migrate-bad-edition",
+              cmd_migrate(_ns(dir=str(ydir))) != 0)
         # build preflight catches forbidden constructs.
         baddir = str(Path(td) / "bad")
         cmd_new(_ns(name="bad", dir=baddir))
-        (Path(baddir) / "plugin.cpp").write_text(
-            "void f() { throw 1; }\n", encoding="utf-8"
-        )
+        (Path(baddir) / "plugin.cpp").write_text("void f() { throw 1; }\n", encoding="utf-8")
         check("build-preflight-throw", cmd_build(_ns(dir=baddir)) != 0)
         # SAM-224: keygen -> pack(sign) -> publish -> install/update/rollback,
         # doctor --pkg/--store; unsigned local warns, catalog unsigned refused.
         key = str(Path(td) / "author.json")
-        check(
-            "keygen-ok",
-            cmd_keygen(_ns(key_id="author-key", out=key)) == 0 and Path(key).is_file(),
-        )
+        check("keygen-ok", cmd_keygen(_ns(key_id="author-key", out=key)) == 0
+              and Path(key).is_file())
         check("keygen-exists", cmd_keygen(_ns(key_id="author-key", out=key)) != 0)
         check("keygen-bad-id", cmd_keygen(_ns(key_id="../x", out=key + "2")) != 0)
         ring = str(Path(td) / "ring.json")
-        Path(ring).write_text(
-            json.dumps(
-                {
-                    "keys": {
-                        "author-key": json.loads(Path(key).read_text(encoding="utf-8"))[
-                            "public"
-                        ]
-                    },
-                    "revoked": [],
-                }
-            ),
-            encoding="utf-8",
-        )
+        Path(ring).write_text(json.dumps(
+            {"keys": {"author-key": json.loads(Path(key).read_text(
+                encoding="utf-8"))["public"]}, "revoked": []}), encoding="utf-8")
         spkg = str(Path(td) / "signed.f3p")
-        check(
-            "pack-sign",
-            cmd_pack(_ns(src=c, out=spkg, sign_key=[key])) == 0
-            and Path(spkg).is_file(),
-        )
+        check("pack-sign",
+              cmd_pack(_ns(src=c, out=spkg, sign_key=[key])) == 0
+              and Path(spkg).is_file())
         idx = str(Path(td) / "catalog.json")
-        check(
-            "publish-ok",
-            cmd_publish(
-                _ns(
-                    pkg=spkg,
-                    index=idx,
-                    location=spkg,
-                    keyring=ring,
-                    summary="demo",
-                    author="author-key",
-                )
-            )
-            == 0
-            and Path(idx).is_file(),
-        )
-        check(
-            "publish-unsigned",
-            cmd_publish(_ns(pkg=pkg, index=idx, location=pkg, keyring=ring)) != 0,
-        )
+        check("publish-ok", cmd_publish(_ns(
+            pkg=spkg, index=idx, location=spkg, keyring=ring,
+            summary="demo", author="author-key")) == 0
+            and Path(idx).is_file())
+        check("publish-unsigned",
+              cmd_publish(_ns(pkg=pkg, index=idx, location=pkg,
+                              keyring=ring)) != 0)
         store = str(Path(td) / "store")
-        check(
-            "install-catalog-unpinned",
-            cmd_install(_ns(name="chain", index=idx, store=store)) != 0,
-        )
-        check(
-            "install-catalog",
-            cmd_install(_ns(name="chain", index=idx, store=store, keyring=ring)) == 0,
-        )
-        check(
-            "update-current",
-            cmd_update(_ns(name="chain", index=idx, store=store, keyring=ring)) != 0,
-        )
-        check("rollback-none", cmd_rollback(_ns(name="chain", store=store)) != 0)
+        check("install-catalog-unpinned",
+              cmd_install(_ns(name="chain", index=idx, store=store)) != 0)
+        check("install-catalog",
+              cmd_install(_ns(name="chain", index=idx, store=store,
+                              keyring=ring)) == 0)
+        check("update-current",
+              cmd_update(_ns(name="chain", index=idx, store=store,
+                              keyring=ring)) != 0)
+        check("rollback-none",
+              cmd_rollback(_ns(name="chain", store=store)) != 0)
         ustore = str(Path(td) / "ustore")
-        check(
-            "install-local-unsigned-refused",
-            cmd_install(_ns(pkg=pkg, store=ustore)) != 0,
-        )
-        check(
-            "install-local-unsigned-consent",
-            cmd_install(_ns(pkg=pkg, store=ustore, allow_unsigned=True)) == 0,
-        )
+        check("install-local-unsigned-refused",
+              cmd_install(_ns(pkg=pkg, store=ustore)) != 0)
+        check("install-local-unsigned-consent",
+              cmd_install(_ns(pkg=pkg, store=ustore,
+                              allow_unsigned=True)) == 0)
         checks = _doctor_checks() + _sig_checks(
-            _ns(pkg=[spkg], store=store, keyring=ring)
-        )
-        check(
-            "doctor-sig-shape",
-            all({"name", "ok", "detail", "fix"} <= set(x) for x in checks),
-        )
-        check(
-            "doctor-sig-pass",
-            all(
-                x["ok"] or x.get("optional")
-                for x in checks
-                if x["name"].startswith(("sig:", "store:"))
-            ),
-        )
-        bad_checks = [
-            x
-            for x in _sig_checks(_ns(pkg=[pkg], keyring=ring))
-            if x["name"].startswith("sig:")
-        ]
-        check(
-            "doctor-unsigned-warns",
-            len(bad_checks) == 1
-            and not bad_checks[0]["ok"]
-            and bad_checks[0].get("optional") is True,
-        )
+            _ns(pkg=[spkg], store=store, keyring=ring))
+        check("doctor-sig-shape",
+              all({"name", "ok", "detail", "fix"} <= set(x) for x in checks))
+        check("doctor-sig-pass",
+              all(x["ok"] or x.get("optional") for x in checks
+                  if x["name"].startswith(("sig:", "store:"))))
+        bad_checks = [x for x in _sig_checks(_ns(pkg=[pkg], keyring=ring))
+                      if x["name"].startswith("sig:")]
+        check("doctor-unsigned-warns",
+              len(bad_checks) == 1 and not bad_checks[0]["ok"]
+              and bad_checks[0].get("optional") is True)
 
     # explain renders every registry code (acceptance: page per code).
-    reg = json.loads(
-        (REPO / "docs" / "errors" / "registry.json").read_text(encoding="utf-8")
-    )
+    reg = json.loads((REPO / "docs" / "errors" / "registry.json").read_text(encoding="utf-8"))
     bad_codes = []
     for entry in reg["codes"]:
         try:
@@ -5758,11 +4634,7 @@ def self_test() -> int:
                 bad_codes.append(entry["code"] + " (no sections)")
         except (KeyError, FileNotFoundError) as e:
             bad_codes.append(f"{entry['code']}: {e}")
-    check(
-        f"explain-all-{len(reg['codes'])}-codes",
-        not bad_codes,
-        "; ".join(bad_codes[:5]),
-    )
+    check(f"explain-all-{len(reg['codes'])}-codes", not bad_codes, "; ".join(bad_codes[:5]))
 
     # image audit hits each loader code path on synthetic inputs.
     with tempfile.TemporaryDirectory() as td:
@@ -5772,10 +4644,8 @@ def self_test() -> int:
         check("image-tier", _image_tier(good.stat().st_size) == "T0")
         bad_req = Path(td) / "badreq.obj"
         bad_req.write_bytes(f3p._synthetic_obj(8, 0))
-        check(
-            "image-E1019",
-            any(c == "E1019" for c, _ in _check_image(bad_req, ["kCapDraw"], [])),
-        )
+        check("image-E1019",
+              any(c == "E1019" for c, _ in _check_image(bad_req, ["kCapDraw"], [])))
         tiny = Path(td) / "tiny.obj"
         tiny.write_bytes(b"\x00" * 10)
         check("image-E1001", any(c == "E1001" for c, _ in _check_image(tiny)))
@@ -5790,18 +4660,14 @@ def self_test() -> int:
         check("image-E1010", any(c == "E1010" for c, _ in _check_image(noentry)))
 
         # W^X / TLS / XCU mirror host/src/coff_loader.cpp bit-for-bit.
-        def _patched(
-            caps: tuple[int, int],
-            sec: int,
-            name: bytes | None = None,
-            chars: int | None = None,
-            machine: int | None = None,
-        ) -> Path:
+        def _patched(caps: tuple[int, int], sec: int,
+                     name: bytes | None = None, chars: int | None = None,
+                     machine: int | None = None) -> Path:
             raw = bytearray(f3p._synthetic_obj(*caps))
             if machine is not None:
                 struct.pack_into("<H", raw, 0, machine)
             if name is not None:
-                raw[20 + sec * 40 : 20 + sec * 40 + 8] = name
+                raw[20 + sec * 40:20 + sec * 40 + 8] = name
             if chars is not None:
                 struct.pack_into("<I", raw, 20 + sec * 40 + 36, chars)
             p = Path(td) / f"p{sec}_{abs(hash((name, chars, machine))) % 99991}.obj"
@@ -5811,98 +4677,69 @@ def self_test() -> int:
         wx = _patched((8, 0), 1, chars=0xA0000020)  # WRITE|EXECUTE .text
         check("image-E1003", any(c == "E1003" for c, _ in _check_image(wx)))
         wr = _patched((8, 0), 1, chars=0xC0000040)  # WRITE|READ .text: clean
-        check(
-            "image-E1003-read-clean", not any(c == "E1003" for c, _ in _check_image(wr))
-        )
+        check("image-E1003-read-clean",
+              not any(c == "E1003" for c, _ in _check_image(wr)))
         tls = _patched((8, 0), 1, name=b".tls$AA\0")
-        check("image-E1004-tls-sub", any(c == "E1004" for c, _ in _check_image(tls)))
+        check("image-E1004-tls-sub",
+              any(c == "E1004" for c, _ in _check_image(tls)))
         tss = _patched((8, 0), 1, name=b"$TSS\0\0\0\0")
-        check("image-E1004-tss", any(c == "E1004" for c, _ in _check_image(tss)))
+        check("image-E1004-tss",
+              any(c == "E1004" for c, _ in _check_image(tss)))
         xcu_zero = _patched((0, 0), 0, name=b".CRT$XCU")
-        check(
-            "image-E1005-zero-clean",
-            not any(c == "E1005" for c, _ in _check_image(xcu_zero)),
-        )
+        check("image-E1005-zero-clean",
+              not any(c == "E1005" for c, _ in _check_image(xcu_zero)))
         xcu_nonzero = _patched((8, 0), 0, name=b".CRT$XCU")
-        check(
-            "image-E1005-nonzero",
-            any(c == "E1005" for c, _ in _check_image(xcu_nonzero)),
-        )
+        check("image-E1005-nonzero",
+              any(c == "E1005" for c, _ in _check_image(xcu_nonzero)))
         i386 = _patched((8, 0), 0, machine=0x14C)
-        check("image-E1002-i386", any(c == "E1002" for c, _ in _check_image(i386)))
+        check("image-E1002-i386",
+              any(c == "E1002" for c, _ in _check_image(i386)))
         arm64 = _patched((8, 0), 0, machine=0xAA64)
-        check("image-E1002-arm64", any(c == "E1002" for c, _ in _check_image(arm64)))
+        check("image-E1002-arm64",
+              any(c == "E1002" for c, _ in _check_image(arm64)))
 
     # preflight sees through comments/strings, catches spaced std:: uses.
     with tempfile.TemporaryDirectory() as td:
-
         def _noisy(text: str) -> Path:
             p = Path(td) / f"n{abs(hash(text)) % 99991}.cpp"
             p.write_text(text, encoding="utf-8")
             return p
 
-        noisy = (
-            "void f() { /* throw */ }\n// std::vector<int> x;\n"
-            'const char *s = "catch";\n'
-        )
+        noisy = ("void f() { /* throw */ }\n// std::vector<int> x;\n"
+                 "const char *s = \"catch\";\n")
         check("preflight-quiet", _preflight(_noisy(noisy)) == [])
-        check(
-            "preflight-spaced-std",
-            any(
-                "std-контейнеры" in f
-                for f in _preflight(_noisy("std :: unordered_set<int> *p;\n"))
-            ),
-        )
-        check(
-            "preflight-real-throw",
-            any(
-                "исключения" in f for f in _preflight(_noisy("void f() { throw 1; }\n"))
-            ),
-        )
+        check("preflight-spaced-std",
+              any("std-контейнеры" in f for f in _preflight(
+                  _noisy("std :: unordered_set<int> *p;\n"))))
+        check("preflight-real-throw",
+              any("исключения" in f for f in _preflight(
+                  _noisy("void f() { throw 1; }\n"))))
         # Stringly domain calls trip §2 in code, stay quiet in comments,
         # and typed enum-ids (the §2-compliant form) stay quiet too.
-        check(
-            "preflight-str-call",
-            any(
-                "строковые доменные" in f
-                for f in _preflight(_noisy('void f() { GetItem("blink"); }\n'))
-            ),
-        )
-        check(
-            "preflight-str-call-quiet",
-            _preflight(_noisy('// GetItem("blink")\n/* Special("x") */\n')) == [],
-        )
-        check(
-            "preflight-typed-id-quiet",
-            _preflight(_noisy("void f() { GetItem(ItemId::Blink); }\n")) == [],
-        )
+        check("preflight-str-call",
+              any("строковые доменные" in f for f in _preflight(
+                  _noisy('void f() { GetItem("blink"); }\n'))))
+        check("preflight-str-call-quiet",
+              _preflight(_noisy('// GetItem("blink")\n'
+                                '/* Special("x") */\n')) == [])
+        check("preflight-typed-id-quiet",
+              _preflight(_noisy("void f() { GetItem(ItemId::Blink); }\n")) == [])
 
     # CLI surface: --json after the subcommand, usage codes, watch --json.
-    check(
-        "json-after-subcommand",
-        build_parser().parse_args(["new", "demo", "--json"]).json is True,
-    )
-    check(
-        "json-before-subcommand",
-        build_parser().parse_args(["--json", "new", "demo"]).json is True,
-    )
-    check(
-        "json-before-doctor",
-        build_parser().parse_args(["--json", "doctor"]).json is True,
-    )
-    check(
-        "json-either-position-agree",
-        build_parser().parse_args(["--json", "watch", "--src", "a", "--dest", "b"]).json
-        is True
-        and build_parser()
-        .parse_args(["watch", "--src", "a", "--dest", "b", "--json"])
-        .json
-        is True,
-    )
+    check("json-after-subcommand",
+          build_parser().parse_args(["new", "demo", "--json"]).json is True)
+    check("json-before-subcommand",
+          build_parser().parse_args(["--json", "new", "demo"]).json is True)
+    check("json-before-doctor",
+          build_parser().parse_args(["--json", "doctor"]).json is True)
+    check("json-either-position-agree",
+          build_parser().parse_args(["--json", "watch", "--src", "a",
+                                     "--dest", "b"]).json is True and
+          build_parser().parse_args(["watch", "--src", "a", "--dest", "b",
+                                     "--json"]).json is True)
     # End-to-end: global --json reaches the command (was silently dropped).
     import io as _io
     import contextlib as _ctxlib
-
     _buf = _io.StringIO()
     with _ctxlib.redirect_stdout(_buf):
         _drc = main(["--json", "doctor"])
@@ -5910,97 +4747,62 @@ def self_test() -> int:
         _ddoc = json.loads(_buf.getvalue())
     except ValueError:
         _ddoc = None
-    check(
-        "json-before-doctor-emits-json",
-        _drc in (0, 1) and isinstance(_ddoc, dict) and "checks" in _ddoc,
-    )
+    check("json-before-doctor-emits-json",
+          _drc in (0, 1) and isinstance(_ddoc, dict) and "checks" in _ddoc)
     check("explain-no-code-is-usage", main(["explain"]) == 2)
     with tempfile.TemporaryDirectory() as td:
         wsrc = Path(td) / "in.obj"
         wdst = Path(td) / "out.obj"
         wsrc.write_bytes(b"v1")
-        check(
-            "watch-json-once",
-            cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True, json=True)) == 0
-            and wdst.read_bytes() == b"v1",
-        )
+        check("watch-json-once",
+              cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
+                             json=True)) == 0 and wdst.read_bytes() == b"v1")
         cyc = Path(td) / "cycle.jsonl"
-        check(
-            "watch-run-cycle-out",
-            cmd_watch(
-                _ns(
-                    src=str(wsrc),
-                    dest=str(wdst),
-                    once=True,
-                    run=sys.executable + " -c 'pass'",
-                    cycle_out=str(cyc),
-                )
-            )
-            == 0
-            and len(cyc.read_text(encoding="utf-8").splitlines()) == 1,
-        )
+        check("watch-run-cycle-out",
+              cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
+                             run=sys.executable + " -c 'pass'",
+                             cycle_out=str(cyc))) == 0 and
+              len(cyc.read_text(encoding="utf-8").splitlines()) == 1)
         # --json watch keeps the same loop contract: edit-cycle is written
         # with or without --run, and a non-positive poll is exit 1.
         cyc2 = Path(td) / "cycle_json.jsonl"
-        check(
-            "watch-json-cycle-out",
-            cmd_watch(
-                _ns(
-                    src=str(wsrc),
-                    dest=str(wdst),
-                    once=True,
-                    json=True,
-                    cycle_out=str(cyc2),
-                )
-            )
-            == 0
-            and len(cyc2.read_text(encoding="utf-8").splitlines()) == 1,
-        )
-        check(
-            "watch-json-bad-poll",
-            cmd_watch(_ns(src="a", dest="b", poll=0, json=True)) == 1,
-        )
+        check("watch-json-cycle-out",
+              cmd_watch(_ns(src=str(wsrc), dest=str(wdst), once=True,
+                             json=True, cycle_out=str(cyc2))) == 0 and
+              len(cyc2.read_text(encoding="utf-8").splitlines()) == 1)
+        check("watch-json-bad-poll",
+              cmd_watch(_ns(src="a", dest="b", poll=0, json=True)) == 1)
         # Tier pins are source bytes (fn_tier_size.py), not an image limit:
         # _check_image must not reject on them, and the pins must match
         # the JSON the gate keeps fresh (no stale fallback in reports).
-        pins = json.loads((REPO / "docs" / "fn_tiers.json").read_text(encoding="utf-8"))
-        check(
-            "tier-pins-fresh",
-            _tier_pins() == (pins["t0_lean"], pins["t1"], pins["all"]),
-        )
+        pins = json.loads((REPO / "docs" / "fn_tiers.json").read_text(
+            encoding="utf-8"))
+        check("tier-pins-fresh",
+              _tier_pins() == (pins["t0_lean"], pins["t1"], pins["all"]))
 
     # doctor names a cause + fix on a toolchain-less PATH.
     checks = _doctor_checks()
-    check(
-        "doctor-shape", all({"name", "ok", "detail", "fix"} <= set(c) for c in checks)
-    )
-    check("doctor-causes-have-fixes", all(c["fix"] for c in checks if not c["ok"]))
+    check("doctor-shape", all({"name", "ok", "detail", "fix"} <= set(c) for c in checks))
+    check("doctor-causes-have-fixes",
+          all(c["fix"] for c in checks if not c["ok"]))
     # buck2 gates only build --plugin; the scaffold flow (new/build --dir,
     # test/pack) works without it, so off Windows it warns instead of fails.
     if os.name != "nt":
         _buck = next(c for c in checks if c["name"] == "buck2")
         check("doctor-buck2-optional", _buck.get("optional") is True)
     # Compiler floor: too old fails, fresh passes, unknown stays silent-ok.
-    check(
-        "cxx-floor-msvc-new",
-        _cxx_floor_status(
-            "Microsoft (R) C/C++ Optimizing Compiler Version 19.38.33134 for x64"
-        )
-        is True,
-    )
-    check(
-        "cxx-floor-msvc-old",
-        _cxx_floor_status(
-            "Microsoft (R) C/C++ Optimizing Compiler Version 19.20.27508 for x64"
-        )
-        is False,
-    )
-    check(
-        "cxx-floor-gcc",
-        _cxx_floor_status("g++ (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0") is True,
-    )
-    check("cxx-floor-gcc-old", _cxx_floor_status("g++ (GCC) 7.5.0") is False)
-    check("cxx-floor-clang", _cxx_floor_status("clang version 14.0.0") is True)
+    check("cxx-floor-msvc-new",
+          _cxx_floor_status("Microsoft (R) C/C++ Optimizing Compiler "
+                            "Version 19.38.33134 for x64") is True)
+    check("cxx-floor-msvc-old",
+          _cxx_floor_status("Microsoft (R) C/C++ Optimizing Compiler "
+                            "Version 19.20.27508 for x64") is False)
+    check("cxx-floor-gcc",
+          _cxx_floor_status("g++ (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0") is True)
+    check("cxx-floor-gcc-old",
+          _cxx_floor_status("g++ (GCC) 7.5.0") is False)
+    check("cxx-floor-clang",
+          _cxx_floor_status("clang version 14.0.0") is True)
     check("cxx-floor-unknown", _cxx_floor_status("") is None)
 
     # docs: broken examples fail, clean pass (freshness covered by api_docs).
@@ -6011,53 +4813,44 @@ def self_test() -> int:
             (droo / name).write_text("", encoding="utf-8")
         check("docs-clean", _check_docs_dir(droo) == [])
         (droo / DOCS_EXAMPLE_FILES[0]).write_text(
-            "bad\n```cpp\nvoid f() {\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nvoid f() {\n```\n", encoding="utf-8")
         check("docs-unbalanced", _check_docs_dir(droo) != [])
         (droo / DOCS_EXAMPLE_FILES[0]).write_text(
             "bad\n```cpp\n#include <vector>\nstd::vector<int> v;\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-banned", _check_docs_dir(droo) != [])
         (droo / DOCS_EXAMPLE_FILES[0]).write_text(
-            'bad\n```cpp\nauto x = GetItem("blink");\n```\n', encoding="utf-8"
-        )
+            'bad\n```cpp\nauto x = GetItem("blink");\n```\n',
+            encoding="utf-8")
         check("docs-strcall", _check_docs_dir(droo) != [])
         # Minor round-1: a new example in docs/areas/ is discovered; the
         # generated docs/api and violation-demo docs/errors stay outside.
         (droo / "docs" / "areas").mkdir()
         (droo / "docs" / "areas" / "new.md").write_text(
             "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-subdir-discovered", _check_docs_dir(droo) != [])
         # Round-1 major: ```c++ illustrations are bounded by an explicit
         # manifest (file + exact count + reason); unlisted/count drift fails.
         (droo / "docs" / "illustrations.json").write_text(
-            json.dumps(
-                {
-                    "files": {
-                        "docs/plan_v3.md": {"count": 1, "reason": "future API sketch"}
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
+            json.dumps({"files": {"docs/plan_v3.md": {
+                "count": 1, "reason": "future API sketch"}}}),
+            encoding="utf-8")
         ill = [("docs/plan_v3.md", 1, "x")]
-        check("illustrations-manifest-ok", _check_docs_illustrations(droo, ill) == [])
-        check(
-            "illustrations-unlisted",
-            _check_docs_illustrations(droo, ill + [("docs/cookbook.md", 1, "y")]) != [],
-        )
-        check(
-            "illustrations-count",
-            _check_docs_illustrations(droo, ill + [("docs/plan_v3.md", 2, "y")]) != [],
-        )
+        check("illustrations-manifest-ok",
+              _check_docs_illustrations(droo, ill) == [])
+        check("illustrations-unlisted",
+              _check_docs_illustrations(
+                  droo, ill + [("docs/cookbook.md", 1, "y")]) != [])
+        check("illustrations-count",
+              _check_docs_illustrations(
+                  droo, ill + [("docs/plan_v3.md", 2, "y")]) != [])
         (droo / "docs" / "illustrations.json").write_text(
-            json.dumps({"files": {"docs/plan_v3.md": {"count": 1, "reason": " "}}}),
-            encoding="utf-8",
-        )
-        check("illustrations-empty-reason", _check_docs_illustrations(droo, ill) != [])
+            json.dumps({"files": {"docs/plan_v3.md": {
+                "count": 1, "reason": " "}}}),
+            encoding="utf-8")
+        check("illustrations-empty-reason",
+              _check_docs_illustrations(droo, ill) != [])
         (droo / "docs" / "illustrations.json").unlink()
         (droo / "docs" / "areas" / "new.md").unlink()
         # SAM-222 fix: сбросить временный файл с заведомо плохим примером —
@@ -6069,40 +4862,38 @@ def self_test() -> int:
         sem = droo / "docs" / "cookbook.md"
         sem.write_text(
             "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-unknown-call", _check_docs_dir(droo) != [])
         sem.write_text(
-            "bad\n```cpp\nUndefinedTypeNoSuchThing v;\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nUndefinedTypeNoSuchThing v;\n```\n",
+            encoding="utf-8")
         check("docs-unknown-type", _check_docs_dir(droo) != [])
-        sem.write_text('bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
+        sem.write_text(
+            'bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
         check("docs-string-number", _check_docs_dir(droo) != [])
         # Round-2/3 probes: member calls, qualified tails on known types
         # and bare uses fail in the semantic file...
         sem.write_text(
             "bad\n```cpp\nvoid f(CHero me) { me.NoSuchMethodXYZ(); }\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-unknown-member", _check_docs_dir(droo) != [])
         sem.write_text(
-            "bad\n```cpp\nauto x = World::NoSuchMethodXYZ();\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nauto x = World::NoSuchMethodXYZ();\n```\n",
+            encoding="utf-8")
         check("docs-unknown-qual-tail", _check_docs_dir(droo) != [])
         sem.write_text(
             "bad\n```cpp\nint f() { return undefined_variable_xyz; }\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-unknown-bare", _check_docs_dir(droo) != [])
         sem.write_text("", encoding="utf-8")
         # ...and in a former non-semantic file (coverage is all-files now).
         vk = droo / "docs" / "value_kinds.md"
         vk.write_text(
             "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-strictfile-call", _check_docs_dir(droo) != [])
-        vk.write_text('bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
+        vk.write_text(
+            'bad\n```cpp\nint y = "hello";\n```\n', encoding="utf-8")
         check("docs-strictfile-string-number", _check_docs_dir(droo) != [])
         vk.write_text("", encoding="utf-8")
         # No file-level exemptions (U-13: every ```cpp block compiles):
@@ -6110,28 +4901,26 @@ def self_test() -> int:
         plan = droo / "docs" / "plan_v3.md"
         plan.write_text(
             "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-planfile-names", _check_docs_dir(droo) != [])
-        plan.write_text("bad\n```cpp\nvoid f() {\n```\n", encoding="utf-8")
+        plan.write_text(
+            "bad\n```cpp\nvoid f() {\n```\n", encoding="utf-8")
         check("docs-planfile-balance", _check_docs_dir(droo) != [])
         plan.write_text(
-            "ok\n```c++\nauto x = UndefinedFutureApi(1,2);\n```\n", encoding="utf-8"
-        )
-        check(
-            "docs-illustration-names",
-            _check_docs_dir(droo) == [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
-        plan.write_text("bad\n```c++\nvoid f() {\n```\n", encoding="utf-8")
+            "ok\n```c++\nauto x = UndefinedFutureApi(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-illustration-names",
+              _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
+        plan.write_text(
+            "bad\n```c++\nvoid f() {\n```\n", encoding="utf-8")
         check("docs-illustration-balance", _check_docs_dir(droo) != [])
         plan.write_text("", encoding="utf-8")
         # Stale `cpp,sketch` fence: neither an example nor an
         # illustration — fail closed with a repair hint.
         sem.write_text(
             "bad\n```cpp,sketch\nauto x = undefined_function_xyz(1,2);\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-stalefence-fails", _check_docs_dir(droo) != [])
         sem.write_text("", encoding="utf-8")
         # Signature checks against real header parses (U-13): wrong
@@ -6140,150 +4929,123 @@ def self_test() -> int:
         # dangling operator all fail; correct calls pass.
         sem.write_text(
             "bad\n```cpp\nvoid f(CHero me) { me.Health(1, 2, 3); }\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-arity-member", _check_docs_dir(droo) != [])
         sem.write_text(
-            'bad\n```cpp\nvoid f(CHero me) { me.Health("oops"); }\n```\n',
-            encoding="utf-8",
-        )
+            "bad\n```cpp\nvoid f(CHero me) { me.Health(\"oops\"); }\n```\n",
+            encoding="utf-8")
         check("docs-arity-string-arg", _check_docs_dir(droo) != [])
         sem.write_text(
-            "bad\n```cpp\nauto x = dota::dx::InGame(1, 2, 3);\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nauto x = dota::dx::InGame(1, 2, 3);\n```\n",
+            encoding="utf-8")
         check("docs-arity-qual", _check_docs_dir(droo) != [])
-        sem.write_text('bad\n```cpp\nHealth h = "hello";\n```\n', encoding="utf-8")
+        sem.write_text(
+            "bad\n```cpp\nHealth h = \"hello\";\n```\n",
+            encoding="utf-8")
         check("docs-string-unit", _check_docs_dir(droo) != [])
-        sem.write_text("bad\n```cpp\nauto x = ;;;\n```\n", encoding="utf-8")
+        sem.write_text(
+            "bad\n```cpp\nauto x = ;;;\n```\n", encoding="utf-8")
         check("docs-missing-init", _check_docs_dir(droo) != [])
         sem.write_text(
             "bad\n```cpp\nvoid f(CHero me) { me.Health(); + ; }\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-dangling-op", _check_docs_dir(droo) != [])
         # Round-4 probes (review rounds 1-7): compiler-grade classes the
         # name/arity lint used to miss must all fail the gate.
-        sem.write_text("bad\n```cpp\nint x = 1 int y = 2;\n```\n", encoding="utf-8")
+        sem.write_text(
+            "bad\n```cpp\nint x = 1 int y = 2;\n```\n", encoding="utf-8")
         check("docs-missing-semi", _check_docs_dir(droo) != [])
-        sem.write_text("bad\n```cpp\nint x = 1 2;\n```\n", encoding="utf-8")
+        sem.write_text(
+            "bad\n```cpp\nint x = 1 2;\n```\n", encoding="utf-8")
         check("docs-stacked-lit", _check_docs_dir(droo) != [])
-        sem.write_text("bad\n```cpp\nint x = 1 + * 2;\n```\n", encoding="utf-8")
+        sem.write_text(
+            "bad\n```cpp\nint x = 1 + * 2;\n```\n", encoding="utf-8")
         check("docs-bad-deref", _check_docs_dir(droo) != [])
         sem.write_text(
-            "bad\n```cpp\nfn::Manifest m{..., .edition = 2};\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nfn::Manifest m{..., .edition = 2};\n```\n",
+            encoding="utf-8")
         check("docs-ellipsis-init", _check_docs_dir(droo) != [])
         sem.write_text(
-            "bad\n```cpp\nDistance d = Duration{1.0f};\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nDistance d = Duration{1.0f};\n```\n",
+            encoding="utf-8")
         check("docs-unit-ctor-mismatch", _check_docs_dir(droo) != [])
         sem.write_text(
-            "bad\n```cpp\nvoid f(CHero me) { int x = me; }\n```\n", encoding="utf-8"
-        )
+            "bad\n```cpp\nvoid f(CHero me) { int x = me; }\n```\n",
+            encoding="utf-8")
         check("docs-fund-from-class", _check_docs_dir(droo) != [])
         sem.write_text(
             "bad\n```cpp\nvoid Tick(dota::CHero me) {\n"
             "  me.MoveTo(900);\n"
             "  dota::Health h = me.DistanceTo(me);\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-review-probe",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:4]),
-        )
-        sem.write_text("bad\n```cpp\nint f() { co_return 1; }\n```\n", encoding="utf-8")
+            encoding="utf-8")
+        check("docs-review-probe", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:4]))
+        sem.write_text(
+            "bad\n```cpp\nint f() { co_return 1; }\n```\n",
+            encoding="utf-8")
         check("docs-coro-outside", _check_docs_dir(droo) != [])
         sem.write_text(
             "bad\n```cpp\nvoid f(CHero me) {\n"
             "  auto x = me.GetAbility<int>(1, 2);\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-template-arity", _check_docs_dir(droo) != [])
         # Round-5 probes (review rounds 1-7): unit algebra the name/arity
         # lint missed must fail the gate: mixed units in a binary `+`
         # (E1203), a unit argument into a foreign strict parameter, an
         # assignment of a foreign unit and a return of a foreign unit.
         sem.write_text(
-            "bad\n```cpp\nauto x = dota::Distance{1.0f} + dota::Duration{1.0f};\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-binop-ctor",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            "bad\n```cpp\nauto x = dota::Distance{1.0f} + "
+            "dota::Duration{1.0f};\n```\n",
+            encoding="utf-8")
+        check("docs-unit-binop-ctor", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "bad\n```cpp\ndota::Distance a = dota::Distance{1.0f};\n"
             "dota::Duration b = dota::Duration{2.0f};\n"
             "dota::Distance c = a + b;\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-binop-vars",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-unit-binop-vars", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "bad\n```cpp\nvoid Tick(dota::CHero me) {\n"
             "  me.MoveTo(dota::Duration{1.0f});\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-arg-mismatch",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-unit-arg-mismatch", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "bad\n```cpp\nvoid f() {\n"
             "  dota::Distance d = dota::Distance{1.0f};\n"
             "  d = dota::Duration{2.0f};\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-assign",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-unit-assign", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "bad\n```cpp\ndota::Distance f() {\n"
             "  return dota::Duration{1.0f};\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-return",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-unit-return", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "bad\n```cpp\ndota::Distance f() {\n"
             "  return dota::Distance{1.0f} + dota::Duration{1.0f};\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-return-binop",
-            _check_docs_dir(droo) != [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-unit-return-binop", _check_docs_dir(droo) != [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         # Same-unit algebra stays clean: no false positives on valid code.
         sem.write_text(
             "ok\n```cpp\ndota::Distance f(dota::Distance d) {\n"
             "  d += d;\n"
             "  return d + d;\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-unit-same-ok",
-            _check_docs_dir(droo) == [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-unit-same-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         # Round-6 probes (review rounds 1-7): compiler-grade classes the
         # gate used to miss must all fail: bare `return;` in a non-void
         # function, assignment into `const`, same-scope redeclaration,
@@ -6291,38 +5053,34 @@ def self_test() -> int:
         # `void`-call as a value, foreign return type, `T v(...)`
         # direct-init and a bare template without arguments.
         for probe_n, probe in (
-            ("ret-void", "bad\n```cpp\nint f() { return; }\n```\n"),
-            (
-                "const-assign",
-                "bad\n```cpp\nvoid g() { const int x = 1; x = 2; }\n```\n",
-            ),
-            (
-                "redecl",
-                "bad\n```cpp\nvoid g() { int probe_x = 1; int probe_x = 2; }\n```\n",
-            ),
-            ("bool-unit", "bad\n```cpp\ndota::Distance d = true;\n```\n"),
-            ("opt-float", "bad\n```cpp\nfloat x = me.Item(ItemId::Sheepstick);\n```\n"),
-            ("void-use", "bad\n```cpp\nvoid Sink() {} int n = Sink();\n```\n"),
-            ("ret-foreign", "bad\n```cpp\nint f(CHero h) { return h; }\n```\n"),
-            ("direct-init-bool", "bad\n```cpp\ndota::Distance d(true);\n```\n"),
-            ("tmpl-noargs", "bad\n```cpp\nvoid g() { fn::Vec v; }\n```\n"),
-            ("ret-empty-void-ok", "ok\n```cpp\nvoid f() { return; }\n```\n"),
-            (
-                "redecl-shadow-ok",
-                "ok\n```cpp\nvoid g() { int x = 1; { int x = 2; } }\n```\n",
-            ),
-            (
-                "for-scope-ok",
-                "ok\n```cpp\nvoid f() { "
-                "for (int i = 0; i < 2; ++i) {} "
-                "for (int i = 0; i < 2; ++i) {} }\n```\n",
-            ),
-            (
-                "void-passthrough-ok",
-                "ok\n```cpp\nvoid g() {} void f() { return g(); }\n```\n",
-            ),
-            ("ctad-list-ok", "ok\n```cpp\nfn::Hysteresis h{1};\n```\n"),
-        ):
+                ("ret-void", "bad\n```cpp\nint f() { return; }\n```\n"),
+                ("const-assign", "bad\n```cpp\nvoid g() { "
+                 "const int x = 1; x = 2; }\n```\n"),
+                ("redecl", "bad\n```cpp\nvoid g() { int probe_x = 1; "
+                 "int probe_x = 2; }\n```\n"),
+                ("bool-unit", "bad\n```cpp\ndota::Distance d = true;"
+                 "\n```\n"),
+                ("opt-float", "bad\n```cpp\nfloat x = "
+                 "me.Item(ItemId::Sheepstick);\n```\n"),
+                ("void-use", "bad\n```cpp\nvoid Sink() {} "
+                 "int n = Sink();\n```\n"),
+                ("ret-foreign", "bad\n```cpp\nint f(CHero h) "
+                 "{ return h; }\n```\n"),
+                ("direct-init-bool", "bad\n```cpp\ndota::Distance d(true);"
+                 "\n```\n"),
+                ("tmpl-noargs", "bad\n```cpp\nvoid g() { fn::Vec v; }"
+                 "\n```\n"),
+                ("ret-empty-void-ok", "ok\n```cpp\nvoid f() { return; }"
+                 "\n```\n"),
+                ("redecl-shadow-ok", "ok\n```cpp\nvoid g() { int x = 1; "
+                 "{ int x = 2; } }\n```\n"),
+                ("for-scope-ok", "ok\n```cpp\nvoid f() { "
+                 "for (int i = 0; i < 2; ++i) {} "
+                 "for (int i = 0; i < 2; ++i) {} }\n```\n"),
+                ("void-passthrough-ok", "ok\n```cpp\nvoid g() {} "
+                 "void f() { return g(); }\n```\n"),
+                ("ctad-list-ok", "ok\n```cpp\nfn::Hysteresis h{1};"
+                 "\n```\n")):
             sem.write_text(probe, encoding="utf-8")
             got = _check_docs_dir(droo)
             if probe_n.endswith("-ok"):
@@ -6335,8 +5093,7 @@ def self_test() -> int:
         newf = droo / "docs" / "extra_probe.md"
         newf.write_text(
             "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
-            encoding="utf-8",
-        )
+            encoding="utf-8")
         check("docs-newfile-covered", _check_docs_dir(droo) != [])
         newf.unlink()
         sem.write_text(
@@ -6344,13 +5101,9 @@ def self_test() -> int:
             "  auto hp = me.Health();\n"
             "  (void)hp;\n"
             "}\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-arity-ok",
-            _check_docs_dir(droo) == [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-arity-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text("", encoding="utf-8")
         # Fragments share the file context (order-independent), `auto`
         # and template-typed fields declare, attribute macros prefix decls.
@@ -6363,61 +5116,43 @@ def self_test() -> int:
             "  void f() { (void)combo_; }\n"
             "};\n"
             "DOTA_EXPORT_ATTR const uint64_t DotaPluginCaps = 1;\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-context-ok",
-            _check_docs_dir(droo) == [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-context-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.write_text(
             "ok\n```cpp\nfor (CNPC c : World::LaneCreeps()) { (void)c; }\n```\n",
-            encoding="utf-8",
-        )
-        check(
-            "docs-resolve-ok",
-            _check_docs_dir(droo) == [],
-            "; ".join(_check_docs_dir(droo)[:3]),
-        )
+            encoding="utf-8")
+        check("docs-resolve-ok", _check_docs_dir(droo) == [],
+              "; ".join(_check_docs_dir(droo)[:3]))
         sem.unlink()
         check("docs-missing", _check_docs_dir(droo) != [])
     # real tree: examples canonical (pages freshness is api_docs' gate;
     # here only examples, so a stale page never fails this probe).
-    check(
-        "docs-tree-examples",
-        _check_docs_dir(REPO) == [],
-        "; ".join(_check_docs_dir(REPO)[:3]),
-    )
+    check("docs-tree-examples", _check_docs_dir(REPO) == [],
+          "; ".join(_check_docs_dir(REPO)[:3]))
 
     # ps parses and renders a host snapshot.
-    snap = json.dumps(
-        {
-            "plugins": [
-                {
-                    "name": "demo",
-                    "state": "running",
-                    "loaded": True,
-                    "faulted": False,
-                    "fault_code": 0,
-                    "widgets": 1,
-                    "hooks": 2,
-                    "quota_used": 3,
-                    "quota_limit": 10,
-                    "order_links": "",
-                }
-            ]
-        }
-    )
+    snap = json.dumps({"plugins": [{"name": "demo", "state": "running", "loaded": True,
+                                    "faulted": False, "fault_code": 0, "widgets": 1,
+                                    "hooks": 2, "quota_used": 3, "quota_limit": 10,
+                                    "order_links": ""}]})
     try:
         check("ps-roundtrip", "demo" in f3n_ps.render(f3n_ps.parse(snap)))
     except ValueError as e:
         check("ps-roundtrip", False, str(e))
 
+    # debug subcommand: snapshot reader + self-test flag.
+    check("debug-self-test", main(["debug", "--self-test"]) == 0)
+    check("debug-no-files-is-usage", main(["debug", "--json"]) == 1)
+
     # patch-day (SAM-236): needs args or --check, diffs the fixtures.
-    old_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" / "old.json")
-    new_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" / "new.json")
+    old_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" /
+                 "old.json")
+    new_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" /
+                 "new.json")
     check("patch-day-no-args-is-usage", main(["patch-day"]) == 2)
-    check("patch-day-missing-is-usage", main(["patch-day", old_ir]) == 2)
+    check("patch-day-missing-is-usage",
+          main(["patch-day", old_ir]) == 2)
     check("patch-day-check", main(["patch-day", "--check"]) == 0)
     _pbuf = _io.StringIO()
     with _ctxlib.redirect_stdout(_pbuf):
@@ -6426,13 +5161,10 @@ def self_test() -> int:
         _pdoc = json.loads(_pbuf.getvalue())
     except ValueError:
         _pdoc = None
-    check(
-        "patch-day-json-disabled",
-        _prc == 0
-        and isinstance(_pdoc, dict)
-        and "Entity_GetHealth" in [e["verb"] for e in _pdoc.get("disabled", [])]
-        and "Entity_GetTeamNum" in _pdoc.get("enabled", []),
-    )
+    check("patch-day-json-disabled",
+          _prc == 0 and isinstance(_pdoc, dict) and
+          "Entity_GetHealth" in [e["verb"] for e in _pdoc.get("disabled", [])]
+          and "Entity_GetTeamNum" in _pdoc.get("enabled", []))
 
     print("f3n --self-test: " + ("OK" if failures == 0 else "FAILED"))
     return 1 if failures else 0
@@ -6442,21 +5174,13 @@ def _add_json(p: argparse.ArgumentParser) -> None:
     # --json works both before and after the subcommand (CI ergonomics):
     # SUPPRESS keeps the subparser from overwriting a global --json with
     # its own default (argparse would otherwise reset it to False).
-    p.add_argument(
-        "--json",
-        action="store_true",
-        default=argparse.SUPPRESS,
-        help="machine-readable output for CI",
-    )
+    p.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                   help="machine-readable output for CI")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(
-        prog="f3n", description="Fentanyl plugin CLI (SAM-213)"
-    )
-    ap.add_argument(
-        "--json", action="store_true", help="machine-readable output for CI"
-    )
+    ap = argparse.ArgumentParser(prog="f3n", description="Fentanyl plugin CLI (SAM-213)")
+    ap.add_argument("--json", action="store_true", help="machine-readable output for CI")
     ap.add_argument("--self-test", action="store_true", help="run f3n self-tests")
     sub = ap.add_subparsers(dest="cmd")
 
@@ -6466,46 +5190,33 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--form", default="plugin")
     p.add_argument("--style", default="think")
     p.add_argument("--dir", default=None)
-    p.add_argument(
-        "--caps", default=None, help="comma-separated kCap* (default kCapOrders)"
-    )
+    p.add_argument("--caps", default=None, help="comma-separated kCap* (default kCapOrders)")
 
     p = sub.add_parser("build", help="buck2 DLL+COFF or scaffold preflight+stub (U-02)")
     _add_json(p)
     p.add_argument("--dir", default=None)
-    p.add_argument(
-        "--plugin", default=None, help="in-repo plugins/<name>.cpp via buck2"
-    )
-    p.add_argument(
-        "--stub-ok", action="store_true", help="emit stub even with preflight findings"
-    )
+    p.add_argument("--plugin", default=None, help="in-repo plugins/<name>.cpp via buck2")
+    p.add_argument("--stub-ok", action="store_true", help="emit stub even with preflight findings")
 
     p = sub.add_parser("test", help="find kTests + validate scaffold (U-08)")
     _add_json(p)
     p.add_argument("--dir", default=None)
 
-    p = sub.add_parser(
-        "migrate", help="codemod a plugin to a newer API edition (V-03/V-04)"
-    )
+    p = sub.add_parser("migrate", help="codemod a plugin to a newer API "
+                       "edition (V-03/V-04)")
     _add_json(p)
     p.add_argument("--dir", default=None)
-    p.add_argument(
-        "--edition", type=int, default=None, help="target edition (default: current)"
-    )
-    p.add_argument(
-        "--dry-run", action="store_true", help="print the diff report, write nothing"
-    )
+    p.add_argument("--edition", type=int, default=None,
+                   help="target edition (default: current)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="print the diff report, write nothing")
 
     p = sub.add_parser("pack", help="build a .f3p package (K-03)")
     _add_json(p)
     p.add_argument("src")
     p.add_argument("out")
-    p.add_argument(
-        "--sign-key",
-        action="append",
-        default=None,
-        help="private key JSON for ed25519 signing (repeatable)",
-    )
+    p.add_argument("--sign-key", action="append", default=None,
+                   help="private key JSON for ed25519 signing (repeatable)")
 
     p = sub.add_parser("keygen", help="generate an ed25519 signing key (U-27)")
     _add_json(p)
@@ -6516,18 +5227,15 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(p)
     p.add_argument("pkg")
     p.add_argument("--index", required=True)
-    p.add_argument(
-        "--location", required=True, help="package url or index-relative file path"
-    )
+    p.add_argument("--location", required=True,
+                   help="package url or index-relative file path")
     p.add_argument("--keyring", default=None)
     p.add_argument("--summary", default="")
     p.add_argument("--author", default="")
     p.add_argument("--game", default="")
     p.add_argument("--sdk", default="")
 
-    p = sub.add_parser(
-        "install", help="install a plugin (local .f3p or catalog) (U-16)"
-    )
+    p = sub.add_parser("install", help="install a plugin (local .f3p or catalog) (U-16)")
     _add_json(p)
     p.add_argument("pkg", nargs="?", default=None)
     p.add_argument("--name", default=None)
@@ -6535,11 +5243,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", default=None)
     p.add_argument("--store", default=None)
     p.add_argument("--keyring", default=None)
-    p.add_argument(
-        "--allow-unsigned",
-        action="store_true",
-        help="explicit consent for an unsigned LOCAL package",
-    )
+    p.add_argument("--allow-unsigned", action="store_true",
+                   help="explicit consent for an unsigned LOCAL package")
 
     p = sub.add_parser("update", help="update a plugin from the catalog (U-21)")
     _add_json(p)
@@ -6548,9 +5253,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", default=None)
     p.add_argument("--keyring", default=None)
 
-    p = sub.add_parser(
-        "rollback", help="roll a plugin back to the previous version (U-21)"
-    )
+    p = sub.add_parser("rollback", help="roll a plugin back to the previous version (U-21)")
     _add_json(p)
     p.add_argument("name")
     p.add_argument("--store", default=None)
@@ -6562,12 +5265,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("doctor", help="environment diagnostics (U-14)")
     _add_json(p)
-    p.add_argument(
-        "--pkg",
-        action="append",
-        default=None,
-        help="verify a .f3p file signature+hash (repeatable)",
-    )
+    p.add_argument("--pkg", action="append", default=None,
+                   help="verify a .f3p file signature+hash (repeatable)")
     p.add_argument("--store", default=None, help="re-verify an install store")
     p.add_argument("--keyring", default=None)
 
@@ -6575,11 +5274,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(p)
     p.add_argument("--input", default=None)
 
+    p = sub.add_parser("debug", help="debug snapshots: inspector/profile/modules (U-03)")
+    _add_json(p)
+    p.add_argument("files", nargs="*")
+    p.add_argument("--self-test", dest="debug_self_test", action="store_true",
+                   help="run f3n_debug self-tests")
+
     p = sub.add_parser("docs", help="doc examples as tests (U-13)")
     _add_json(p)
-    p.add_argument(
-        "--check", action="store_true", help="lint examples + api-pages freshness"
-    )
+    p.add_argument("--check", action="store_true",
+                   help="lint examples + api-pages freshness")
 
     p = sub.add_parser("watch", help="hot-reload file sync (U-07)")
     _add_json(p)
@@ -6587,27 +5291,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dest", default=None)
     p.add_argument("--poll", type=float, default=0.5)
     p.add_argument("--once", action="store_true")
-    p.add_argument(
-        "--run",
-        default=None,
-        help="rerun this shell-split command on every change (SAM-221)",
-    )
-    p.add_argument(
-        "--cycle-out",
-        default=None,
-        help="append one {seconds} JSON line per synced change",
-    )
+    p.add_argument("--run", default=None,
+                   help="rerun this shell-split command on every change (SAM-221)")
+    p.add_argument("--cycle-out", default=None,
+                   help="append one {seconds} JSON line per synced change")
 
-    p = sub.add_parser(
-        "patch-day",
-        help="patch resilience: IR diff, disabled verbs, codemod hints (V-05)",
-    )
+    p = sub.add_parser("patch-day", help="patch resilience: IR diff, "
+                                         "disabled verbs, codemod hints (V-05)")
     _add_json(p)
     p.add_argument("old", nargs="?", default=None)
     p.add_argument("new", nargs="?", default=None)
-    p.add_argument(
-        "--check", action="store_true", help="hermetic gate: generated header fresh?"
-    )
+    p.add_argument("--check", action="store_true",
+                   help="hermetic gate: generated header fresh?")
     p.add_argument("--report-out", default=None)
     p.add_argument("--verbs-out", default=None)
     p.add_argument("--disable-header-out", default=None)
@@ -6642,14 +5337,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "explain":
         if not args.code and not args.all:
             if args.json:
-                _emit(
-                    {
-                        "ok": False,
-                        "code": "F3N_USAGE",
-                        "error": "explain needs a code or --all",
-                    },
-                    True,
-                )
+                _emit({"ok": False, "code": "F3N_USAGE",
+                       "error": "explain needs a code or --all"}, True)
             else:
                 print("usage: f3n explain <КОД> | --all", file=sys.stderr)
             return 2
@@ -6658,6 +5347,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_doctor(args)
     if args.cmd == "ps":
         return cmd_ps(args)
+    if args.cmd == "debug":
+        return cmd_debug(args)
     if args.cmd == "docs":
         return cmd_docs(args)
     if args.cmd == "watch":
@@ -6670,3 +5361,8 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+
+
+

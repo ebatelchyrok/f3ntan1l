@@ -621,7 +621,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # dropped per A-25 (outside the lion closure); file count 88 unchanged,
 # omni ratio steady at ~2.32x); re-measured via this tool's output,
 # re-pinned to fact.
-CLOSURE_BYTES_PIN = 12055201
+# SAM-217 (plan_v3 U-03/R-16): 12055201 -> 12056119 (+918 at 88 files,
+# same closure: +Inspector_PublishTaskStack row in bridge_def.hpp, the
+# regenerated api_verbs_gen.hpp snapshot and the fn::AsyncFrame publish
+# calls in dota/async.hpp; omni ratio steady at ~2.32x); re-measured via
+# this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 12056119
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

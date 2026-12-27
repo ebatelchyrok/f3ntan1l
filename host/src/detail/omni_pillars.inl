@@ -1052,8 +1052,11 @@ void Profiler_EndZone(uint64_t zone_token) {
             static_cast<uint64_t>(qpc_end.QuadPart) >= qpc_begin) {
             const uint64_t delta =
                 static_cast<uint64_t>(qpc_end.QuadPart) - qpc_begin;
-            dur_ns = delta * 1000000000ULL /
-                     static_cast<uint64_t>(freq.QuadPart);
+            const uint64_t fq = static_cast<uint64_t>(freq.QuadPart);
+            // Split whole seconds before multiplying: delta*freq overflows
+            // u64 for hour-long zones at 10 MHz QPC.
+            dur_ns = (delta / fq) * 1000000000ULL +
+                     ((delta % fq) * 1000000000ULL) / fq;
         }
         host::OmniRuntimeState::ProfilerCompletedZone cz{};
         const std::string &nm = it->second.first;
@@ -1063,6 +1066,7 @@ void Profiler_EndZone(uint64_t zone_token) {
         std::memcpy(cz.name, nm.data(), n);
         cz.name[n] = '\0';
         cz.dur_ns = dur_ns;
+        cz.qpc_begin = qpc_begin;
         cz.qpc_end = static_cast<uint64_t>(qpc_end.QuadPart);
         cz.qpc_freq = static_cast<uint64_t>(freq.QuadPart);
         cz.depth = static_cast<uint8_t>(
@@ -1084,28 +1088,6 @@ void Profiler_EndZone(uint64_t zone_token) {
         host::g_Omni.active_zones.erase(it);
     }
     if (host::g_Omni.zone_depth > 0) --host::g_Omni.zone_depth;
-}
-
-// SAM-217: counters snapshot for tests and the headless JSON export.
-ProfilerSnapshot Profiler_SnapshotForTest() {
-    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
-    ProfilerSnapshot s{};
-    s.total = host::g_Omni.profiler_zones_total;
-    s.over_budget = host::g_Omni.profiler_zones_over_budget;
-    s.max_dur_ns = host::g_Omni.profiler_max_dur_ns;
-    s.stored = host::g_Omni.completed_zones.size();
-    std::memcpy(s.max_name, host::g_Omni.profiler_max_name,
-                sizeof(s.max_name));
-    return s;
-}
-
-void Profiler_ResetForTest() {
-    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
-    host::g_Omni.completed_zones.clear();
-    host::g_Omni.profiler_zones_total = 0;
-    host::g_Omni.profiler_zones_over_budget = 0;
-    host::g_Omni.profiler_max_dur_ns = 0;
-    host::g_Omni.profiler_max_name[0] = '\0';
 }
 
 // SAM-217: headless Chrome-trace-compatible export of completed profiler
@@ -1131,18 +1113,11 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
                     sizeof(snap.max_name));
         const auto &ring = host::g_Omni.completed_zones;
         if (!ring.empty()) {
-            uint64_t base = ring.front().qpc_end;
-            for (const auto &cz : ring) {
-                // Double math: dur_ns * freq overflows u64 for hour-long
-                // zones; precision loss (~ticks) is invisible in us.
-                const uint64_t sub = static_cast<uint64_t>(
-                    static_cast<double>(cz.dur_ns) *
-                    (static_cast<double>(cz.qpc_freq) / 1000000000.0));
-                const uint64_t begin =
-                    cz.qpc_end > sub ? cz.qpc_end - sub : 0;
-                if (begin < base)
-                    base = begin;
-            }
+            // Chrome trace "X" events: ts is the zone START, dur its length.
+            uint64_t base = ring.front().qpc_begin;
+            for (const auto &cz : ring)
+                if (cz.qpc_begin < base)
+                    base = cz.qpc_begin;
             evs.reserve(ring.size());
             for (const auto &cz : ring) {
                 Ev e{};
@@ -1150,7 +1125,7 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
                 if (cz.qpc_freq != 0) {
                     const double to_us =
                         1000000.0 / static_cast<double>(cz.qpc_freq);
-                    e.ts_us = (static_cast<double>(cz.qpc_end) -
+                    e.ts_us = (static_cast<double>(cz.qpc_begin) -
                                static_cast<double>(base)) *
                               to_us;
                     e.dur_us = static_cast<double>(cz.dur_ns) / 1000.0;
@@ -1174,9 +1149,18 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
     head += std::to_string(snap.max_dur_ns);
     head += ",\"max_name\":\"";
     for (const char *p = snap.max_name; *p; ++p) {
-        if (*p == '\"' || *p == '\\')
+        const unsigned char c = static_cast<unsigned char>(*p);
+        if (c == '"' || c == '\\') {
             head += '\\';
-        head += *p;
+            head += static_cast<char>(c);
+        } else if (c < 0x20) {
+            char esc[7]{};
+            std::snprintf(esc, sizeof(esc), "\\u%04x",
+                          static_cast<unsigned>(c));
+            head += esc;
+        } else {
+            head += static_cast<char>(c);
+        }
     }
     head += "\"},\"traceEvents\":[";
     const std::string tail("]}");
@@ -1187,9 +1171,18 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
     for (const Ev &e : evs) {
         std::string esc;
         for (const char *p = e.name; *p; ++p) {
-            if (*p == '\"' || *p == '\\')
+            const unsigned char c = static_cast<unsigned char>(*p);
+            if (c == '\"' || c == '\\') {
                 esc += '\\';
-            esc += *p;
+                esc += static_cast<char>(c);
+            } else if (c < 0x20) {
+                char u[7]{};
+                std::snprintf(u, sizeof(u), "\\u%04x",
+                              static_cast<unsigned>(c));
+                esc += u;
+            } else {
+                esc += static_cast<char>(c);
+            }
         }
         // Size the event exactly first: a truncated snprintf buffer is
         // dropped whole below, never pasted as a prefix.
@@ -1237,18 +1230,20 @@ size_t Profiler_ExportJson(char *out, size_t cap) {
 }
 
 bool DevTools_IsInspectorOpen() {
-    std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
-    return host::g_Omni.inspector_open;
+    return host::g_Omni.inspector_open.load(std::memory_order_relaxed);
 }
 
 void DevTools_SetInspectorOpen(bool open) {
     std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
-    host::g_Omni.inspector_open = open;
+    host::g_Omni.inspector_open.store(open, std::memory_order_relaxed);
+    if (!open)
+        host::g_Omni.async_task_stacks.clear();
 }
 
 // SAM-217: debug-overlay enable flag (menu command; see overlay checkbox in
 // RenderEntityAndPluginInspectors). Render_* verbs gate on it in
-// RenderTelemetryState::Record; default on.
+// RenderTelemetryState::Record; default on in debug, off under NDEBUG
+// (plan_v3 U-11: overlays stripped from the user build).
 bool DebugOverlays_IsEnabled() {
     std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
     return host::g_Omni.debug_overlays_enabled;
