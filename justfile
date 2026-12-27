@@ -460,6 +460,8 @@ f3n-check:
     $ErrorActionPreference = 'Stop'
     python tools/f3n.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/f3n.py debug --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
@@ -1457,8 +1459,13 @@ fn-budget-check:
     # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
     # required by the api-docs completeness gate (D-22); tier/dota edges
     # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
-    # re-pinned to fact.
-    $allmax = 1706004
+    # Merge SAM-217 + dev (this merge, union): all 1707214 = 1706004 (dev
+    # pin: SAM-222 CI fix 3) + 1210 (SAM-217-only fn/coro.hpp growth:
+    # AsyncStackTrace/AsyncFrame async-stack export + re-annotated header
+    # codegen lines, plan v3 U-03; T0 lean 113311 / T1 357611 both sides
+    # exact, tier/dota edges unchanged); docs/fn_tiers.json regenerated -
+    # carries the same fact; re-pinned to fact.
+    $allmax = 1707214
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

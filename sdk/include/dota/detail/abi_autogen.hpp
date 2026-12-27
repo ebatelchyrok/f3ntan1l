@@ -140,7 +140,10 @@ namespace dota::detail {
 // Верб Watchdog_SetBudgetUs удалён из таблицы (состав и порядок остального —
 // те же, новый пин 0x8FAB09BF при 601); слово версии — след ломающего
 // удаления -> 0x001E'000F.
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'000Fu;
+// SAM-217 (U-03/R-16): +Inspector_PublishTaskStack Appendix [Group:Inspector]
+// (30.1): task async stack reaches the host Tasks window/snapshot -> revision
+// 0x000F -> 0x0010 (602 verbs).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0010u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -227,12 +230,12 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // именно поэтому слово версии и пин бампятся, legacy-плагины той же мажоры
 // отсекаются пином) -> 0x8FAB09BF при 601 (тот же метод: воспроизводит
 // 0x768DEC4A на 602 вербах до изменения).
-inline constexpr uint32_t kPinnedApiPin = 0x8FAB09BFu;
-inline constexpr uint32_t kPinnedApiCount = 601u;
-static_assert(kApiPin == 0x8FAB09BFu,
+inline constexpr uint32_t kPinnedApiPin = 0x6FAC6FA8u;
+inline constexpr uint32_t kPinnedApiCount = 602u;
+static_assert(kApiPin == 0x6FAC6FA8u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 601u,
+static_assert(kApiCount == 602u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

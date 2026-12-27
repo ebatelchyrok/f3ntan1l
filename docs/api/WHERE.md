@@ -1564,6 +1564,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::AsyncDepth` | `sdk/include/fn/coro.hpp` | длина цепочки родителей от кадра (включая его самого). |
 | `fn::AsyncFile` | `sdk/include/fn/coro.hpp` | файл co_await, создавшего кадр (view в статику вызывающего). |
 | `fn::AsyncLine` | `sdk/include/fn/coro.hpp` | строка co_await, создавшего кадр. |
+| `fn::AsyncStackTrace` | `sdk/include/fn/coro.hpp` | выгрузить цепочку async-стека в буферы вызывающего (для инспектора, |
 | `fn::Channel::CurrentTask` | `sdk/include/fn/sync_send.hpp` | handle текущей задачи пула (0 вне пула/без верба) для producer_task_. |
 | `fn::Channel::RecvOp::Undonate` | `sdk/include/fn/sync_send.hpp` | снять одну донацию с продюсера (один эпизод ожидания). |
 | `fn::CheckEdition` | `sdk/include/fn/manifest.hpp` | сверить издание плагина с изданием хоста до выполнения кода. |

@@ -18,6 +18,7 @@
   python3 tools/f3n.py explain <КОД>
   python3 tools/f3n.py doctor [--pkg <пакет.f3p>] [--store <каталог>]
   python3 tools/f3n.py ps --input <снимок.json>
+  python3 tools/f3n.py debug <снимок.json>... | --self-test
   python3 tools/f3n.py docs --check
   python3 tools/f3n.py watch --src <obj> --dest <obj> [--once] [--run CMD --cycle-out FILE]
 
@@ -56,6 +57,7 @@ import codemod_sam216  # noqa: E402
 import f3n_catalog  # noqa: E402
 import f3n_explain  # noqa: E402
 import f3n_keys  # noqa: E402
+import f3n_debug  # noqa: E402
 import f3n_ps  # noqa: E402
 import f3n_watch  # noqa: E402
 import f3p  # noqa: E402
@@ -2871,8 +2873,8 @@ def _tier_pins() -> tuple[int, int, int]:
     except (OSError, ValueError, KeyError, TypeError):
         # shortcut: копия пинов на случай нечитаемого JSON (fn_tier_size.py
         # --check держит JSON свежим; при расхождении обновить и фолбэк).
-        # Факт docs/fn_tiers.json: T0 lean 113311 / T1 357611 / all 1706004.
-        return (113311, 357611, 1706004)
+        # Факт docs/fn_tiers.json: T0 lean 113311 / T1 357611 / all 1707214.
+        return (113311, 357611, 1707214)
 
 
 def _image_tier(size: int) -> str:
@@ -4089,6 +4091,37 @@ def cmd_ps(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_debug(args: argparse.Namespace) -> int:
+    if args.debug_self_test:
+        return 1 if f3n_debug.self_test() else 0
+    if not args.files:
+        return _fail("F3N_DEBUG", "no snapshot files", args.json,
+                     "usage: f3n debug SNAPSHOT.json ... | --self-test "
+                     "(inspector/profile/modules/ps snapshots)")
+    snaps = []
+    for path in args.files:
+        try:
+            kind, doc = f3n_debug.detect(Path(path).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            return _fail("F3N_DEBUG", f"bad snapshot {path}: {e}", args.json,
+                         "pass JSON exported by Fentanyl*Json, one or more files")
+        if args.json:
+            snaps.append({"path": str(path), "kind": kind, "doc": doc})
+            continue
+        print(f"== {path} ({kind}) ==")
+        if kind == "profiler":
+            sys.stdout.write(f3n_debug.render_profile(doc))
+        elif kind == "modules":
+            sys.stdout.write(f3n_debug.render_debug(doc))
+        elif kind == "inspector":
+            sys.stdout.write(f3n_debug.render_inspector(doc))
+        else:
+            sys.stdout.write(f3n_ps.render(doc))
+    if args.json:
+        _emit({"ok": True, "snapshots": snaps}, True)
+    return 0
+
+
 def cmd_explain(args: argparse.Namespace) -> int:
     if args.all:
         reg = REPO / "docs" / "errors" / "registry.json"
@@ -5108,6 +5141,10 @@ def self_test() -> int:
     except ValueError as e:
         check("ps-roundtrip", False, str(e))
 
+    # debug subcommand: snapshot reader + self-test flag.
+    check("debug-self-test", main(["debug", "--self-test"]) == 0)
+    check("debug-no-files-is-usage", main(["debug", "--json"]) == 1)
+
     # patch-day (SAM-236): needs args or --check, diffs the fixtures.
     old_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" /
                  "old.json")
@@ -5237,6 +5274,12 @@ def build_parser() -> argparse.ArgumentParser:
     _add_json(p)
     p.add_argument("--input", default=None)
 
+    p = sub.add_parser("debug", help="debug snapshots: inspector/profile/modules (U-03)")
+    _add_json(p)
+    p.add_argument("files", nargs="*")
+    p.add_argument("--self-test", dest="debug_self_test", action="store_true",
+                   help="run f3n_debug self-tests")
+
     p = sub.add_parser("docs", help="doc examples as tests (U-13)")
     _add_json(p)
     p.add_argument("--check", action="store_true",
@@ -5304,6 +5347,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_doctor(args)
     if args.cmd == "ps":
         return cmd_ps(args)
+    if args.cmd == "debug":
+        return cmd_debug(args)
     if args.cmd == "docs":
         return cmd_docs(args)
     if args.cmd == "watch":

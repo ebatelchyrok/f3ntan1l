@@ -51,6 +51,23 @@ inline uint32_t AsyncLine(const AsyncFrame &f) noexcept { return f.line; }
 - **Source:** —
 - **Since:** —
 
+## `fn::AsyncStackTrace`
+
+```cpp
+inline size_t AsyncStackTrace(const AsyncFrame *f, const char **files, uint32_t *lines, size_t cap) noexcept {
+```
+
+- **What:** выгрузить цепочку async-стека в буферы вызывающего (для инспектора,
+- **Low-level:** проход по указателям, ни во что не lowers.
+- **Cost:** O(min(глубина, cap)), без аллокаций и блокировок.
+- **Thread:** owning thread; кадры должны быть живы.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(min(глубина, cap)), без аллокаций и блокировок.
+- **Source:** —
+- **Since:** —
+
 ## `fn::Generator::HasFrame`
 
 ```cpp

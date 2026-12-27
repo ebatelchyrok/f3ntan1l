@@ -497,6 +497,18 @@ struct TaskPromiseBase : PromiseMemBase {
     std::coroutine_handle<> active_child{};
     bool awaiting_child = false;
     fn::AsyncFrame frame{};
+    // SAM-217 U-03/R-16: innermost suspended child promise (child frame
+    // chain); Step publishes its frame chain to the inspector Tasks view.
+    // active_parent_pr is the back-pointer used to unlink on destroy.
+    TaskPromiseBase* active_child_pr = nullptr;
+    TaskPromiseBase* active_parent_pr = nullptr;
+
+    const fn::AsyncFrame* InnermostFrame() const noexcept {
+        const TaskPromiseBase* cur = this;
+        while (cur->active_child_pr != nullptr)
+            cur = cur->active_child_pr;
+        return &cur->frame;
+    }
 
     ~TaskPromiseBase() noexcept { AbandonPending(); }
 
@@ -514,6 +526,8 @@ struct TaskPromiseBase : PromiseMemBase {
             active_child = {};
         }
         awaiting_child = false;
+        active_child_pr = nullptr;
+        active_parent_pr = nullptr;
         parent = {};
         child_step = nullptr;
         child_ctx = nullptr;
@@ -592,6 +606,9 @@ inline bool StepChildHandle(void* p) noexcept {
     if (!h || h.done()) return false;
     auto& pr = h.promise();
     if (pr.stop.stop_requested()) {
+        if (pr.active_parent_pr != nullptr &&
+            pr.active_parent_pr->active_child_pr == &pr)
+            pr.active_parent_pr->active_child_pr = nullptr;
         h.destroy();
         *static_cast<HandleT*>(p) = {};
         return false;
@@ -1268,6 +1285,16 @@ public:
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
         auto& pr = coro_.promise();
+        auto publish = [&](const fn::AsyncFrame* f) noexcept {
+            if (::dota::detail::g_Api &&
+                ::dota::detail::g_Api->Inspector_PublishTaskStack)
+                ::dota::detail::g_Api->Inspector_PublishTaskStack(
+                    reinterpret_cast<uint64_t>(coro_.address()), f);
+        };
+        // SAM-217 U-03/R-16: the suspended task's async stack lives in the
+        // inspector Tasks window / snapshot (game thread; frame is current
+        // co_await site from the previous suspension).
+        publish(pr.InnermostFrame());
         if (pr.stop.stop_requested()) {
             Cancel();
             return false;
@@ -1285,7 +1312,12 @@ public:
             pr.child_ctx = nullptr;
         }
         coro_.resume();
-        return !coro_.done();
+        if (coro_.done()) {
+            publish(nullptr);
+            return false;
+        }
+        publish(pr.InnermostFrame());
+        return true;
     }
 
     // Unit: —
@@ -1296,6 +1328,10 @@ public:
     // Since: —
     void Cancel() noexcept {
         if (coro_) {
+            if (::dota::detail::g_Api &&
+                ::dota::detail::g_Api->Inspector_PublishTaskStack)
+                ::dota::detail::g_Api->Inspector_PublishTaskStack(
+                    reinterpret_cast<uint64_t>(coro_.address()), nullptr);
             coro_.promise().AbandonPending();
             coro_.destroy();
             coro_ = {};
@@ -1446,6 +1482,8 @@ public:
                     child_pr.frame.parent = &parent_pr.frame;
                     child_pr.frame.file = site_file_;
                     child_pr.frame.line = site_line_;
+                    child_pr.active_parent_pr = &parent_pr;
+                    parent_pr.active_child_pr = &child_pr;
                     parent_pr.SetChild(
                         &detail_async::StepChildHandle<HandleType>,
                         &child_coro);
@@ -1456,6 +1494,8 @@ public:
                 child_pr.frame.parent = &parent_pr.frame;
                 child_pr.frame.file = site_file_;
                 child_pr.frame.line = site_line_;
+                child_pr.active_parent_pr = &parent_pr;
+                parent_pr.active_child_pr = &child_pr;
                 parent_pr.active_child = child_coro;
                 parent_pr.awaiting_child = true;
                 linked_parent_ = &parent_pr;
@@ -1517,6 +1557,7 @@ public:
                     linked_parent_->child_ctx = nullptr;
                 }
                 linked_parent_->active_child = {};
+                linked_parent_->active_child_pr = nullptr;
                 linked_parent_->awaiting_child = false;
                 linked_parent_ = nullptr;
             }
@@ -1638,6 +1679,16 @@ public:
     bool Step() noexcept {
         if (!coro_ || coro_.done()) return false;
         auto& pr = coro_.promise();
+        auto publish = [&](const fn::AsyncFrame* f) noexcept {
+            if (::dota::detail::g_Api &&
+                ::dota::detail::g_Api->Inspector_PublishTaskStack)
+                ::dota::detail::g_Api->Inspector_PublishTaskStack(
+                    reinterpret_cast<uint64_t>(coro_.address()), f);
+        };
+        // SAM-217 U-03/R-16: the suspended task's async stack lives in the
+        // inspector Tasks window / snapshot (game thread; frame is current
+        // co_await site from the previous suspension).
+        publish(pr.InnermostFrame());
         if (pr.stop.stop_requested()) {
             Cancel();
             return false;
@@ -1655,7 +1706,12 @@ public:
             pr.child_ctx = nullptr;
         }
         coro_.resume();
-        return !coro_.done();
+        if (coro_.done()) {
+            publish(nullptr);
+            return false;
+        }
+        publish(pr.InnermostFrame());
+        return true;
     }
 
     // Unit: —
@@ -1666,6 +1722,10 @@ public:
     // Since: —
     void Cancel() noexcept {
         if (coro_) {
+            if (::dota::detail::g_Api &&
+                ::dota::detail::g_Api->Inspector_PublishTaskStack)
+                ::dota::detail::g_Api->Inspector_PublishTaskStack(
+                    reinterpret_cast<uint64_t>(coro_.address()), nullptr);
             coro_.promise().AbandonPending();
             coro_.destroy();
             coro_ = {};
@@ -1801,6 +1861,8 @@ public:
                     child_pr.frame.parent = &parent_pr.frame;
                     child_pr.frame.file = site_file_;
                     child_pr.frame.line = site_line_;
+                    child_pr.active_parent_pr = &parent_pr;
+                    parent_pr.active_child_pr = &child_pr;
                     parent_pr.SetChild(
                         &detail_async::StepChildHandle<HandleType>,
                         &child_coro);
@@ -1811,6 +1873,8 @@ public:
                 child_pr.frame.parent = &parent_pr.frame;
                 child_pr.frame.file = site_file_;
                 child_pr.frame.line = site_line_;
+                child_pr.active_parent_pr = &parent_pr;
+                parent_pr.active_child_pr = &child_pr;
                 parent_pr.active_child = child_coro;
                 parent_pr.awaiting_child = true;
                 linked_parent_ = &parent_pr;
@@ -1861,6 +1925,7 @@ public:
                     linked_parent_->child_ctx = nullptr;
                 }
                 linked_parent_->active_child = {};
+                linked_parent_->active_child_pr = nullptr;
                 linked_parent_->awaiting_child = false;
                 linked_parent_ = nullptr;
             }
