@@ -61,6 +61,7 @@
 #include <unordered_set>
 #include <vector>
 #include <winhttp.h>
+#include "fn/coro.hpp"
 #include "schema_bridge_internal.hpp"
 
 // Split from schema_bridge.cpp (feat/host-split): byte-verbatim move, zero behavior change. // -> schema_bridge_abi_services.cpp
@@ -1701,4 +1702,55 @@ void Trace_ZoneBegin(const char *name, const char *file, uint32_t line) {
                         file ? file : "", line);
 }
 void Trace_ZoneEnd() { host::RecordZoneEnd(ResolveZoneOwner()); }
+
+// SAM-217 (U-03/R-16): plugin Task publishes its suspended async stack; the
+// walk is fn::AsyncStackTrace (innermost first). Captured only while the
+// inspector is open; nullptr/empty erases the entry.
+void Inspector_PublishTaskStack(uint64_t task_key,
+                                const fn::AsyncFrame *frame) {
+  // Fast path: closed inspector (every Task::Step call hits this).
+  if (!host::g_Omni.inspector_open.load(std::memory_order_relaxed))
+    return;
+  const uint64_t owner = ResolveZoneOwner();
+  std::lock_guard<std::mutex> lock(host::g_Omni.mtx);
+  std::vector<std::pair<std::string, uint32_t>> frames;
+  if (frame != nullptr) {
+    constexpr size_t kCap = host::OmniRuntimeState::kAsyncTaskFrameCap;
+    const char *files[kCap]{};
+    uint32_t lines[kCap]{};
+    const size_t n = fn::AsyncStackTrace(frame, files, lines, kCap);
+    frames.reserve(n);
+    for (size_t i = 0; i < n; ++i) {
+      // The root task frame has no await site yet (null file): skip it.
+      if (files[i] == nullptr || lines[i] == 0)
+        continue;
+      std::string f(files[i]);
+      if (f.size() > 120)
+        f.resize(120);
+      frames.emplace_back(std::move(f), lines[i]);
+    }
+  }
+  auto &list = host::g_Omni.async_task_stacks;
+  auto it = list.begin();
+  while (it != list.end() &&
+         !(it->owner == owner && it->task_key == task_key))
+    ++it;
+  if (frames.empty()) {
+    if (it != list.end())
+      list.erase(it);
+    return;
+  }
+  if (it != list.end()) {
+    it->frames = std::move(frames);
+    return;
+  }
+  if (list.size() >= host::OmniRuntimeState::kAsyncTaskStackCap)
+    list.erase(list.begin());
+  host::OmniRuntimeState::AsyncTaskStackEntry e{};
+  e.owner = owner;
+  e.task_key = task_key;
+  e.frames = std::move(frames);
+  list.push_back(std::move(e));
+}
 } // namespace host_impl
+

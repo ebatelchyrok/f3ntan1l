@@ -2091,6 +2091,207 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
     }
   }
 
+  // SAM-217 U-03: COFF section map + address->file:line map from .debug$S
+  // (CV_SIGNATURE_C13: DEBUG_S_LINES/STRINGTABLE/FILECHKSMS). Best-effort:
+  // malformed or absent debug records leave the map empty, never fail load.
+  {
+    const uintptr_t img = reinterpret_cast<uintptr_t>(image);
+    auto rd16 = [](const uint8_t *p) {
+      uint16_t v = 0;
+      std::memcpy(&v, p, 2);
+      return v;
+    };
+    auto rd32 = [](const uint8_t *p) {
+      uint32_t v = 0;
+      std::memcpy(&v, p, 4);
+      return v;
+    };
+    constexpr size_t kMaxSectionRows = 256;
+    for (uint16_t i = 0;
+         i < obj.nsec && out.sections.size() < kMaxSectionRows; ++i) {
+      if (IsNotLoaded(obj.secs[i]) || obj.secs[i].SizeOfRawData == 0)
+        continue;
+      char sn[9]{};
+      std::memcpy(sn, obj.secs[i].Name, 8);
+      CoffLoader::SectionMapEntry e{};
+      e.name = std::string(sn, strnlen(sn, 8));
+      e.rva = static_cast<uint64_t>(sec_addr(i, 0) - img);
+      e.size = obj.secs[i].SizeOfRawData;
+      out.sections.push_back(std::move(e));
+    }
+    struct Span {
+      const uint8_t *p = nullptr;
+      size_t n = 0;
+    };
+    // MSVC /Z7 emits one .debug$S per COMDAT function: line-only sections
+    // reference the shared string/checksum tables in the main .debug$S.
+    // Keep every section copy alive while resolving those references.
+    struct DebugSec {
+      std::vector<Span> lines;
+      Span strings{};
+      Span checksums{};
+    };
+    std::vector<std::vector<uint8_t>> debug_blobs;
+    std::vector<DebugSec> debug_secs;
+    Span global_strings{}, global_checksums{};
+    for (uint16_t i = 0; i < obj.nsec; ++i) {
+      const auto &sec = obj.secs[i];
+      // .debug$S is discardable (never mapped) but stays in the raw object.
+      if (sec.SizeOfRawData < 8 || sec.PointerToRawData == 0)
+        continue;
+      char sn[9]{};
+      std::memcpy(sn, sec.Name, 8);
+      sn[8] = '\0';
+      if (std::strncmp(sn, ".debug$S", 8) != 0)
+        continue;
+      if (static_cast<uint64_t>(sec.PointerToRawData) +
+              sec.SizeOfRawData >
+          obj.size)
+        continue;
+      const uint8_t *dbg = obj.data + sec.PointerToRawData;
+      const size_t dsz = sec.SizeOfRawData;
+      std::vector<uint8_t> dbgbuf(dbg, dbg + dsz);
+      // In an object the fragment offset/segment and NameIndex fields are
+      // relocation targets (fixed by the linker); apply SECREL/SECTION
+      // fixups on the copy so unlinked .obj records resolve.
+      if (sec.NumberOfRelocations != 0 && sec.PointerToRelocations != 0 &&
+          sec.NumberOfRelocations <= 4096 &&
+          static_cast<uint64_t>(sec.PointerToRelocations) +
+                  static_cast<uint64_t>(sec.NumberOfRelocations) *
+                      sizeof(IMAGE_RELOCATION) <=
+              obj.size) {
+        const auto *rels = reinterpret_cast<const IMAGE_RELOCATION *>(
+            obj.data + sec.PointerToRelocations);
+        for (uint16_t ri = 0; ri < sec.NumberOfRelocations; ++ri) {
+          const auto &r = rels[ri];
+          if (r.SymbolTableIndex >= obj.nsym)
+            continue;
+          const auto &sym = obj.syms[r.SymbolTableIndex];
+          if (r.Type == 0x000Au) { // IMAGE_REL_AMD64_SECTION
+            if (static_cast<uint64_t>(r.VirtualAddress) + 2 > dsz)
+              continue;
+            const uint16_t add = rd16(dbgbuf.data() + r.VirtualAddress);
+            const uint16_t v =
+                static_cast<uint16_t>(sym.SectionNumber) + add;
+            std::memcpy(dbgbuf.data() + r.VirtualAddress, &v, 2);
+          } else if (r.Type == 0x000Bu) { // IMAGE_REL_AMD64_SECREL
+            if (static_cast<uint64_t>(r.VirtualAddress) + 4 > dsz)
+              continue;
+            const uint32_t add = rd32(dbgbuf.data() + r.VirtualAddress);
+            const uint32_t v = sym.Value + add;
+            std::memcpy(dbgbuf.data() + r.VirtualAddress, &v, 4);
+          }
+        }
+      }
+      if (dsz < 4 || rd32(dbgbuf.data()) != 4u) // CV_SIGNATURE_C13
+        continue;
+      debug_blobs.push_back(std::move(dbgbuf));
+      const uint8_t *bp = debug_blobs.back().data();
+      DebugSec ds{};
+      size_t off = 4;
+      while (off + 8 <= dsz) {
+        const uint32_t kind = rd32(bp + off);
+        const uint32_t len = rd32(bp + off + 4);
+        off += 8;
+        if (len > dsz - off)
+          break;
+        Span sp{bp + off, len};
+        if (kind == 0xF3u) // DEBUG_S_STRINGTABLE
+          ds.strings = sp;
+        else if (kind == 0xF4u) // DEBUG_S_FILECHKSMS
+          ds.checksums = sp;
+        else if (kind == 0xF2u) // DEBUG_S_LINES
+          ds.lines.push_back(sp);
+        off += (static_cast<size_t>(len) + 3u) & ~size_t{3};
+      }
+      if (ds.strings.p != nullptr)
+        global_strings = ds.strings;
+      if (ds.checksums.p != nullptr)
+        global_checksums = ds.checksums;
+      debug_secs.push_back(std::move(ds));
+    }
+    constexpr size_t kMaxLineRows = 1024;
+    for (const DebugSec &ds : debug_secs) {
+      if (out.lines.size() >= kMaxLineRows)
+        break;
+      const Span use_strings = ds.strings.p ? ds.strings : global_strings;
+      const Span use_checksums =
+          ds.checksums.p ? ds.checksums : global_checksums;
+      if (use_strings.p == nullptr || use_checksums.p == nullptr)
+        continue;
+      for (const Span &ls : ds.lines) {
+        const uint8_t *p2 = ls.p;
+        const uint8_t *end = ls.p + ls.n;
+        if (static_cast<size_t>(end - p2) < 12)
+          continue;
+        const uint32_t frag_off = rd32(p2);
+        const uint16_t frag_seg = rd16(p2 + 4);
+        const uint16_t frag_flags = rd16(p2 + 6);
+        const uint32_t frag_size = rd32(p2 + 8);
+        p2 += 12;
+        if (frag_seg == 0 || frag_seg > obj.nsec ||
+            IsNotLoaded(obj.secs[frag_seg - 1]))
+          continue;
+        const uintptr_t frag_base =
+            sec_addr(static_cast<uint16_t>(frag_seg - 1), frag_off);
+        if (frag_base < img)
+          continue;
+        const bool have_cols = (frag_flags & 1u) != 0;
+        while (p2 + 12 <= end && out.lines.size() < kMaxLineRows) {
+          const uint32_t name_idx = rd32(p2);
+          const uint32_t num_lines = rd32(p2 + 4);
+          const uint32_t block_size = rd32(p2 + 8);
+          p2 += 12;
+          if (block_size < 12 ||
+              block_size - 12 > static_cast<size_t>(end - p2))
+            break;
+          const size_t body = block_size - 12u;
+          const size_t need =
+              static_cast<size_t>(num_lines) * (have_cols ? 12u : 8u);
+          if (need > body) {
+            p2 += body;
+            continue;
+          }
+          const uint8_t *lines_ptr = p2;
+          p2 += body;
+          if (num_lines == 0)
+            continue;
+          uint32_t raw_name = 0;
+          if (use_checksums.n >= 4 && name_idx <= use_checksums.n - 4)
+            raw_name = rd32(use_checksums.p + name_idx);
+          std::string file;
+          if (raw_name < use_strings.n) {
+            const char *str =
+                reinterpret_cast<const char *>(use_strings.p + raw_name);
+            const size_t maxn = use_strings.n - raw_name;
+            const size_t fn = strnlen(str, maxn);
+            if (fn > 0 && fn < maxn && fn < 160)
+              file.assign(str, fn);
+          }
+          if (file.empty())
+            continue;
+          for (uint32_t k = 0;
+               k < num_lines && out.lines.size() < kMaxLineRows; ++k) {
+            const uint32_t lo = rd32(lines_ptr + k * 8);
+            const uint32_t lf = rd32(lines_ptr + k * 8 + 4);
+            uint32_t next = (k + 1 < num_lines)
+                                ? rd32(lines_ptr + (k + 1) * 8)
+                                : frag_size;
+            if (next <= lo)
+              next = lo + 1;
+            CoffLoader::LineMapEntry le{};
+            le.rva = static_cast<uint64_t>((frag_base - img) + lo);
+            le.size = next - lo;
+            le.file = file;
+            le.line = lf & 0xFFFFFFu;
+            if (le.line != 0)
+              out.lines.push_back(std::move(le));
+          }
+        }
+      }
+    }
+  }
+
   out.heap = heap;
   out.image_base = image;
   out.image_size = alloc_size;
@@ -3226,6 +3427,196 @@ size_t ModuleManager::WritePsJson(char *out, size_t cap) {
     }
   }
   return WritePluginPsJson(rows.data(), rows.size(), out, cap);
+}
+
+// SAM-217 (plan_v3 U-03): COFF-section map for the debugger: every loaded
+// module with its image base + size and PDB path (windbg `sympath` / VS
+// solution attach). Hex base as a string (exact for 64-bit pointers);
+// unknown sizes/PDBs are 0/"". Whole rows only, valid JSON always.
+namespace {
+std::string WideToUtf8HangHold(const std::wstring &w);
+// UTF-8, not lossy ASCII: a Cyrillic/non-Latin PDB path must stay usable in
+// the windbg/VS instructions (JSON carries UTF-8).
+std::string NarrowLossy(const std::wstring &w) {
+  return WideToUtf8HangHold(w);
+}
+void EmitHex(std::string &doc, uintptr_t v) {
+  char b[18]{};
+  b[0] = '0';
+  b[1] = 'x';
+  for (int i = 0; i < 16; ++i)
+    b[2 + i] = "0123456789abcdef"[(v >> (60 - i * 4)) & 0xF];
+  doc.append(b, sizeof(b));
+}
+void EmitEscaped(std::string &doc, const std::string &s) {
+  for (char c : s) {
+    if (c == '"' || c == '\\') {
+      doc += '\\';
+      doc += c;
+    } else if (static_cast<unsigned char>(c) < 0x20) {
+      char b[7]{};
+      std::snprintf(b, sizeof(b), "\\u%04x",
+                    static_cast<unsigned>(static_cast<unsigned char>(c)));
+      doc += b;
+    } else {
+      doc += c;
+    }
+  }
+}
+} // namespace
+
+size_t ModuleManager::WriteDebugModulesJson(char *out, size_t cap) {
+  struct SecRow {
+    std::string name;
+    uintptr_t base = 0;
+    size_t size = 0;
+  };
+  struct LineRow {
+    uintptr_t base = 0;
+    uint32_t size = 0;
+    std::string file;
+    uint32_t line = 0;
+  };
+  struct Row {
+    std::string kind;
+    std::string name;
+    uintptr_t base = 0;
+    size_t size = 0;
+    std::string pdb;
+    std::vector<SecRow> sections;
+    std::vector<LineRow> lines;
+  };
+  std::vector<Row> rows;
+  {
+    std::lock_guard<std::recursive_mutex> lock(mtx_);
+    rows.reserve(coff_modules_.size() + dll_modules_.size() +
+                 manual_modules_.size());
+    for (auto &m : coff_modules_) {
+      Row r{};
+      r.kind = "coff";
+      r.name = !m->env.manifest_name.empty()
+                   ? m->env.manifest_name
+                   : (!m->env.path.empty() ? NarrowStem(m->env.path) : "");
+      r.base = reinterpret_cast<uintptr_t>(m->image.image_base);
+      r.size = m->image.image_size;
+      r.pdb = NarrowLossy(m->env.pdb_path);
+      r.sections.reserve(m->image.sections.size());
+      for (const auto &sc : m->image.sections) {
+        SecRow sr{};
+        sr.name = sc.name;
+        sr.base = r.base + static_cast<uintptr_t>(sc.rva);
+        sr.size = static_cast<size_t>(sc.size);
+        r.sections.push_back(std::move(sr));
+      }
+      r.lines.reserve(m->image.lines.size());
+      for (const auto &ln : m->image.lines) {
+        LineRow lr{};
+        lr.base = r.base + static_cast<uintptr_t>(ln.rva);
+        lr.size = ln.size;
+        lr.file = ln.file;
+        lr.line = ln.line;
+        r.lines.push_back(std::move(lr));
+      }
+      rows.push_back(std::move(r));
+    }
+    for (auto &d : dll_modules_) {
+      Row r{};
+      r.kind = "dll";
+      r.name = !d.manifest_name.empty()
+                   ? d.manifest_name
+                   : (!d.original_path.empty() ? NarrowStem(d.original_path)
+                                              : "");
+      r.base = reinterpret_cast<uintptr_t>(d.hmod);
+      rows.push_back(std::move(r));
+    }
+    for (auto &m : manual_modules_) {
+      Row r{};
+      r.kind = "manual";
+      r.name = m.base != nullptr ? NarrowStem(m.path) : "";
+      r.base = reinterpret_cast<uintptr_t>(m.base);
+      r.size = m.image_size;
+      rows.push_back(std::move(r));
+    }
+  }
+  auto build_row = [](const Row &r, bool first) {
+    std::string row(first ? "{" : ",{");
+    row += "\"kind\":\"";
+    row += r.kind;
+    row += "\",\"name\":\"";
+    EmitEscaped(row, r.name);
+    row += "\",\"base\":\"";
+    EmitHex(row, r.base);
+    row += "\",\"size\":";
+    row += std::to_string(r.size);
+    row += ",\"pdb\":\"";
+    EmitEscaped(row, r.pdb);
+    row += "\",\"sections\":[";
+    bool fs = true;
+    for (const SecRow &sc : r.sections) {
+      if (!fs)
+        row += ',';
+      fs = false;
+      row += "{\"name\":\"";
+      EmitEscaped(row, sc.name);
+      row += "\",\"base\":\"";
+      EmitHex(row, sc.base);
+      row += "\",\"size\":";
+      row += std::to_string(sc.size);
+      row += '}';
+    }
+    row += "],\"lines\":[";
+    bool fl = true;
+    for (const LineRow &ln : r.lines) {
+      if (!fl)
+        row += ',';
+      fl = false;
+      row += "{\"base\":\"";
+      EmitHex(row, ln.base);
+      row += "\",\"size\":";
+      row += std::to_string(ln.size);
+      row += ",\"file\":\"";
+      EmitEscaped(row, ln.file);
+      row += "\",\"line\":";
+      row += std::to_string(ln.line);
+      row += '}';
+    }
+    row += "]}";
+    return row;
+  };
+  std::string doc("{\"modules\":[");
+  bool first = true;
+  for (const Row &r : rows) {
+    // Whole-row commit: measure, then append only when it fits with the
+    // 2-byte tail + NUL reserved.
+    std::string row = build_row(r, first);
+    if (doc.size() + row.size() + 3 <= cap || out == nullptr || cap == 0) {
+      doc += row;
+      first = false;
+    }
+    // Else: drop the row (valid JSON preserved; length still counted via
+    // the full rebuild below — rows are deterministic, so recompute).
+  }
+  doc += "]}";
+  // Full length (snprintf semantics): rebuild cost is one cold-path pass.
+  size_t full = 12; // {"modules":[
+  bool f2 = true;
+  for (const Row &r : rows) {
+    full += build_row(r, f2).size();
+    f2 = false;
+  }
+  full += 2; // ]}
+  if (out && cap > 0) {
+    // Rows are committed whole with the 2-byte tail + NUL reserved, so a
+    // short doc only means the bare skeleton itself does not fit: emit
+    // empty (never a truncated prefix) and still report the full length.
+    if (doc.size() + 1 > cap) {
+      out[0] = '\0';
+    } else {
+      std::memcpy(out, doc.data(), doc.size());
+      out[doc.size()] = '\0';
+    }
+  }
+  return full;
 }
 
 bool ModuleManager::ComputeAnySuspendedLocked() noexcept {

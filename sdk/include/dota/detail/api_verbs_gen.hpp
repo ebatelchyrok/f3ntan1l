@@ -4,8 +4,8 @@
 // sdk/include/dota/detail/bridge_def.hpp (X rows + [Group:]
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
-// file is the descriptor snapshot: 601 verbs,
-// 426 annotated, the rest defaults
+// file is the descriptor snapshot: 602 verbs,
+// 427 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -552,16 +552,16 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Trace_ZoneEnd", "Jobs", ApiVerbLevel::Game, 0, 30, 4, ApiVerbCost::Normal},
     {"Reload_StashState", "Reload", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
     {"Reload_TakeState", "Reload", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_GetEntityFieldCount", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_GetEntityFieldAt", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_GetEntityClass", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_RegisterPlugin", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_UnregisterPlugin", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_RegisterPluginField", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_ReadPluginField", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_WritePluginField", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_GetPluginCount", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
-    {"Inspector_GetPluginAt", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 0, ApiVerbCost::Normal},
+    {"Inspector_GetEntityFieldCount", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_GetEntityFieldAt", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_GetEntityClass", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_RegisterPlugin", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_UnregisterPlugin", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_RegisterPluginField", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_ReadPluginField", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_WritePluginField", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_GetPluginCount", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
+    {"Inspector_GetPluginAt", "Inspector", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Snapshot_FilterUnits", "Snapshot", ApiVerbLevel::Any, 0, 30, 0, ApiVerbCost::Normal},
     {"Data_FindHeroSpec", "Data", ApiVerbLevel::Any, 0, 30, 0, ApiVerbCost::Normal},
     {"Data_FindAbilitySpec", "Data", ApiVerbLevel::Any, 0, 30, 0, ApiVerbCost::Normal},
@@ -616,6 +616,7 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Exec_EnqueueGame", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
     {"Exec_EnqueuePool", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
     {"Exec_EnqueueIdle", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
+    {"Inspector_PublishTaskStack", "Inspector", ApiVerbLevel::Game, 0, 30, 1, ApiVerbCost::Normal},
 };
 
 inline constexpr std::uint32_t kApiVerbCount =

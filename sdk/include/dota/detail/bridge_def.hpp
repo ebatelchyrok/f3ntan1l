@@ -10,6 +10,10 @@
 #include <cstdint>
 #include <string_view>
 
+namespace fn {
+struct AsyncFrame; // SAM-217 U-03: async-stack node (fn/coro.hpp)
+}
+
 namespace dota {
 // SAM-136: opaque declarations for the host-canonical data-table row types.
 // The full definitions live in the generated headers (game_database and
@@ -1134,7 +1138,15 @@ enum class GlobalKind : std::uint8_t;
    * plugin keeps one verb call + the old-host legacy chain). Same            \
    * Any/None/Normal rationale as the Game/Pool verbs above. */               \
   X(void, Exec_EnqueueIdle,                                                    \
-    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal)
+    (void (*fn)(void *ctx), void *ctx, uint64_t owner_token)) DOTA_VERB(Any, None, Normal) \
+                                                                              \
+  /* Appendix [Group:Inspector] SAM-217 (plan_v3 U-03/R-16): Task publishes  \
+   * its suspended async stack (fn::AsyncFrame chain); host walks it with    \
+   * fn::AsyncStackTrace into the inspector Tasks window + snapshot.         \
+   * Physical end of the table (append-only): base indices stay stable.      \
+   * Game: Task::Step runs on the game tick; cap None (debug metadata). */   \
+  X(void, Inspector_PublishTaskStack,                                          \
+    (uint64_t task_key, const fn::AsyncFrame *frame)) DOTA_VERB(Game, None, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1194,7 +1206,7 @@ enum class GlobalKind : std::uint8_t;
   G(Gates, 30, 0, 0)                                                           \
   G(Jobs, 30, 4, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
-  G(Inspector, 30, 0, 0)                                                       \
+  G(Inspector, 30, 1, 0)                                                       \
   G(Snapshot, 30, 0, 0)                                                        \
   G(Data, 30, 0, 0)                                                            \
   G(Unsafe, 30, 0, 0)

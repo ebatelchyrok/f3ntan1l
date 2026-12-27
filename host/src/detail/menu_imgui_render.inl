@@ -1315,6 +1315,12 @@ inline void RenderEntityAndPluginInspectors() {
     return;
   static char s_entity_filter[64] = {};
   if (ImGui::Begin("Entity Inspector")) {
+    // SAM-217: debug-overlay switch (plan_v3 U-11) — plugin Render_* verbs
+    // draw only while on; inside the inspector window (not the implicit
+    // Debug##Default fallback window), headless/tests read it from JSON.
+    bool overlays = host_impl::DebugOverlays_IsEnabled();
+    if (ImGui::Checkbox("Debug overlays", &overlays))
+      host_impl::DebugOverlays_SetEnabled(overlays);
     const dota::Handle picked = host_impl::Inspector_PickUnitUnderCursor();
     if (!picked.IsValid()) {
       ImGui::TextUnformatted("no unit under cursor");
@@ -1495,6 +1501,32 @@ inline void RenderEntityAndPluginInspectors() {
         }
         ImGui::PopID();
       }
+    }
+  }
+  ImGui::End();
+  // SAM-217 U-03/R-16: Tasks window — suspended coroutine async stacks
+  // (co_await file:line chains published via fn::AsyncStackTrace).
+  if (ImGui::Begin("Tasks")) {
+    const size_t nt = host_impl::Inspector_TaskStackCount();
+    if (nt == 0) {
+      ImGui::TextDisabled("(no suspended coroutine tasks)");
+    }
+    for (size_t i = 0; i < nt; ++i) {
+      host_impl::InspectorTaskView tv{};
+      host_impl::InspectorTaskFrameInfo frames[16]{};
+      if (!host_impl::Inspector_TaskStackAt(i, &tv, frames, 16))
+        continue;
+      ImGui::PushID(static_cast<int>(i));
+      ImGui::Text("task %016llx owner %016llx (%u frame(s))",
+                  static_cast<unsigned long long>(tv.task_key),
+                  static_cast<unsigned long long>(tv.owner),
+                  tv.frame_count);
+      const size_t nf = tv.frame_count < 16 ? tv.frame_count : 16;
+      for (size_t k = 0; k < nf; ++k) {
+        const char *f = frames[k].file[0] != '\0' ? frames[k].file : "?";
+        ImGui::BulletText("%s:%u", f, frames[k].line);
+      }
+      ImGui::PopID();
     }
   }
   ImGui::End();

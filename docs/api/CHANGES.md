@@ -10,7 +10,7 @@ none
 
 ## Added
 
-none
+- Inspector_PublishTaskStack
 
 ## Removed
 

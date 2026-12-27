@@ -161,7 +161,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/chart.hpp` | 37 | 36 |
 | `sdk/include/fn/clock.hpp` | 7 | 7 |
 | `sdk/include/fn/compat.hpp` | 7 | 7 |
-| `sdk/include/fn/coro.hpp` | 18 | 18 |
+| `sdk/include/fn/coro.hpp` | 19 | 19 |
 | `sdk/include/fn/crt.hpp` | 4 | 0 |
 | `sdk/include/fn/defer.hpp` | 3 | 0 |
 | `sdk/include/fn/deque.hpp` | 38 | 38 |
@@ -237,4 +237,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6209 functions, 2347 documented.
+Total: 6210 functions, 2348 documented.
