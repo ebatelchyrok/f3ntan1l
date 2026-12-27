@@ -18,6 +18,7 @@ none
 
 ## Commits
 
+- 55b020e7a223 2026-12-27 [SAM-217] [План v3][В4-3] Инспектор в игре, профиль и трасса, оверлеи отладки, отладка на уровне исходников
 - 879660431817 2026-12-27 [SAM-217] [План v3][В4-3] Инспектор в игре, профиль и трасса, оверлеи отладки, отладка на уровне исходников
 - aee75e3dea8a 2026-12-19 Merge remote-tracking branch 'origin/dev' into agent/SAM-217
 - a85c2e1ca333 2026-12-19 Merge remote-tracking branch 'origin/dev' into agent/SAM-217
