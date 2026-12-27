@@ -26453,7 +26453,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // 601) = 602.
   // SAM-216: -1 верб Watchdog_SetBudgetUs (понятие бюджетов удалено,
   // Q-30) = 601.
-  CHECK(kApiVerbCount == 601u);
+  // SAM-217: +1 Appendix [Group:Inspector] верб (Inspector_PublishTaskStack,
+  // 601) = 602.
+  CHECK(kApiVerbCount == 602u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
