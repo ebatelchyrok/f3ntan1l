@@ -18,6 +18,7 @@ none
 
 ## Commits
 
+- 7c143c735929 2026-12-27 [SAM-222] [План v3][В4-6] Документация из кодогена и примеры как тесты
 - 0895537cb242 2026-12-27 [SAM-222] Review fix 1
 - 36a7e1e3fdcd 2026-12-26 [SAM-222] CI fix 5: codegen + header gates (linux)
 - 63c8c03679f1 2026-12-26 [SAM-222] Review fix 2
