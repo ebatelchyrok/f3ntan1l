@@ -52,11 +52,11 @@ public:
   void OnUnload() {}
 
   void OnUpdate() {
-    CHero me = World::LocalHero();
+    CHero me = ::dota::Heroes::GetLocal();
     if (!me || !me.IsAlive() || !me.CanAttack())
       return;
 
-    auto creeps = World::LaneCreeps();
+    auto creeps = ::dota::Entities::LaneCreeps();
     creeps.EnemiesOf(me).Alive();
 
     // Дешёвый серийный предфильтр (dormant/неуязвимость/иммунитет) + копия
@@ -86,7 +86,7 @@ public:
         scored[i] = s;
         return;
       }
-      s.hp = creep.Health().ValueOr(0);
+      s.hp = creep.Hp().ValueOr(0);
       if (HealthPrediction::CanKillWithAttack(me, creep)) {
         Duration wait = HealthPrediction::OptimalAttackWaitTime(me, creep);
         if (wait.seconds < -0.5f)

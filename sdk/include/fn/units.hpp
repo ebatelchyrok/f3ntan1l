@@ -63,6 +63,12 @@ struct Quantity {
   // Low-level: чистое чтение поля, ни во что не lowers.
   // Cost: 0 байт в .obj; один регистр.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: 0 байт в .obj; один регистр.
+  // Source: —
+  // Since: —
   constexpr Rep Raw() const noexcept { return rep_; }
 
   constexpr explicit Quantity(Rep v) noexcept : rep_(v) {}
@@ -144,6 +150,12 @@ inline constexpr float kDefaultTickHz = 30.0f;
 // Low-level: чистое constexpr-умножение, ни во что не lowers.
 // Cost: 0 байт в .obj; один регистр.
 // Thread: any; constant-evaluated.
+// Unit: Duration (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: 0 байт в .obj; один регистр.
+// Source: —
+// Since: —
 constexpr Duration TicksToDuration(int32_t ticks, float tick_dt = 1.0f / kDefaultTickHz) noexcept {
   // Дефолт делит на kDefaultTickHz, а не умножает на 1/Hz: во float
   // ticks*(1/Hz) != ticks/Hz (90 тиков: 3.0000002 против 3.0), а Tick::ToDuration
@@ -196,6 +208,12 @@ namespace literals_detail {
 // Low-level: чистый consteval-цикл без исключений (AGENTS.md §3).
 // Cost: только время компиляции; в .obj попадает готовое число.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: только время компиляции; в .obj попадает готовое число.
+// Source: —
+// Since: —
 consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexcept {
   constexpr unsigned long long kCap = static_cast<unsigned long long>(INT32_MAX);
   unsigned long long v = 0;
@@ -212,6 +230,12 @@ consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexc
 // Low-level: чистый consteval-цикл, ни во что не lowers.
 // Cost: только время компиляции.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: только время компиляции.
+// Source: —
+// Since: —
 consteval bool AllDec(const char* s, std::size_t n) noexcept {
   if (n == 0) return false;
   for (std::size_t i = 0; i < n; ++i)

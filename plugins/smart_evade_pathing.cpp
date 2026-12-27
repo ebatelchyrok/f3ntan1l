@@ -21,7 +21,7 @@ class SmartEvadePathing {
 public:
     void OnLinearProjectileCreate(const LinearProjectileEvent& proj) {
         ::dota::profiler::ScopedZone profile_zone;
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (proj.source && me && proj.source.IsSameTeam(me)) return;
 
         Distance hull_pad = me ? me.HullRadius().ValueOr(
@@ -38,7 +38,7 @@ public:
     InterceptFlow OnPrepareUnitOrders(InterceptContext<net::StructuredOrder>& ctx) {
         const auto& ord = ctx.Data();
         if (ord.order == Enum::UnitOrder::MoveToPosition && combined_danger_.Contains2D(ord.position)) {
-            auto path = nav::FindSafePath(World::LocalHero(), ord.position);
+            auto path = nav::FindSafePath(::dota::Heroes::GetLocal(), ord.position);
             if (!path.empty()) {
                 ctx.Mutate().position = path.front();
             }

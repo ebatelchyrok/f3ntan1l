@@ -29,7 +29,7 @@ cxx_library(
     visibility = ["PUBLIC"],
 )
 
-# SAM-U: dota::unsafe (kCapRaw). safetyhook и libhat требуют C++23
+# SAM-206: dota::raw (kCapRaw). safetyhook и libhat требуют C++23
 # (std::expected), хост собирается как /std:c++20 — поэтому реализация живёт
 # в отдельной статической библиотеке /std:c++latest; наружу — только POD
 # (host/include/unsafe_ops.hpp). Host-only: в COFF-плагины не линкуется.

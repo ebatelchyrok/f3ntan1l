@@ -48,6 +48,12 @@ enum class BranchVerdict : uint8_t {
 // Low-level: таблица литералов, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — ноль; без аллокаций и локов.
+// Source: —
+// Since: —
 constexpr std::string_view BranchVerdictName(BranchVerdict v) noexcept {
   switch (v) {
   case BranchVerdict::Winner:
@@ -100,6 +106,12 @@ struct BranchTree {
 // Cost: O(комбинаций x (план + refine-набор + dedupe-таблица)), без
 // аллокаций и локов.
 // Thread: owning thread поиска (SearchState — не shared).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — O(комбинаций x (план + refine-набор + dedupe-таблица)), без аллокаций и локов.
+// Source: —
+// Since: —
 inline BranchTree InspectSearch(const SearchState& st) noexcept {
   BranchTree t{};
   t.has_best = st.best.has_plan;
@@ -171,6 +183,12 @@ inline BranchTree InspectSearch(const SearchState& st) noexcept {
 // Low-level: линейный скан видов, вербов нет.
 // Cost: O(ветвей дерева), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(ветвей дерева), без аллокаций и локов.
+// Source: —
+// Since: —
 inline const BranchView* FindBranch(const BranchTree& tree, uint64_t plan_hash) noexcept {
   for (uint32_t i = 0u; i < tree.count; ++i) {
     if (tree.nodes[i].plan_hash == plan_hash)

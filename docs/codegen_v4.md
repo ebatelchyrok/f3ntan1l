@@ -106,7 +106,7 @@
 
 ### 3.1 Способность
 
-```cpp
+```c++
 // Сгенерировано: just gen (IR 3f2a91c0, Dota build 6112). Не править.
 namespace dota::abilities {
 
@@ -169,7 +169,7 @@ struct SheepstickHex : BuffOf<SheepstickHex> {
 
 ### 3.3 Герой
 
-```cpp
+```c++
 /// Lion — Support, Disabler, Nuker, Initiator · Intelligence · сложность 1
 class Lion : public HeroOf<Lion, HeroId::Lion> {
 public:
@@ -195,7 +195,7 @@ public:
 
 ### 3.5 События
 
-```cpp
+```c++
 namespace dota::events {
 /// entity_hurt
 struct EntityHurt : EventOf<EntityHurt, GameEventId::EntityHurt> {
@@ -215,7 +215,7 @@ void OnEvent(const events::EntityHurt& e) { if (e.Attacker() == me) ... }
 
 ### 3.6 Ордера
 
-```cpp
+```c++
 struct OrderOpts { bool queue = false; Enum::OrderPriority prio = ...; Hash32 tag = {}; Duration dedup = 50_ms; };
 me.MoveTo(pos);
 me.MoveTo(pos, {.queue = true});

@@ -5,7 +5,6 @@
 
 namespace sdk {
 
-using ::dota::FrameArena;
 using ::dota::SemVer;
 using ::dota::SoAEntityView;
 using ::dota::FlightRecordEntry;

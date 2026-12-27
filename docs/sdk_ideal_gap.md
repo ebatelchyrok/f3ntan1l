@@ -136,7 +136,7 @@
 Идеал (core + opt-in high; low-level эквивалент — `Order_Submit` +
 `NPC_PredictPos` + `HealthPred_PredictHP` напрямую):
 
-```cpp
+```c++
 // Подписка — по типу события (G-T-03).
 events.on<CreepSpawned>().subscribe([&](const CreepSpawned& e) {
   farmWatch.track(e.creep, e.waveId);
@@ -160,7 +160,7 @@ if (plan && plan->confidence != SimConfidence::Degraded)
 
 Идеал:
 
-```cpp
+```c++
 events.on<ProjectileLaunched>()
     .on(GameTick())
     .buffer(64, Overflow::DropOldest)        // G-P-01/М5: backpressure
@@ -181,7 +181,7 @@ events.on<ProjectileLaunched>()
 
 Идеал (low-level эквивалент — `Jobs_ParallelFor` вручную + ручной батчинг):
 
-```cpp
+```c++
 auto snap = World::Snapshot();                        // G-P-01
 auto scores = snap.Heroes().par()                     // один .par(), G-P-01
   .enemies_of(me).alive()

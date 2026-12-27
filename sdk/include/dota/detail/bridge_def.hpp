@@ -4,7 +4,7 @@
 #include "dota/jobs_abi.hpp"
 #include "dota/mem_abi.hpp"
 #include "dota/player_resource_abi.hpp"
-#include "dota/unsafe_abi.hpp"
+#include "dota/raw_abi.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -427,7 +427,6 @@ enum class GlobalKind : std::uint8_t;
   X(const void *, Service_QueryVersioned,                                      \
     (dota::Hash64 service_id, dota::SemVer min_ver,                            \
      dota::SemVer * out_actual_ver)) DOTA_VERB(Unmarked, kCapServices, Normal) \
-  X(void, Watchdog_SetBudgetUs, (uint32_t max_microseconds))                   \
   X(uint32_t, Watchdog_GetLastElapsedUs, ())                                   \
   X(void, Recorder_Log, (const dota::FlightRecordEntry &entry))                \
   X(size_t, Recorder_GetRecent,                                                \
@@ -986,8 +985,8 @@ enum class GlobalKind : std::uint8_t;
     (dota::HeroId hero, uint32_t name_hash)) DOTA_VERB(Any, None, Normal)                                    \
   X(size_t, Data_GlobalCount, ()) DOTA_VERB(Any, None, Normal)                                               \
                                                                                 \
-  /* [Group:Unsafe] SAM-U (dota::unsafe, capability kCapRaw): сырой доступ эксперта.          \
-   * Каждый верб принимает `reason` (текст unsafe::Reason<"...">): хост пишет  \
+  /* [Group:Unsafe] SAM-206 (dota::raw, capability kCapRaw): сырой доступ эксперта.          \
+   * Каждый верб принимает `reason` (текст raw::Reason<"...">): хост пишет     \
    * его в реестр причин (Unsafe_LedgerAt) и в лог; ошибка возвращается как    \
    * UnsafeFault, а не как падение. Вызов функции/виртуального метода идёт     \
    * через Unsafe_Guard (SEH-остров хоста + типизированный thunk плагина).     \
@@ -1107,7 +1106,7 @@ enum class GlobalKind : std::uint8_t;
   /* Appendix [Group:Arch] SAM-191 (plan_v3 K-09): OTP component-fault        \
    * report (SuperviseRestartSet scope + single-ladder count). Physical end    \
    * of the table (append-only): base indices stay stable for legacy          \
-   * same-major plugins. Level Any + cap None: like Watchdog_SetBudgetUs      \
+   * same-major plugins. Level Any + cap None: like Watchdog      \
    * (same group) it runs on any thread with no capability — a component      \
    * may fault on a worker — and it only ever reports its own module          \
    * (caller env), so an ungated import cannot escalate. */                   \

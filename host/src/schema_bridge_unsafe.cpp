@@ -4,7 +4,7 @@
 #include "dota/detail/bridge_def.hpp"
 #include "unsafe_ops.hpp"
 
-// SAM-U: вербы dota::unsafe (capability kCapRaw). Здесь только владелец
+// SAM-206: вербы dota::raw (capability kCapRaw). Здесь только владелец
 // (module_id плагина через ResolveCallerCoffEnv) и учёт хуков; сама работа —
 // в host/unsafe/unsafe_ops.cpp (C++23: safetyhook, libhat). Доступ уже
 // отфильтрован BuildModuleApiCopy: без kCapRaw (и без объявления в манифесте

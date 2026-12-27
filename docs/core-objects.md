@@ -71,7 +71,7 @@ size_t n = ctrl.SelectedUnitsInto(std::span(selected));
 
 ## Инвентарь NPC (`CInventory`)
 
-```cpp
+```c++
 dota::CNPC unit = ...;
 dota::CInventory inv = unit.Inventory();
 
@@ -107,7 +107,7 @@ size_t n = inv.ItemsInto(std::span(buf));     // COFF-safe, без static-буф
    `tools/script_surface_aliases.json` (данные, не код);
 4. падает на regen, если используемый alias не имеет поля в dump'е.
 
-```cpp
+```c++
 // Типизированное чтение: тип фиксирован FieldTrait<Id>.
 float ap = dota::fields::Read<dota::fields::AttackPoint>(unit);
 auto xp  = dota::fields::TryRead<dota::fields::CurrentXP>(unit); // optional

@@ -212,15 +212,39 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     alignas(kPAlign) uint8_t pbuf_[kPSize]{};
     State state_ = State::Unsettled;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     T* PVal() noexcept { return reinterpret_cast<T*>(pbuf_); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     E* PErr() noexcept { return reinterpret_cast<E*>(pbuf_); }
 
     constexpr promise_type() noexcept = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     ~promise_type() noexcept {
         if (state_ == State::Ok) PVal()->~T();
         else if (state_ == State::Err) PErr()->~E();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename ErrArg>
     void SetErr(ErrArg&& e) noexcept {
         if (state_ == State::Ok) PVal()->~T();
@@ -229,6 +253,12 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
         state_ = State::Err;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SetDefaultErr() noexcept {
         if (state_ == State::Ok) PVal()->~T();
         else if (state_ == State::Err) PErr()->~E();
@@ -240,6 +270,12 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     // Low-level: none (fixed array push).
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
+    // Since: —
     void TraceErr(std::source_location loc) noexcept {
         if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
             if (state_ == State::Err) PErr()->TracePush(loc.file_name(), static_cast<uint32_t>(loc.line()));
@@ -261,16 +297,46 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
         detail::CoroFrameFree(p, sz, static_cast<size_t>(al));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     CoroCarrier get_return_object() noexcept {
         return CoroCarrier{std::coroutine_handle<promise_type>::from_promise(*this)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     std::suspend_always initial_suspend() noexcept { return {}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     std::suspend_always final_suspend() noexcept { return {}; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void return_value(T v) noexcept(std::is_nothrow_move_constructible_v<T>) {
         ::new (pbuf_) T(std::move(v));
         state_ = State::Ok;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void return_value(Result r) noexcept(
         std::is_nothrow_move_constructible_v<T> && std::is_nothrow_move_constructible_v<E>) {
         if (r.ok_) {
@@ -281,30 +347,60 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
             state_ = State::Err;
         }
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U>
     requires std::is_constructible_v<T, U&&>
     void return_value(OkValue<U>&& ok) noexcept(std::is_nothrow_constructible_v<T, U&&>) {
         ::new (pbuf_) T(std::move(ok.value));
         state_ = State::Ok;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U>
     requires std::is_constructible_v<T, const U&>
     void return_value(const OkValue<U>& ok) noexcept(std::is_nothrow_constructible_v<T, const U&>) {
         ::new (pbuf_) T(ok.value);
         state_ = State::Ok;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename G>
     requires std::is_constructible_v<E, G&&>
     void return_value(ErrValue<G>&& err) noexcept(std::is_nothrow_constructible_v<E, G&&>) {
         ::new (pbuf_) E(std::move(err.error));
         state_ = State::Err;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename G>
     requires std::is_constructible_v<E, const G&>
     void return_value(const ErrValue<G>& err) noexcept(std::is_nothrow_constructible_v<E, const G&>) {
         ::new (pbuf_) E(err.error);
         state_ = State::Err;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void unhandled_exception() noexcept {}
 
     template <typename U, typename E2>
@@ -312,11 +408,23 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     detail::ResAwaitConst<U, E2, promise_type> await_transform(const Result<U, E2>& r) noexcept {
         return {r, *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResAwaitMut<U, E2, promise_type> await_transform(Result<U, E2>& r) noexcept {
         return {r, *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, E2&&>
     detail::ResAwaitMove<U, E2, promise_type> await_transform(Result<U, E2>&& r) noexcept {
@@ -337,26 +445,56 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
     detail::OptToResAwaitMove<U, promise_type> await_transform(Option<U>&& o) noexcept {
         return {std::move(o), *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename G>
     requires std::is_constructible_v<E, const G&>
     detail::ErrValueAwaiter<const G&, promise_type> await_transform(const ErrValue<G>& e) noexcept {
         return {e.error, *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename G>
     requires std::is_constructible_v<E, G&&>
     detail::ErrValueAwaiter<G&&, promise_type> await_transform(ErrValue<G>&& e) noexcept {
         return {std::move(e.error), *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResTryAwaitConst<U, E2, promise_type> await_transform(detail::ResTryConst<U, E2> t) noexcept {
         return {*t.r, *this, t.loc};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResTryAwaitMut<U, E2, promise_type> await_transform(detail::ResTryMut<U, E2> t) noexcept {
         return {*t.r, *this, t.loc};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, E2&&>
     detail::ResTryAwaitMove<U, E2, promise_type> await_transform(detail::ResTryMove<U, E2> t) noexcept {
@@ -384,6 +522,12 @@ struct Result<T, E>::promise_type : detail::ResAllocFailureBase<Result<T, E>, E,
 // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 // Cost: zero (one resume + destroy, no allocation).
 // Thread: any (synchronous ramp: resumes inline on the caller thread).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — zero (one resume + destroy, no allocation).
+// Source: —
+// Since: —
 template <typename T, typename E>
 FN_NOINLINE Result<T, E> Result<T, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
@@ -414,7 +558,19 @@ FN_NOINLINE Result<T, E> Result<T, E>::FromCoro(
 template <typename T, typename E>
 struct Result<T, E>::OptionBridgeConstAwaiter {
     const Result& res;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool await_ready() const noexcept { return res.ok_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     const T& await_resume() const noexcept { return *res.ValPtr(); }
 };
@@ -422,7 +578,19 @@ struct Result<T, E>::OptionBridgeConstAwaiter {
 template <typename T, typename E>
 struct Result<T, E>::OptionBridgeMutAwaiter {
     Result& res;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool await_ready() const noexcept { return res.ok_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     T& await_resume() noexcept { return *res.ValPtr(); }
 };
@@ -430,7 +598,19 @@ struct Result<T, E>::OptionBridgeMutAwaiter {
 template <typename T, typename E>
 struct Result<T, E>::OptionBridgeMoveAwaiter {
     Result&& res;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool await_ready() const noexcept { return res.ok_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     T await_resume() noexcept { return std::move(*res.ValPtr()); }
 };
@@ -450,6 +630,12 @@ typename Result<T, E>::OptionBridgeMoveAwaiter Result<T, E>::operator co_await()
     return OptionBridgeMoveAwaiter{std::move(*this)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::Map(FnT&& fn) const& {
@@ -463,6 +649,12 @@ auto Result<T, E>::Map(FnT&& fn) const& {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::Map(FnT&& fn) && {
@@ -476,6 +668,12 @@ auto Result<T, E>::Map(FnT&& fn) && {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::MapErr(FnT&& fn) const& {
@@ -484,6 +682,12 @@ auto Result<T, E>::MapErr(FnT&& fn) const& {
     return Result<T, E2>::MakeErr(fn(*ErrPtr()));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::MapErr(FnT&& fn) && {
@@ -492,6 +696,12 @@ auto Result<T, E>::MapErr(FnT&& fn) && {
     return Result<T, E2>::MakeErr(fn(std::move(*ErrPtr())));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::AndThen(FnT&& fn) const& {
@@ -500,6 +710,12 @@ auto Result<T, E>::AndThen(FnT&& fn) const& {
     return Ret::MakeErr(*ErrPtr());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::AndThen(FnT&& fn) && {
@@ -508,6 +724,12 @@ auto Result<T, E>::AndThen(FnT&& fn) && {
     return Ret::MakeErr(std::move(*ErrPtr()));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::OrElse(FnT&& fn) const& {
@@ -522,6 +744,12 @@ auto Result<T, E>::OrElse(FnT&& fn) const& {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 auto Result<T, E>::OrElse(FnT&& fn) && {
@@ -536,6 +764,12 @@ auto Result<T, E>::OrElse(FnT&& fn) && {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 const Result<T, E>& Result<T, E>::Tap(FnT&& fn) const& noexcept(
@@ -544,6 +778,12 @@ const Result<T, E>& Result<T, E>::Tap(FnT&& fn) const& noexcept(
     return *this;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 Result<T, E>&& Result<T, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, T&>) {
@@ -551,6 +791,12 @@ Result<T, E>&& Result<T, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable
     return std::move(*this);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 const Result<T, E>& Result<T, E>::TapErr(FnT&& fn) const& noexcept(
@@ -559,6 +805,12 @@ const Result<T, E>& Result<T, E>::TapErr(FnT&& fn) const& noexcept(
     return *this;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename FnT>
 Result<T, E>&& Result<T, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
@@ -570,6 +822,12 @@ Result<T, E>&& Result<T, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invoca
 // Low-level: none (direct call).
 // Cost: one predicate + one error build on rejection.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one predicate + one error build on rejection.
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
@@ -587,6 +845,12 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) const& {
 // not consume the value, or the returned Ok would be moved-from.
 // Cost: one predicate + one error build on rejection.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: one predicate + one error build on rejection.
+// Source: —
+// Since: —
 template <typename T, typename E>
 template <typename PredT, typename MakeErrT>
 Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
@@ -604,6 +868,12 @@ Result<T, E> Result<T, E>::Filter(PredT&& pred, MakeErrT&& make_err) && {
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
+// Since: —
 template <typename T, typename E>
 detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noexcept {
     return {this, loc};
@@ -612,6 +882,12 @@ detail::ResTryConst<T, E> Result<T, E>::Try(std::source_location loc) const& noe
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
+// Since: —
 template <typename T, typename E>
 detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
     return {this, loc};
@@ -620,6 +896,12 @@ detail::ResTryMut<T, E> Result<T, E>::Try(std::source_location loc) & noexcept {
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
+// Since: —
 template <typename T, typename E>
 detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept {
     return {this, loc};
@@ -629,6 +911,12 @@ detail::ResTryMove<T, E> Result<T, E>::Try(std::source_location loc) && noexcept
 // Low-level: none (pure value).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
+// Since: —
 inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
     return cond ? Result<void, Fault>::MakeOk() : Result<void, Fault>::MakeErr(fault);
 }
@@ -636,6 +924,12 @@ inline Result<void, Fault> Expect(bool cond, Fault fault) noexcept {
 // Low-level: none (pure value).
 // Cost: zero.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero.
+// Source: —
+// Since: —
 inline Result<void, Fault> Expect(bool cond, const char* why,
     std::source_location loc = std::source_location::current()) noexcept {
     return cond ? Result<void, Fault>::MakeOk()
@@ -656,13 +950,31 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     alignas(E) uint8_t pbuf_[sizeof(E)]{};
     State state_ = State::Unsettled;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     E* PErr() noexcept { return reinterpret_cast<E*>(pbuf_); }
 
     constexpr promise_type() noexcept = default;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     ~promise_type() noexcept {
         if (state_ == State::Err) PErr()->~E();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename ErrArg>
     void SetErr(ErrArg&& e) noexcept {
         if (state_ == State::Err) PErr()->~E();
@@ -670,6 +982,12 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
         state_ = State::Err;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SetDefaultErr() noexcept {
         if (state_ == State::Err) PErr()->~E();
         ::new (pbuf_) E(detail::ResEmptyOptionError<E>());
@@ -680,6 +998,12 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     // Low-level: none (fixed array push).
     // Cost: O(1).
     // Thread: any.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: O(1).
+    // Source: —
+    // Since: —
     void TraceErr(std::source_location loc) noexcept {
         if constexpr (std::is_same_v<std::remove_cvref_t<E>, Fault>) {
             if (state_ == State::Err) PErr()->TracePush(loc.file_name(), static_cast<uint32_t>(loc.line()));
@@ -701,12 +1025,42 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
         detail::CoroFrameFree(p, sz, static_cast<size_t>(al));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     CoroCarrier get_return_object() noexcept {
         return CoroCarrier{std::coroutine_handle<promise_type>::from_promise(*this)};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     std::suspend_always initial_suspend() noexcept { return {}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     std::suspend_always final_suspend() noexcept { return {}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void return_void() noexcept { state_ = State::Ok; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void unhandled_exception() noexcept {}
 
     template <typename U, typename E2>
@@ -714,11 +1068,23 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     detail::ResAwaitConst<U, E2, promise_type> await_transform(const Result<U, E2>& r) noexcept {
         return {r, *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResAwaitMut<U, E2, promise_type> await_transform(Result<U, E2>& r) noexcept {
         return {r, *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, E2&&>
     detail::ResAwaitMove<U, E2, promise_type> await_transform(Result<U, E2>&& r) noexcept {
@@ -739,31 +1105,67 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
     detail::OptToResAwaitMove<U, promise_type> await_transform(Option<U>&& o) noexcept {
         return {std::move(o), *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename G>
     requires std::is_constructible_v<E, const G&>
     detail::ErrValueAwaiter<const G&, promise_type> await_transform(const ErrValue<G>& e) noexcept {
         return {e.error, *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename G>
     requires std::is_constructible_v<E, G&&>
     detail::ErrValueAwaiter<G&&, promise_type> await_transform(ErrValue<G>&& e) noexcept {
         return {std::move(e.error), *this};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResTryAwaitConst<void, E2, promise_type> await_transform(detail::ResVoidTryConst<E2> t) noexcept {
         return {*t.r, *this, t.loc};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResTryAwaitConst<U, E2, promise_type> await_transform(detail::ResTryConst<U, E2> t) noexcept {
         return {*t.r, *this, t.loc};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, const E2&>
     detail::ResTryAwaitMut<U, E2, promise_type> await_transform(detail::ResTryMut<U, E2> t) noexcept {
         return {*t.r, *this, t.loc};
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename U, typename E2>
     requires std::is_constructible_v<E, E2&&>
     detail::ResTryAwaitMove<U, E2, promise_type> await_transform(detail::ResTryMove<U, E2> t) noexcept {
@@ -791,6 +1193,12 @@ struct Result<void, E>::promise_type : detail::ResAllocFailureBase<Result<void, 
 // Low-level: coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 // Cost: zero (one resume + destroy, no allocation).
 // Thread: any (synchronous ramp: resumes inline on the caller thread).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — zero (one resume + destroy, no allocation).
+// Source: —
+// Since: —
 template <typename E>
 FN_NOINLINE Result<void, E> Result<void, E>::FromCoro(
     std::coroutine_handle<promise_type> h) noexcept {
@@ -819,7 +1227,19 @@ FN_NOINLINE Result<void, E> Result<void, E>::FromCoro(
 template <typename E>
 struct Result<void, E>::OptionBridgeAwaiter {
     const Result& res;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool await_ready() const noexcept { return res.ok_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void await_suspend(std::coroutine_handle<>) const noexcept {}
     void await_resume() const noexcept {}
 };
@@ -830,6 +1250,12 @@ typename Result<void, E>::OptionBridgeAwaiter Result<void, E>::operator co_await
 }
 
 // Result<void,E> monadic bodies (SAM-103: declarations in fn/result_core.hpp).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::Map(FnT&& fn) const& {
@@ -843,6 +1269,12 @@ auto Result<void, E>::Map(FnT&& fn) const& {
         }
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::Map(FnT&& fn) && {
@@ -856,6 +1288,12 @@ auto Result<void, E>::Map(FnT&& fn) && {
         }
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::MapErr(FnT&& fn) const& {
@@ -864,6 +1302,12 @@ auto Result<void, E>::MapErr(FnT&& fn) const& {
         return Result<void, E2>::MakeErr(fn(*ErrPtr()));
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::MapErr(FnT&& fn) && {
@@ -872,6 +1316,12 @@ auto Result<void, E>::MapErr(FnT&& fn) && {
         return Result<void, E2>::MakeErr(fn(std::move(*ErrPtr())));
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::AndThen(FnT&& fn) const& {
@@ -880,6 +1330,12 @@ auto Result<void, E>::AndThen(FnT&& fn) const& {
         return Ret::MakeErr(*ErrPtr());
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::AndThen(FnT&& fn) && {
@@ -888,6 +1344,12 @@ auto Result<void, E>::AndThen(FnT&& fn) && {
         return Ret::MakeErr(std::move(*ErrPtr()));
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::OrElse(FnT&& fn) const& {
@@ -902,6 +1364,12 @@ auto Result<void, E>::OrElse(FnT&& fn) const& {
         }
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 auto Result<void, E>::OrElse(FnT&& fn) && {
@@ -916,6 +1384,12 @@ auto Result<void, E>::OrElse(FnT&& fn) && {
         }
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 const Result<void, E>& Result<void, E>::Tap(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT>) {
@@ -923,6 +1397,12 @@ const Result<void, E>& Result<void, E>::Tap(FnT&& fn) const& noexcept(std::is_no
         return *this;
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 Result<void, E>&& Result<void, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT>) {
@@ -930,6 +1410,12 @@ Result<void, E>&& Result<void, E>::Tap(FnT&& fn) && noexcept(std::is_nothrow_inv
         return std::move(*this);
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 const Result<void, E>& Result<void, E>::TapErr(FnT&& fn) const& noexcept(std::is_nothrow_invocable_v<FnT, const E&>) {
@@ -937,6 +1423,12 @@ const Result<void, E>& Result<void, E>::TapErr(FnT&& fn) const& noexcept(std::is
         return *this;
     }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 template <typename FnT>
 Result<void, E>&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_invocable_v<FnT, E&>) {
@@ -948,6 +1440,12 @@ Result<void, E>&& Result<void, E>::TapErr(FnT&& fn) && noexcept(std::is_nothrow_
 // Low-level: promise await_transform; appends loc to a Fault trace.
 // Cost: zero (one pointer + source_location).
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (one pointer + source_location).
+// Source: —
+// Since: —
 template <typename E>
 detail::ResVoidTryConst<E> Result<void, E>::Try(std::source_location loc) const noexcept {
     return {this, loc};

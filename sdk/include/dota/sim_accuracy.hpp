@@ -80,6 +80,12 @@ struct AccuracyReport {
 // Low-level: арифметика + fn::Sqrt, вербов нет.
 // Cost: O(1), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), без аллокаций и локов.
+// Source: —
+// Since: —
 inline AccuracySample CompareUnit(const Unit& predicted, const Unit& actual) noexcept {
   AccuracySample s{};
   const float dhp = predicted.hp - actual.hp;
@@ -98,6 +104,12 @@ inline AccuracySample CompareUnit(const Unit& predicted, const Unit& actual) noe
 // Low-level: цикл по строкам + CompareUnit, вербов нет.
 // Cost: O(строк), без аллокаций и локов.
 // Thread: owning thread (миры — свои копии вызывающего).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(строк), без аллокаций и локов.
+// Source: —
+// Since: —
 inline AccuracyReport CheckAccuracy(const World& predicted, const World& actual,
                                     AccuracyTolerance tol = kDefaultAccuracyTolerance) noexcept {
   AccuracyReport r{};
@@ -128,6 +140,12 @@ inline AccuracyReport CheckAccuracy(const World& predicted, const World& actual,
 // Low-level: сравнения полей, вербов нет.
 // Cost: O(1), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), без аллокаций и локов.
+// Source: —
+// Since: —
 inline bool AccuracyPasses(const AccuracyReport& r, AccuracyTolerance tol = kDefaultAccuracyTolerance) noexcept {
   return !r.size_mismatch && r.kill_mismatches == 0u && r.max_hp_err <= tol.hp &&
          r.max_pos_err <= tol.pos && r.time_err <= tol.time;
@@ -138,6 +156,12 @@ inline bool AccuracyPasses(const AccuracyReport& r, AccuracyTolerance tol = kDef
 // Low-level: Fork/SetFidelity/Advance, вербов нет.
 // Cost: копия мира (8 КиБ) + O(горизонт x (строки + strikes)), без аллокаций.
 // Thread: owning thread ветви.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — копия мира (8 КиБ) + O(горизонт x (строки + strikes)), без аллокаций.
+// Source: —
+// Since: —
 inline World Predict(const World& base, Fidelity fidelity, Duration horizon) noexcept {
   World b = base.Fork();
   b.SetFidelity(fidelity);
@@ -161,6 +185,12 @@ struct FidelityReport {
 // Low-level: три Predict + три CheckAccuracy, вербов нет.
 // Cost: 3 копии мира + 3 прогона, без аллокаций и локов.
 // Thread: owning thread (миры — свои копии вызывающего).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — 3 копии мира + 3 прогона, без аллокаций и локов.
+// Source: —
+// Since: —
 inline FidelityReport CheckAllFidelities(const World& base, const World& actual,
                                          Duration horizon,
                                          AccuracyTolerance tol = kDefaultAccuracyTolerance) noexcept {
@@ -202,6 +232,12 @@ struct CalibrationBatch {
 // Low-level: копия точки в хвост, вербов нет.
 // Cost: O(1), без аллокаций и локов.
 // Thread: owning thread пачки.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), без аллокаций и локов.
+// Source: —
+// Since: —
 inline bool AddCalibration(CalibrationBatch& batch, float predicted_chance, bool actual_hit) noexcept {
   if (batch.count >= kMaxCalibrationPoints)
     return false;
@@ -215,6 +251,12 @@ inline bool AddCalibration(CalibrationBatch& batch, float predicted_chance, bool
 // Low-level: цикл по точкам, вербов нет.
 // Cost: O(точек), без аллокаций и локов.
 // Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(точек), без аллокаций и локов.
+// Source: —
+// Since: —
 inline ::fn::Option<float> CalibrationError(const CalibrationBatch& batch) noexcept {
   if (batch.count == 0u)
     return ::fn::Option<float>{};

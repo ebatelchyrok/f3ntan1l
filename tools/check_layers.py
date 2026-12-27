@@ -7,7 +7,7 @@ include against those roots and fails on a forbidden edge:
   R1 upward   - a file includes a higher layer (fn -> sdk, sdk -> host or
                 sdk -> plugins), except allowlisted rows;
   R2 sideways - host <-> plugins includes in either direction (peer layers);
-  R3 unsafe   - dota/unsafe.hpp included from anywhere but
+  R3 raw      - dota/raw.hpp included from anywhere but
                 plugins/experimental/ or plugins/unsafe/ (AGENTS.md sect. 6).
 
 Include forms resolved (blind spots closed):
@@ -209,10 +209,10 @@ def load_allowlist() -> tuple[list[tuple[str, str, str, int]], list[str]]:
 
 
 def violated(src_tier: str, src: str, dst_tier: str, dst: str) -> str | None:
-    if dst == "sdk/include/dota/unsafe.hpp" and not (
+    if dst == "sdk/include/dota/raw.hpp" and not (
         src_tier == "plugins" and is_plugin_unsafe(src)
     ) and src != dst:
-        return "R3 unsafe-layer"
+        return "R3 raw-layer"
     if src_tier in ("host", "plugins") and dst_tier in ("host", "plugins"):
         if src_tier != dst_tier:
             return "R2 sideways host<->plugins"
@@ -341,17 +341,17 @@ def self_test() -> int:
         check(len(errs) == 1 and "R2 sideways host<->plugins" in errs[0],
               "sideways", f"{errs}")
 
-    # Case 3: unsafe header outside experimental/unsafe must be caught.
+    # Case 3: raw header outside experimental/unsafe must be caught.
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
-        write(t, "plugins/core/p.cpp", '#include "dota/unsafe.hpp"\n')
-        write(t, "sdk/include/dota/unsafe.hpp", "#pragma once\n")
+        write(t, "plugins/core/p.cpp", '#include "dota/raw.hpp"\n')
+        write(t, "sdk/include/dota/raw.hpp", "#pragma once\n")
         write(t, "plugins/experimental/ok.cpp",
-              '#include "dota/unsafe.hpp"\n')
+              '#include "dota/raw.hpp"\n')
         errs = check_tree(t, [])
-        check(len(errs) == 1 and "R3 unsafe-layer" in errs[0]
+        check(len(errs) == 1 and "R3 raw-layer" in errs[0]
               and "core/p.cpp" in errs[0],
-              "unsafe", f"{errs}")
+              "raw", f"{errs}")
 
     # Case 4: clean tree passes (downward + intra-layer only).
     with tempfile.TemporaryDirectory() as tmp:

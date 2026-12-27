@@ -9,6 +9,7 @@ strings) without the game running:
   python3 tools/f3n_replay.py verify FILE          # structural + full decode
   python3 tools/f3n_replay.py show FILE --tick N [--chain C]
   python3 tools/f3n_replay.py diff A.fdrp B.fdrp   # orders per tick
+  python3 tools/f3n_replay.py golden FILE EXPECTED  # SAM-221 golden test
   python3 tools/f3n_replay.py prune DIR [--max-bytes N] [--max-age-days D]
   python3 tools/f3n_replay.py run FILE             # determinism re-encode run
   python3 tools/f3n_replay.py --self-test          # codec/CLI cases, no files
@@ -849,12 +850,28 @@ def _read_bytes(path: str) -> bytes:
         raise ReplayError(f"cannot read file: {e}")
 
 
+# SAM-237: a too-new recording tells the user what to do. The ReplayError
+# text itself stays byte-identical (C++ tests pin it), the guidance is a
+# second line pointing at the shared explainer (tools/formats.py).
+_COMPAT_HINT = ("совет: запись новее программы — обновите f3ntan1l, "
+                "подробно: python3 tools/formats.py explain recording")
+
+
+def _invalid(prefix: str, e: ReplayError) -> None:
+    if prefix:
+        print(f"{prefix}: INVALID: {e}")
+    else:
+        print(f"INVALID: {e}")
+    if str(e).startswith("unsupported replay version"):
+        print(_COMPAT_HINT)
+
+
 def cmd_info(path: str) -> int:
     try:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     orders = sum(len(t["orders"]) for t in ticks)
     decisions = sum(len(t["decisions"]) for t in ticks)
@@ -877,7 +894,7 @@ def cmd_verify(path: str) -> int:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     # Re-encode each tick: a genuine recorder file is canonical, so the
     # bytes must round-trip exactly (codec determinism check).
@@ -905,7 +922,7 @@ def cmd_show(path: str, tick_no: int | None, chain: int) -> int:
         data = _read_bytes(path)
         _, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     if not ticks:
         print("empty recording (0 ticks)")
@@ -938,12 +955,68 @@ def cmd_show(path: str, tick_no: int | None, chain: int) -> int:
     return 0
 
 
+def render_show_all(path: str, ticks) -> str | None:
+    """What: show-текст всех тиков для golden-сверки (тот же формат cmd_show).
+    Low-level: переиспользует cmd_show через перехват stdout, файл не трогает.
+    Cost: один decode + один show на тик.
+    Thread: calling thread (CLI)."""
+    import io
+    from contextlib import redirect_stdout
+    buf = io.StringIO()
+    for tick in ticks:
+        with redirect_stdout(buf):
+            if cmd_show(path, tick["tick_no"], 0) != 0:
+                return None
+    return buf.getvalue()
+
+
+def cmd_golden(path: str, expected: str) -> int:
+    """What: golden-тест записи: verify-каноничность + show против эталона.
+    Low-level: decode_file + потиковый re-encode + render_show_all.
+    Cost: линейно от размера записи.
+    Thread: calling thread (CLI)."""
+    import difflib
+    try:
+        data = _read_bytes(path)
+        header, ticks = decode_file(data)
+    except ReplayError as e:
+        _invalid(path, e)
+        return 1
+    off = HEADER_SIZE
+    for tick in ticks:
+        (length,) = struct.unpack_from("<I", data, off)
+        off += 4
+        payload = data[off:off + length]
+        off += length
+        if encode_tick(tick, header["version"]) != payload:
+            print(f"{path}: INVALID: tick {tick['tick_no']} re-encode differs")
+            return 1
+    got = render_show_all(path, ticks)
+    if got is None:
+        print(f"{path}: INVALID: show failed")
+        return 1
+    try:
+        with open(expected, encoding="utf-8") as f:
+            want = f.read()
+    except OSError as e:
+        print(f"golden: cannot read {expected}: {e}")
+        return 2
+    if got.rstrip("\n") == want.rstrip("\n"):
+        print(f"{path}: golden OK ({len(ticks)} ticks)")
+        return 0
+    print(f"{path}: golden MISMATCH vs {expected}")
+    for line in difflib.unified_diff(want.splitlines(), got.splitlines(),
+                                     str(expected), path, lineterm=""):
+        print(line)
+    return 2
+
+
 def cmd_diff(left: str, right: str) -> int:
     try:
         _, a = decode_file(_read_bytes(left))
         _, b = decode_file(_read_bytes(right))
     except ReplayError as e:
-        print(f"INVALID: {e}")
+        _invalid("", e)
         return 1
     diff = compare_outputs(a, b)
     if not diff:
@@ -1015,7 +1088,7 @@ def cmd_run(path: str) -> int:
         data = _read_bytes(path)
         header, ticks = decode_file(data)
     except ReplayError as e:
-        print(f"{path}: INVALID: {e}")
+        _invalid(path, e)
         return 1
     off = HEADER_SIZE
     for t in ticks:
@@ -1256,6 +1329,21 @@ def self_test() -> int:
         except ReplayError as e:
             check(f"error {want!r}", str(e).startswith(want))
 
+    # 3b. SAM-237: too-new files get the compat hint, other errors stay bare.
+    import io as _io
+    from contextlib import redirect_stdout as _redirect
+    _buf = _io.StringIO()
+    with _redirect(_buf):
+        _invalid("f.fdrp",
+                 ReplayError("unsupported replay version 3 (expected 2)"))
+    check("too-new hint",
+          "unsupported replay version 3 (expected 2)" in _buf.getvalue()
+          and "formats.py explain recording" in _buf.getvalue())
+    _buf2 = _io.StringIO()
+    with _redirect(_buf2):
+        _invalid("f.fdrp", ReplayError("truncated"))
+    check("other errors stay bare", "совет" not in _buf2.getvalue())
+
     # 4. Diff: identical -> "", mutated order -> first tick/field.
     check("diff identical", compare_outputs(got, got) == "")
     mutated = copy.deepcopy(got)
@@ -1307,6 +1395,26 @@ def self_test() -> int:
         check("bad utf-8 rejected", True)
     check("missing file INVALID", cmd_info("/nonexistent-xyz.fdrp") == 1)
 
+    # 4e. Golden (SAM-221): committed recording verifies, renders stable
+    # show text, matches the pinned expected; a mutation mismatches.
+    with tempfile.TemporaryDirectory() as tmp:
+        fx = os.path.join(tmp, "g.fdrp")
+        with open(fx, "wb") as f:
+            f.write(data)
+        ex = os.path.join(tmp, "g.expected")
+        _, g_ticks = decode_file(data)
+        with open(ex, "w", encoding="utf-8") as f:
+            f.write(render_show_all(fx, g_ticks))
+        check("golden ok", cmd_golden(fx, ex) == 0)
+        with open(ex, "a", encoding="utf-8") as f:
+            f.write("extra line\n")
+        check("golden mismatch", cmd_golden(fx, ex) == 2)
+        check("golden bad file", cmd_golden(fx, ex + ".missing") == 2)
+        with open(fx, "r+b") as f:
+            f.seek(0)
+            f.write(b"XXXX")
+        check("golden invalid", cmd_golden(fx, ex) == 1)
+
     # 5. Prune: age + size budgets, sidecars follow, dry-run keeps.
     with tempfile.TemporaryDirectory() as tmp:
         paths = []
@@ -1348,6 +1456,9 @@ def main(argv=None) -> int:
     df = sub.add_parser("diff")
     df.add_argument("left")
     df.add_argument("right")
+    gd = sub.add_parser("golden")
+    gd.add_argument("file")
+    gd.add_argument("expected")
     pr = sub.add_parser("prune")
     pr.add_argument("dir")
     pr.add_argument("--max-bytes", type=int, default=256 * 1024 * 1024)
@@ -1365,6 +1476,8 @@ def main(argv=None) -> int:
         return cmd_show(args.file, args.tick, args.chain)
     if args.cmd == "diff":
         return cmd_diff(args.left, args.right)
+    if args.cmd == "golden":
+        return cmd_golden(args.file, args.expected)
     if args.cmd == "prune":
         return cmd_prune(args.dir, args.max_bytes, args.max_age_days,
                          args.dry_run)

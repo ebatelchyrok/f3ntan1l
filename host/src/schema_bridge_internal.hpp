@@ -5901,7 +5901,6 @@ bool Service_RegisterVersioned(dota::Hash64 service_id, dota::SemVer ver,
 const void *Service_QueryVersioned(dota::Hash64 service_id,
                                    dota::SemVer min_ver,
                                    dota::SemVer *out_actual_ver); // L8842
-void Watchdog_SetBudgetUs(uint32_t max_microseconds);             // L8868
 uint32_t Watchdog_GetLastElapsedUs();                             // L8873
 bool Supervision_ReportComponentFault(uint32_t failed, uint32_t total,
                                       uint32_t *out_begin,
@@ -6526,7 +6525,7 @@ void Inspector_QueuePluginEdit(dota::Hash32 plugin_hash,
                                size_t size);
 void Inspector_FlushPendingEdits();
 
-// SAM-U: dota::unsafe (kCapRaw), реализация — schema_bridge_unsafe.cpp.
+// SAM-206: dota::raw (kCapRaw), реализация — schema_bridge_unsafe.cpp.
 bool Mem_ReadGuarded(uint64_t addr, void *out, size_t n,
                      std::string_view reason, dota::UnsafeFault *fault);
 bool Mem_WriteGuarded(uint64_t addr, const void *in, size_t n,

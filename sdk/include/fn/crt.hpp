@@ -122,11 +122,23 @@ namespace detail {
     };
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void InitCrt(const CrtApi* crt) noexcept {
     detail::g_Crt.store(crt, std::memory_order_release);
 }
 
 // Public low-level CrtApi access (owner amendment 2026-12-06).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
 
 #define FN_ASSERT(cond, msg) \
@@ -147,6 +159,12 @@ inline const CrtApi* CrtApiTable() noexcept { return detail::LoadCrt(); }
 
 // Unconditional abort with a host report; FN_ASSERT for the conditional form.
 // Both route through CrtApi::Panic, never through exceptions.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 [[noreturn]] inline void Crash(const char* msg, const char* file, int32_t line) noexcept {
     detail::PanicAbort(msg, file, line);
 }
@@ -156,6 +174,12 @@ enum class LogLevel : uint8_t { Debug = 0, Info = 1, Warn = 2, Error = 3 };
 // Format with StrBuf, ship with Log: StrBuf converts to string_view.
 // Silent no-op until InitCrt binds the Log verb; never aborts (use
 // FN_ASSERT/Crash for diagnostics that must stop the plugin).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Log(LogLevel level, std::string_view msg) noexcept {
     const CrtApi* crt = detail::LoadCrt();
     if (crt && crt->Log) {

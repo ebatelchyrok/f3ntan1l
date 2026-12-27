@@ -1,0 +1,10 @@
+{
+  "current_edition": 2,
+  "steps": {
+    "1": {
+      "to": 2,
+      "codemod": "tools/codemod_sam216.py",
+      "summary": "wave-3 spellings to current: auto World::Heroes/Creeps/LaneCreeps/NeutralCreeps/Towers/Buildings/Couriers/OfClass/ControllableUnits/LocalHero/Me/Snapshot/World_SnapshotAcquire/nx::Sleeper/Health/MaxHealth -> dota::Entities/GetLocal/SnapshotAcquire/fn::Sleeper/Hp/MaxHp; detect-only (block migrate until hand-fixed, see docs/api_migration.md): GetOwner/GetAbility/GetCaster/GetParent/CModifier::GetName/IsReady, SubmitAsync/OrderBuilder, Watchdog::SetBudgetUs/Clocks, World::Trees/Runes/Wards/.../detail_q/SoA/FrameArena/dota::FrameArena"
+    }
+  }
+}

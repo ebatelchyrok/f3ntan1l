@@ -25,7 +25,7 @@ class Sam97LionReference {
 
     const Damage finger_dmg = finger.DamageValue();
     const Distance range = finger.CastRange() + 150_u;
-    for (CHero foe : World::Heroes()
+    for (CHero foe : ::dota::Entities::Heroes()
                           .EnemiesOf(me)
                           .Alive()
                           .NotDormant()

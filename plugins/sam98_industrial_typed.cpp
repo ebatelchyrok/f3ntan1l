@@ -10,6 +10,12 @@
 // скан раз в тик, heartbeat и запись решений.
 //
 // Ноль строк-имён игры, ноль смещений, ноль std-контейнеров (их не было и до).
+//
+// SAM-212 («после» из plan_v3 §A): orbwalk живёт во владеющем поле
+// dota::Script — нет StopToken, ручных Step()/Cancel(), (void)co_await и
+// кастов в теле тика; отправка синхронным orders::Submit, решение —
+// FlightRecorder::Decision<"orbwalk_step"> с именем, захэшированным при
+// компиляции. Поведение то же, сценарные тесты те же.
 
 #include <dota/omni.hpp>
 
@@ -62,39 +68,39 @@ class Sam98IndustrialTyped {
     rx::BakedCanvas canvas_{rx::BakedCanvas::Create("industrial_hud_badge", ShowcaseConfig::kCanvasSize)};
 
     // Recorder annotation for the orbwalk decision: movement order plus the
-    // instant Phase Boots trigger issued on the same tick.
-    static constexpr Enum::ResourceChannel kOrbwalkChannels =
-        Enum::ResourceChannel::Movement | Enum::ResourceChannel::InstantAction;
-    fn::StopSource      stop_{};
-    Task<void>          orbwalk_{};
+    // instant Phase Boots trigger issued on the same tick. Касты у границы
+    // класса (константы), в теле тика их нет.
+    static constexpr uint8_t kOrbwalkChannelMask = static_cast<uint8_t>(
+        Enum::ResourceChannel::Movement | Enum::ResourceChannel::InstantAction);
+    static constexpr uint16_t kOrbwalkPriority =
+        static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove);
+    static constexpr uint16_t kScanPriority =
+        static_cast<uint16_t>(Enum::OrderPriority::PanicInterrupt);
+    // SAM-212: orbwalk живёт во владеющем поле dota::Script — шаг через
+    // Tick(), остановка через Stop() из OnUnload; StopToken, ручные Step()
+    // и Cancel() у автора ушли.
+    dota::Script orbwalk_{};
     GuardTelemetryService telemetry_{};
     GameTime              last_decision_gt_{0.0f};
     EngineTime            last_heartbeat_et_{0.0f};
     Render::FontHandle    font_ = Render::LoadSystemFont(
         Enum::FontFamily::MuseoSansEx, Enum::FontCreate::AntiAlias, Enum::FontWeight::Medium);
 
-    // SAM-98 gap: типизированных агрегатов ордеров (CastTargetOrder/Submit) в SDK
-    // пока нет, поэтому билдер и SubmitAsync остаются как в оригинале.
-    Task<void> RunOrbwalkMicro(CHero me, CHero target, fn::StopToken stop) {
-        while (!stop.stop_requested() && me.IsAlive() && target.IsAlive()) {
+    // SAM-212/SAM-216: синхронные draft-фабрики вместо ручного OrderBuilder
+    // и (void)co_await SubmitAsync: квитанция видна в том же тике.
+    Task<void> RunOrbwalkMicro(CHero me, CHero target) {
+        while (me.IsAlive() && target.IsAlive()) {
             if (auto phase = me.Item<items::PhaseBoots>(); phase && phase->CanTrigger()) {
-                orders::OrderBuilder trigger{};
-                trigger.order = Enum::UnitOrder::CastNoTarget;
-                trigger.issuer = me;
-                trigger.ability = phase->RawAbility();
-                trigger.priority = Enum::OrderPriority::InstantPhase;
-                (void)co_await orders::SubmitAsync(trigger);
+                (void)orders::draft::CastNoTarget(me, phase->RawAbility())
+                    .Priority(Enum::OrderPriority::InstantPhase)
+                    .Submit();
             }
             WorldPos move_goal = target.Pos().ValueOr(Vector{});
-            orders::OrderBuilder step{};
-            step.order = Enum::UnitOrder::MoveToPosition;
-            step.issuer = me;
-            step.pos = move_goal;
-            step.priority = Enum::OrderPriority::OrbwalkMove;
-            (void)co_await orders::SubmitAsync(step);
-            FlightRecorder::RecordDecision(
-                "orbwalk_step", me, move_goal, static_cast<uint8_t>(kOrbwalkChannels),
-                static_cast<uint16_t>(Enum::OrderPriority::OrbwalkMove));
+            (void)orders::draft::Move(me, move_goal)
+                .Priority(Enum::OrderPriority::OrbwalkMove)
+                .Submit();
+            FlightRecorder::Decision<"orbwalk_step">(
+                me, move_goal, kOrbwalkChannelMask, kOrbwalkPriority);
             co_await WaitTicks{1};
         }
     }
@@ -102,21 +108,29 @@ class Sam98IndustrialTyped {
 public:
     bool OnLoad() {
         SDK::ExposeVersioned(&telemetry_, SemVer{1, 2, 0});
-        last_heartbeat_et_ = Clocks::Engine();
+        last_heartbeat_et_ = EngineTime(GameRules::EngineTime());
         return true;
     }
 
     void OnUnload() {
-        stop_.request_stop(); // кооперативный сигнал orbwalk-циклу на stop-токен
-        orbwalk_.Cancel(); // бросок кадра + abandon pending-диспатча (см. Task::Step/Cancel)
+        // Класс не агрегат (приватные поля), поэтому StopFields с его
+        // static_assert на Reflectable здесь не применим; поле одно —
+        // останавливаем напрямую с причиной выгрузки из R-14.
+        orbwalk_.Stop(dota::CancelReason::Unload);
     }
 
     void OnUpdate() {
         ::dota::profiler::ScopedZone profile_zone;
-        if (orbwalk_.IsRunning()) orbwalk_.Step();
 
-        GameTime now_g = Clocks::Game();
-        EngineTime now_e = Clocks::Engine();
+        // SAM-212: один шаг в тик — в начале OnUpdate, как Step() в оригинале.
+        // Идущая orbwalk-корутина шагает и при нуле врагов в радиусе
+        // (WaitTicks тает, цель перепроверяется в цикле корутины), новая
+        // стартует только из скана ниже через EnsureRunning (adopt+step).
+        if (orbwalk_.IsRunning())
+            orbwalk_.Tick();
+
+        GameTime now_g = GameTime(GameRules::GetGameTime());
+        EngineTime now_e = EngineTime(GameRules::EngineTime());
         // SAM-98 gap: часы Game/Engine и dota::Duration не унифицированы (P1-D1),
         // проекция в Duration один раз здесь, сравнение ниже типизированное.
         const Duration since_heartbeat{(now_e - last_heartbeat_et_).seconds};
@@ -124,17 +138,18 @@ public:
             last_heartbeat_et_ = now_e;
         }
 
-        CHero me = World::LocalHero();
+        CHero me = ::dota::Heroes::GetLocal();
         if (!me || !me.IsAlive()) {
-            orbwalk_.Cancel();
+            orbwalk_.Stop(dota::CancelReason::MatchEnd);
             return;
         }
 
         WorldPos my_pos = me.Pos().ValueOr(Vector{});
-        auto scratch = FrameArena::AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
+        dota::ScratchScope tick_scratch;
+        auto scratch = tick_scratch.AllocSpan<WorldPos>(ShowcaseConfig::kMaxScratchTargets);
         size_t count = 0;
 
-        for (CHero enemy : World::Heroes()
+        for (CHero enemy : ::dota::Entities::Heroes()
                                 .EnemiesOf(me)
                                 .Alive()
                                 .NotDormant()
@@ -147,10 +162,7 @@ public:
             }
             if (!orbwalk_.IsRunning()) {
                 if (!me.IsAlive() || !enemy.IsAlive()) continue;
-                stop_.reset();
-                orbwalk_ = RunOrbwalkMicro(me, enemy, stop_.token());
-                orbwalk_.SetStopToken(stop_.token());
-                orbwalk_.Step();
+                orbwalk_.EnsureRunning(RunOrbwalkMicro(me, enemy));
             }
         }
 
@@ -161,15 +173,14 @@ public:
         const Duration since_decision{(now_g - last_decision_gt_).seconds};
         if (since_decision >= ShowcaseConfig::kDecisionInterval) {
             last_decision_gt_ = now_g;
-            FlightRecorder::RecordDecision(
-                "scan_tick", me, my_pos, 0,
-                static_cast<uint16_t>(Enum::OrderPriority::PanicInterrupt));
+            FlightRecorder::Decision<"scan_tick">(me, my_pos, 0, kScanPriority);
         }
     }
 
     void OnDraw() {
         ::dota::profiler::ScopedZone profile_zone;
-        for (CHero enemy : World::EnemyHeroes() | query::Alive | query::RealHeroes) {
+        CHero me = ::dota::Heroes::GetLocal();
+        for (CHero enemy : ::dota::Entities::Heroes().EnemiesOf(me) | query::Alive | query::RealHeroes) {
             WorldPos wp = enemy.Pos().ValueOr(Vector{});
             if (auto sp = Project::ToScreen(wp)) {
                 ui::LayoutBox slot = ui::ResolveAnchor(ui::HudAnchor::TopBarHeroSlot, enemy.PlayerID());
@@ -181,7 +192,7 @@ public:
                     Render::FilledRect(Vec2{left_box.min.x, left_box.max.y + ShowcaseConfig::kBadgeGapY},
                                        Vec2{right_box.max.x, right_box.max.y + ShowcaseConfig::kBadgeHeight},
                                        c, ShowcaseConfig::kBadgeRounding);
-                    auto hp_text = fn::Fmt<24>("HP {}", enemy.Health().ValueOr(0));
+                    auto hp_text = fn::Fmt<24>("HP {}", enemy.Hp().ValueOr(0));
                     Render::Text(font_, ShowcaseConfig::kFontSize, hp_text.View(),
                                  Vec2{sp->x, sp->y - ShowcaseConfig::kHpLabelOffsetY}, Color::White());
                 });

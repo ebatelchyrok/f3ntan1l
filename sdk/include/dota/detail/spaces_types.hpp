@@ -163,9 +163,13 @@ struct WorldPos {
     float Dist2D(WorldPos o) const noexcept { return std::hypot(x - o.x, y - o.y); }
     constexpr Point2D<WorldSpace> XY() const noexcept { return {x, y}; }
 
-    constexpr WorldPos operator+(WorldPos o) const noexcept { return {x + o.x, y + o.y, z + o.z}; }
-    constexpr WorldPos operator-(WorldPos o) const noexcept { return {x - o.x, y - o.y, z - o.z}; }
-    constexpr WorldPos operator*(float s) const noexcept { return {x * s, y * s, z * s}; }
+    // Точка — не вектор: сложения точек, вычитания точек и масштабирования
+    // точки нет (точка минус точка — dota::Delta, точка плюс вектор —
+    // свободные операторы в dota/spaces.hpp). Удалено, а не закомментировано,
+    // чтобы опечатка ломала сборку, а не считалась покомпонентно.
+    constexpr WorldPos operator+(WorldPos) const noexcept = delete;
+    constexpr WorldPos operator-(WorldPos) const noexcept = delete;
+    constexpr WorldPos operator*(float) const noexcept = delete;
     constexpr bool operator==(const WorldPos&) const noexcept = default;
 };
 

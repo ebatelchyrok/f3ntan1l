@@ -78,6 +78,26 @@ jobs:
             echo "Только документация: сборка и тесты пропущены."
           fi
 
+  # SAM-222 (plan_v3 U-13): дешёвые docs-гейты бегут и на docs-only PR,
+  # где job checks пропущен условием code == 'true' (примеры в доке —
+  # те же тесты, свежесть страниц — тот же генератор).
+  docs-check:
+    name: docs gates (docs-only PRs)
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # changelog сверяет копию с базой через merge-base — нужен полный клон.
+          fetch-depth: 0
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - name: docs gates (api pages + examples)
+        run: just docs-check
+
   checks:
     name: codegen + header gates (linux)
     needs: changes
@@ -130,6 +150,11 @@ jobs:
       - name: API docs completeness gate
         if: ${{ !cancelled() }}
         run: just docs-check
+      # SAM-223 (plan_v3 U-24/B4-7): locale files cover every UI key;
+      # en.json is the complete fallback language.
+      - name: locale completeness gate
+        if: ${{ !cancelled() }}
+        run: just locales-check
       # SAM-164 (plan_v3 K-05): verb-descriptor snapshot (X rows + groups).
       - name: API verb descriptors snapshot
         if: ${{ !cancelled() }}
@@ -153,14 +178,29 @@ jobs:
       - name: api naming rules (A-25)
         if: ${{ !cancelled() }}
         run: just api-names-check
+      # SAM-216 (plan_v3 B3-24): кодмод удаления старого API — ни одного
+      # старого имени (World::Heroes/LocalHero, Clocks::, GetOwner-семья).
+      - name: codemod-216 deletion gate (no legacy names)
+        if: ${{ !cancelled() }}
+        run: just codemod-216-check
       # SAM-160 (plan_v3 V-01): слои и правила зависимостей, секунды на linux.
       - name: layer dependency gate
         if: ${{ !cancelled() }}
         run: just check-layers
+      # SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw),
+      # старого имени нет.
+      - name: raw rename gate (no legacy unsafe-layer mentions)
+        if: ${{ !cancelled() }}
+        run: just raw-grep-check
       # SAM-193 (plan_v3 R-15/U-05): единый индекс ошибок E-xxxx.
       - name: error index gate
         if: ${{ !cancelled() }}
         run: just errors-check
+      # SAM-213 (plan_v3 U): единый CLI f3n — цепочка new->build->test->pack
+      # и explain-all покрыты f3n --self-test.
+      - name: f3n CLI self-test
+        if: ${{ !cancelled() }}
+        run: just f3n-check
       # SAM-188 (plan_v3 F-21): новые fn/-заголовки собираются каждый
       # отдельно, без исключений и RTTI, под Clang и GCC (требование
       # CRT-free COFF из AGENTS.md §3; MSVC-сторону покрывает build-test).
@@ -193,6 +233,20 @@ jobs:
         with:
           name: kv-schema-${{ github.run_id }}-${{ github.sha }}
           path: build/kv-schema-report.md
+          retention-days: 14
+      # SAM-236 (plan_v3 V-05/V-14/O-23): patch-day resilience gate.
+      # Hermetic: fixture self-test + generated header freshness; the
+      # report is uploaded. Live-game dump comparison is owner-run
+      # ([owner-check], docs/post-patch-runbook.md).
+      - name: patch-day gate (IR diff + disabled verbs)
+        if: ${{ !cancelled() }}
+        run: just patch-day-check
+      - name: Upload patch-day report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: patch-day-${{ github.run_id }}-${{ github.sha }}
+          path: build/patch-day-report.md
           retention-days: 14
       # SAM-165: конвейер дампера/кодогена: кэш, детерминизм, fail-closed.
       # Stdlib-only self-test, секунды, без cue/игры.

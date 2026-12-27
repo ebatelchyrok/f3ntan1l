@@ -4,7 +4,7 @@
 // sdk/include/dota/detail/bridge_def.hpp (X rows + [Group:]
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
-// file is the descriptor snapshot: 602 verbs,
+// file is the descriptor snapshot: 601 verbs,
 // 426 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
@@ -238,7 +238,6 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Planner_ReleaseScope", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Service_RegisterVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 1, ApiVerbCost::Normal},
     {"Service_QueryVersioned", "Arch", ApiVerbLevel::Unmarked, dota::coff::kCapServices, 30, 1, ApiVerbCost::Normal},
-    {"Watchdog_SetBudgetUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Watchdog_GetLastElapsedUs", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Recorder_Log", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},
     {"Recorder_GetRecent", "Arch", ApiVerbLevel::Unmarked, 0, 30, 1, ApiVerbCost::Normal},

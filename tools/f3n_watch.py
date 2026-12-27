@@ -9,18 +9,31 @@ so the host never reads a half-written image.
 Usage:
   python3 tools/f3n_watch.py --src build/out.obj --dest game/watch.obj
   python3 tools/f3n_watch.py --src build/out.obj --dest game/watch.obj --once
+  python3 tools/f3n_watch.py --src build/out.obj --dest game/watch.obj \
+      --run "python3 tools/f3n_lint.py --self-test" --cycle-out build/cycle.json
   python3 tools/f3n_watch.py --self-test   # synthetic cases, no artifacts
 
-Exit codes: 0 synced (or 0 on --once sync), 1 usage/IO error, 2 a change
-was seen but the copy failed. KeyboardInterrupt stops the loop with 0.
+SAM-221 (plan_v3 U-07): --run CMD reruns tests on every synced change and
+--cycle-out FILE records the measured edit cycle in seconds: the poll wait
+that preceded detection plus sync + rerun (loop mode; --once has no wait, so
+it records sync + rerun). The number feeds health metrics (B7-3) and the PR
+report. The rerun failure never kills the loop: it prints a warning and keeps
+watching (--once exits 1 then).
+
+Exit codes: 0 synced (or 0 on --once sync), 1 usage/IO error (or --once with
+a failing --run), 2 a change was seen but the copy failed.
+KeyboardInterrupt stops the loop with 0.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
+import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -65,18 +78,72 @@ def sync_once(src: Path, dest: Path, known: str | None) -> tuple[str | None, boo
     return digest, True, "synced"
 
 
-def watch(src: Path, dest: Path, poll: float, once: bool) -> int:
+def run_rerun(cmd: str) -> tuple[int, float]:
+    """What: rerun CMD after a synced change, return (exit code, seconds).
+    Low-level: subprocess.run with shlex.split, output inherited. POSIX
+    quote-stripping stays on except on Windows, where backslash paths in
+    --run would otherwise lose their separators (main platform of the repo).
+    Cost: one child process per synced change.
+    Thread: calling thread (watch loop)."""
+    argv = shlex.split(cmd, posix=(os.name != "nt"))
+    start = time.perf_counter()
+    try:
+        proc = subprocess.run(argv)
+        code = proc.returncode
+    except OSError as e:
+        print(f"f3n watch: rerun failed to start: {e}", flush=True)
+        code = 127
+    return code, time.perf_counter() - start
+
+
+def record_cycle(path: Path | None, seconds: float, note: str) -> None:
+    """What: append one {"seconds": ...} probe to the cycle-out file.
+    Low-level: JSON lines, best effort (a failed write never kills the loop).
+    Cost: one small append per synced change.
+    Thread: calling thread (watch loop)."""
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"seconds": round(seconds, 3),
+                                "note": note}) + "\n")
+    except OSError as e:
+        print(f"f3n watch: cycle-out write failed: {e}", flush=True)
+
+
+def watch(src: Path, dest: Path, poll: float, once: bool,
+          run: str | None = None, cycle_out: Path | None = None) -> int:
     if poll <= 0:
         print("f3n watch: --poll must be positive", file=sys.stderr)
         return 1
     known: str | None = None
+    prev_scan: float | None = None
     try:
         while True:
-            known, _, note = sync_once(src, dest, known)
+            scan_start = time.perf_counter()
+            known, changed, note = sync_once(src, dest, known)
             if note != "unchanged":
                 print(f"f3n watch: {note} ({src} -> {dest})", flush=True)
+            rerun_code = 0
+            if changed and run:
+                rerun_code, _ = run_rerun(run)
+                if rerun_code != 0:
+                    print(f"f3n watch: rerun exited {rerun_code}, "
+                          f"keeping watch", flush=True)
+            if changed:
+                # From the previous scan: the experienced cycle includes the
+                # poll wait that preceded detection, not just sync + rerun
+                # (--once has no preceding wait, so it stays sync + rerun).
+                base = prev_scan if prev_scan is not None else scan_start
+                secs = time.perf_counter() - base
+                print(f"f3n watch: edit-cycle {secs:.2f}s", flush=True)
+                record_cycle(cycle_out, secs, note)
             if once:
-                return 0 if known is not None else 1
+                if known is None:
+                    return 1
+                return 1 if rerun_code != 0 else 0
+            prev_scan = scan_start
             time.sleep(poll)
     except KeyboardInterrupt:
         return 0
@@ -124,6 +191,30 @@ def self_test() -> int:
         check("unreadable-keeps-watch", h4 == h3 and not changed4
               and dest.read_bytes() == b"v2")
 
+        # Rerun: exit code and timing come back, output is inherited.
+        code, secs = run_rerun(sys.executable + " -c 'pass'")
+        check("rerun-ok-code", code == 0)
+        check("rerun-ok-timed", secs >= 0.0)
+        code_bad, _ = run_rerun(sys.executable + " -c 'raise SystemExit(3)'")
+        check("rerun-fail-code", code_bad == 3)
+        # Windows --run paths keep their backslashes (posix off on nt).
+        check("win-backslash-survives",
+              shlex.split("game\\watch.obj", posix=False) == ["game\\watch.obj"])
+
+        # Cycle file: one JSON line per synced change, nothing on --once miss.
+        cycle = root / "cycle.jsonl"
+        src.rmdir()
+        src.write_bytes(b"v3")
+        rc = watch(src, dest, 0.01, True,
+                   run=sys.executable + " -c 'pass'", cycle_out=cycle)
+        check("once-run-ok", rc == 0 and dest.read_bytes() == b"v3")
+        rows = cycle.read_text(encoding="utf-8").splitlines()
+        check("cycle-one-row", len(rows) == 1 and json.loads(rows[0])
+              ["seconds"] >= 0.0)
+        rc_bad = watch(src, dest, 0.01, True,
+                       run=sys.executable + " -c 'raise SystemExit(3)'")
+        check("once-run-fail-exits-1", rc_bad == 1)
+
     print("f3n watch --self-test: " + ("OK" if failures == 0 else "FAILED"))
     return 1 if failures else 0
 
@@ -136,6 +227,10 @@ def main(argv: list[str]) -> int:
                     help="rescan period in seconds (default 0.5)")
     ap.add_argument("--once", action="store_true",
                     help="sync once and exit")
+    ap.add_argument("--run", default=None,
+                    help="rerun this shell-split command on every change")
+    ap.add_argument("--cycle-out", default=None,
+                    help="append one {seconds} JSON line per synced change")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
@@ -143,7 +238,9 @@ def main(argv: list[str]) -> int:
     if not args.src or not args.dest:
         ap.print_usage(sys.stderr)
         return 1
-    return watch(Path(args.src), Path(args.dest), args.poll, args.once)
+    cycle = Path(args.cycle_out) if args.cycle_out else None
+    return watch(Path(args.src), Path(args.dest), args.poll, args.once,
+                 args.run, cycle)
 
 
 if __name__ == "__main__":

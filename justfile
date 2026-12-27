@@ -440,6 +440,28 @@ fenv-schema-dump *args="":
 replay *args="":
     python tools/f3n_replay.py {{args}}
 
+# SAM-221: static lint of script flaws (plan_v3 U-06).
+lint *args="":
+    python tools/f3n_lint.py {{args}}
+
+# SAM-221: fast edit loop (plan_v3 U-07).
+watch *args="":
+    python tools/f3n_watch.py {{args}}
+
+# SAM-221: golden test of the B4-2 recording.
+replay-golden:
+    python tools/f3n_replay.py golden tests/data/replay_golden_min.fdrp tests/data/replay_golden_min.expected
+
+# SAM-213 (plan_v3 U): единый CLI плагинов — new/build/test/pack/explain/doctor/ps/watch.
+# Интеграционная цепочка new->build->test->pack и explain-all живут в --self-test.
+# just f3n-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+f3n-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/f3n.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 test:
     . ./tools/dev.ps1
@@ -1234,8 +1256,8 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 88354
-    $t1max = 294374
+    $t0max = 113311
+    $t1max = 357611
     # SAM-192 review round 1 (this branch): stop_token move-guard asserts +
     # docs (+494: T0 lean 87860 -> 88354 exact, T1 unchanged); re-pinned to fact.
     # Merge SAM-192 + dev SAM-191 (this merge, union): T0 lean 88354 = 87447
@@ -1350,7 +1372,93 @@ fn-budget-check:
     # 16682 (new fn/bricks.hpp 12116 + signal.hpp 7876 -> 12442 SignalUntil
     # sender; disjoint files, T0 lean 88354 / T1 294374 exact, tier/dota
     # edges unchanged); re-pinned to fact.
-    $allmax = 1362239
+    # SAM-202 (plan v3 B3-14 statecharts + BT in host): all 1438862 =
+    # 1362239 (dev pin) + 76623 (new fn/chart.hpp + fn/bt.hpp +
+    # fn/type_hash.hpp, с гардами review-раунда; disjoint files,
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-202 review round 1 (this branch): all 1438862 + 9908
+    # (chart.hpp 35060 -> 42640: Validate parent/initial/region checks +
+    # per-region event phase + Restore hardening; bt.hpp 40342 -> 42670:
+    # Validate cycle DFS + default + depth guards + bool board dump;
+    # T0 lean 88354 / T1 294374 unchanged, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-202 review fix 2 (this branch): all 1448770 + 10029
+    # (chart.hpp 42640 -> 51021: initial-obligatory, dead/mixed transitions,
+    # reachability; bt.hpp 42670 -> 44324: Save root-param;
+    # T0 lean 88354 / T1 294374 unchanged, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-204 (plan v3 B3-4 order pipeline): all 1362870 = 1362239 (dev pin)
+    # + 631 (manifest.hpp 17496 -> 18127: order_links field + BadOrderLinks;
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-204 review fix 3: all 1366389 = 1362870 + 3519 (manifest.hpp 18127
+    # -> 21646: CheckManifest BadOrderLinks + IsOrderLinkEntry/IsOrderLinksList
+    # + ManifestOrderLinksMatch; docs/fn_tiers.json carries the same fact;
+    # T0 lean 88354 / T1 294374 exact, tier/dota edges unchanged);
+    # re-pinned to fact.
+    # SAM-204 review fix 4: all 1369519 = 1366389 + 3130 (manifest.hpp
+    # 21643 -> 24779: order_links grammar stage/prio/before/after
+    # (IsOrderLinkStage/Prio/Name + StageFromText/PrioFromText +
+    # CheckManifestLinks gate); docs/fn_tiers.json regenerated -
+    # carries the same fact; T0 lean 88354 exact, T1 294371 re-pinned
+    # to fact (was headroom 294374), tier/dota edges unchanged).
+    # Merge SAM-202 + dev SAM-204 (this merge, union): all 1476357 =
+    # 1369519 (dev pin: SAM-204 manifest 24779) + 106838 (SAM-202-only
+    # disjoint files: chart 60011 + bt 45606 + type_hash 1221; SAM-202 pin
+    # 1458799 predates review-fix-2 file growth, union measured from disk)
+    # measured on the merged tree (exact; T0 lean 88354 / T1 294371 carry
+    # both sides exact, tier/dota edges unchanged); re-pinned to fact.
+    # SAM-202 review fix 3 (round 3): all 1476357 -> 1480517 (+4160:
+    # chart 60011 -> 63022 (depth-ordered ExitScope + Restore engaged-check),
+    # bt 45606 -> 46755 (Retry Idle/Cancelled diagnosis + cursor range check);
+    # docs/fn_tiers.json regenerated - carries the same fact; T0 lean 88354
+    # / T1 294371 unchanged, tier/dota edges unchanged).
+    # SAM-222 review fix 3: T0 lean 88354 -> 92085 (+3731),
+    # T1 294371 -> 310361 (+15990), all 1480517 -> 1563635 (+83118):
+    # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
+    # required by the api-docs completeness gate; tier/dota edges
+    # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
+    # re-pinned to fact.
+    # SAM-222 CI fix 1 (review fix 1 follow-up): T0 lean 92085 -> 92415 (+330),
+    # T1 310361 -> 314199 (+3838), all 1563635 -> 1587258 (+23623):
+    # remaining Unit/Thread-level/Phase/Price/Source doc blocks from review
+    # fix 1 across fn/*.hpp, required by the api-docs completeness gate;
+    # tier/dota edges unchanged; docs/fn_tiers.json regenerated - carries
+    # the same fact; re-pinned to fact.
+    # SAM-222 review round 3 (D-22: every member carries the fields):
+    # T0 lean 92415 -> 109769 (+17354), T1 314199 -> 349003 (+34804),
+    # all 1587258 -> 1676398 (+89140): Unit/Thread-level/Phase/Price/
+    # Source doc blocks now materialized into EVERY function (incl.
+    # allowlist debt), so the IDE hint carries them for all 6235
+    # functions; tier/dota edges unchanged; docs/fn_tiers.json
+    # regenerated - carries the same fact; re-pinned to fact.
+    # SAM-222 CI fix 2: all 1676398 -> 1676495 (+97): `private:`-prefix
+    # fix in api_docs.py added a Unit/Thread-level/Phase/Price/Source doc
+    # block on fn::AtomicCell::WideDst (fn/sync.hpp); re-pinned to fact.
+    # SAM-230 (this branch): all 1480517 -> 1483836 (+3319:
+    # manifest.hpp 24779 -> 28098, kCurrentEdition/CheckEdition/
+    # ManifestEditionMatch + Manifest::edition + BadEdition; T0 lean
+    # 88354 / T1 294371 unchanged, tier/dota edges unchanged;
+    # docs/fn_tiers.json regenerated - carries the same fact).
+    # Merge SAM-222 + dev (SAM-230/SAM-236/SAM-216, this merge, union):
+    # all 1676495 (SAM-222 pin) + 3319 (SAM-230 manifest.hpp 24779 ->
+    # 28098) = 1679814; T0 lean 109769 / T1 349003 both sides exact,
+    # tier/dota edges unchanged; docs/fn_tiers.json regenerated - carries
+    # the same fact; re-pinned to fact.
+    # SAM-222 CI fix (attempt 1): all 1679814 -> 1680104 (+290, manifest.hpp
+    # 29430 -> 29720: annotate-headers codegen blocks for CheckEdition /
+    # ManifestEditionMatch, required by the api-docs completeness gate);
+    # T0 lean 109769 / T1 349003 exact, tier/dota edges unchanged;
+    # docs/fn_tiers.json regenerated - carries the same fact; re-pinned
+    # to fact.
+    # SAM-222 CI fix 3: T0 lean 109769 -> 113311 (+3542), T1 349003 ->
+    # 357611 (+8608), all 1680104 -> 1706004 (+25900): remaining
+    # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
+    # required by the api-docs completeness gate (D-22); tier/dota edges
+    # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
+    # re-pinned to fact.
+    $allmax = 1706004
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
@@ -1490,7 +1598,11 @@ gen-budget:
     # (new generated heroes/facets.gen.hpp, 35115 B, generator-faithful via
     # tools/gen_facet_enums.py --check clean, 339 facets; sole generated/ delta
     # since the pin) -> 24891990 re-pinned to fact.
-    $genMax = 24891990
+    # SAM-205 (plan_v3 B3-9): +16 B re-measured on the merged tree (DamageType
+    # gains HPRemoval in types.hpp, generator-faithful via
+    # tools/gen_enum_strings.py --check clean; sole generated/ delta since
+    # the pin) -> 24892006 re-pinned to fact.
+    $genMax = 24892006
     # $refMax: construction ceiling, not a measurement (see header). SDK-closure
     # measured 8920238 B; MSVC STL + #line directives unmeasured on a
     # toolchain-less box, so the ceiling is 2.5x that (22300595 B) by
@@ -2209,9 +2321,30 @@ kv-schema-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
+# SAM-236 (plan_v3 V-05/V-14/O-23): patch-day, see tools/patch_day.py.
+# Hermetic gate: fixtures + generated header freshness.
+# just patch-day-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+patch-day-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/patch_day.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/patch_day.py --check --report-out build/patch-day-report.md
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
+# SAM-236 owner-run: diff two live IR dumps, regen disabled-verb header.
+# just patch-day <old-ir.json> <new-ir.json>
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+patch-day old new:
+    $ErrorActionPreference = 'Stop'
+    python tools/f3n.py patch-day '{{old}}' '{{new}}' --report-out build/patch-day-report.md --verbs-out build/patch-day-verbs.json --disable-header-out sdk/include/dota/detail/patch_disabled_gen.hpp
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    exit 0
+
 # SAM-160 (plan_v3 V-01): слои и правила зависимостей (docs/layers.md).
 # Stdlib-only python, секунды; самопроверка доказывает, что гейт ловит
-# рёбра fn->sdk, sdk->host, host<->plugins и unsafe вне experimental/unsafe.
+# рёбра fn->sdk, sdk->host, host<->plugins и raw вне experimental/unsafe.
 # just check-layers
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 check-layers:
@@ -2250,14 +2383,37 @@ migrate-pending-check:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
-# SAM-U: отчёт причин dota::unsafe («кто, что и зачем») + гейт: манифест
+# SAM-206: отчёт причин dota::raw («кто, что и зачем») + гейт: манифест
 # DotaPluginCaps, причина у каждого вызова, подключение только из
 # plugins/experimental и plugins/unsafe. Stdlib-only python.
-# just unsafe-report
+# just raw-report
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
-unsafe-report:
+raw-report:
     $ErrorActionPreference = 'Stop'
-    python tools/unsafe_report.py --check
+    python tools/raw_report.py --check
+    exit $LASTEXITCODE
+
+# SAM-216 (plan_v3 B3-24): codemod deletion gate - no legacy names
+# (World::Heroes/LocalHero, Clocks::, GetOwner/GetAbility/...). Stdlib-only
+# python, seconds; self-test proves the gate is not blind.
+# just codemod-216-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+codemod-216-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codemod_sam216.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/codemod_sam216.py --check
+    exit $LASTEXITCODE
+
+# SAM-206 (plan_v3 B3-23): слой raw-доступа переименован (unsafe -> raw).
+# Grep-гейт: старое имя не встречается ни в коде, ни в активных доках;
+# удалённые файлы отсутствуют. Stdlib-only python, секунды. just raw-grep-check
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+raw-grep-check:
+    $ErrorActionPreference = 'Stop'
+    python tools/codemod_unsafe_to_raw.py --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python tools/codemod_unsafe_to_raw.py --check
     exit $LASTEXITCODE
 
 # SAM-66 reference-practice bans (light contour). No cue/cargo needed:
@@ -2417,8 +2573,21 @@ new-plugin name:
 # SAM-130: API docs completeness gate. A public function without all four
 # doc fields (What/Low-level/Cost/Thread) fails; the allowlist can only shrink.
 # just docs-check
+# SAM-222 (plan_v3 U-12/U-13/B4-6): api self-test, completeness gate,
+# doc examples as tests (fails on a non-canonical example or a stale page).
+# just docs-check
 docs-check:
+    python tools/api_docs.py --self-test
     python tools/api_docs.py --check
+    python tools/f3n.py docs --check
+    python tools/changelog.py --check
+# SAM-223 (plan_v3 U-24/B4-7): locale completeness gate. locale/en.json must
+# cover every user.*/a11y.*/telemetry.* key in sdk/include/dota (CI red on
+# gaps); other languages may lag (warning + English fallback at runtime).
+# just locales-check
+locales-check:
+    python tools/check_locales.py --self-test
+    python tools/check_locales.py --check
 # SAM-164 (plan_v3 K-05): verb-descriptor snapshot gate (X rows +
 # [Group:] banners + DOTA_VERB annotations). Stdlib-only python,
 # seconds; self-test proves the gate is not blind.
@@ -2474,9 +2643,10 @@ decay-gates:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/changelog.py --check
+    python tools/changelog.py --check --enforce
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/changelog.py --out build/CHANGES.md
+    python tools/changelog.py --out build/CHANGES.md --docs-out docs/api/CHANGES.md
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit $LASTEXITCODE
 
 # SAM-176 (plan_v3 V-16): health metrics JSON per release (build/health.json).
