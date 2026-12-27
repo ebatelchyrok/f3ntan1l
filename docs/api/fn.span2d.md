@@ -7,7 +7,7 @@ constexpr size_t Width() const noexcept { return w_; }
 ```
 
 - **What:** number of columns.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr size_t Height() const noexcept { return h_; }
 ```
 
 - **What:** number of rows.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -41,7 +41,7 @@ constexpr bool Contains(size_t x, size_t y) const noexcept { return x < w_ && y 
 ```
 
 - **What:** membership test.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr T* At(size_t x, size_t y) const noexcept {
 ```
 
 - **What:** bounds-checked element pointer or null.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -75,7 +75,7 @@ constexpr T* Row(size_t y) const noexcept {
 ```
 
 - **What:** pointer to the start of a row.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -92,7 +92,7 @@ constexpr Span2D Sub(size_t x, size_t y, size_t w, size_t h) const noexcept {
 ```
 
 - **What:** clamped sub-rectangle view sharing storage.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

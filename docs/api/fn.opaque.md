@@ -7,7 +7,7 @@ constexpr T Raw() const noexcept { return raw_; }
 ```
 
 - **What:** голое значение индекса (единственный явный выход из обёртки).
-- **Low-level:** 
+- **Low-level:** чистое чтение поля, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —

@@ -1214,7 +1214,7 @@ static fn::Option<CTree> Find(Handle id) noexcept {
 ```
 
 - **What:** полный снапшот дерева по id для Live::Now (вид с данными, не probe).
-- **Low-level:** 
+- **Low-level:** StoreFindById по World_GetTrees, окно 128, как World::Trees.
 - **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -1231,7 +1231,7 @@ static fn::Option<CRune> Find(Handle id) noexcept {
 ```
 
 - **What:** полный снапшот руны по id для Live::Now (вид с данными, не probe).
-- **Low-level:** 
+- **Low-level:** StoreFindById по World_GetRunes, окно 32, как World::Runes.
 - **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -1248,7 +1248,7 @@ static fn::Option<CWard> Find(Handle id) noexcept {
 ```
 
 - **What:** полный снапшот варда по id для Live::Now (вид с данными, не probe).
-- **Low-level:** 
+- **Low-level:** StoreFindById по World_GetWards, окно 64, как World::Wards.
 - **Cost:** один скан окна без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —

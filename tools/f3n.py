@@ -36,6 +36,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 import functools
 import importlib
@@ -161,39 +162,27 @@ _STR_CALL = (
 
 
 # SAM-222 (plan_v3 U-13): каждый пример из документации — тест.
-# Баланс скобок и запреты AGENTS.md §2/§3 (те же паттерны, что _preflight
-# для плагинов) гоняются по всем пользовательским docs/*.md с cpp-блоками;
+# Гейт `f3n docs --check` (cmd_docs) делает две вещи:
+#   1) РЕАЛЬНО компилирует каждый ```cpp блок: clang++/g++ -std=c++20
+#      -fsyntax-only -fno-exceptions -fno-rtti по сгенерированному TU с
+#      include'ами SDK (dota/dota.hpp, fn/fn.hpp) и `using namespace dota;`.
+#      Блок пробуется на глобальном скоупе (классы/функции), а если в нём
+#      нет #include — ещё и как тело функции (рецепты-инструкции). Любая
+#      ошибка компилятора роняет гейт, какой бы ни была эвристика ниже.
+#   2) Прогоняет быстрый статический линтер (_check_docs_dir) как
+#      дополнительный фильтр: баланс скобок/запреты AGENTS.md §2/§3,
+#      строка-в-число, имена/сигнатуры против real SDK-индекса (rm
+#      не заменяет компилятор — компилятор первичен).
+# ```cpp — только компилируемые примеры. ```c++ — иллюстрации/эскизы
+# будущего API и фрагменты без контекста; их список ЯВНО ограничен
+# docs/illustrations.json (файл + точное число блоков + причина), иначе
+# гейт падает (_check_docs_illustrations). Для иллюстраций гоняются
+# только баланс/запреты/строка-в-число.
 # docs/errors/*.md намеренно показывают нарушения и не гейтуются,
-# docs/api/*.md генерируются (их свежесть гейтит api_docs).
-# Каждый ```cpp блок — рабочий пример (не псевдокод): баланс, запреты,
-# строка-в-число, разрешение каждого вызываемого / квалифицированного
-# имени, каждого вызываемого члена (me.Foo()/p->Foo()), каждого типа и
-# каждого голого имени против символов реального SDK (см. _check_names)
-# ПЛЮС сверка с настоящими сигнатурами из заголовков (арность вызова
-# против числа параметров с учётом defaults/variadic, строковый литерал
-# в не-строковый параметр/переменную, числовой литерал в параметр строгого
-# типа — единица/класс/enum, единица-аргумент в параметр чужого строгого
-# типа, несоответствие типа инициализатора и типа возврата вызова
-# объявленному типу переменной, смешение единиц в бинарных `+`/`-` (E1203),
-# присваивание чужой единицы и возврат чужой единицы из типизированной
-# функции) и синтаксические классы
-# ошибок компилятора (`= ;` без выражения, повисший бинарный оператор
-# перед `;`, пропущенная `;` между объявлениями в строке, два литерала
-# подряд, унарная `*` перед литералом, `...`-плейсхолдер в инициализаторе,
-# co_await/co_return/co_yield вне корутины). Неизвестное имя, неверная
-# арность, строковый литерал не в строку и синтаксис, который не съест
-# компилятор, роняют гейт так же, как несобирающийся пример. Сниппеты —
-# фрагменты, поэтому уже объявленные в блоке имена и слова из заголовков
-# SDK (me/pos/snap — контекст автора) не проверяются; вызовы с явными
-# шаблонными аргументами (`GetAbility<T>()`) сверяются по арности, когда
-# сигнатура известна, а конструкторы — только по существованию имени
-# (карты конструкторов в индексе нет). Полные TU плагинов собирает
-# build-test в CI.
-# Эскизы проектного/будущего API, который ещё не существует и потому не
-# может компилироваться, — это НЕ примеры: они fence'ятся как ```c++ и
-# получают только баланс/запреты/строку-в-число (см. _docs_examples).
-# Конвенция fence'ов описана в docs/plan_v3.md (U-13). Исключений для
-# ```cpp нет: ни по файлам, ни по info-строкам.
+# docs/api/*.md генерируются (их свежесть гейтит api_docs); остальные
+# подкаталоги docs/ (areas и т.п.) обходятся discovery.
+# Исключений для ```cpp по файлам нет; неизвестный ```cpp info-суффикс —
+# находка. Полные TU плагинов собирает build-test в CI.
 DOCS_EXAMPLE_FILES = (
     "docs/SDK-DESIGN-RU.md", "docs/codegen_v4.md", "docs/cookbook.md",
     "docs/core-objects.md", "docs/dx_quickstart.md", "docs/fn_runtime.md",
@@ -205,19 +194,29 @@ DOCS_EXAMPLE_FILES = (
 )
 
 
+# Подкаталоги docs/, которые гейт примеров не смотрит: docs/api/*.md —
+# сгенерированные страницы (их свежесть гейтит api_docs), docs/errors/*.md
+# намеренно показывают нарушения (E-коды).
+_DOCS_EXAMPLE_SKIP_DIRS = frozenset({"api", "errors"})
+
+
 def _docs_example_files(root: Path) -> list[str]:
-    """Проверяемые docs-файлы: кортеж плюс любой новый docs/*.md на диске.
+    """Проверяемые docs-файлы: кортеж плюс любой новый docs/**/*.md на диске.
 
     Жёсткий список один пропущенный файл (исторически — docs/migrate.md)
     уже оставлял вне гейта; любой новый документ с примерами пропускался
     бы так же. Discovery чинит оба случая: кортеж задаёт порядок и ловит
-    удалённые файлы (missing-находка), glob — новые.
+    удалённые файлы (missing-находка), обход всех подкаталогов docs/
+    (кроме api/ и errors/) — новые файлы, в т.ч. docs/areas/*.md.
     """
     names = list(DOCS_EXAMPLE_FILES)
     try:
-        extra = sorted("docs/" + p.name
-                       for p in (root / "docs").glob("*.md")
-                       if "docs/" + p.name not in DOCS_EXAMPLE_FILES)
+        docs = root / "docs"
+        extra = sorted(
+            p.relative_to(root).as_posix()
+            for p in docs.rglob("*.md")
+            if p.relative_to(root).as_posix() not in DOCS_EXAMPLE_FILES
+            and p.relative_to(docs).parts[0] not in _DOCS_EXAMPLE_SKIP_DIRS)
     except OSError:
         extra = []
     return names + extra
@@ -2274,12 +2273,150 @@ def _check_docs_dir(root: Path) -> list[str]:
     return findings
 
 
+# U-13 (review round 1): ```cpp blocks are compiled for real, not just
+# linted. Prelude matches the documented writing style (dota namespace +
+# literals); each block is tried at global scope (classes/functions) and,
+# when it has no #include lines, as a function body (statement recipes).
+_DOCS_COMPILE_PRELUDE = (
+    "#pragma once\n"
+    "#include <dota/dota.hpp>\n"
+    "#include <fn/fn.hpp>\n"
+    "using namespace dota;\n"
+    "using namespace dota::literals;\n"
+)
+_DOCS_COMPILE_FLAGS = (
+    "-std=c++20", "-fno-exceptions", "-fno-rtti",
+    "-Wno-deprecated-declarations",
+)
+_DOCS_ILLUSTRATIONS = Path("docs") / "illustrations.json"
+
+
+def _compile_one_docs_example(cxx: str, inc: Path, pch: str | None,
+                              td: Path, idx: int, first: int, rel: str,
+                              code: str) -> str | None:
+    """None when the block compiles, else one finding line."""
+    modes = [("global", code)]
+    if "#include" not in code:
+        body = "\n".join(ln for ln in code.splitlines()
+                            if not ln.strip().startswith("#include"))
+        modes.append(("func", "void __doc_probe() {\n" + body + "\n}\n"))
+    errors: list[tuple[str, str]] = []
+    for mode, body in modes:
+        src = (body if pch else _DOCS_COMPILE_PRELUDE + "\n" + body)
+        path = td / f"example_{idx}_{mode}.cpp"
+        path.write_text(src, encoding="utf-8")
+        cmd = [cxx, *_DOCS_COMPILE_FLAGS, "-fsyntax-only",
+               "-I", str(inc)]
+        if pch:
+            cmd += ["-include-pch", pch]
+        cmd.append(str(path))
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=120)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            errors.append((mode, f"compiler did not finish ({e})"))
+            continue
+        if proc.returncode == 0:
+            return None
+        errs = [ln.strip().replace(str(path), f"{rel}:{first}")
+                for ln in proc.stderr.splitlines() if "error:" in ln]
+        if not errs:
+            errs = [ln.strip() for ln in proc.stderr.splitlines()[:3]]
+        errors.append((mode, "; ".join(errs[:3])))
+    mode, msg = min(errors, key=lambda e: len(e[1]))
+    return f"{rel}:{first}: example does not compile ({mode}): {msg}"
+
+
+def _compile_docs_examples(root: Path,
+                           examples: list[tuple[str, int, str]]) -> list[str]:
+    """Real compile gate: every ```cpp block as a syntax-only TU over SDK."""
+    if not examples:
+        return []
+    cxx = next((shutil.which(n) for n in ("clang++", "g++")
+                if shutil.which(n)), None)
+    if not cxx:
+        return ["docs: no clang++/g++ found for the example compile gate"]
+    inc = root / "sdk" / "include"
+    if not inc.is_dir():
+        return [f"docs: {inc} missing for the example compile gate"]
+    with tempfile.TemporaryDirectory() as td_s:
+        td = Path(td_s)
+        pch: str | None = None
+        if Path(cxx).name.startswith("clang"):
+            pre = td / "prelude.hpp"
+            pre.write_text(_DOCS_COMPILE_PRELUDE, encoding="utf-8")
+            pch_path = td / "prelude.pch"
+            cmd = [cxx, *_DOCS_COMPILE_FLAGS, "-I", str(inc),
+                   "-x", "c++-header", str(pre), "-o", str(pch_path)]
+            try:
+                proc = subprocess.run(cmd, capture_output=True, text=True,
+                                      timeout=240)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                return [f"docs: prelude compile failed ({e})"]
+            if proc.returncode != 0:
+                msg = "; ".join(ln.strip() for ln in proc.stderr.splitlines()
+                                if "error:" in ln)[:300]
+                return [f"docs: prelude compile failed: {msg}"]
+            pch = str(pch_path)
+        workers = max(1, min(4, os.cpu_count() or 2))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            fut = [pool.submit(_compile_one_docs_example, cxx, inc, pch,
+                               td, i, first, rel, code)
+                   for i, (rel, first, code) in enumerate(examples)]
+            return [r for f in fut if (r := f.result()) is not None]
+
+
+def _check_docs_illustrations(root: Path,
+                              illustrations: list[tuple[str, int, str]]
+                              ) -> list[str]:
+    """```c++ sketches are bounded: explicitly listed with a reason, exact
+    per-file count in docs/illustrations.json. Any new ```c++ block fails
+    until the manifest is updated and justified."""
+    actual: dict[str, int] = {}
+    for rel, _first, _code in illustrations:
+        actual[rel] = actual.get(rel, 0) + 1
+    path = root / _DOCS_ILLUSTRATIONS
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        files = data["files"]
+        if not isinstance(files, dict):
+            raise ValueError("files must be an object")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return [f"{_DOCS_ILLUSTRATIONS.as_posix()} unreadable ({e})"]
+    findings: list[str] = []
+    for rel, n in sorted(actual.items()):
+        ent = files.get(rel)
+        if not isinstance(ent, dict):
+            findings.append(
+                f"{rel}: {n} ```c++ illustration(s) not listed in "
+                f"{_DOCS_ILLUSTRATIONS.as_posix()}")
+            continue
+        if not str(ent.get("reason", "")).strip():
+            findings.append(f"{rel}: illustration reason is empty in "
+                            f"{_DOCS_ILLUSTRATIONS.as_posix()}")
+            continue
+        if ent.get("count") != n:
+            findings.append(
+                f"{rel}: {n} ```c++ illustration(s), manifest says "
+                f"{ent.get('count')}; update {_DOCS_ILLUSTRATIONS.as_posix()} "
+                "with a reason")
+    for rel in sorted(files):
+        if rel not in actual:
+            findings.append(
+                f"{_DOCS_ILLUSTRATIONS.as_posix()}: lists {rel} with no "
+                "```c++ blocks")
+    return findings
+
+
 def cmd_docs(args: argparse.Namespace) -> int:
     as_json = getattr(args, "json", False)
     if not getattr(args, "check", False):
         return _fail("F3N_USAGE", "usage: f3n docs --check", as_json,
                       "проверка примеров и свежести страниц API")
     findings = _check_docs_dir(REPO)
+    examples, illustrations, _ = _docs_examples(REPO)
+    findings.extend(_check_docs_illustrations(REPO, illustrations))
+    findings.extend(_compile_docs_examples(REPO, examples))
     try:
         import api_docs as _ad
         for name in _ad.check_fresh(_ad.collect()):
@@ -2287,7 +2424,6 @@ def cmd_docs(args: argparse.Namespace) -> int:
                             "run python tools/api_docs.py --gen")
     except Exception as e:  # noqa: BLE001 — битый IR/JSON тоже находка
         findings.append(f"docs/api: freshness unreadable ({e})")
-    examples, illustrations, _ = _docs_examples(REPO)
     scope = f"{len(examples)} examples, {len(illustrations)} illustrations"
     if findings:
         if as_json:
@@ -2301,9 +2437,9 @@ def cmd_docs(args: argparse.Namespace) -> int:
         return 1
     if as_json:
         _emit({"ok": True, "scope": scope,
-               "hint": "examples canonical, api pages fresh"}, True)
+               "hint": "examples compile, api pages fresh"}, True)
     else:
-        print(f"ok f3n docs --check: examples canonical, api pages fresh "
+        print(f"ok f3n docs --check: examples compile, api pages fresh "
               f"({scope})")
     return 0
 
@@ -2735,8 +2871,8 @@ def _tier_pins() -> tuple[int, int, int]:
     except (OSError, ValueError, KeyError, TypeError):
         # shortcut: копия пинов на случай нечитаемого JSON (fn_tier_size.py
         # --check держит JSON свежим; при расхождении обновить и фолбэк).
-        # Факт docs/fn_tiers.json: T0 lean 109769 / T1 349003 / all 1680104.
-        return (109769, 349003, 1680104)
+        # Факт docs/fn_tiers.json: T0 lean 113311 / T1 357611 / all 1706004.
+        return (113311, 357611, 1706004)
 
 
 def _image_tier(size: int) -> str:
@@ -4654,6 +4790,36 @@ def self_test() -> int:
             'bad\n```cpp\nauto x = GetItem("blink");\n```\n',
             encoding="utf-8")
         check("docs-strcall", _check_docs_dir(droo) != [])
+        # Minor round-1: a new example in docs/areas/ is discovered; the
+        # generated docs/api and violation-demo docs/errors stay outside.
+        (droo / "docs" / "areas").mkdir()
+        (droo / "docs" / "areas" / "new.md").write_text(
+            "bad\n```cpp\nauto x = undefined_function_xyz(1,2);\n```\n",
+            encoding="utf-8")
+        check("docs-subdir-discovered", _check_docs_dir(droo) != [])
+        # Round-1 major: ```c++ illustrations are bounded by an explicit
+        # manifest (file + exact count + reason); unlisted/count drift fails.
+        (droo / "docs" / "illustrations.json").write_text(
+            json.dumps({"files": {"docs/plan_v3.md": {
+                "count": 1, "reason": "future API sketch"}}}),
+            encoding="utf-8")
+        ill = [("docs/plan_v3.md", 1, "x")]
+        check("illustrations-manifest-ok",
+              _check_docs_illustrations(droo, ill) == [])
+        check("illustrations-unlisted",
+              _check_docs_illustrations(
+                  droo, ill + [("docs/cookbook.md", 1, "y")]) != [])
+        check("illustrations-count",
+              _check_docs_illustrations(
+                  droo, ill + [("docs/plan_v3.md", 2, "y")]) != [])
+        (droo / "docs" / "illustrations.json").write_text(
+            json.dumps({"files": {"docs/plan_v3.md": {
+                "count": 1, "reason": " "}}}),
+            encoding="utf-8")
+        check("illustrations-empty-reason",
+              _check_docs_illustrations(droo, ill) != [])
+        (droo / "docs" / "illustrations.json").unlink()
+        (droo / "docs" / "areas" / "new.md").unlink()
         # SAM-222 fix: сбросить временный файл с заведомо плохим примером —
         # иначе его находка роняет все последующие семантические пробы.
         (droo / DOCS_EXAMPLE_FILES[0]).write_text("", encoding="utf-8")

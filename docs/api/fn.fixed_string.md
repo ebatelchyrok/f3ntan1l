@@ -7,7 +7,7 @@ static constexpr size_t size() noexcept { return N; }
 ```
 
 - **What:** length without the terminator.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ static constexpr bool empty() noexcept { return N == 0; }
 ```
 
 - **What:** true for zero length.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -41,7 +41,7 @@ constexpr const char* data() const noexcept { return value; }
 ```
 
 - **What:** character pointer.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr const char* c_str() const noexcept { return value; }
 ```
 
 - **What:** NUL-terminated character pointer.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -75,7 +75,7 @@ constexpr std::string_view View() const noexcept { return {value, N}; }
 ```
 
 - **What:** string_view over the characters.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -92,7 +92,7 @@ constexpr uint32_t Fnv32() const noexcept { return Fnv1a32(View()); }
 ```
 
 - **What:** 32-bit FNV-1a of the string.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -109,7 +109,7 @@ constexpr uint64_t Fnv64() const noexcept { return Fnv1a64(View()); }
 ```
 
 - **What:** 64-bit FNV-1a of the string.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -126,7 +126,7 @@ template <size_t N> FixedString(const char (&)[N]) -> FixedString<N - 1>;
 ```
 
 - **What:** deduction guide: N is the literal length without the terminator.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

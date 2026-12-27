@@ -126,7 +126,7 @@ constexpr float Exp(float x) noexcept {
 ```
 
 - **What:** e^x, overflow to +inf, underflow flushes to +0, NaN propagates.
-- **Low-level:** 
+- **Low-level:** range reduction x = k*ln2 + r + degree-6 Taylor, 2^k via bits.
 - **Cost:** no allocation, no locks; register/stack only.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -143,7 +143,7 @@ constexpr float Log(float x) noexcept {
 ```
 
 - **What:** natural log; Log(0) is -inf, negatives and NaN give quiet NaN.
-- **Low-level:** 
+- **Low-level:** exponent/mantissa bit split + atanh series in double.
 - **Cost:** no allocation, no locks; register/stack only.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —

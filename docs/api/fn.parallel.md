@@ -211,7 +211,7 @@ template <typename T, typename U, typename MapFn> requires std::invocable<MapFn&
 ```
 
 - **What:** parallel Map (out-of-place transform); thin host-executor call (F-08/F-15).
-- **Low-level:** 
+- **Low-level:** ForIndex over Jobs_ParallelFor(Ex); Grain{n} passes as the split hint.
 - **Cost:** one executor dispatch (amortized over batches).
 - **Thread:** worker pool; map_fn must be read-only w.r.t. game state.
 - **Unit:** —

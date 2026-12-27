@@ -7,7 +7,7 @@
 ```
 
 - **What:** конец недостижимой ветви без CRT (вместо std::abort/terminate).
-- **Low-level:** 
+- **Low-level:** __assume (MSVC) или __builtin_unreachable (Clang/GCC).
 - **Cost:** ноль в рантайме; подсказка оптимизатору.
 - **Thread:** any.
 - **Unit:** —
@@ -24,7 +24,7 @@ inline void Assume(bool cond) noexcept {
 ```
 
 - **What:** предположение для оптимизатора (cond истинно, нарушение — UB).
-- **Low-level:** 
+- **Low-level:** [[assume]] / __assume там, где есть, иначе проверка с Unreachable-ветвью (та же семантика: ложь недостижима).
 - **Cost:** ноль; подсказка оптимизатору.
 - **Thread:** any.
 - **Unit:** —
@@ -41,7 +41,7 @@ template <typename E> constexpr auto ToUnderlying(E e) noexcept {
 ```
 
 - **What:** значение scoped enum голым целочисленным типом.
-- **Low-level:** 
+- **Low-level:** std::to_underlying там, где есть, иначе static_cast.
 - **Cost:** ноль; чистое чтение.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -58,7 +58,7 @@ template <typename To, typename From> constexpr To BitCast(const From& src) noex
 ```
 
 - **What:** побитовая копия значения в другой тривиально копируемый тип.
-- **Low-level:** 
+- **Low-level:** std::bit_cast там, где есть, иначе memcpy.
 - **Cost:** копия sizeof(To) байт, без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -75,7 +75,7 @@ constexpr bool InConsteval() noexcept {
 ```
 
 - **What:** true в константном вычислении, false в рантайме.
-- **Low-level:** 
+- **Low-level:** `if consteval` там, где есть; запасной путь без него — всегда false (ветка считается рантаймовой).
 - **Cost:** ноль.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -92,7 +92,7 @@ template <typename Self> constexpr int Get(this Self&& self) noexcept {
 ```
 
 - **What:** значение с явным this-получателем (deducing this).
-- **Low-level:** 
+- **Low-level:** чтение поля через forwarding-получатель.
 - **Cost:** ноль.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -109,7 +109,7 @@ constexpr int Get() const noexcept { return v; }
 ```
 
 - **What:** значение обычной константной перегрузкой (фолбэк без deducing this).
-- **Low-level:** 
+- **Low-level:** чтение поля, та же семантика, что у явного this выше.
 - **Cost:** ноль.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —

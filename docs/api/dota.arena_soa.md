@@ -75,7 +75,7 @@ inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.Is
 ```
 
 - **What:** range adaptor keeping only alive units (u.IsAlive()).
-- **Low-level:** 
+- **Low-level:** std::views::filter over unit ranges; no verbs.
 - **Cost:** O(1) to compose, O(1) per element; no allocation.
 - **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
@@ -92,7 +92,7 @@ inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u
 ```
 
 - **What:** range adaptor keeping only non-dormant units (!u.IsDormant()).
-- **Low-level:** 
+- **Low-level:** std::views::filter over unit ranges; no verbs.
 - **Cost:** O(1) to compose, O(1) per element; no allocation.
 - **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
@@ -109,7 +109,7 @@ inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 ```
 
 - **What:** range adaptor keeping only real heroes (not an illusion, not a clone).
-- **Low-level:** 
+- **Low-level:** std::views::filter over hero ranges; no verbs.
 - **Cost:** O(1) to compose, O(1) per element; no allocation.
 - **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —
@@ -126,7 +126,7 @@ inline auto Within(WorldPos center, float radius) {
 ```
 
 - **What:** range adaptor factory keeping units within a 2D radius of center.
-- **Low-level:** 
+- **Low-level:** std::views::filter over unit ranges; position via u.Pos().ValueOr.
 - **Cost:** O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
 - **Thread:** any (evaluated where the range is iterated).
 - **Unit:** —

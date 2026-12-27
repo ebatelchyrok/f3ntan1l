@@ -24,7 +24,7 @@ inline size_t ReadyCount(CHero me, std::span<const CAbility> pool) noexcept {
 ```
 
 - **What:** сколько заклинаний пула готово без учёта цели (§24.12).
-- **Low-level:** 
+- **Low-level:** CAbility::Ready (State() уже включает проверку маны), без новых вербов. Цель, дистанцию и суммарную ману пула считает PlanCombo через JudgeOn — ReadyCount лишь быстрая оценка.
 - **Cost:** чтения состояния; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —

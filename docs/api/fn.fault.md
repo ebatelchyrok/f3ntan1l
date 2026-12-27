@@ -7,7 +7,7 @@ constexpr std::string_view FaultName(FaultCode c) noexcept {
 ```
 
 - **What:** short name of a FaultCode for logs/overlay.
-- **Low-level:** 
+- **Low-level:** none (constexpr switch, no host calls).
 - **Cost:** zero (compile-time).
 - **Thread:** any.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr std::string_view FaultECode(FaultCode c) noexcept {
 ```
 
 - **What:** presentation code of a FaultCode in the unified error index (R-15).
-- **Low-level:** 
+- **Low-level:** none (constexpr switch, no host calls).
 - **Cost:** zero (compile-time).
 - **Thread:** any.
 - **Unit:** —
@@ -41,7 +41,7 @@ static constexpr Fault Make(FaultCode c, const char* m, std::source_location loc
 ```
 
 - **What:** build a Fault at the call site (file/line captured, no macro).
-- **Low-level:** 
+- **Low-level:** none (pure value).
 - **Cost:** zero (one small struct).
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr void TracePush(const char* f, uint32_t l) noexcept {
 ```
 
 - **What:** push one async-trace frame (co_await Try() sites, R-16).
-- **Low-level:** 
+- **Low-level:** none (fixed array, counts frames past kMaxTrace in dropped).
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -75,7 +75,7 @@ constexpr Fault At(std::source_location loc = std::source_location::current()) c
 ```
 
 - **What:** same fault annotated with one more trace frame (no mutation).
-- **Low-level:** 
+- **Low-level:** none (small copy).
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -92,7 +92,7 @@ constexpr Fault Because(const Fault& inner) const noexcept {
 ```
 
 - **What:** chain a root cause; merges the inner async trace ahead of ours.
-- **Low-level:** 
+- **Low-level:** none (fixed arrays, truncated to kMaxTrace). Outer msg wins; an empty outer msg adopts the inner one so the inner reason is not lost (only its code survives in `cause` otherwise).
 - **Cost:** O(kMaxTrace).
 - **Thread:** any.
 - **Unit:** —
@@ -109,7 +109,7 @@ template <typename Sink> void AppendFaultUserLine(Sink& out, const Fault& f) {
 ```
 
 - **What:** one-line user report: short text naming the cause + restart hint (R-16).
-- **Low-level:** 
+- **Low-level:** none (pure formatting into the caller sink).
 - **Cost:** O(message), no allocation.
 - **Thread:** any.
 - **Unit:** —
@@ -126,7 +126,7 @@ template <typename Sink> void AppendFaultAuthorReport(Sink& out, const Fault& f)
 ```
 
 - **What:** full author report: code, message, creation site, cause, async trace (R-16).
-- **Low-level:** 
+- **Low-level:** none (pure formatting into the caller sink).
 - **Cost:** O(message + depth), no allocation.
 - **Thread:** any.
 - **Unit:** —
@@ -143,7 +143,7 @@ static constexpr Fault EmptyOption() noexcept {
 ```
 
 - **What:** default error for awaiting an empty Option in a Fault coroutine.
-- **Low-level:** 
+- **Low-level:** none (pure value, no trace yet — prefer opt.Try()).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -160,7 +160,7 @@ static constexpr Fault OutOfMemory() noexcept {
 ```
 
 - **What:** default error for a Fault-coroutine frame allocation failure.
-- **Low-level:** 
+- **Low-level:** none (pure value).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —

@@ -7,7 +7,7 @@ constexpr Rep Raw() const noexcept { return rep_; }
 ```
 
 - **What:** голое число (единственный явный выход из единицы).
-- **Low-level:** 
+- **Low-level:** чистое чтение поля, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr Duration TicksToDuration(int32_t ticks, float tick_dt = 1.0f / kDefaul
 ```
 
 - **What:** тики игрового времени в Duration (дефолт kDefaultTickHz).
-- **Low-level:** 
+- **Low-level:** чистое constexpr-умножение, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** Duration (тип возврата)
@@ -41,7 +41,7 @@ consteval unsigned long long ParseIntLiteral(const char* s, std::size_t n) noexc
 ```
 
 - **What:** значение десятичной строки на компиляции (движок int-литералов _ticks/_hp/_gold); переполнение глушится в kCap + 1, не-цифры — в 0.
-- **Low-level:** 
+- **Low-level:** чистый consteval-цикл без исключений (AGENTS.md §3).
 - **Cost:** только время компиляции; в .obj попадает готовое число.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -58,7 +58,7 @@ consteval bool AllDec(const char* s, std::size_t n) noexcept {
 ```
 
 - **What:** проверка «строка — непустые десятичные цифры» для int-литералов (шестнадцатеричные/разделители отклоняются с [SAM166-E32]).
-- **Low-level:** 
+- **Low-level:** чистый consteval-цикл, ни во что не lowers.
 - **Cost:** только время компиляции.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —

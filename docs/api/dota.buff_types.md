@@ -7,7 +7,7 @@ inline constexpr const StateSourceRow *FindStateSource(BuffId id) noexcept {
 ```
 
 - **What:** reference source row for a buff id, or null when no row names it.
-- **Low-level:** 
+- **Low-level:** linear scan of kStateSources; pure header code.
 - **Cost:** no allocation, no verbs, no locks; O(rows) comparisons.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ inline constexpr StateSet SourceStates(BuffId id) noexcept {
 ```
 
 - **What:** states the reference row attributes to a buff (empty when unknown).
-- **Low-level:** 
+- **Low-level:** FindStateSource; pure header code.
 - **Cost:** no allocation, no verbs, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

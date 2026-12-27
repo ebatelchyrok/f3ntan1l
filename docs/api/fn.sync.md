@@ -75,7 +75,7 @@ static uint64_t CurrentTask() noexcept {
 ```
 
 - **What:** handle текущей задачи пула (0 вне пула/без верба) для holder_task_.
-- **Low-level:** 
+- **Low-level:** один верб Jobs_CurrentTask (чтение TLS хоста), своих TLS/externals нет.
 - **Cost:** один предикат + верб при захвате/освобождении, без локов и аллокаций.
 - **Thread:** воркер пула внутри Lock/TryLock/Unlock; вне пула возвращает 0.
 - **Unit:** —

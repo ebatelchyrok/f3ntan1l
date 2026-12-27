@@ -398,7 +398,7 @@ inline size_t FindByNameHashInto(Hash32 name_hash, std::span<TrackedParticleAbi>
 ```
 
 - **What:** все активные частицы с данным хешем имени в caller-буфер.
-- **Low-level:** 
+- **Low-level:** ActiveParticlesInto + сравнение name_hash, без вербов сверх чтения.
 - **Cost:** O(активных частиц), без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -415,7 +415,7 @@ inline fn::Vec<TrackedParticleAbi, 128> FindByNameHashStream(Hash32 name_hash) n
 ```
 
 - **What:** все активные частицы с данным хешем имени (value-вариант).
-- **Low-level:** 
+- **Low-level:** FindByNameHashInto в caller-owned Vec, без вербов сверх чтения.
 - **Cost:** одна копия на частицу, без блокировок.
 - **Thread:** игровой поток.
 - **Unit:** —

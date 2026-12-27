@@ -194,7 +194,7 @@ FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexce
 ```
 
 - **What:** drain a Result coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** 
+- **Low-level:** coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -636,7 +636,7 @@ template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_
 ```
 
 - **What:** observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -653,7 +653,7 @@ template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 ```
 
 - **What:** observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -670,7 +670,7 @@ template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::
 ```
 
 - **What:** observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -687,7 +687,7 @@ template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothro
 ```
 
 - **What:** observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -704,7 +704,7 @@ Option<T> Ok() const& { return OkOption(); }
 ```
 
 - **What:** value as Option (Some on Ok, empty on Err).
-- **Low-level:** 
+- **Low-level:** none (small copy/move).
 - **Cost:** one move/copy of T.
 - **Thread:** any.
 - **Unit:** —
@@ -721,7 +721,7 @@ Option<T> Ok() && { return std::move(*this).OkOption(); }
 ```
 
 - **What:** value as Option (Some on Ok, empty on Err).
-- **Low-level:** 
+- **Low-level:** none (small copy/move).
 - **Cost:** one move/copy of T.
 - **Thread:** any.
 - **Unit:** —
@@ -738,7 +738,7 @@ Option<E> Err() const& { return ErrOption(); }
 ```
 
 - **What:** error as Option (Some on Err, empty on Ok).
-- **Low-level:** 
+- **Low-level:** none (small copy/move).
 - **Cost:** one move/copy of E.
 - **Thread:** any.
 - **Unit:** —
@@ -755,7 +755,7 @@ Option<E> Err() && { return std::move(*this).ErrOption(); }
 ```
 
 - **What:** error as Option (Some on Err, empty on Ok).
-- **Low-level:** 
+- **Low-level:** none (small copy/move).
 - **Cost:** one move/copy of E.
 - **Thread:** any.
 - **Unit:** —
@@ -772,7 +772,7 @@ template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErr
 ```
 
 - **What:** keep Ok only if pred holds, else Err(make_err(value)) (SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** one predicate + one error build on rejection.
 - **Thread:** any.
 - **Unit:** —
@@ -789,7 +789,7 @@ template <typename PredT, typename MakeErrT> Result Filter(PredT&& pred, MakeErr
 ```
 
 - **What:** keep Ok only if pred holds, else Err(make_err(std::move(value))) (SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call). The predicate observes (const T&).
 - **Cost:** one predicate + one error build on rejection.
 - **Thread:** any.
 - **Unit:** —
@@ -806,7 +806,7 @@ detail::ResTryConst<T, E> Try(std::source_location loc = std::source_location::c
 ```
 
 - **What:** named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** 
+- **Low-level:** promise await_transform; appends loc to a Fault trace.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -823,7 +823,7 @@ detail::ResTryMut<T, E> Try(std::source_location loc = std::source_location::cur
 ```
 
 - **What:** named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** 
+- **Low-level:** promise await_transform; appends loc to a Fault trace.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -840,7 +840,7 @@ detail::ResTryMove<T, E> Try(std::source_location loc = std::source_location::cu
 ```
 
 - **What:** named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** 
+- **Low-level:** promise await_transform; appends loc to a Fault trace.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -1027,7 +1027,7 @@ FN_NOINLINE static Result FromCoro(std::coroutine_handle<promise_type> h) noexce
 ```
 
 - **What:** drain a Result<void> coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** 
+- **Low-level:** coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -1367,7 +1367,7 @@ template <typename FnT> const Result& Inspect(FnT&& fn) const& noexcept(std::is_
 ```
 
 - **What:** observe success without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -1384,7 +1384,7 @@ template <typename FnT> Result&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 ```
 
 - **What:** observe success without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -1401,7 +1401,7 @@ template <typename FnT> const Result& InspectErr(FnT&& fn) const& noexcept(std::
 ```
 
 - **What:** observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -1418,7 +1418,7 @@ template <typename FnT> Result&& InspectErr(FnT&& fn) && noexcept(std::is_nothro
 ```
 
 - **What:** observe the error without changing it (TapErr alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -1435,7 +1435,7 @@ detail::ResVoidTryConst<E> Try(std::source_location loc = std::source_location::
 ```
 
 - **What:** named early-exit point; co_await it to return the error (SAM-184).
-- **Low-level:** 
+- **Low-level:** promise await_transform; appends loc to a Fault trace.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —

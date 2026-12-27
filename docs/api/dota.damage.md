@@ -92,7 +92,7 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell, CNPC dst) noexcept
 ```
 
 - **What:** прогноз урона как значение с доверием (план v3 O-07): итог EvalDamageInstance плюс честность. Доверие 1.0 — детерминированный исход, 0.0 — невалидный вход; модель — predict::kModelFormula (статика формул, не позиционный трекинг).
-- **Low-level:** 
+- **Low-level:** EvalDamageInstance, без новых вербов и формул.
 - **Cost:** как один EvalDamage; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
@@ -109,7 +109,7 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in, CNPC dst
 ```
 
 - **What:** то же для безабилочного инстанса (чистый/физ/маг урон, снятие здоровья).
-- **Low-level:** 
+- **Low-level:** EvalDamageInstance, без новых вербов и формул.
 - **Cost:** как один EvalDamageInstance; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Damage (тип возврата)
@@ -126,7 +126,7 @@ inline Health RawHealAmount(CAbility spell) noexcept {
 ```
 
 - **What:** плоская величина лечения способности (план v3 A-06, heal-сторона Predict): первый положительный спец-ключ из Heal/HealAmount/HealthRestore. Процентные ключи (HealPct и подобные) — другая семантика, не читаются.
-- **Low-level:** 
+- **Low-level:** CAbility::Special, без новых вербов и формул.
 - **Cost:** до трёх чтений спецов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Health
@@ -143,7 +143,7 @@ inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell, CNPC dst) noex
 ```
 
 - **What:** прогноз лечения как значение с доверием — симметрия Predict
-- **Low-level:** 
+- **Low-level:** RawHealAmount, без новых вербов и формул.
 - **Cost:** как RawHealAmount; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Health (тип возврата)
@@ -160,7 +160,7 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
 ```
 
 - **What:** убьёт ли каст с учётом регена цели до попадания (план v3 A-06: finger.Kills(target)).
-- **Low-level:** 
+- **Low-level:** EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
 - **Cost:** один EvalDamage плюс прогноз HP; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —

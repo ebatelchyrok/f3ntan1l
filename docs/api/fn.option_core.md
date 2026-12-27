@@ -92,7 +92,7 @@ FN_NOINLINE static Option FromCoro(std::coroutine_handle<promise_type> h) noexce
 ```
 
 - **What:** drain an Option coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** 
+- **Low-level:** coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -381,7 +381,7 @@ template <typename FnT> const Option& Inspect(FnT&& fn) const& noexcept(std::is_
 ```
 
 - **What:** observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -398,7 +398,7 @@ template <typename FnT> Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 ```
 
 - **What:** observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -415,7 +415,7 @@ detail::OptTryConst<T> Try(std::source_location loc = std::source_location::curr
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -432,7 +432,7 @@ detail::OptTryMut<T> Try(std::source_location loc = std::source_location::curren
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -449,7 +449,7 @@ detail::OptTryMove<T> Try(std::source_location loc = std::source_location::curre
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —

@@ -500,7 +500,7 @@ template <schema::FieldId Id, ReasonTag R, typename T = typename schema::FieldTr
 ```
 
 - **What:** сырое поле схемы по типизированному id — то же, что хост и так наблюдает. Поле — compile-time FNV-enum dota::schema::FieldId (никаких строк и сырых Hash32 в месте вызова); тип значения — FieldTrait<Id>::ValueType.
-- **Low-level:** 
+- **Low-level:** Schema_ReadField внутри Unsafe_Guard-thunk (+ Handle/WorldPos wire-конверсия, как у low::GetField); причина — в реестре хоста.
 - **Cost:** один верб Guard + одно чтение поля, без аллокаций.
 - **Thread:** игровой поток (фаза тика), как любое чтение полей сущностей.
 - **Unit:** —
@@ -517,7 +517,7 @@ template <ReasonTag R, typename Task> bool Step(R, Task &task) noexcept(noexcept
 ```
 
 - **What:** ручной шаг задачи — продвинуть фрейм до следующего ожидания.
-- **Low-level:** 
+- **Low-level:** task.Step() внутри Unsafe_Guard-thunk (SEH-остров хоста + причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
 - **Cost:** один верб Guard сверх стоимости самого шага.
 - **Thread:** любой, где законен task.Step().
 - **Unit:** —
@@ -534,7 +534,7 @@ template <ReasonTag R, typename Task> bool Cancel(R, Task &task) noexcept(noexce
 ```
 
 - **What:** ручная отмена задачи с размоткой Defer-цепочки.
-- **Low-level:** 
+- **Low-level:** task.Cancel() внутри Unsafe_Guard-thunk (SEH-остров хоста + причина в реестре, verb=Call); без верба Guard — отказ, не прямой вызов.
 - **Cost:** один верб Guard сверх стоимости самой отмены.
 - **Thread:** любой, где законен task.Cancel().
 - **Unit:** —
@@ -551,7 +551,7 @@ template <ReasonTag R> const dota::detail::CoreApiTable *Table(R) noexcept {
 ```
 
 - **What:** прямой доступ к X-таблице вербов — единственный легальный путь вызывать вербы напрямую из плагина (план v3 §A-23).
-- **Low-level:** 
+- **Low-level:** указатель таблицы через Unsafe_Guard-thunk (причина в реестре, verb=Call); вызовы через таблицу — обычные вербы со своими причинами.
 - **Cost:** один верб Guard на вызов (таблицу обычно получают один раз и кэшируют).
 - **Thread:** как у вызываемого верба.
 - **Unit:** —

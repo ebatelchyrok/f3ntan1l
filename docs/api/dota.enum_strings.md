@@ -7,7 +7,7 @@ constexpr ParticleId ParseParticleId(std::string_view s) noexcept {
 ```
 
 - **What:** particle script name to its id (hash only; no dump table committed).
-- **Low-level:** 
+- **Low-level:** FNV-1a over the string; pure header code.
 - **Cost:** no allocation, no verbs, no locks; constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr SoundId ParseSoundId(std::string_view s) noexcept {
 ```
 
 - **What:** sound script name to its id (hash only; no dump table committed).
-- **Low-level:** 
+- **Low-level:** FNV-1a over the string; pure header code.
 - **Cost:** no allocation, no verbs, no locks; constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

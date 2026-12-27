@@ -27,7 +27,7 @@
 
 ## Переходы (R-06)
 
-```cpp
+```c++
 dota::Live<dota::CHero> target_;                 // поле: можно
 
 dota::Live<dota::CHero> PickTarget(dota::ctx::GameCtx g); // хелпер автора

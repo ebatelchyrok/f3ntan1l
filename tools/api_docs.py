@@ -386,7 +386,7 @@ def doc_text_full(doc_lines, key):
     starts. Without this the generated `Price:`/`Phase:` line is cut
     mid-sentence ("adds one", "on the").
     """
-    rx = re.compile(r"^\s*%s\s*:" % key, re.I)
+    rx = re.compile(r"^\s*%s\s*:" % re.escape(key), re.I)
     for i, d in enumerate(doc_lines):
         if rx.match(d):
             parts = [rx.sub("", d).strip()]
@@ -1038,8 +1038,7 @@ def render_all(all_funcs, enrichment=None, build=None, backing=None):
                     # (doc_text_full): printing the raw doc line keeps its
                     # own "What:" prefix and renders "- **What:** What: …".
                     lines.append("- **%s:** %s"
-                                 % (key, doc_text_full(
-                                     f["doc"], key.split("-")[0])))
+                                 % (key, doc_text_full(f["doc"], key)))
                 else:
                     lines.append("- **%s:** TODO" % key)
             lines.extend(enrich_lines(f, enrichment, build, backing))
@@ -1548,6 +1547,13 @@ def self_test():
           "enrichment must cover more than the 5 hand-written keys")
     # Freshness: a one-line drift in a scratch tree is reported.
     rendered = render_all(fake, enrichment=[], build="1", backing={})
+    # Major round-1: Low-level is a hyphenated field key; the page must
+    # carry its text (never a bare "- **Low-level:** " line).
+    page = rendered.get("dota.probe.md", "")
+    check("render-low-level-text",
+          "- **Low-level:** SpecialKey::Damage." in page
+          and "- **Low-level:** \n" not in page
+          and "- **Low-level:** TODO" not in page, page[:300])
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         write_all(rendered, root)

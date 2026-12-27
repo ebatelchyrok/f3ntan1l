@@ -7,7 +7,7 @@ constexpr const char *Describe(TicketState s) noexcept {
 ```
 
 - **What:** human-readable text for the ticket state (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ fn::Result<orders::detail_orders::Order, orders::OrderError> ToBuilder() const n
 ```
 
 - **What:** проверка спеки и сборка orders::detail_orders::Order для отправки. Локальные метки origin/channel в заявку не переносятся (у транспорта V1 нет их полей) — молча, но задокументировано в Ticket::Origin/Channel.
-- **Low-level:** 
+- **Low-level:** та же таблица RequiredArgs, что у orders::SubmitWithTag.
 - **Cost:** сканы дескрипторов, без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -41,7 +41,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 ```
 
 - **What:** связать ожидание с получателем (план/домен — по типу значения).
-- **Low-level:** 
+- **Low-level:** построение Op, без вербов.
 - **Cost:** ноль (постановка — в Start).
 - **Thread:** игровой.
 - **Unit:** —
@@ -58,7 +58,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 ```
 
 - **What:** связать ожидание с получателем (константный доступ).
-- **Low-level:** 
+- **Low-level:** построение Op, без вербов.
 - **Cost:** ноль (постановка — в Start).
 - **Thread:** игровой.
 - **Unit:** —
@@ -75,7 +75,7 @@ Ticket &Priority(Enum::OrderPriority p) noexcept {
 ```
 
 - **What:** приоритет отправки (действует только до отправки).
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -92,7 +92,7 @@ Ticket &Queue(bool q = true) noexcept {
 ```
 
 - **What:** поставить в очередь игры (shift-очередь) вместо замены ордера.
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -109,7 +109,7 @@ Ticket &Key(Hash32 key) noexcept {
 ```
 
 - **What:** ключ идемпотентности (дедуплика повторов, M-02).
-- **Low-level:** 
+- **Low-level:** поле спеки → tag_hash транспорта, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -126,7 +126,7 @@ Ticket &Origin(Hash32 origin) noexcept {
 ```
 
 - **What:** источник ордера (M-04: User/Plugin/Intent/Plan/Host как хэш).
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -143,7 +143,7 @@ Ticket &Channel(Duration d) noexcept {
 ```
 
 - **What:** ожидаемая длина ченнелинга (подсказка планировщику).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -160,7 +160,7 @@ Ticket &ExpectAck(Duration d) noexcept {
 ```
 
 - **What:** ожидаемое время подтверждения (M-03): сколько ждать Acked после Sent до NoAck. Ставит конвейер из оценки задержки (ApplyExpectedAck) или автор вручную; действует только до отправки, в транспорт не уходит.
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -177,7 +177,7 @@ Duration ExpectedAck() const noexcept { return expected_ack_; }
 ```
 
 - **What:** ожидаемое время подтверждения (см. ExpectAck): ноль — оценка ещё не ставилась; порог просрочки — три медианы (см. kNoAckOverdueFactor).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** Duration (тип возврата)
@@ -194,7 +194,7 @@ bool Overdue(Duration elapsed_since_sent) const noexcept {
 ```
 
 - **What:** истёк ли срок ожидания подтверждения (M-03): время с отправки больше ожидаемого, умноженного на kNoAckOverdueFactor. Ручного повтора
-- **Low-level:** 
+- **Low-level:** сравнение float, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -211,7 +211,7 @@ void SyncSpec(const OrderSpec &s) noexcept {
 ```
 
 - **What:** принять нормализованную спеку из конвейера (SAM-204 M-06): конвейер владеет приказом после BindTicket, тикет везёт его копию. Действует только до отправки (потом — игнор с FN_ASSERT, как Priority).
-- **Low-level:** 
+- **Low-level:** копия спеки, без вербов.
 - **Cost:** копия спеки; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -228,7 +228,7 @@ void NotePipePassed() noexcept { pipe_passed_ = true; }
 ```
 
 - **What:** отметить успешный прогон конвейера (ставит RunOrderPipeline).
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -245,7 +245,7 @@ void NoteBound() noexcept { bound_ = true; }
 ```
 
 - **What:** отметить привязку к OrderCtx (ставит BindTicket конвейера).
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -262,7 +262,7 @@ void NoteObserveOnly() noexcept { observe_only_ = true; }
 ```
 
 - **What:** отметить режим наблюдения M-20 (ставит RunObserved после полного прогона конвейера): тикет прошёл все стадии и записан в журнал, но в движок не уйдёт — EnsureSent откажет Failed(Vetoed) вместо отправки.
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -279,7 +279,7 @@ bool IsObserveOnly() const noexcept { return observe_only_; }
 ```
 
 - **What:** стоит ли режим наблюдения (тикет в журнале, отправки не будет).
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -296,7 +296,7 @@ bool IsPipePassed() const noexcept { return pipe_passed_; }
 ```
 
 - **What:** прошёл ли тикет конвейер (защёлка NotePipePassed).
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -313,7 +313,7 @@ void NoteLimitWait() noexcept {
 ```
 
 - **What:** звено EngineLimit отложило ордер до следующего окна (M-09): флаг ставит хост через ctx.ticket, когда Admit отказал; после отправки/ отказа ожидание кончилось и флаг не читается (см. WaitingOnEngineLimit).
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -330,7 +330,7 @@ bool WaitingOnEngineLimit() const noexcept {
 ```
 
 - **What:** ждёт ли ордер окна EngineLimit прямо сейчас (видно в профайлере).
-- **Low-level:** 
+- **Low-level:** флаг + состояние, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -347,7 +347,7 @@ void EnsureSent() noexcept {
 ```
 
 - **What:** отправить намерение, если ещё Queued (идемпотентно). Полный путь — привязать тикет к OrderCtx (BindTicket) и прогнать
-- **Low-level:** 
+- **Low-level:** OrderSpec::ToBuilder + Orders_SubmitTagged, без вербов сверх.
 - **Cost:** одна отправка; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -364,7 +364,7 @@ TicketState State() const noexcept { return state_; }
 ```
 
 - **What:** текущее состояние тикета.
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -381,7 +381,7 @@ bool Is(TicketState s) const noexcept { return state_ == s; }
 ```
 
 - **What:** находится ли тикет ровно в этом состоянии.
-- **Low-level:** 
+- **Low-level:** сравнение поля, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -398,7 +398,7 @@ bool Ok() const noexcept { return state_ == TicketState::Done; }
 ```
 
 - **What:** завершён ли приказ (Done).
-- **Low-level:** 
+- **Low-level:** сравнение поля, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -415,7 +415,7 @@ const char *Reason() const noexcept {
 ```
 
 - **What:** причина отказа/замены (статический текст, никогда null).
-- **Low-level:** 
+- **Low-level:** поле/Describe, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -432,7 +432,7 @@ const OrderSpec &Spec() const noexcept { return spec_; }
 ```
 
 - **What:** спека приказа (для тестов эквивалентности слоёв).
-- **Low-level:** 
+- **Low-level:** ссылка на поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -449,7 +449,7 @@ Duration ChannelHint() const noexcept { return channel_; }
 ```
 
 - **What:** ожидаемая длина ченнелинга (см. Channel).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** Duration (тип возврата)
@@ -466,7 +466,7 @@ void NoteAcked() noexcept {
 ```
 
 - **What:** отметить приём движком (монотонно вперёд).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -483,7 +483,7 @@ void NoteStarted() noexcept {
 ```
 
 - **What:** отметить начало каста/анимации (монотонно вперёд).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -500,7 +500,7 @@ void NoteDone() noexcept {
 ```
 
 - **What:** отметить завершение приказа (монотонно вперёд).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -517,7 +517,7 @@ void NoteFailed(orders::OrderError e) noexcept {
 ```
 
 - **What:** отметить отклонение с причиной.
-- **Low-level:** 
+- **Low-level:** поля, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -534,7 +534,7 @@ void NoteNoAck() noexcept {
 ```
 
 - **What:** отметить просрочку подтверждения (M-03): Sent без Acked за kNoAckOverdueFactor от ожидаемого — Failed(NoAck). Терминалы не трогает.
-- **Low-level:** 
+- **Low-level:** поля, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -551,7 +551,7 @@ void NoteReplaced() noexcept {
 ```
 
 - **What:** отметить перебитие приказом с большим приоритетом.
-- **Low-level:** 
+- **Low-level:** поля, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -568,7 +568,7 @@ TicketStage Acked() noexcept { return TicketStage{this, TicketState::Acked}; }
 ```
 
 - **What:** ждать приёма движком.
-- **Low-level:** 
+- **Low-level:** TicketStage-сендер, без вербов сверх GameTick.
 - **Cost:** ноль до постановки; диспетч на тик до готовности.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -585,7 +585,7 @@ TicketStage Started() noexcept { return TicketStage{this, TicketState::Started};
 ```
 
 - **What:** ждать начала каста/анимации.
-- **Low-level:** 
+- **Low-level:** TicketStage-сендер, без вербов сверх GameTick.
 - **Cost:** ноль до постановки; диспетч на тик до готовности.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -602,7 +602,7 @@ TicketStage Done() noexcept { return TicketStage{this, TicketState::Done}; }
 ```
 
 - **What:** ждать завершения приказа.
-- **Low-level:** 
+- **Low-level:** TicketStage-сендер, без вербов сверх GameTick.
 - **Cost:** ноль до постановки; диспетч на тик до готовности.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -619,7 +619,7 @@ TicketStage Until(TicketState want) noexcept { return TicketStage{this, want}; }
 ```
 
 - **What:** ждать не ниже указанного состояния прогресса.
-- **Low-level:** 
+- **Low-level:** TicketStage-сендер, без вербов сверх GameTick.
 - **Cost:** ноль до постановки; диспетч на тик до готовности.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -636,7 +636,7 @@ template <typename Rcvr> TicketStage::Op<Rcvr> Connect(Rcvr rcvr) && noexcept {
 ```
 
 - **What:** связать тикет как сендер (co_await t == Until(Done)).
-- **Low-level:** 
+- **Low-level:** построение Op поверх TicketStage, без вербов. Только rvalue: именованный тикет ждут через t.Done()/Acked()/Started()/Until(s).
 - **Cost:** ноль (постановка — в Start).
 - **Thread:** игровой.
 - **Unit:** —
@@ -653,7 +653,7 @@ orders::OrderError Fail() const noexcept { return fail_; }
 ```
 
 - **What:** код отказа тикета (OrderError при Failed, иначе NoBridge).
-- **Low-level:** 
+- **Low-level:** поле, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -670,7 +670,7 @@ bool IsDisarmed() const noexcept { return disarmed_; }
 ```
 
 - **What:** разоружён ли тикет move-ом (ожидания по нему — Err(Internal)).
-- **Low-level:** 
+- **Low-level:** флаг, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -687,7 +687,7 @@ template <typename Rcvr> void TicketStage::Op<Rcvr>::Start() noexcept {
 ```
 
 - **What:** отправить тикет при нужде и встать на GameTick (реализация Op).
-- **Low-level:** 
+- **Low-level:** Ticket::EnsureSent + GameTick().Enqueue, без вербов сверх.
 - **Cost:** O(1) + отправка при первом старте.
 - **Thread:** игровой.
 - **Unit:** —
@@ -704,7 +704,7 @@ template <typename Rcvr> void TicketStage::Op<Rcvr>::Dispatch(void *ctx) noexcep
 ```
 
 - **What:** GameTick-диспетч ожидания стадии (реализация Op).
-- **Low-level:** 
+- **Low-level:** чтение TicketState; Acked на первом диспетче после Sent при любом want не ниже Acked; без прогресса за kMaxStageWaitTicks — Timeout.
 - **Cost:** O(1) на диспетч.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -738,7 +738,7 @@ CastDraft &Target(WorldPos pos) noexcept {
 ```
 
 - **What:** точка назначения (только для видов с точкой).
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -755,7 +755,7 @@ CastDraft &Queue(bool q = true) noexcept {
 ```
 
 - **What:** поставить в очередь игры вместо замены ордера.
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -772,7 +772,7 @@ CastDraft &Priority(Enum::OrderPriority p) noexcept {
 ```
 
 - **What:** приоритет отправки.
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -789,7 +789,7 @@ CastDraft &Key(Hash32 key) noexcept {
 ```
 
 - **What:** ключ идемпотентности (дедуплика повторов).
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -806,7 +806,7 @@ CastDraft &Origin(Hash32 origin) noexcept {
 ```
 
 - **What:** источник ордера (M-04 как хэш; локальная метка, см. Ticket::Origin).
-- **Low-level:** 
+- **Low-level:** поле спеки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -823,7 +823,7 @@ fn::Result<OrderSpec, orders::OrderError> Build() const noexcept {
 ```
 
 - **What:** собрать спеку (проверка обязательных полей → Result).
-- **Low-level:** 
+- **Low-level:** присутствие цели/точки по виду K, без вербов.
 - **Cost:** ноль.
 - **Thread:** any.
 - **Unit:** —
@@ -840,7 +840,7 @@ Ticket Submit() const noexcept;
 ```
 
 - **What:** отправить черновик (немедленно, без ленивого тикета).
-- **Low-level:** 
+- **Low-level:** dota::Send поверх спеки.
 - **Cost:** одна отправка; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -857,7 +857,7 @@ template <typename I> requires detail_ticket::ItemClass<I> CastDraft<traits::Tar
 ```
 
 - **What:** черновик применения предмета I (вид цели — из трейтов).
-- **Low-level:** 
+- **Low-level:** предмет из инвентаря кастера по I::kId, вид из TargetOfItem.
 - **Cost:** один верб поиска предмета; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -874,7 +874,7 @@ Ticket MoveTo(WorldPos pos) const noexcept;
 ```
 
 - **What:** приказ движения (простой ордер: спека + тикет, без тип-состояния).
-- **Low-level:** 
+- **Low-level:** OrderSpec{MoveToPosition} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -891,7 +891,7 @@ Ticket Attack(const CNPC &target) const noexcept;
 ```
 
 - **What:** приказ атаки цели (простой ордер: спека + тикет).
-- **Low-level:** 
+- **Low-level:** OrderSpec{AttackTarget} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -908,7 +908,7 @@ Ticket Stop() const noexcept;
 ```
 
 - **What:** приказ остановки (простой ордер: спека + тикет).
-- **Low-level:** 
+- **Low-level:** OrderSpec{Stop} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -925,7 +925,7 @@ Ticket Hold() const noexcept;
 ```
 
 - **What:** приказ удержания позиции (простой ордер: спека + тикет).
-- **Low-level:** 
+- **Low-level:** OrderSpec{HoldPosition} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -942,7 +942,7 @@ inline OrderRoot Order(const CNPC &issuer) noexcept { return OrderRoot{issuer}; 
 ```
 
 - **What:** корень билдера приказов от юнита (второй слой).
-- **Low-level:** 
+- **Low-level:** OrderRoot{issuer}, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -959,7 +959,7 @@ template <typename T> inline OrderRoot Order(const Live<T> &unit) noexcept {
 ```
 
 - **What:** корень билдера приказов от ручки Live (второй слой).
-- **Low-level:** 
+- **Low-level:** CNPC по Handle ручки, без вербов.
 - **Cost:** ноль.
 - **Thread:** игровой.
 - **Unit:** —
@@ -976,7 +976,7 @@ inline Ticket Send(const OrderSpec &spec) noexcept {
 ```
 
 - **What:** немедленная отправка спеки (третий слой, данные).
-- **Low-level:** 
+- **Low-level:** ToBuilder + Orders_SubmitTagged; Failed-тикет без отправки.
 - **Cost:** одна отправка; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -993,7 +993,7 @@ inline Ticket OrderRoot::MoveTo(WorldPos pos) const noexcept {
 ```
 
 - **What:** приказ движения (реализация корня билдера).
-- **Low-level:** 
+- **Low-level:** OrderSpec{MoveToPosition} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -1010,7 +1010,7 @@ inline Ticket OrderRoot::Attack(const CNPC &target) const noexcept {
 ```
 
 - **What:** приказ атаки цели (реализация корня билдера).
-- **Low-level:** 
+- **Low-level:** OrderSpec{AttackTarget} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -1027,7 +1027,7 @@ inline Ticket OrderRoot::Stop() const noexcept {
 ```
 
 - **What:** приказ остановки (реализация корня билдера).
-- **Low-level:** 
+- **Low-level:** OrderSpec{Stop} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -1044,7 +1044,7 @@ inline Ticket OrderRoot::Hold() const noexcept {
 ```
 
 - **What:** приказ удержания позиции (реализация корня билдера).
-- **Low-level:** 
+- **Low-level:** OrderSpec{HoldPosition} + Ticket, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -1061,7 +1061,7 @@ template <Target K> inline Ticket CastDraft<K>::Submit() const noexcept {
 ```
 
 - **What:** отправить черновик (реализация; см. объявление в классе).
-- **Low-level:** 
+- **Low-level:** Build + dota::Send поверх спеки.
 - **Cost:** одна отправка; без аллокаций и локов.
 - **Thread:** игровой.
 - **Unit:** —
@@ -1078,7 +1078,7 @@ template <typename T> template <typename P> inline Ticket Live<T>::MoveTo(const 
 ```
 
 - **What:** глагол движения (реализация; см. объявление в Live).
-- **Low-level:** 
+- **Low-level:** OrderRoot::MoveTo поверх спеки, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1095,7 +1095,7 @@ template <typename T> template <typename U> inline Ticket Live<T>::Attack(const 
 ```
 
 - **What:** глагол атаки (реализация; см. объявление в Live).
-- **Low-level:** 
+- **Low-level:** OrderRoot::Attack поверх спеки, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1112,7 +1112,7 @@ template <typename T> inline Ticket Live<T>::Stop() const noexcept {
 ```
 
 - **What:** глагол остановки (реализация; см. объявление в Live).
-- **Low-level:** 
+- **Low-level:** OrderRoot::Stop поверх спеки, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1129,7 +1129,7 @@ template <typename T> inline Ticket Live<T>::Hold() const noexcept {
 ```
 
 - **What:** глагол удержания (реализация; см. объявление в Live).
-- **Low-level:** 
+- **Low-level:** OrderRoot::Hold поверх спеки, без вербов сверх отправки.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1146,7 +1146,7 @@ template <typename T> template <typename A> inline Ticket Live<T>::Cast() const 
 ```
 
 - **What:** глагол каста без цели (реализация; вид проверен при компиляции).
-- **Low-level:** 
+- **Low-level:** CastDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1163,7 +1163,7 @@ template <typename T> template <typename A, typename U> inline Ticket Live<T>::C
 ```
 
 - **What:** глагол каста в цель (реализация; вид проверен при компиляции).
-- **Low-level:** 
+- **Low-level:** CastDraft<A> + Ticket, без вербов сверх Orders_SubmitTagged.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1180,7 +1180,7 @@ template <typename T> template <typename I> inline Ticket Live<T>::Use() const n
 ```
 
 - **What:** глагол применения предмета без цели (реализация).
-- **Low-level:** 
+- **Low-level:** CastDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —
@@ -1197,7 +1197,7 @@ template <typename T> template <typename I, typename U> inline Ticket Live<T>::U
 ```
 
 - **What:** глагол применения предмета в цель (реализация).
-- **Low-level:** 
+- **Low-level:** CastDraft<I> + Ticket, без вербов сверх Orders_SubmitTagged.
 - **Cost:** один ордер; без аллокаций и локов.
 - **Thread:** только игровой поток.
 - **Unit:** —

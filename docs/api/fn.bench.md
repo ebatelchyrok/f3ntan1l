@@ -7,7 +7,7 @@ using ClockFn = double (*)() noexcept;
 ```
 
 - **What:** часы замера в наносекундах (тесты или CrtApi::NanoTime).
-- **Low-level:** 
+- **Low-level:** указатель на функцию без состояния, ни во что не lowers.
 - **Cost:** один вызов на границу замера.
 - **Thread:** any.
 - **Unit:** —
@@ -24,7 +24,7 @@ inline void SetClockForTests(ClockFn c) noexcept { detail::g_clock = c; }
 ```
 
 - **What:** подмена часов детерминированным источником для тестов.
-- **Low-level:** 
+- **Low-level:** чтение/запись указателя, ни во что не lowers.
 - **Cost:** один указатель; ноль в замере.
 - **Thread:** вызывать до замеров, не во время.
 - **Unit:** —
@@ -41,7 +41,7 @@ inline double NowNs() noexcept {
 ```
 
 - **What:** текущее время в наносекундах (часы теста, CrtApi::NanoTime, иначе 0).
-- **Low-level:** 
+- **Low-level:** CrtApi::NanoTime * 1e9 без аллокаций.
 - **Cost:** один вызов верба.
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ inline bool HasClock() noexcept {
 ```
 
 - **What:** известен ли источник времени (часы теста или верб хоста).
-- **Low-level:** 
+- **Low-level:** чтение указателя/таблицы, ни во что не lowers.
 - **Cost:** ноль в замере.
 - **Thread:** any.
 - **Unit:** —
@@ -75,7 +75,7 @@ template <size_t N> void WriteGatewayJson(StrBuf<N>& sb, std::span<const Entry> 
 ```
 
 - **What:** отчёт в JSON схемы шлюза (schema 1, как bench/sdk_current.json).
-- **Low-level:** 
+- **Low-level:** только Append-вызовы JsonWriter, без аллокаций и файлов.
 - **Cost:** O(число сценариев).
 - **Thread:** any.
 - **Unit:** —
@@ -92,7 +92,7 @@ constexpr bool IsRegression(double base_ns, double cur_ns, double threshold_pct)
 ```
 
 - **What:** регрессия ли текущий замер против базового (сигнал CI, R-20).
-- **Low-level:** 
+- **Low-level:** чистая арифметика, ни во что не lowers.
 - **Cost:** ноль.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —

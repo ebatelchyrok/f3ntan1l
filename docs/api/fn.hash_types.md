@@ -7,7 +7,7 @@ static constexpr SchemaHash FromRaw(uint32_t v) noexcept {
 ```
 
 - **What:** wrap an engine schema hash obtained from the host or the dumper IR.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

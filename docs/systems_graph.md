@@ -6,7 +6,7 @@
 
 ## Доступ объявляется типами (R-09)
 
-```cpp
+```c++
 struct ThreatMap {}; // пример компонента: поля — данные вашего плагина
 
 void Threats(fn::Read<ThreatMap> in, fn::Write<ThreatMap> out);

@@ -7,7 +7,7 @@ using EvalFn = float (*)(uint64_t action, float x, void *ctx) noexcept;
 ```
 
 - **What:** подключаемая оценка кандидата автором (I-18): число, выше — лучше;
-- **Low-level:** 
+- **Low-level:** прямой вызов указателя, вербов нет.
 - **Cost:** вызов, без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -24,7 +24,7 @@ float Evaluate(uint64_t action, float x) const noexcept {
 ```
 
 - **What:** оценить кандидата (пустой — 0).
-- **Low-level:** 
+- **Low-level:** прямой вызов fn, вербов нет.
 - **Cost:** вызов, без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -41,7 +41,7 @@ bool Push(EvalFn fn, void *ctx, float weight) noexcept {
 ```
 
 - **What:** добавить слагаемое (false — смесь полна).
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -58,7 +58,7 @@ uint32_t Size() const noexcept {
 ```
 
 - **What:** число слагаемых в смеси.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** любая.
 - **Unit:** —
@@ -75,7 +75,7 @@ float Evaluate(uint64_t action, float x) const noexcept {
 ```
 
 - **What:** взвешенная сумма слагаемых (пустые fn пропущены при Push).
-- **Low-level:** 
+- **Low-level:** цикл по слагаемым, вербов нет.
 - **Cost:** O(слагаемых), без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -92,7 +92,7 @@ bool Push(uint64_t action, float base) noexcept {
 ```
 
 - **What:** добавить кандидата (false — таблица полна).
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -109,7 +109,7 @@ uint32_t Size() const noexcept {
 ```
 
 - **What:** число кандидатов в таблице.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** любая.
 - **Unit:** —
@@ -126,7 +126,7 @@ bool Step(Evaluator ev, uint32_t budget) noexcept {
 ```
 
 - **What:** оценить до budget неоценённых кандидатов (I-19): каждый узел —
-- **Low-level:** 
+- **Low-level:** Evaluator::Evaluate + сравнения, вербов нет.
 - **Cost:** O(budget) вызовов оценщика, без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -143,7 +143,7 @@ Best Current() const noexcept {
 ```
 
 - **What:** лучший ответ прямо сейчас (I-19): валиден после первого узла,
-- **Low-level:** 
+- **Low-level:** чтение полей + арифметика, вербов нет.
 - **Cost:** копия Best (~24 Б), без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -160,7 +160,7 @@ void Reset() noexcept {
 ```
 
 - **What:** сбросить оценки, оставив кандидатов (новый тик — свежие базы
-- **Low-level:** 
+- **Low-level:** сброс счётчиков, вербов нет.
 - **Cost:** нет.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -177,7 +177,7 @@ void Clear() noexcept {
 ```
 
 - **What:** очистить таблицу кандидатов и оценки целиком.
-- **Low-level:** 
+- **Low-level:** сброс счётчиков, вербов нет.
 - **Cost:** нет.
 - **Thread:** owning thread задачи.
 - **Unit:** —
@@ -194,7 +194,7 @@ inline float CautiousScore(float mean, float worst, float lambda) noexcept {
 ```
 
 - **What:** осторожная оценка варианта (I-09: MeanVariance с λ): среднее минус
-- **Low-level:** 
+- **Low-level:** арифметика, вербов нет.
 - **Cost:** ноль; без аллокаций и локов.
 - **Thread:** any.
 - **Unit:** —
@@ -211,7 +211,7 @@ inline RiskPick ChooseCautious(const RiskItem *first, const RiskItem *last, Risk
 ```
 
 - **What:** выбор с учётом риска (I-09): отсев ниже min_mean/min_worst
-- **Low-level:** 
+- **Low-level:** два линейных прохода по массиву автора, вербов нет.
 - **Cost:** O(N) без аллокаций и локов.
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -228,7 +228,7 @@ inline RobustReport CheckRobust(const Thinking &t, Evaluator ev, float eps, uint
 ```
 
 - **What:** проверка устойчивости решения к шуму входов (I-10): probes прогонов
-- **Low-level:** 
+- **Low-level:** fn::Rng + Evaluator::Evaluate, вербов нет.
 - **Cost:** O(probes x кандидатов) вызовов оценщика, без аллокаций и локов.
 - **Thread:** owning thread задачи.
 - **Unit:** —

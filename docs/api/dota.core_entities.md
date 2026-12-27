@@ -126,7 +126,7 @@ bool Is(AbilityId id) const noexcept { return RawAbility().Is(id); }
 ```
 
 - **What:** identity check for generated ability wrappers (abilities::LionFingerOfDeath etc. derive CAbilityBase, not CAbility, so they need the same spelling).
-- **Low-level:** 
+- **Low-level:** same NameHash verb as CAbility::Is; no extra cost.
 - **Cost:** no allocation, no locks.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -143,7 +143,7 @@ bool IsItem(ItemId id) const noexcept { return RawAbility().IsItem(id); }
 ```
 
 - **What:** identity check for generated item wrappers (items::Blink etc. derive CAbilityBase through the C*Item bases, not CAbility).
-- **Low-level:** 
+- **Low-level:** same NameHash verb as CAbility::IsItem; no extra cost.
 - **Cost:** no allocation, no locks.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -228,7 +228,7 @@ bool Ready() const noexcept { return RawAbility().Ready(); }
 ```
 
 - **What:** канон готовности (A-25: одно имя — Ready; V3-24: IsReady удалён).
-- **Low-level:** 
+- **Low-level:** same verdict as CAbility::Ready() (State() == Ready).
 - **Cost:** same verbs as State(), no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -398,7 +398,7 @@ UpgradedAbility WithScepter() const noexcept {
 ```
 
 - **What:** upgrade view with the scepter gain applied to this ability handle.
-- **Low-level:** 
+- **Low-level:** constructs UpgradedAbility from NameHash; no verbs.
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -415,7 +415,7 @@ UpgradedAbility WithShard() const noexcept {
 ```
 
 - **What:** upgrade view with the shard gain applied to this ability handle.
-- **Low-level:** 
+- **Low-level:** constructs UpgradedAbility from NameHash; no verbs.
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -432,7 +432,7 @@ bool Upgraded() const noexcept {
 ```
 
 - **What:** whether the owner currently carries this ability's scepter/shard upgrade.
-- **Low-level:** 
+- **Low-level:** UpgradedAbility::Upgraded over Ability_GetOwnerNPC and NPC_HasScepter/Shard verbs.
 - **Cost:** up to three verbs, no allocation.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —

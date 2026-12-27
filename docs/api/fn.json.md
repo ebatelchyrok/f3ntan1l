@@ -7,7 +7,7 @@ constexpr const char *Describe(Err e) noexcept {
 ```
 
 - **What:** текст ошибки парсера (статическая строка, never null).
-- **Low-level:** 
+- **Low-level:** чистый switch, ни во что не lowers.
 - **Cost:** без аллокаций, constexpr.
 - **Thread:** any.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr uint32_t HexVal(char c) noexcept {
 ```
 
 - **What:** значение hex-цифры (0xFF когда не hex).
-- **Low-level:** 
+- **Low-level:** сравнения, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -41,7 +41,7 @@ inline uint32_t UnescapeTo(std::string_view raw, std::span<char> out) noexcept {
 ```
 
 - **What:** развернуть escapes JSON-строки в буфер вызывающего.
-- **Low-level:** 
+- **Low-level:** проход по срезу с записью, ни во что не lowers.
 - **Cost:** O(n); пишет не более out.size(), возвращает нужную длину.
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ inline uint32_t FormatDouble(double v, std::span<char> out, int digits = 17) noe
 ```
 
 - **What:** записать double текстом с round-trip parse(write(x)) == x (17 цифр по умолчанию; float-путь пишет 9 цифр — см. WriteInto).
-- **Low-level:** 
+- **Low-level:** ExactMantissa (точная целая арифметика) + FormatDec, одна проверка парсером не нужна. Без операций с плавающей точкой (кроме битовых трюков со знаком/NaN выше), без аллокаций.
 - **Cost:** O(цифры + порядок); стек ~0.6 КБ.
 - **Thread:** any.
 - **Unit:** —
@@ -75,7 +75,7 @@ template <typename Buf> void WriteDoubleRaw(::fn::JsonWriter<Buf> &w, double v, 
 ```
 
 - **What:** записать число в JsonWriter через FormatDouble (round-trip).
-- **Low-level:** 
+- **Low-level:** FormatDouble в стек + raw, ни во что не lowers.
 - **Cost:** O(цифры); без аллокаций (стек 40 байт).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -92,7 +92,7 @@ template <typename Handler> Error SaxParse(std::string_view text, Handler &h) no
 ```
 
 - **What:** разобрать JSON SAX-обработчиком без аллокаций.
-- **Low-level:** 
+- **Low-level:** один проход по срезу, вызовы H::On*, ни во что не lowers.
 - **Cost:** O(n); без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -109,7 +109,7 @@ Error Parse(std::string_view text) noexcept {
 ```
 
 - **What:** разобрать JSON-текст в дерево (узлы — в арене вызывающего).
-- **Low-level:** 
+- **Low-level:** SaxParse + DomBuilder, ни во что не lowers.
 - **Cost:** O(n + узлы); без аллокаций (переполнение -> Overflow).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -126,7 +126,7 @@ uint32_t Count() const noexcept { return nodes.Size(); }
 ```
 
 - **What:** число узлов в дереве.
-- **Low-level:** 
+- **Low-level:** чтение размера, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -143,7 +143,7 @@ uint32_t Root() const noexcept { return root; }
 ```
 
 - **What:** корень документа (kNone когда пуст).
-- **Low-level:** 
+- **Low-level:** чтение поля, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -160,7 +160,7 @@ const Node *At(uint32_t idx) const noexcept {
 ```
 
 - **What:** узел по индексу (nullptr вне диапазона).
-- **Low-level:** 
+- **Low-level:** проверка границ, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -177,7 +177,7 @@ uint32_t Children(uint32_t idx) const noexcept {
 ```
 
 - **What:** число прямых детей узла.
-- **Low-level:** 
+- **Low-level:** проход по next_sibling, ни во что не lowers.
 - **Cost:** O(дети).
 - **Thread:** any.
 - **Unit:** —
@@ -194,7 +194,7 @@ uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 ```
 
 - **What:** n-й прямой ребёнок узла (kNone когда нет).
-- **Low-level:** 
+- **Low-level:** проход по next_sibling, ни во что не lowers.
 - **Cost:** O(дети).
 - **Thread:** any.
 - **Unit:** —
@@ -211,7 +211,7 @@ uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 ```
 
 - **What:** ребёнок объекта по ключу (пусто когда нет).
-- **Low-level:** 
+- **Low-level:** линейный проход по детям, ни во что не lowers.
 - **Cost:** O(дети x len).
 - **Thread:** any.
 - **Unit:** —
@@ -228,7 +228,7 @@ uint32_t ChildAt(uint32_t idx, uint32_t n) const noexcept {
 ```
 
 - **What:** добавить ребёнка к узлу (kNone = новый корень).
-- **Low-level:** 
+- **Low-level:** Push + сшивка sibling, ни во что не lowers.
 - **Cost:** O(1) при последовательных вставках в тот же узел (хинт хвоста), O(дети) при смене родителя; Overflow когда арена полна.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -245,7 +245,7 @@ int64_t AsInt(uint32_t idx, int64_t fallback = 0) const noexcept {
 ```
 
 - **What:** целое значение узла (fallback когда не число/строка-число).
-- **Low-level:** 
+- **Low-level:** чтение поля или ScanMagnitude, ни во что не lowers.
 - **Cost:** O(len) для строк, O(1) иначе.
 - **Thread:** any.
 - **Unit:** —
@@ -262,7 +262,7 @@ double AsDouble(uint32_t idx, double fallback = 0.0) const noexcept {
 ```
 
 - **What:** вещественное значение узла (fallback когда не число).
-- **Low-level:** 
+- **Low-level:** чтение поля или ScanFloat, ни во что не lowers.
 - **Cost:** O(len) для строк, O(1) иначе.
 - **Thread:** any.
 - **Unit:** —
@@ -279,7 +279,7 @@ bool AsBool(uint32_t idx, bool fallback = false) const noexcept {
 ```
 
 - **What:** логическое значение узла (строки "true"/"false" тоже).
-- **Low-level:** 
+- **Low-level:** чтение поля или сравнение, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -296,7 +296,7 @@ template <typename T, std::size_t Cap, std::size_t StrCap> ::fn::Result<uint32_t
 ```
 
 - **What:** разобрать готовое дерево в агрегат (неизвестные поля — счётчик).
-- **Low-level:** 
+- **Low-level:** ForEachField + Find по ключам, ни во что не lowers.
 - **Cost:** O(поля x дети); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -313,7 +313,7 @@ template <typename Buf, typename T> void Write(::fn::JsonWriter<Buf> &w, const T
 ```
 
 - **What:** записать агрегат в JSON-строитель (аннотации пропускаются).
-- **Low-level:** 
+- **Low-level:** только Append-вызовы JsonWriter, ни во что не lowers.
 - **Cost:** O(поля); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
 - **Thread:** owning thread (строитель принадлежит вызывающему).
 - **Unit:** —
@@ -330,7 +330,7 @@ template <typename Buf, std::size_t Cap, std::size_t StrCap> void WriteDoc(::fn:
 ```
 
 - **What:** записать готовое дерево как JSON (для снимков и KV3-тела).
-- **Low-level:** 
+- **Low-level:** только Append-вызовы JsonWriter, ни во что не lowers.
 - **Cost:** O(узлы); без аллокаций. Вложенность глубже 32 контейнеров — fail-closed: поддерево заменяется
 - **Thread:** owning thread.
 - **Unit:** —

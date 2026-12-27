@@ -24,7 +24,7 @@ constexpr const char *Describe(CastError e) noexcept {
 ```
 
 - **What:** human-readable text for the error value (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -92,7 +92,7 @@ constexpr const char *Describe(AbilityState s) noexcept {
 ```
 
 - **What:** human-readable text for the verdict value (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

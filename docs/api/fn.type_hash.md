@@ -7,7 +7,7 @@ template <typename T> constexpr uint64_t TypeId() noexcept {
 ```
 
 - **What:** 64-битный идентификатор типа (имя состояния/узла/события без строк).
-- **Low-level:** 
+- **Low-level:** FNV-1a от __FUNCSIG__/__PRETTY_FUNCTION__, чистый constexpr.
 - **Cost:** compile time; runtime — константа, без аллокаций.
 - **Thread:** любой (константа времени компиляции).
 - **Unit:** —

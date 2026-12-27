@@ -267,7 +267,7 @@ fn::Sleeper не дублируются и не ломаются: это уро�
 
 Low-level эквивалент Edge::Rising:
 
-```cpp
+```c++
 // bool prev_ — член скрипта; now — GameRules::GetGameTime()
 bool Rising(bool v) noexcept {
   const bool edge = v && !prev_;  // первый вызов при v=true: prev_=false

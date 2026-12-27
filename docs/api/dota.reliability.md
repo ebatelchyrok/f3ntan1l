@@ -58,7 +58,7 @@ static ChainId MakeChainId(uint32_t tag_hash, Handle actor, uint32_t tick) noexc
 ```
 
 - **What:** собрать детерминированный id цепочки из тега, актёра и тика.
-- **Low-level:** 
+- **Low-level:** FNV-1a смешивание трёх полей, без вербов.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -75,7 +75,7 @@ static ChainId OpenChain(std::string_view tag, const CNPC& actor) noexcept {
 ```
 
 - **What:** открыть цепочку для связки «событие → решение → ордер».
-- **Low-level:** 
+- **Low-level:** MakeChainId от тега, актёра, текущего тика (верб тика)
 - **Cost:** один верб тика, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -92,7 +92,7 @@ template <fn::FixedString Name> static ChainId OpenChain(const CNPC& actor) noex
 ```
 
 - **What:** открыть цепочку с именем, захэшированным при компиляции.
-- **Low-level:** 
+- **Low-level:** как OpenChain, тег — NTTP (опечатка даёт другой id, не сборку).
 - **Cost:** один верб тика, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -143,7 +143,7 @@ template <fn::FixedString Name> static void Decision( const CNPC& actor, WorldPo
 ```
 
 - **What:** решение с именем, захэшированным при компиляции (plan_v3 A-19: g.Rec().Decision<"name">). Строка живёт только в шаблоне, в коде её нет.
-- **Low-level:** 
+- **Low-level:** RecordDecision с Hash(Name) и тем же chain_id.
 - **Cost:** как RecordDecision, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -160,7 +160,7 @@ static void RecordEvent( std::string_view tag, const CNPC& actor, WorldPos pos, 
 ```
 
 - **What:** записать наблюдаемое событие (вход плагина) в той же цепочке.
-- **Low-level:** 
+- **Low-level:** RecordDecision с категорией Anomaly и переданным chain_id.
 - **Cost:** как RecordDecision, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -177,7 +177,7 @@ static void RecordOrder( std::string_view tag, const CNPC& actor, WorldPos pos, 
 ```
 
 - **What:** записать исходящий ордер (выход плагина) в той же цепочке.
-- **Low-level:** 
+- **Low-level:** RecordDecision с категорией Cast и переданным chain_id.
 - **Cost:** как RecordDecision, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -194,7 +194,7 @@ static void Plot(std::string_view label, std::span<const float> values) noexcept
 ```
 
 - **What:** точка графика из рекордера в оверлей/профайлер (plan_v3 A-19: g.Plot<"mana">). Метка — compile-time имя, значений — сколько дали.
-- **Low-level:** 
+- **Low-level:** один верб Ui_PlotLines, без аллокаций.
 - **Cost:** как Ui_PlotLines, без блокировок.
 - **Thread:** игровой поток (отрисовка).
 - **Unit:** —
@@ -211,7 +211,7 @@ template <fn::FixedString Name> static void Plot(std::span<const float> values) 
 ```
 
 - **What:** точка графика с именем, захэшированным при компиляции.
-- **Low-level:** 
+- **Low-level:** Plot с Name.view().
 - **Cost:** как Plot, без аллокаций.
 - **Thread:** игровой поток (отрисовка).
 - **Unit:** —
@@ -228,7 +228,7 @@ template <fn::FixedString Name> static void Mark(ChainId chain_id = 0) noexcept 
 ```
 
 - **What:** метка на таймлайне replay (plan_v3 A-19: Mark<"combo_start">).
-- **Low-level:** 
+- **Low-level:** RecordDecision с категорией Preempt и пустым актёром.
 - **Cost:** как RecordDecision, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -313,7 +313,7 @@ static size_t ChainInto(ChainId chain, std::span<FlightRecordEntry> buf) noexcep
 ```
 
 - **What:** найти записи цепочки в буфере вызывающего (восстановление «событие → решение → ордер» по id для replay/отладки). Читает последние min(buf, кольцо хоста) записей прямо в buf и уплотняет совпадения к началу (порядок хронологический); возвращает их число. Окно = размер buf: под всю глубину кольца (~2048) нужен буфер кольца, маленький буфер видит только свежий хвост — цепочки старше окна нет.
-- **Low-level:** 
+- **Low-level:** один верб Recorder_GetRecent + линейный проход in-place, без аллокаций и без внутренних статических буферов.
 - **Cost:** O(buf.size()), без блокировок сверх верба чтения.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -330,7 +330,7 @@ FlightRecorder::ChainId OpenChain(std::string_view tag, const CNPC& actor) const
 ```
 
 - **What:** открыть цепочку «событие → решение → ордер» от этого контекста.
-- **Low-level:** 
+- **Low-level:** FlightRecorder::OpenChain, один верб тика.
 - **Cost:** без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -347,7 +347,7 @@ template <fn::FixedString Name> FlightRecorder::ChainId OpenChain(const CNPC& ac
 ```
 
 - **What:** открыть цепочку с compile-time именем.
-- **Low-level:** 
+- **Low-level:** FlightRecorder::OpenChain<Name>.
 - **Cost:** без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -364,7 +364,7 @@ template <fn::FixedString Name> void Decision( const CNPC& actor, WorldPos pos, 
 ```
 
 - **What:** решение с compile-time именем в цепочке.
-- **Low-level:** 
+- **Low-level:** FlightRecorder::Decision<Name>.
 - **Cost:** как запись рекордера.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -381,7 +381,7 @@ void Event( std::string_view tag, const CNPC& actor, WorldPos pos, FlightRecorde
 ```
 
 - **What:** событие-наблюдение в цепочке.
-- **Low-level:** 
+- **Low-level:** FlightRecorder::RecordEvent.
 - **Cost:** как запись рекордера.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -398,7 +398,7 @@ void Order( std::string_view tag, const CNPC& actor, WorldPos pos, FlightRecorde
 ```
 
 - **What:** ордер в цепочке (вызывать сразу после Submit).
-- **Low-level:** 
+- **Low-level:** FlightRecorder::RecordOrder.
 - **Cost:** как запись рекордера.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -415,7 +415,7 @@ template <fn::FixedString Name> void Plot(std::span<const float> values) const n
 ```
 
 - **What:** график из рекордера в оверлей/профайлер.
-- **Low-level:** 
+- **Low-level:** FlightRecorder::Plot<Name>.
 - **Cost:** один верб отрисовки.
 - **Thread:** игровой поток (отрисовка).
 - **Unit:** —
@@ -432,7 +432,7 @@ template <fn::FixedString Name> void Mark(FlightRecorder::ChainId chain_id = 0) 
 ```
 
 - **What:** метка на таймлайне replay.
-- **Low-level:** 
+- **Low-level:** FlightRecorder::Mark<Name>.
 - **Cost:** как запись рекордера.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -449,7 +449,7 @@ inline bool ReportComponentFault(uint32_t failed, uint32_t total, uint32_t* out_
 ```
 
 - **What:** заявить о сбое своего компонента (индекс failed из total своих). Верб считает сбой на единой лестнице и возвращает scope перезапуска по стратегии kManifest.restart (one_for_one/rest_for_one/one_for_all); на верху лестницы — false с пустым scope (out_begin/out_count = 0/0), сбой уже эскалирован в сбой модуля.
-- **Low-level:** 
+- **Low-level:** один верб Supervision_ReportComponentFault, без копирования.
 - **Cost:** мьютекс таблицы модулей, без аллокаций.
 - **Thread:** любой поток (верб резолвит вызывающий модуль сам).
 - **Unit:** —
@@ -466,7 +466,7 @@ template <typename RestartOne> inline bool ReportFaultAndRestart(uint32_t failed
 ```
 
 - **What:** заявить о сбое и перезапустить возвращённый scope in-image. restart_one(i) вызывается для каждого индекса [begin, begin+count); компоненты — дерево образа, хост их не трогает. На верху лестницы ничего не перезапускается (false: образ мёртв, лестница уже пошла).
-- **Low-level:** 
+- **Low-level:** ReportComponentFault + вызовы читателя, без вербов.
 - **Cost:** как ReportComponentFault плюс стоимость самих перезапусков.
 - **Thread:** поток вызывающего (обычно тот же, что упал).
 - **Unit:** —

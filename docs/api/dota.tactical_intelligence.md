@@ -177,7 +177,7 @@ inline SmoothedVelocity& GlobalVelocityTracker() noexcept {
 ```
 
 - **What:** долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch).
-- **Low-level:** 
+- **Low-level:** TLS-экземпляр SmoothedVelocity; воркеры fn::par берут свой локальный.
 - **Cost:** без аллокаций; возврат ссылки.
 - **Thread:** game thread (выборка позиций сущностей — только игровой поток).
 - **Unit:** —
@@ -194,7 +194,7 @@ inline Vector PredictPos(const CNPC& target, Duration lead) noexcept {
 ```
 
 - **What:** прогноз позиции цели с лидом по сглаженной скорости трекера.
-- **Low-level:** 
+- **Low-level:** чтение GlobalVelocityTracker; без вербов.
 - **Cost:** без аллокаций; чтение истории скоростей.
 - **Thread:** game thread.
 - **Unit:** —
@@ -211,7 +211,7 @@ inline ReachLanding DiscReachPoint(Vector disc_center, Distance reach_radius, Ve
 ```
 
 - **What:** точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0).
-- **Low-level:** 
+- **Low-level:** чистая 2D-геометрия; без вербов.
 - **Cost:** без аллокаций; один корень.
 - **Thread:** any.
 - **Unit:** —
@@ -228,7 +228,7 @@ inline Enum::SaveKind ItemSaveKinds(ItemId id) noexcept {
 ```
 
 - **What:** маска сейв-видов предмета из хостовой таблицы.
-- **Low-level:** 
+- **Low-level:** верб host_data::ItemSaveKinds; таблица живёт в образе хоста.
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -245,7 +245,7 @@ inline Distance ItemPushDistance(ItemId id) noexcept {
 ```
 
 - **What:** дальность отброса/вытеснения сейв-предмета из хостовой таблицы.
-- **Low-level:** 
+- **Low-level:** верб host_data::ItemPushDistance; таблица живёт в образе хоста.
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** Distance (тип возврата)
@@ -262,7 +262,7 @@ inline Distance TetherBreakRange(BuffId tether_buff) noexcept {
 ```
 
 - **What:** дистанция разрыва тетер-баффа из хостовой таблицы.
-- **Low-level:** 
+- **Low-level:** верб host_data::TetherBreakRange; таблица живёт в образе хоста.
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** Distance (тип возврата)
@@ -279,7 +279,7 @@ inline bool WillTetherBreak(ItemId save_item, BuffId tether_buff, Distance curre
 ```
 
 - **What:** разорвёт ли пуш сейва тетер (текущая дистанция + пуш за гранью разрыва).
-- **Low-level:** 
+- **Low-level:** два хостовых верба (TetherBreakRange, ItemPushDistance); чистая арифметика.
 - **Cost:** два чтения таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -296,7 +296,7 @@ inline Enum::SaveKind ThreatCounterMask(BuffId threat_buff) noexcept {
 ```
 
 - **What:** маска контров угрозы (дефолтный широкий набор без строки в таблице).
-- **Low-level:** 
+- **Low-level:** поиск FindThreat в хостовой таблице + дефолт; без вербов движка.
 - **Cost:** чтение таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -313,7 +313,7 @@ inline bool SaveCounters(ItemId save_item, BuffId threat_buff) noexcept {
 ```
 
 - **What:** контрит ли сейв угрозу (пересечение масок видов непусто).
-- **Low-level:** 
+- **Low-level:** два хостовых верба масок + побитовое И.
 - **Cost:** два чтения таблицы, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -330,7 +330,7 @@ constexpr CycloneDecision EvaluateCycloneLaunch( fn::Option<float> cast_point_re
 ```
 
 - **What:** вердикт запуска циклона по остатку каст-поинта и маркеру угрозы.
-- **Low-level:** 
+- **Low-level:** чистое сравнение опциона и флага; без вербов.
 - **Cost:** без аллокаций; сравнения.
 - **Thread:** any.
 - **Unit:** —
@@ -347,7 +347,7 @@ constexpr bool Contains(float rem_sec) const noexcept {
 ```
 
 - **What:** попадает ли остаток секунд в окно выстрела сейва.
-- **Low-level:** 
+- **Low-level:** сравнение двух границ; без вербов.
 - **Cost:** без аллокаций; сравнения.
 - **Thread:** any.
 - **Unit:** —
@@ -364,7 +364,7 @@ constexpr SaveFireWindow ComputeSaveFireWindow( float prep_time_sec, float catch
 ```
 
 - **What:** окно выстрела сейва из времени подготовки и догона снаряда.
-- **Low-level:** 
+- **Low-level:** чистая арифметика окна; без вербов.
 - **Cost:** без аллокаций; арифметика.
 - **Thread:** any.
 - **Unit:** —
@@ -381,7 +381,7 @@ static constexpr float ClampTtl(float ttl_sec) noexcept {
 ```
 
 - **What:** кламп TTL лока в рабочий диапазон [0.40, 6.00] c.
-- **Low-level:** 
+- **Low-level:** два сравнения; без вербов.
 - **Cost:** без аллокаций; сравнения.
 - **Thread:** any.
 - **Unit:** —
@@ -398,7 +398,7 @@ void Clear() noexcept {
 ```
 
 - **What:** сброс таблицы локов (все слоты неактивны).
-- **Low-level:** 
+- **Low-level:** проход по фиксированному массиву слотов; без вербов.
 - **Cost:** без аллокаций; до 32 записей.
 - **Thread:** game thread.
 - **Unit:** —

@@ -7,7 +7,7 @@ template <typename T> const T *Get() const noexcept {
 ```
 
 - **What:** typed read pointer for one of the declared types (null = unbound).
-- **Low-level:** 
+- **Low-level:** index lookup over the holder slots, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** the owning system only.
 - **Unit:** —
@@ -24,7 +24,7 @@ template <typename T> T *Get() const noexcept {
 ```
 
 - **What:** typed write pointer for one of the declared types (null = unbound).
-- **Low-level:** 
+- **Low-level:** index lookup over the holder slots, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** the owning system only.
 - **Unit:** —
@@ -41,7 +41,7 @@ bool Push(const OrderEvent &ev) noexcept {
 ```
 
 - **What:** appends one order to this system's private slice (false when full).
-- **Low-level:** 
+- **Low-level:** bounds check plus one struct copy, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** the owning system only.
 - **Unit:** —
@@ -58,7 +58,7 @@ template <typename T> void BindRead(const char *name, const T *ptr) noexcept {
 ```
 
 - **What:** binds read storage for resource T under a diagnostic name.
-- **Low-level:** 
+- **Low-level:** linear scan over at most kMaxBindings slots, no verbs.
 - **Cost:** O(kMaxBindings), no allocations.
 - **Thread:** call before Run, never while systems run.
 - **Unit:** —
@@ -75,7 +75,7 @@ template <typename T> void BindWrite(const char *name, T *ptr) noexcept {
 ```
 
 - **What:** binds write storage for resource T under a diagnostic name.
-- **Low-level:** 
+- **Low-level:** linear scan over at most kMaxBindings slots, no verbs.
 - **Cost:** O(kMaxBindings), no allocations.
 - **Thread:** call before Run, never while systems run.
 - **Unit:** —
@@ -92,7 +92,7 @@ void Note(const char *name, bool changed) noexcept {
 ```
 
 - **What:** records one poll of the named wait (changed = it did work).
-- **Low-level:** 
+- **Low-level:** locked pointer-identity slot lookup over stable literals, no verbs.
 - **Cost:** O(kMaxPolls), no allocations.
 - **Thread:** any; concurrent Notes serialize on the tracker spinlock.
 - **Unit:** —
@@ -109,7 +109,7 @@ int Enter(const void *res, const char *sys, const char *res_name, bool write) no
 ```
 
 - **What:** acquires read (write=false) or write (write=true) on a resource.
-- **Low-level:** 
+- **Low-level:** spinlock plus a linear scan of the held set, no verbs.
 - **Cost:** O(kMaxHeld), no allocations.
 - **Thread:** any; concurrent Enter calls serialize on the dev spinlock.
 - **Unit:** —
@@ -126,7 +126,7 @@ void Exit(const void *res, const char *sys, bool write) noexcept {
 ```
 
 - **What:** releases the hold this system acquired by Enter (no-op when this system holds nothing on the resource; never touches another hold).
-- **Low-level:** 
+- **Low-level:** spinlock plus a linear scan with an owner check, no verbs.
 - **Cost:** O(kMaxHeld), no allocations.
 - **Thread:** any; pairs with Enter on the same resource and owner name.
 - **Unit:** —
@@ -143,7 +143,7 @@ void Reset() noexcept {
 ```
 
 - **What:** clears all holds and the last conflict (reusable across runs).
-- **Low-level:** 
+- **Low-level:** counter reset, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** call when no system runs.
 - **Unit:** —
@@ -160,7 +160,7 @@ void Lock() noexcept { detail_guard_lock(lock); }
 ```
 
 - **What:** serializes dev conflict reporting across a running wave.
-- **Low-level:** 
+- **Low-level:** the same dev spinlock Enter/Exit use, no verbs.
 - **Cost:** one atomic op uncontended, no allocations.
 - **Thread:** the runner holds Lock across FormatConflict plus the publish into the shared RunCtx, so two racing conflicts cannot tear the message (conflict parties are written under this lock by Enter).
 - **Unit:** —
@@ -177,7 +177,7 @@ void Unlock() noexcept { detail_guard_unlock(lock); }
 ```
 
 - **What:** releases the dev conflict-reporting lock (pairs with Lock).
-- **Low-level:** 
+- **Low-level:** atomic_flag clear, no verbs.
 - **Cost:** one atomic op, no allocations.
 - **Thread:** any; hold only across FormatConflict plus the message publish.
 - **Unit:** —
@@ -194,7 +194,7 @@ size_t FormatConflict(char *out, size_t cap) const noexcept {
 ```
 
 - **What:** formats the last conflict so both system names are inside.
-- **Low-level:** 
+- **Low-level:** manual copy into the caller buffer, no verbs.
 - **Cost:** O(message), no allocations.
 - **Thread:** call when no system runs; inside a running wave hold Lock() across this call (Enter writes the parties under the same lock).
 - **Unit:** —
@@ -211,7 +211,7 @@ static void detail_guard_lock(std::atomic_flag &f) noexcept {
 ```
 
 - **What:** dev spinlock acquire for the held set (private helper).
-- **Low-level:** 
+- **Low-level:** atomic_flag test-and-set spin, no verbs.
 - **Cost:** one atomic op uncontended, no allocations.
 - **Thread:** any; pairs with detail_guard_unlock.
 - **Unit:** —
@@ -228,7 +228,7 @@ static void detail_guard_unlock(std::atomic_flag &f) noexcept {
 ```
 
 - **What:** dev spinlock release for the held set (private helper).
-- **Low-level:** 
+- **Low-level:** atomic_flag clear, no verbs.
 - **Cost:** one atomic op, no allocations.
 - **Thread:** any; pairs with detail_guard_lock.
 - **Unit:** —
@@ -245,7 +245,7 @@ static size_t detail_guard_format(char *out, size_t cap, const char *a, const ch
 ```
 
 - **What:** manual message assembly for FormatConflict (private helper).
-- **Low-level:** 
+- **Low-level:** pointer-chasing copies with a cap, no verbs.
 - **Cost:** O(message), no allocations.
 - **Thread:** any; caller owns the buffer.
 - **Unit:** —
@@ -262,7 +262,7 @@ inline uint64_t SeedForTick(uint32_t tick, uint64_t plugin_id) noexcept {
 ```
 
 - **What:** deterministic seed from tick + plugin id (R-18: Rng seeded by both).
-- **Low-level:** 
+- **Low-level:** splitmix64 finalizer over the mixed pair, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** any.
 - **Unit:** —
@@ -279,7 +279,7 @@ template <typename E> size_t CopyAll(std::span<const E> in, std::span<E> out, ui
 ```
 
 - **What:** All policy — every event, queue without loss; overflow is counted.
-- **Low-level:** 
+- **Low-level:** plain copy into the caller buffer, no verbs.
 - **Cost:** O(in), no allocations.
 - **Thread:** any.
 - **Unit:** —
@@ -296,7 +296,7 @@ template <typename E> bool Latest(std::span<const E> in, std::span<const uint32_
 ```
 
 - **What:** Latest policy — only the newest event of the tick (by change tick).
-- **Low-level:** 
+- **Low-level:** linear max over the caller tick span, no verbs.
 - **Cost:** O(in), no allocations.
 - **Thread:** any.
 - **Unit:** —
@@ -313,7 +313,7 @@ template <typename E> size_t UpTo(std::span<const E> in, size_t n, std::span<E> 
 ```
 
 - **What:** Up<N> policy — at most n events per tick, the rest is a loss counter.
-- **Low-level:** 
+- **Low-level:** bounded prefix copy, no verbs.
 - **Cost:** O(n), no allocations.
 - **Thread:** any.
 - **Unit:** —
@@ -330,7 +330,7 @@ template <typename E, typename R, typename F> R Merge(std::span<const E> in, R i
 ```
 
 - **What:** Merge policy — folds the whole tick batch with f (e.g. total damage); unlike Latest it takes no tick span.
-- **Low-level:** 
+- **Low-level:** left fold in batch order, no verbs.
 - **Cost:** O(in), no allocations.
 - **Thread:** any.
 - **Unit:** —
@@ -347,7 +347,7 @@ template <typename E, typename V> void DispatchBatch(std::span<const E> batch, V
 ```
 
 - **What:** Batch policy — delivers the whole tick batch in a single call.
-- **Low-level:** 
+- **Low-level:** one visitor call with the full span (no per-event wakeups).
 - **Cost:** O(1) dispatch plus the visitor, no allocations.
 - **Thread:** any.
 - **Unit:** —
@@ -364,7 +364,7 @@ constexpr System Named(const char *n) const noexcept {
 ```
 
 - **What:** sets the graph node name (used by guards, traces, Describe).
-- **Low-level:** 
+- **Low-level:** pointer copy, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** call while building the graph, never while it runs.
 - **Unit:** —
@@ -381,7 +381,7 @@ constexpr System In(dota::TickPhase p) const noexcept {
 ```
 
 - **What:** pins the tick phase this system belongs to (Think default).
-- **Low-level:** 
+- **Low-level:** enum copy, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** call while building the graph, never while it runs.
 - **Unit:** —
@@ -398,7 +398,7 @@ template <auto *G> constexpr System After() const noexcept {
 ```
 
 - **What:** orders this system after G (edge G -> this; a cycle is an error).
-- **Low-level:** 
+- **Low-level:** stores G's erased thunk id, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** call while building the graph, never while it runs.
 - **Unit:** —
@@ -415,7 +415,7 @@ template <auto *G> constexpr System Before() const noexcept {
 ```
 
 - **What:** orders this system before G (edge this -> G; a cycle is an error).
-- **Low-level:** 
+- **Low-level:** stores G's erased thunk id, no verbs.
 - **Cost:** O(1), no allocations.
 - **Thread:** call while building the graph, never while it runs.
 - **Unit:** —
@@ -432,7 +432,7 @@ bool Validate(char *err, size_t err_cap) const noexcept {
 ```
 
 - **What:** validates order edges and reports cycles/duplicates/unknowns.
-- **Low-level:** 
+- **Low-level:** Kahn over the explicit + conflict edges, no verbs.
 - **Cost:** O(systems^2), no allocations.
 - **Thread:** any; call before Run (Run re-checks without messages).
 - **Unit:** —
@@ -449,7 +449,7 @@ RunStats Run(dota::sys::RunCtx &rt) const noexcept {
 ```
 
 - **What:** runs all waves (parallel intra-wave; one deterministic topo pass when rt.deterministic) and merges private order slices in system-ID order; time comes from the tick, rng is forked per system from SeedForTick(tick, plugin) salted with the system index.
-- **Low-level:** 
+- **Low-level:** Jobs_ParallelFor fan-out (sequential fallback), one ScopedZone per system, no allocations.
 - **Cost:** O(systems + orders), no allocations.
 - **Thread:** the calling (game) thread; systems run on pool workers.
 - **Unit:** —
@@ -466,7 +466,7 @@ size_t Describe(char *out, size_t cap, const dota::sys::Registry *reg, const dot
 ```
 
 - **What:** dumps the graph (nodes, edges, waves) and poll counters as text.
-- **Low-level:** 
+- **Low-level:** manual copy into the caller buffer, no verbs.
 - **Cost:** O(systems^2 + polls), no allocations.
 - **Thread:** any; call when no run is in flight (or accept a best-effort read).
 - **Unit:** —
@@ -483,7 +483,7 @@ template <typename... Ss> Systems(Ss...) -> Systems<Ss...>;
 ```
 
 - **What:** deduces Systems<Ss...> from System nodes (one graph object).
-- **Low-level:** 
+- **Low-level:** class template argument deduction, no verbs.
 - **Cost:** none (compile time).
 - **Thread:** any.
 - **Unit:** —

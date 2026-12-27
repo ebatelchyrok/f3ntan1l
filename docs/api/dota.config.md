@@ -517,7 +517,7 @@ void PutHeader(uint32_t count) noexcept;
 ```
 
 - **What:** writes the blob header ParseBlob expects (magic, version, count).
-- **Low-level:** 
+- **Low-level:** three Put32 calls (kBlobMagic, kBlobVersion, count).
 - **Cost:** 12 bytes, no allocations, no locks.
 - **Thread:** any thread; single-threaded blob assembly (dry run, then fill).
 - **Unit:** —
@@ -551,7 +551,7 @@ inline void Writer::PutHeader(uint32_t count) noexcept {
 ```
 
 - **What:** writes the blob header ParseBlob expects (magic, version, count).
-- **Low-level:** 
+- **Low-level:** three Put32 calls (kBlobMagic, kBlobVersion, count).
 - **Cost:** 12 bytes, no allocations, no locks.
 - **Thread:** any thread; single-threaded blob assembly (dry run, then fill).
 - **Unit:** —
@@ -619,7 +619,7 @@ template <typename T> inline const Record *FindRecordAliased(const T &obj, const
 ```
 
 - **What:** запись блоба по текущему имени, иначе по старому имени из маркера RenamedFrom (переименование без смены версии, K-14); иначе null.
-- **Low-level:** 
+- **Low-level:** два линейных поиска по записям, без вербов хоста.
 - **Cost:** O(записи + поля родителя); нет аллокаций, нет блокировок.
 - **Thread:** any.
 - **Unit:** —

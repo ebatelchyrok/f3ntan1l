@@ -154,7 +154,7 @@ ABI это не меняет: `JobsTaskDesc` (104 байта) и `JobHandle` (`u
 
 Целевой вид плагина. Всё ниже — чистый C++20, без макросов:
 
-```cpp
+```c++
 #include <dota/plugin.hpp>
 
 using namespace dota;

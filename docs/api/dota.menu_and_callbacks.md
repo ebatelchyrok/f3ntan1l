@@ -738,7 +738,7 @@ constexpr bool IsLifecycleTopic(TopicId topic) noexcept {
 ```
 
 - **What:** tests whether a topic is a host-to-plugin lifecycle broadcast (OnUpdate/OnDraw/OnFrame/OnUpdateEx/OnModeChanged/OnServiceLost).
-- **Low-level:** 
+- **Low-level:** pure constexpr equality over the six lifecycle TopicIds, no host verbs.
 - **Cost:** O(1) compares; no allocation, no locks, constexpr-evaluable.
 - **Thread:** any thread, any tick phase; no shared state.
 - **Unit:** —
@@ -755,7 +755,7 @@ void Set(ValT v) noexcept {
 ```
 
 - **What:** writes the widget value into the host (switch/slider/picker).
-- **Low-level:** 
+- **Low-level:** Menu_SetBool/Int/Float/Color verb by widget_id, no-op without API.
 - **Cost:** one host verb per call; no allocations, no locks.
 - **Thread:** game tick; do not call from worker threads.
 - **Unit:** —
@@ -1554,7 +1554,7 @@ inline bool SoundHeardNear(const SoundEventAbi& ev, Vec3 listener_pos, float rad
 ```
 
 - **What:** слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции).
-- **Low-level:** 
+- **Low-level:** чистая арифметика позиций, без вербов хоста.
 - **Cost:** ноль, без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -1571,7 +1571,7 @@ inline bool SoundHeardNear(const SoundEvent& ev, Vec3 listener_pos, float radius
 ```
 
 - **What:** domain-вариант предиката слышимости (декодированное событие + позиция).
-- **Low-level:** 
+- **Low-level:** чистая арифметика позиций, без вербов хоста.
 - **Cost:** ноль, без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —

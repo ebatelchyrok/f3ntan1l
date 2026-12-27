@@ -135,7 +135,7 @@ void Tick(CHero me) {
 
 ## 4. Руны и варды
 
-```cpp
+```c++
 void Tick(CHero me) {
   for (Live<CRune> h : ctx::g.Runes()) {
     auto view = h.Now(ctx::g);
@@ -183,7 +183,7 @@ void Tick(CHero me) {
 
 ### Retained menu
 
-```cpp
+```c++
 bool OnLoad() {
   auto tab = Menu::Create("MyPlugin", "Combat", "Targeting");
   auto group = tab.CreateGroup("Search");
@@ -253,7 +253,7 @@ void OnGameEventEx(const events::GameEventView &v) {
 
 ## 8. Схемные поля: enum, массивы, строки, blob-оверлеи
 
-```cpp
+```c++
 // Enum-поле: приходит как schema_enum, вложенные движковые enum тоже.
 if (auto mv = npc.ReadEnum<schema::FieldId::m_eMoveType>()) {
   (void)*mv;
@@ -290,7 +290,7 @@ if (auto vec = dota::detail::raw::UtlVector<schema::blob::m_hAuraUnits>(
 
 ## 9. Параллельный скоринг
 
-```cpp
+```c++
 fn::SmallVec<CHero, 16> enemies;
 for (CHero h : ::dota::Entities::Heroes().EnemiesOf(me).Alive().NotDormant()) {
   if (enemies.Size() < 16)
@@ -456,7 +456,7 @@ public:
 `IsOk()`/`HasValue()`, затем `Value()`/`operator*`.
 Никаких исключений, никакого `FN_TRY`.
 
-```cpp
+```c++
 // using namespace dota;
 
 void TryHex(CHero me, CNPC target) {
@@ -565,7 +565,7 @@ public:
 
 Частые Lua-идиомы и наши эквиваленты:
 
-```cpp
+```c++
 // FindUnitsInRadius с произвольным фильтром -> предикат, типизировано.
 auto low = dx::EnemiesIf(me, 1200_u, [](const CHero &h) noexcept {
   return h.CurrentHealth() < 400;
@@ -721,7 +721,7 @@ public:
 
 Три инструмента от простого к сложному, все без колбэков и потоков:
 
-```cpp
+```c++
 // using namespace dota;
 
 // 1. Периодический гейт — член плагина, не временный объект.

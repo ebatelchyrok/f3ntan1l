@@ -7,7 +7,7 @@ constexpr const SpecialData* Data() const noexcept { return data_; }
 ```
 
 - **What:** сырой указатель на строку таблицы спешлов этого умения.
-- **Low-level:** 
+- **Low-level:** чтение поля, без вербов и разыменования.
 - **Cost:** без аллокаций; чтение поля.
 - **Thread:** any.
 - **Unit:** —
@@ -24,7 +24,7 @@ T AtLevel(uint32_t n) const noexcept { return sample(data_ ? data_->base : Speci
 ```
 
 - **What:** base table value at level `n` (`0` clamps to 1).
-- **Low-level:** 
+- **Low-level:** выборка constexpr-таблицы через sample(); без вербов.
 - **Cost:** без аллокаций; чтение таблицы.
 - **Thread:** any.
 - **Unit:** —
@@ -41,7 +41,7 @@ T Base() const noexcept { return sample(data_ ? data_->base : SpecialSpan{}, lev
 ```
 
 - **What:** base table value at the current ability level, no upgrades.
-- **Low-level:** 
+- **Low-level:** верб Ability_GetLevel через level() + выборка таблицы.
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -58,7 +58,7 @@ fn::Option<T> Scepter() const noexcept {
 ```
 
 - **What:** base + scepter delta at the current level; empty when the data has no scepter upgrade for this special.
-- **Low-level:** 
+- **Low-level:** верб Ability_GetLevel через level() + add() по двум таблицам.
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -75,7 +75,7 @@ fn::Option<T> Shard() const noexcept {
 ```
 
 - **What:** base + shard delta at the current level; empty when the data has no shard upgrade for this special.
-- **Low-level:** 
+- **Low-level:** верб Ability_GetLevel через level() + add() по двум таблицам.
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -92,7 +92,7 @@ T WithTalent() const noexcept {
 ```
 
 - **What:** base + linked-talent delta ("as if learned"); plain `Base()` when no talent is linked in the data.
-- **Low-level:** 
+- **Low-level:** верб Ability_GetLevel через level() + add() по двум таблицам.
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -109,7 +109,7 @@ private: static T sample(SpecialSpan s, uint32_t n) noexcept {
 ```
 
 - **What:** выборка значения из спана таблицы с клампом индекса.
-- **Low-level:** 
+- **Low-level:** чистая арифметика индексов; без вербов.
 - **Cost:** без аллокаций; чтение таблицы.
 - **Thread:** any.
 - **Unit:** —
@@ -126,7 +126,7 @@ static T add(SpecialSpan base, SpecialSpan delta, uint32_t lvl) noexcept {
 ```
 
 - **What:** сумма base + delta спанов на уровне `lvl` с клампом индекса.
-- **Low-level:** 
+- **Low-level:** чистая арифметика; без вербов.
 - **Cost:** без аллокаций; чтение таблиц.
 - **Thread:** any.
 - **Unit:** —
@@ -143,7 +143,7 @@ uint32_t level() const noexcept {
 ```
 
 - **What:** текущий уровень способности (1 при невалидной ручке или без верба).
-- **Low-level:** 
+- **Low-level:** один верб Ability_GetLevel; 1u без API, верба или ручки.
 - **Cost:** один верб, без аллокаций.
 - **Thread:** game thread.
 - **Unit:** —
@@ -160,7 +160,7 @@ constexpr bool HasScepterData(AbilityId id) noexcept {
 ```
 
 - **What:** true when the generated specials table carries a scepter delta for `id`.
-- **Low-level:** 
+- **Low-level:** linear scan of ability_specials::kAbilitySpecialRows; no verbs.
 - **Cost:** O(row count), no allocation, no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -177,7 +177,7 @@ constexpr bool HasShardData(AbilityId id) noexcept {
 ```
 
 - **What:** true when the generated specials table carries a shard delta for `id`.
-- **Low-level:** 
+- **Low-level:** linear scan of ability_specials::kAbilitySpecialRows; no verbs.
 - **Cost:** O(row count), no allocation, no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -194,7 +194,7 @@ constexpr AbilityId Id() const noexcept { return id_; }
 ```
 
 - **What:** ability id carried by this upgrade view.
-- **Low-level:** 
+- **Low-level:** field read; no verbs.
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -211,7 +211,7 @@ constexpr bool UsesScepter() const noexcept { return scepter_; }
 ```
 
 - **What:** whether this view applies the scepter gain.
-- **Low-level:** 
+- **Low-level:** field read; no verbs.
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -228,7 +228,7 @@ constexpr bool UsesShard() const noexcept { return shard_; }
 ```
 
 - **What:** whether this view applies the shard gain.
-- **Low-level:** 
+- **Low-level:** field read; no verbs.
 - **Cost:** no allocation; constant data.
 - **Thread:** any thread.
 - **Unit:** —
@@ -245,7 +245,7 @@ constexpr float SpecialRaw(SpecialKey key, uint32_t level) const noexcept {
 ```
 
 - **What:** table value of one special at 1-based `level` with the view's gains.
-- **Low-level:** 
+- **Low-level:** values::AtGains over the generated specials table; no verbs.
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -262,7 +262,7 @@ template <SpecialKey Key> constexpr SpecialType<Key> Special(uint32_t level) con
 ```
 
 - **What:** typed table value of one special at 1-based `level` with the view's gains.
-- **Low-level:** 
+- **Low-level:** SpecialRaw plus SpecialFromFloat conversion; no verbs.
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -279,7 +279,7 @@ constexpr float Special(SpecialKey key, uint32_t level) const noexcept {
 ```
 
 - **What:** table value of one special at 1-based `level` with the view's gains.
-- **Low-level:** 
+- **Low-level:** SpecialRaw over the generated specials table; no verbs.
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -296,7 +296,7 @@ constexpr Duration Cooldown(uint32_t level) const noexcept {
 ```
 
 - **What:** table cooldown at 1-based `level` with the view's gains.
-- **Low-level:** 
+- **Low-level:** SpecialRaw on the AbilityCooldown special; no verbs.
 - **Cost:** O(row scan), no allocation.
 - **Thread:** any thread.
 - **Unit:** Duration
@@ -313,7 +313,7 @@ bool Upgraded() const noexcept {
 ```
 
 - **What:** whether the owner currently carries the matching scepter/shard upgrade.
-- **Low-level:** 
+- **Low-level:** Ability_GetOwnerNPC plus NPC_HasScepter/NPC_HasShard verbs.
 - **Cost:** up to three verbs, no allocation.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —

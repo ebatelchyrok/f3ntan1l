@@ -313,7 +313,7 @@ template <typename T, typename U, typename Op> constexpr U Fold(std::span<const 
 ```
 
 - **What:** fold left with op, same engine as Accumulate (F-08 name).
-- **Low-level:** 
+- **Low-level:** none (plain loop).
 - **Cost:** one op call per element.
 - **Thread:** any.
 - **Unit:** —
@@ -330,7 +330,7 @@ template <typename T, typename Pred> constexpr size_t Filter(std::span<const T> 
 ```
 
 - **What:** copy matching elements into out; safe in place (SAM-184).
-- **Low-level:** 
+- **Low-level:** none (plain loop).
 - **Cost:** one predicate call per readable element.
 - **Thread:** any.
 - **Unit:** —
@@ -347,7 +347,7 @@ template <typename T> constexpr std::span<T> Take(std::span<T> s, size_t n) noex
 ```
 
 - **What:** first n elements as a span (eager O(1) slice, no allocation).
-- **Low-level:** 
+- **Low-level:** none (pointer arithmetic).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -364,7 +364,7 @@ template <typename T> constexpr std::span<T> Skip(std::span<T> s, size_t n) noex
 ```
 
 - **What:** drop the first n elements, rest as a span (eager O(1) slice).
-- **Low-level:** 
+- **Low-level:** none (pointer arithmetic).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -415,7 +415,7 @@ template <typename T, typename U, typename F> constexpr size_t Map(std::span<con
 ```
 
 - **What:** eager transform into out (F-08 Map over spans, no lazy views).
-- **Low-level:** 
+- **Low-level:** none (plain loop, same engine as Transform).
 - **Cost:** one fn call per written element.
 - **Thread:** any.
 - **Unit:** —
@@ -517,7 +517,7 @@ template <typename T> constexpr void Rotate(std::span<T> s, size_t mid) noexcept
 ```
 
 - **What:** rotate left by mid ([0,mid) moves to the end, in place).
-- **Low-level:** 
+- **Low-level:** none (three Reverse passes).
 - **Cost:** one move per element.
 - **Thread:** any.
 - **Unit:** —
@@ -534,7 +534,7 @@ template <typename T, typename Eq> constexpr size_t GroupBy(std::span<const T> s
 ```
 
 - **What:** start offsets of consecutive-equal runs; returns the group count.
-- **Low-level:** 
+- **Low-level:** none (plain loop).
 - **Cost:** one eq call per adjacent pair.
 - **Thread:** any.
 - **Unit:** —
@@ -636,7 +636,7 @@ template <typename T, typename Proj> constexpr const T *MinBy(std::span<const T>
 ```
 
 - **What:** element with the smallest projection (member pointer or scorer).
-- **Low-level:** 
+- **Low-level:** none (plain loop; NaN scores never win, like MinOf).
 - **Cost:** one projection call per element.
 - **Thread:** any.
 - **Unit:** —
@@ -653,7 +653,7 @@ template <typename T, typename Proj> constexpr const T *MaxBy(std::span<const T>
 ```
 
 - **What:** element with the largest projection (member pointer or scorer).
-- **Low-level:** 
+- **Low-level:** none (plain loop; NaN scores never win, like MaxOf).
 - **Cost:** one projection call per element.
 - **Thread:** any.
 - **Unit:** —
@@ -670,7 +670,7 @@ template <typename T, typename Proj> constexpr auto SumBy(std::span<const T> s, 
 ```
 
 - **What:** sum of projections (member pointer or scorer); S{} when empty.
-- **Low-level:** 
+- **Low-level:** none (plain loop).
 - **Cost:** one projection call per element.
 - **Thread:** any.
 - **Unit:** —

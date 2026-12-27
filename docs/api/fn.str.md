@@ -7,7 +7,7 @@ constexpr const char* Describe(ParseError e) noexcept {
 ```
 
 - **What:** human-readable text for the error value (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -466,7 +466,7 @@ bool Overflowed() const noexcept { return overflow_; }
 ```
 
 - **What:** было ли отсечение слишком глубокого поддерева (см. класс).
-- **Low-level:** 
+- **Low-level:** чтение липкого флага (сбрасывается только reset), ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -755,7 +755,7 @@ void beginComposite(std::string_view open) noexcept {
 ```
 
 - **What:** открыть контейнер или null-заглушку за лимитом глубины.
-- **Low-level:** 
+- **Low-level:** запятая родителя + "{" / "[" либо "null" + проглатывание.
 - **Cost:** O(1) + Append.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -772,7 +772,7 @@ void endComposite(std::string_view close) noexcept {
 ```
 
 - **What:** закрыть контейнер (за лимитом — проглотить до баланса).
-- **Low-level:** 
+- **Low-level:** счётчик clipped_ либо "}" / "]" + depth--.
 - **Cost:** O(1) + Append.
 - **Thread:** owning thread.
 - **Unit:** —

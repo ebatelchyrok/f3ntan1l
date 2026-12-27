@@ -41,7 +41,7 @@ constexpr Hash32 ModuleScope() const noexcept { return mod_; }
 ```
 
 - **What:** returns the module scope of this object (client/server split for schema field access).
-- **Low-level:** 
+- **Low-level:** returns mod_ set at construction; scope for low::GetField/SetField.
 - **Cost:** O(1), no allocation.
 - **Thread:** any; reads immutable handle state.
 - **Unit:** —
@@ -636,7 +636,7 @@ fn::Option<int32_t> Hp() const noexcept {
 ```
 
 - **What:** канон чтения хитпоинтов — существительное (SAM-63 §4.2, V3-24: Health() удалён, единственное имя — Hp()).
-- **Low-level:** 
+- **Low-level:** 1:1 over the same Entity_GetHealth verb that low::UnitHealth reads; invalid handle, missing API, or missing verb is "no data" (empty).
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities. §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
 - **Unit:** —
@@ -653,7 +653,7 @@ fn::Option<int32_t> MaxHp() const noexcept {
 ```
 
 - **What:** канон чтения максимального запаса хитпоинтов (V3-24: MaxHealth() удалён, единственное имя — MaxHp()).
-- **Low-level:** 
+- **Low-level:** 1:1 over the Entity_GetMaxHealth verb paired with Entity_GetHealth; invalid handle, missing API, or missing verb is "no data" (empty).
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -874,7 +874,7 @@ CEntity Owner() const noexcept {
 ```
 
 - **What:** владелец сущности (A-25: одно имя — Owner; V3-24: GetOwner удалён).
-- **Low-level:** 
+- **Low-level:** 1:1 over the Entity_GetOwner verb; invalid handle, missing API, or missing verb yields an invalid entity.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1078,7 +1078,7 @@ template <typename S> requires ::fn::FmtSink<S> void FnFormat(S &sb, int, const 
 ```
 
 - **What:** human-readable entity print for Format (A-25): Lion#3 (Radiant). Uses the internal name tail (after the last separator), capitalized.
-- **Low-level:** 
+- **Low-level:** Entity_GetUnitName + Entity_GetIndex + Team() verbs.
 - **Cost:** no allocation, no locks; bounded stack sink writes.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1129,7 +1129,7 @@ std::string_view Name() const noexcept {
 ```
 
 - **What:** имя модификатора (A-25: одно имя — Name; V3-24: GetName удалён).
-- **Low-level:** 
+- **Low-level:** same Modifier_GetName verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1435,7 +1435,7 @@ inline CAbility Ability() const noexcept;
 ```
 
 - **What:** способность-источник модификатора (A-25: одно имя — Ability).
-- **Low-level:** 
+- **Low-level:** same Entity_GetAbility verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1452,7 +1452,7 @@ inline CNPC Caster() const noexcept;
 ```
 
 - **What:** кастер модификатора (A-25: одно имя — Caster).
-- **Low-level:** 
+- **Low-level:** same Entity_GetCaster verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1469,7 +1469,7 @@ inline CNPC Parent() const noexcept;
 ```
 
 - **What:** родитель модификатора (A-25: одно имя — Parent).
-- **Low-level:** 
+- **Low-level:** same Entity_GetParent verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1486,7 +1486,7 @@ StateSet States() const noexcept {
 ```
 
 - **What:** category mask from the generated kStates fact for this buff.
-- **Low-level:** 
+- **Low-level:** reads Derived::kStates; no verbs.
 - **Cost:** O(1), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -1503,7 +1503,7 @@ StateSet States() const noexcept {
 ```
 
 - **What:** dispel level from the generated kDispel fact for this buff.
-- **Low-level:** 
+- **Low-level:** reads Derived::kDispel; no verbs.
 - **Cost:** O(1), no allocation.
 - **Thread:** any thread.
 - **Unit:** —
@@ -1877,7 +1877,7 @@ bool Ready() const noexcept { return State() == AbilityState::Ready; }
 ```
 
 - **What:** канон готовности способности (A-25: одно имя — Ready; V3-24: IsReady удалён). State() == Ready по построению и никогда не расходится с State() (сырой хостовый флаг Ability_IsReady может стоять, пока цель замолчана, без зарядов или без маны, поэтому Ready() его не читает). Для сырого флага готовности без вердикта каста — IsCastable().
-- **Low-level:** 
+- **Low-level:** same verbs as State() (compare to AbilityState::Ready, no raw-flag read).
 - **Cost:** same verbs as State(), no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -1894,7 +1894,7 @@ AbilityState State() const noexcept;
 ```
 
 - **What:** one-call cast verdict for this ability (plan_v3 A-06).
-- **Low-level:** 
+- **Low-level:** owner + self reads only (no host order verbs); same fields as Judge, minus the target-dependent fails.
 - **Cost:** a few verbs, no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -4036,7 +4036,7 @@ AngleDeg Facing() const noexcept { return Yaw(); }
 ```
 
 - **What:** canonical short spelling of Yaw() (D-14: Facing, not Yaw/Rotation).
-- **Low-level:** 
+- **Low-level:** same read as Yaw(); no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** AngleDeg (тип возврата)
@@ -4852,7 +4852,7 @@ DisableSet Disables() const noexcept {
 ```
 
 - **What:** disable mask aggregated from the live state verbs.
-- **Low-level:** 
+- **Low-level:** Has(State) over NPC_HasState verbs.
 - **Cost:** up to six verbs, no allocation.
 - **Thread:** any tick phase that may read entities.
 - **Unit:** —
@@ -4886,7 +4886,7 @@ bool Has(Tag t) const noexcept {
 ```
 
 - **What:** true when any state in the tag holds on this unit (plan_v3 A-07: t.Has(Tag::Disabled) covers the whole disable class in one call).
-- **Low-level:** 
+- **Low-level:** live NPC_HasState verbs first; on a miss, when the tag intersects the codegen kCodedStates union, enumerates NPC_GetModifiers and matches BuffId against the kCodedTags table (catches hex-class states the verbs miss when the snapshot mask is not set).
 - **Cost:** up to nine verbs on the fast path; the table path adds one NPC_GetModifiers verb plus one NameHash per active modifier; no allocation.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -4903,7 +4903,7 @@ template <Buff B> fn::Option<CNPC> Sources() const noexcept {
 ```
 
 - **What:** who applied buff B on this unit (plan_v3 A-07: t.Sources<X>). Empty when the buff is absent or the caster is not visible.
-- **Low-level:** 
+- **Low-level:** one NPC_GetModifierById verb plus one Modifier_GetCaster verb.
 - **Cost:** up to two verbs; no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -4920,7 +4920,7 @@ fn::Option<StateWhy> Why(State s) const noexcept;
 ```
 
 - **What:** why a unit state holds (plan_v3 B5-1): whether the live state verb reports it, plus the strongest active source modifier carrying the state (reference row in state_sources_detail), its caster, remaining time, stacks and dispel level when known. Empty when the state neither holds nor has a source modifier on the unit, so a miss is distinct from "held by an unknown source".
-- **Low-level:** 
+- **Low-level:** Has(State) plus one NPC_GetModifiers verb and one NameHash per active modifier; remaining/caster/stacks from the winning modifier's own verbs.
 - **Cost:** up to one modifier-list verb plus per-modifier verbs on the small candidate set; no allocation, no locks (32-modifier cap, same documented bound as Has(Tag)).
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -5413,7 +5413,7 @@ fn::Estimate<WorldPos> PosIn(Duration ahead) const noexcept {
 ```
 
 - **What:** линейный прогноз позиции как значение с доверием (план v3 A-11).
-- **Low-level:** 
+- **Low-level:** NPC_PredictPos + Velocity/IsDormant/Pos, без новых вербов.
 - **Cost:** до четырёх вербов; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —
@@ -8422,7 +8422,7 @@ inline fn::Option<StateWhy> CNPC::Why(State s) const noexcept {
 ```
 
 - **What:** Why() body, see the CNPC::Why declaration above for the contract.
-- **Low-level:** 
+- **Low-level:** same verbs as the declaration documents.
 - **Cost:** no allocation, no locks.
 - **Thread:** game thread, any tick phase that may read entities.
 - **Unit:** —
@@ -8932,7 +8932,7 @@ inline CAbility CModifier::Ability() const noexcept {
 ```
 
 - **What:** способность-источник модификатора (определение CModifier::Ability).
-- **Low-level:** 
+- **Low-level:** same Entity_GetAbility verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -8949,7 +8949,7 @@ inline CNPC CModifier::Caster() const noexcept {
 ```
 
 - **What:** кастер модификатора (определение CModifier::Caster).
-- **Low-level:** 
+- **Low-level:** same Entity_GetCaster verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -8966,7 +8966,7 @@ inline CNPC CModifier::Parent() const noexcept {
 ```
 
 - **What:** родитель модификатора (определение CModifier::Parent).
-- **Low-level:** 
+- **Low-level:** same Entity_GetParent verb; no extra cost.
 - **Cost:** no allocation, no extra verbs, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —
@@ -9017,7 +9017,7 @@ inline AbilityState CAbility::State() const noexcept {
 ```
 
 - **What:** one-call cast verdict for this ability (plan_v3 A-06). Mirrors Judge minus target checks (NeedTarget, range, Linken, immunity need a target and stay in JudgeOn/CheckCast): same order (cooldown, mana, health, channeling) and same verdicts, so State() and Judge() never disagree target-free.
-- **Low-level:** 
+- **Low-level:** owner + self reads only (no host order verbs).
 - **Cost:** a few verbs, no allocation, no locks.
 - **Thread:** game thread, tick phase that may read entities.
 - **Unit:** —

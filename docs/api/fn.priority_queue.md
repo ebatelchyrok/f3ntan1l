@@ -7,7 +7,7 @@ void SiftUp(size_t i) {
 ```
 
 - **What:** restore heap order upwards.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ void SiftDown(size_t i) {
 ```
 
 - **What:** restore heap order downwards.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -41,7 +41,7 @@ size_t Size() const noexcept { return h_.size(); }
 ```
 
 - **What:** number of stored elements.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -58,7 +58,7 @@ void Clear() { while (h_.size()) h_.Pop(); }
 ```
 
 - **What:** remove all elements.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -75,7 +75,7 @@ void Push(T v) {
 ```
 
 - **What:** insert an element.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -92,7 +92,7 @@ const T& Top() const noexcept {
 ```
 
 - **What:** greatest element (queue must be non-empty).
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -109,7 +109,7 @@ Option<T> Pop() {
 ```
 
 - **What:** remove and return the greatest element.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations beyond the container policy, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —

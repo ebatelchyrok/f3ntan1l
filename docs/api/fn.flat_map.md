@@ -7,7 +7,7 @@ void Bump() noexcept { ++mut_; }
 ```
 
 - **What:** bump the mutation generation after a mutating op.
-- **Low-level:** 
+- **Low-level:** counter increment, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -109,7 +109,7 @@ void Check() const noexcept {
 ```
 
 - **What:** trap on use after the map was mutated.
-- **Low-level:** 
+- **Low-level:** generation compare, no host verbs.
 - **Cost:** one branch, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -432,7 +432,7 @@ uint32_t Len() const noexcept { return count_; }
 ```
 
 - **What:** live entry count, fn spelling.
-- **Low-level:** 
+- **Low-level:** header load, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -449,7 +449,7 @@ Option<V*> At(const K& key) noexcept {
 ```
 
 - **What:** checked value access, empty Option when the key is missing.
-- **Low-level:** 
+- **Low-level:** open-addressing probe, no host verbs.
 - **Cost:** amortized O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -466,7 +466,7 @@ Option<const V*> At(const K& key) const noexcept {
 ```
 
 - **What:** checked const value access, empty Option when the key is missing.
-- **Low-level:** 
+- **Low-level:** open-addressing probe, no host verbs.
 - **Cost:** amortized O(1), no locks.
 - **Thread:** any thread while the map is not mutated.
 - **Unit:** —
@@ -483,7 +483,7 @@ uint32_t Mutation() const noexcept { return mut_; }
 ```
 
 - **What:** mutation generation, bumps on every mutating op.
-- **Low-level:** 
+- **Low-level:** header load, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —

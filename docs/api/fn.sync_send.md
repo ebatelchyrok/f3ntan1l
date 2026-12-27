@@ -109,7 +109,7 @@ static void Undonate(uint64_t holder) noexcept {
 ```
 
 - **What:** снять одну донацию с продюсера (один эпизод ожидания).
-- **Low-level:** 
+- **Low-level:** один верб Jobs_UnboostTask по handle; 0 — no-op.
 - **Cost:** один предикат + верб, без локов и аллокаций.
 - **Thread:** воркер пула (Dispatch/деструктор) либо игровой поток (Dispatch).
 - **Unit:** —
@@ -347,7 +347,7 @@ static uint64_t CurrentTask() noexcept {
 ```
 
 - **What:** handle текущей задачи пула (0 вне пула/без верба) для producer_task_.
-- **Low-level:** 
+- **Low-level:** один верб Jobs_CurrentTask (чтение TLS хоста), своих externals нет.
 - **Cost:** один предикат + верб на успешный push, без локов и аллокаций.
 - **Thread:** задача пула внутри TrySend; вне пула возвращает 0 (не затирает).
 - **Unit:** —
@@ -432,7 +432,7 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) && noexcept {
 ```
 
 - **What:** binds a receiver to this latch, producing the wait operation.
-- **Low-level:** 
+- **Low-level:** constructs WaitOp over the latch and the receiver env.
 - **Cost:** no allocation; Links the waiter node under the guard on Start.
 - **Thread:** any thread; completion fires on the receiver scheduler.
 - **Unit:** —
@@ -449,7 +449,7 @@ template <typename Rcvr> WaitOp<Sched, Rcvr> Connect(Rcvr rcvr) const& noexcept 
 ```
 
 - **What:** binds a receiver to this latch, producing the wait operation.
-- **Low-level:** 
+- **Low-level:** constructs WaitOp over the latch and the receiver env.
 - **Cost:** no allocation; Links the waiter node under the guard on Start.
 - **Thread:** any thread; completion fires on the receiver scheduler.
 - **Unit:** —
@@ -466,7 +466,7 @@ void CountDown() noexcept {
 ```
 
 - **What:** decrements the barrier; the last arrival wakes all waiters.
-- **Low-level:** 
+- **Low-level:** guard-protected counter decrement, StealAll + enqueue.
 - **Cost:** no allocation; one guard spin, dispatches run on waiters' schedulers.
 - **Thread:** any thread; extra calls past zero are no-op.
 - **Unit:** —
@@ -483,7 +483,7 @@ uint32_t Count() const noexcept {
 ```
 
 - **What:** returns the current barrier counter (arrivals still missing).
-- **Low-level:** 
+- **Low-level:** guard-protected load of count_.
 - **Cost:** no allocation; one guard acquire/release pair.
 - **Thread:** any thread; racy by design (snapshot for orchestration only).
 - **Unit:** —

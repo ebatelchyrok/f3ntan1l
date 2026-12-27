@@ -7,7 +7,7 @@ bool Push(float x, float y) noexcept {
 ```
 
 - **What:** добавить точку (ложь — кривая полна либо x идёт назад:
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** owning thread (обычно инициализация плагина).
 - **Unit:** —
@@ -24,7 +24,7 @@ uint32_t Size() const noexcept {
 ```
 
 - **What:** число точек кривой.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
@@ -41,7 +41,7 @@ float Eval(float x) const noexcept {
 ```
 
 - **What:** значение кривой в x: зажим концами, между точками — линейная
-- **Low-level:** 
+- **Low-level:** линейный проход + арифметика, вербов нет.
 - **Cost:** O(точек), без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ bool Push(float weight, const Curve &curve) noexcept {
 ```
 
 - **What:** добавить слагаемое (ложь — смесь полна).
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** owning thread (обычно инициализация плагина).
 - **Unit:** —
@@ -75,7 +75,7 @@ uint32_t Size() const noexcept {
 ```
 
 - **What:** число слагаемых смеси.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
@@ -92,7 +92,7 @@ float TermValue(uint32_t t, float feat) const noexcept {
 ```
 
 - **What:** вклад t-го слагаемого на признаке feat (weight × curve(feat)).
-- **Low-level:** 
+- **Low-level:** Curve::Eval + умножение, вербов нет.
 - **Cost:** O(точек кривой), без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -109,7 +109,7 @@ float Score(const float *feats, uint32_t n) const noexcept {
 ```
 
 - **What:** сырая полезность: сумма первых min(nterms, n) вкладов; недостающие
-- **Low-level:** 
+- **Low-level:** цикл по слагаемым, вербов нет.
 - **Cost:** O(слагаемых × точек), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -126,7 +126,7 @@ inline void ScoreOptions(const Scorer &s, const UtilOption *opts, UtilScored *ou
 ```
 
 - **What:** оценить варианты общей смесью: raw и parts заполняются, norm
-- **Low-level:** 
+- **Low-level:** Scorer::Score по массиву автора, вербов нет.
 - **Cost:** O(вариантов × слагаемых × точек), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -143,7 +143,7 @@ inline void NormalizeMinMax(UtilScored *first, UtilScored *last) noexcept {
 ```
 
 - **What:** min-max нормализация raw в norm ([0, 1]); все равные — всем 1.0;
-- **Low-level:** 
+- **Low-level:** два линейных прохода по массиву автора, вербов нет.
 - **Cost:** O(вариантов), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -160,7 +160,7 @@ inline UtilPick ChooseUtil(const UtilScored *first, const UtilScored *last, Util
 ```
 
 - **What:** выбор варианта (I-09/I-10): максимум norm не ниже min_score;
-- **Low-level:** 
+- **Low-level:** линейные проходы по массиву автора, вербов нет.
 - **Cost:** O(вариантов), без аллокаций.
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -177,7 +177,7 @@ inline fn::Option<float> DeficitVsWinner(const UtilScored *first, const UtilScor
 ```
 
 - **What:** «почему не X» (I-27): сколько вариант недобрал до победителя
-- **Low-level:** 
+- **Low-level:** два линейных прохода по массиву автора, вербов нет.
 - **Cost:** O(вариантов), без аллокаций.
 - **Thread:** любая.
 - **Unit:** —
@@ -194,7 +194,7 @@ bool Add(const GoapAction &a) noexcept {
 ```
 
 - **What:** добавить действие (ложь — домен полон, id нулевой, cost
-- **Low-level:** 
+- **Low-level:** линейный поиск + запись, вербов нет.
 - **Cost:** O(действий), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -211,7 +211,7 @@ uint32_t Size() const noexcept {
 ```
 
 - **What:** число действий в домене.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
@@ -228,7 +228,7 @@ const GoapAction *Find(uint64_t id) const noexcept {
 ```
 
 - **What:** действие по id (nullptr — нет такого).
-- **Low-level:** 
+- **Low-level:** линейный поиск, вербов нет.
 - **Cost:** O(действий).
 - **Thread:** any.
 - **Unit:** —
@@ -245,7 +245,7 @@ inline GoapPlan PlanGoap(uint32_t init, uint32_t goal_mask, uint32_t goal_val, c
 ```
 
 - **What:** A*-поиск цепочки действий (I-11): эвристика — число невыполненных
-- **Low-level:** 
+- **Low-level:** массивы на стеке вызывателя (узлы/фронт/посещённые),
 - **Cost:** O(expansions × действий × фронта), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -262,7 +262,7 @@ inline GoapCheck ValidateGoap(const GoapPlan &plan, uint32_t state, const GoapDo
 ```
 
 - **What:** прогнать план по состоянию: шаги резолвятся по id, предусловия
-- **Low-level:** 
+- **Low-level:** GoapDomain::Find + битовые операции, вербов нет.
 - **Cost:** O(шагов × действий), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -279,7 +279,7 @@ inline bool NeedsGoapReplan(const GoapPlan &plan, uint32_t state, const GoapDoma
 ```
 
 - **What:** нужен ли реплан (I-11, I-22): истина, когда первое предусловие
-- **Low-level:** 
+- **Low-level:** ValidateGoap, вербов нет.
 - **Cost:** как ValidateGoap, без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -296,7 +296,7 @@ bool AddPrim(const HtnPrim &p) noexcept {
 ```
 
 - **What:** добавить примитив (ложь — таблица полна, задача нулевая, мана или
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -313,7 +313,7 @@ bool AddMethod(const HtnMethod &m) noexcept {
 ```
 
 - **What:** добавить метод (ложь — таблица полна, задача нулевая, подзадач
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -330,7 +330,7 @@ uint32_t SizePrims() const noexcept {
 ```
 
 - **What:** число примитивов в домене.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
@@ -347,7 +347,7 @@ uint32_t SizeMethods() const noexcept {
 ```
 
 - **What:** число методов в домене.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
@@ -364,7 +364,7 @@ const HtnPrim *FindPrim(uint64_t task, HtnState st) const noexcept {
 ```
 
 - **What:** первый применимый примитив задачи в состоянии (предусловие +
-- **Low-level:** 
+- **Low-level:** линейный поиск, вербов нет.
 - **Cost:** O(примитивов).
 - **Thread:** any.
 - **Unit:** —
@@ -381,7 +381,7 @@ inline HtnPlan DecomposeHtn(uint64_t goal, HtnState init, const HtnDomain &dom, 
 ```
 
 - **What:** разложить цель в последовательность примитивов (I-11): методы —
-- **Low-level:** 
+- **Low-level:** рекурсия глубины ≤ max_depth на стеке вызывателя, вербов нет.
 - **Cost:** O(expansions × (методов + примитивов)), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -398,7 +398,7 @@ inline HtnCheck ValidateHtn(const HtnPlan &plan, HtnState state, const HtnDomain
 ```
 
 - **What:** прогнать HTN-план по состоянию: каждый примитив резолвится как
-- **Low-level:** 
+- **Low-level:** HtnDomain::FindPrim + битовые операции, вербов нет.
 - **Cost:** O(шагов × примитивов), без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -415,7 +415,7 @@ inline bool NeedsHtnReplan(const HtnPlan &plan, HtnState state, const HtnDomain 
 ```
 
 - **What:** нужен ли реплан HTN (I-11, I-22): истина, когда очередной примитив
-- **Low-level:** 
+- **Low-level:** ValidateHtn, вербов нет.
 - **Cost:** как ValidateHtn, без аллокаций.
 - **Thread:** owning thread тика.
 - **Unit:** —

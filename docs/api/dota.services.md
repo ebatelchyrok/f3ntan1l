@@ -1265,7 +1265,7 @@ public: static Handle Open() noexcept { return Handle{}; }
 ```
 
 - **What:** взять захват сервиса (пустой, пока Get не вернул Ok).
-- **Low-level:** 
+- **Low-level:** только zero-init, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -1282,7 +1282,7 @@ fn::Result<const T*, SvcFault> Get() const noexcept {
 ```
 
 - **What:** переопросить ядро и вернуть живой интерфейс или причину отказа.
-- **Low-level:** 
+- **Low-level:** один верб Service_QueryVersioned через общий detail-хелпер.
 - **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Thread:** уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 - **Unit:** —
@@ -1299,7 +1299,7 @@ bool Has() const noexcept { return Get().IsOk(); }
 ```
 
 - **What:** проверить наличие живого провайдера без открытия.
-- **Low-level:** 
+- **Low-level:** сводится к Get().IsOk(), один верб Service_QueryVersioned.
 - **Cost:** как один QueryVersioned; без аллокаций.
 - **Thread:** уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 - **Unit:** —
@@ -1316,7 +1316,7 @@ static const T* Get() noexcept {
 ```
 
 - **What:** открыть обязательный сервис; null — провайдера нет или версия старее.
-- **Low-level:** 
+- **Low-level:** один верб Service_QueryVersioned, без копирования.
 - **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Thread:** уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
 - **Unit:** —
@@ -1333,7 +1333,7 @@ static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 ```
 
 - **What:** взять самопустеющий захват обязательного сервиса.
-- **Low-level:** 
+- **Low-level:** только zero-init, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -1350,7 +1350,7 @@ static const T* Get() noexcept {
 ```
 
 - **What:** открывает необязательный сервис; null — норма (провайдера нет).
-- **Low-level:** 
+- **Low-level:** делегирует Need<T>::Get, один верб Service_QueryVersioned.
 - **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Thread:** любой уровень, где доступна API-таблица.
 - **Unit:** —
@@ -1367,7 +1367,7 @@ static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 ```
 
 - **What:** взять самопустеющий захват необязательного сервиса.
-- **Low-level:** 
+- **Low-level:** только zero-init, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -1384,7 +1384,7 @@ static bool Has() noexcept { return Open().Has(); }
 ```
 
 - **What:** проверяет наличие провайдера сервиса без открытия.
-- **Low-level:** 
+- **Low-level:** сводится к Open().Has(), один верб Service_QueryVersioned.
 - **Cost:** как один QueryVersioned; без аллокаций.
 - **Thread:** любой уровень, где доступна API-таблица.
 - **Unit:** —
@@ -1401,7 +1401,7 @@ public: bool TryPush(const T& msg) noexcept(std::is_nothrow_copy_assignable_v<T>
 ```
 
 - **What:** положить сообщение; false — очередь полна (сообщение отброшено).
-- **Low-level:** 
+- **Low-level:** копия в слот под счётчиком, без вербов хоста.
 - **Cost:** O(1), одна копия T, без аллокаций.
 - **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
@@ -1418,7 +1418,7 @@ bool TryPop(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
 ```
 
 - **What:** забрать старейшее сообщение; false — очередь пуста.
-- **Low-level:** 
+- **Low-level:** копия из слота под счётчиком, без вербов хоста.
 - **Cost:** O(1), одна копия T, без аллокаций.
 - **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
@@ -1435,7 +1435,7 @@ size_t Size() const noexcept { return count_; }
 ```
 
 - **What:** число непрочитанных сообщений.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
@@ -1452,7 +1452,7 @@ void Clear() noexcept { head_ = 0; count_ = 0; }
 ```
 
 - **What:** сбросить очередь без чтения.
-- **Low-level:** 
+- **Low-level:** только счётчики, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** см. класс: порядок — ответственностью поставщика.
 - **Unit:** —
@@ -1469,7 +1469,7 @@ MailboxReceive<T, N> Receive(uint32_t timeout_ticks = 150) noexcept;
 ```
 
 - **What:** ожидание сообщения (`co_await mailbox.Receive()` из dota::Task: Option<T> — значение при доставке, пусто при капе тик-бюджета). Ящик обязан пережить ожидание (borrow). Сендер определён в dota/bricks.hpp (там же GameTick-диспетч).
-- **Low-level:** 
+- **Low-level:** объявление; тело строит сендер, без вербов.
 - **Cost:** ноль до постановки; диспетч на тик пока пусто.
 - **Thread:** owning thread ящика; постановка — игровой тик внутри Task.
 - **Unit:** —
@@ -1486,7 +1486,7 @@ public: void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) 
 ```
 
 - **What:** опубликовать новую версию снимка.
-- **Low-level:** 
+- **Low-level:** копия в ячейку + инкремент поколения под спинлоком.
 - **Cost:** одна копия T, без аллокаций.
 - **Thread:** единственный писатель (игровой поток).
 - **Unit:** —
@@ -1503,7 +1503,7 @@ bool Snapshot(T& out, uint64_t& seen) const noexcept(std::is_nothrow_copy_assign
 ```
 
 - **What:** забрать снимок, если поколение новее seen; seen обновляется.
-- **Low-level:** 
+- **Low-level:** сравнение поколений + копия под спинлоком.
 - **Cost:** ноль копий без изменений, одна копия T на новую версию.
 - **Thread:** любой поток; конкурентный Publish даёт целое (старое или новое) поколение, но никогда рваную середину записи.
 - **Unit:** —
@@ -1520,7 +1520,7 @@ uint64_t Generation() const noexcept {
 ```
 
 - **What:** текущее поколение (для диагностики журнала).
-- **Low-level:** 
+- **Low-level:** чтение счётчика под спинлоком, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -1537,7 +1537,7 @@ public: bool Add(Hash64 id, Fn* fn) noexcept {
 ```
 
 - **What:** добавить реализацию под id; false — нет места или fn null.
-- **Low-level:** 
+- **Low-level:** запись в первый свободный слот, без вербов хоста.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** уровень Init (регистрация до первого чтения).
 - **Unit:** —
@@ -1554,7 +1554,7 @@ Fn* Find(Hash64 id) const noexcept {
 ```
 
 - **What:** найти реализацию под id; null — не зарегистрирована.
-- **Low-level:** 
+- **Low-level:** линейный поиск, без вербов хоста.
 - **Cost:** O(N), без аллокаций.
 - **Thread:** любой уровень после Init.
 - **Unit:** —
@@ -1571,7 +1571,7 @@ size_t Size() const noexcept { return count_; }
 ```
 
 - **What:** число зарегистрированных реализаций.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой уровень после Init.
 - **Unit:** —
@@ -1588,7 +1588,7 @@ static const Shared<T>* Open() noexcept {
 ```
 
 - **What:** открыть ячейку контракта (null — нет провайдера или версия старше).
-- **Low-level:** 
+- **Low-level:** один верб Service_QueryVersioned, без копирования.
 - **Cost:** поиск в таблице сервисов под мьютексом, без аллокаций.
 - **Thread:** Init (OnLoad), Game и Worker (верб под мьютексом хоста; указатель валиден, пока провайдер загружен — выгрузка только на Game).
 - **Unit:** —
@@ -1605,7 +1605,7 @@ static bool Expose(Shared<T>* cell, SemVer version) noexcept {
 ```
 
 - **What:** опубликовать ячейку контракта под версией (вызывает писатель в OnLoad).
-- **Low-level:** 
+- **Low-level:** один верб Service_RegisterVersioned, без копирования значения.
 - **Cost:** как регистрация сервиса, без аллокаций значения.
 - **Thread:** уровень Init (OnLoad).
 - **Unit:** —
@@ -1622,7 +1622,7 @@ void Write(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
 ```
 
 - **What:** опубликовать новую версию значения (инкремент поколения).
-- **Low-level:** 
+- **Low-level:** копия в ячейку, без вербов хоста.
 - **Cost:** одна копия T, без аллокаций.
 - **Thread:** игровой поток.
 - **Unit:** —
@@ -1639,7 +1639,7 @@ uint64_t Generation() const noexcept { return cell.Generation(); }
 ```
 
 - **What:** текущее поколение (для диагностики журнала).
-- **Low-level:** 
+- **Low-level:** чтение счётчика, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** см. Contract.
 - **Unit:** —
@@ -1656,7 +1656,7 @@ bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
 ```
 
 - **What:** забрать снимок, если поколение новее seen (seen обновляется).
-- **Low-level:** 
+- **Low-level:** Contract<T>::Open + Shared::Snapshot, одна копия новой версии.
 - **Cost:** ноль копий без изменений, одна копия T на новую версию.
 - **Thread:** любой поток (конкурентный Publish безопасен, см. Shared).
 - **Unit:** —
@@ -1673,7 +1673,7 @@ uint64_t Seen() const noexcept { return seen_; }
 ```
 
 - **What:** последнее виденное поколение (для диагностики журнала).
-- **Low-level:** 
+- **Low-level:** чтение счётчика, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** см. Read.
 - **Unit:** —
@@ -1690,7 +1690,7 @@ void ReportOk() noexcept {
 ```
 
 - **What:** зафиксировать успех (закрытие; сброс счётчика подряд идущих сбоев).
-- **Low-level:** 
+- **Low-level:** обнуление счётчика и флагов, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** см. класс.
 - **Unit:** —
@@ -1707,7 +1707,7 @@ void ReportFail(float now_game_time) noexcept {
 ```
 
 - **What:** зафиксировать сбой (размыкание по достижении порога; упавшая проба размыкает сразу на полный cooldown).
-- **Low-level:** 
+- **Low-level:** инкремент счётчика, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** см. класс.
 - **Unit:** —
@@ -1724,7 +1724,7 @@ bool IsOpen() const noexcept { return open_; }
 ```
 
 - **What:** разомкнут ли сейчас (для инспектора и метрик).
-- **Low-level:** 
+- **Low-level:** чтение флага, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** см. класс.
 - **Unit:** —
@@ -1741,7 +1741,7 @@ bool IsProbing() const noexcept { return probing_; }
 ```
 
 - **What:** летит ли единственная полуоткрытая проба (для инспектора).
-- **Low-level:** 
+- **Low-level:** чтение флага, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** см. класс.
 - **Unit:** —
@@ -1758,7 +1758,7 @@ void Reset() noexcept {
 ```
 
 - **What:** сбросить в закрытое (звать при старте матча / выгрузке).
-- **Low-level:** 
+- **Low-level:** обнуление полей, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** см. класс.
 - **Unit:** —
@@ -1775,7 +1775,7 @@ void BeginMatch() noexcept { Reset(); }
 ```
 
 - **What:** начало матча — то же, что Reset (игровое время сброшено в 0).
-- **Low-level:** 
+- **Low-level:** см. Reset.
 - **Cost:** ноль.
 - **Thread:** игровой поток (старт матча).
 - **Unit:** —
@@ -1792,7 +1792,7 @@ template <typename AttemptFn, typename SleepFn> bool GuardedCall(SvcMetrics& m, 
 ```
 
 - **What:** выполнить синхронный вызов сервиса (attempt возвращает bool): отказ breaker без вызова, иначе попытки с backoff-задержками (sleep) в пределах бюджета timeout_sec. Вся учётность внутри: вызывающий метрики руками не трогает. Возврат: true — попытка успешна (ReportOk).
-- **Low-level:** 
+- **Low-level:** Allow/Report* breaker, счётчики, вызовы attempt/sleep; вербы — только внутри attempt (запрос сервиса), своих нет.
 - **Cost:** ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток и <= max_attempts - 1 задержек, без аллокаций.
 - **Thread:** вызывающий поток (попытки синхронны; на игровом потоке sleep обязан быть неблокирующим — отложка, иначе срыв бюджета кадра).
 - **Unit:** —

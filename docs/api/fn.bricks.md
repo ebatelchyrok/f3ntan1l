@@ -7,7 +7,7 @@ constexpr const char *Describe(BrickStatus s) noexcept {
 ```
 
 - **What:** человекочитаемый текст статуса (статика, никогда null).
-- **Low-level:** 
+- **Low-level:** чистый switch, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок, constexpr.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr bool IsTerminal(BrickStatus s) noexcept {
 ```
 
 - **What:** терминален ли статус (дальше не поменяется без сброса).
-- **Low-level:** 
+- **Low-level:** сравнение с Success/Failure/Cancelled, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -41,7 +41,7 @@ uint64_t Name() const noexcept { return name_; }
 ```
 
 - **What:** имя-хэш узла (ключ в трассах и инспекторе).
-- **Low-level:** 
+- **Low-level:** чтение поля, без вербов.
 - **Cost:** нет.
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ BrickStatus Status() const noexcept { return status_; }
 ```
 
 - **What:** текущий статус узла.
-- **Low-level:** 
+- **Low-level:** чтение поля, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread (пишет только он).
 - **Unit:** —
@@ -75,7 +75,7 @@ bool IsTerminal() const noexcept { return ::fn::IsTerminal(status_); }
 ```
 
 - **What:** терминален ли узел (Success/Failure/Cancelled).
-- **Low-level:** 
+- **Low-level:** fn::IsTerminal над полем, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -92,7 +92,7 @@ void SetStatus(BrickStatus s, uint64_t input, uint64_t output, float time_sec, u
 ```
 
 - **What:** смена статуса + запись в кольцо трассы.
-- **Low-level:** 
+- **Low-level:** запись полей и кольцевого слота, без вербов.
 - **Cost:** O(1), без аллокаций и блокировок.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -109,7 +109,7 @@ void Complete(uint64_t output, float time_sec, uint64_t reason = 0) noexcept {
 ```
 
 - **What:** терминальный успех (пишет трассу с выходом).
-- **Low-level:** 
+- **Low-level:** SetStatus(Success), без вербов.
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -126,7 +126,7 @@ void Fail(uint64_t reason, float time_sec) noexcept {
 ```
 
 - **What:** терминальный провал (пишет трассу с причиной).
-- **Low-level:** 
+- **Low-level:** SetStatus(Failure), без вербов.
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -143,7 +143,7 @@ void Cancel(uint64_t reason, float time_sec) noexcept {
 ```
 
 - **What:** структурная отмена (R-12): узел снят владельцем.
-- **Low-level:** 
+- **Low-level:** SetStatus(Cancelled), без вербов.
 - **Cost:** O(1).
 - **Thread:** owning thread (или отменяющий владелец).
 - **Unit:** —
@@ -160,7 +160,7 @@ uint8_t TraceSize() const noexcept { return count_; }
 ```
 
 - **What:** число записей в кольце (не больше kTraceCap).
-- **Low-level:** 
+- **Low-level:** чтение счётчика, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -177,7 +177,7 @@ uint32_t TraceTotal() const noexcept { return total_; }
 ```
 
 - **What:** всего записей за жизнь узла (кольцо хранит последние).
-- **Low-level:** 
+- **Low-level:** чтение счётчика, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -194,7 +194,7 @@ const NodeTrace &TraceAt(uint8_t i) const noexcept {
 ```
 
 - **What:** i-я запись от старой к новой (i < TraceSize; инспектор U).
-- **Low-level:** 
+- **Low-level:** индекс в кольцо, без вербов.
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -211,7 +211,7 @@ NodeDone Done(uint32_t timeout_ticks = 150) noexcept;
 ```
 
 - **What:** ожидание терминала (`co_await node.Done()` из dota::Task). Узел обязан пережить ожидание (borrow: чтение статуса без владения).
-- **Low-level:** 
+- **Low-level:** GameTick-перепроверка IsTerminal, см. NodeDone.
 - **Cost:** ноль до постановки; диспетч на тик пока Running/Idle.
 - **Thread:** постановка — игровой тик внутри Task.
 - **Unit:** —
@@ -228,7 +228,7 @@ void Start() noexcept {
 ```
 
 - **What:** быстрый путь (узел уже терминален), иначе встать на GameTick.
-- **Low-level:** 
+- **Low-level:** чтение статуса; GameTick().Enqueue на ожидание.
 - **Cost:** O(1) + диспетч на тик пока не терминален.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -245,7 +245,7 @@ static void Dispatch(void *ctx) noexcept {
 ```
 
 - **What:** GameTick-диспетч: терминал, кап бюджета или перепроверка.
-- **Low-level:** 
+- **Low-level:** чтение статуса + счётчик; re-enqueue пока pending.
 - **Cost:** O(1) на диспетч.
 - **Thread:** игровой тик.
 - **Unit:** —
@@ -262,7 +262,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) &&noexcept {
 ```
 
 - **What:** связать ожидание с получателем (rvalue-сендер).
-- **Low-level:** 
+- **Low-level:** построение Op, без вербов.
 - **Cost:** ноль (постановка — в Start).
 - **Thread:** игровой.
 - **Unit:** —
@@ -279,7 +279,7 @@ template <typename Rcvr> Op<Rcvr> Connect(Rcvr rcvr) const &noexcept {
 ```
 
 - **What:** связать ожидание с получателем (константный доступ).
-- **Low-level:** 
+- **Low-level:** построение Op, без вербов.
 - **Cost:** ноль (постановка — в Start).
 - **Thread:** игровой.
 - **Unit:** —
@@ -296,7 +296,7 @@ inline NodeDone Node::Done(uint32_t timeout_ticks) noexcept {
 ```
 
 - **What:** реализация Node::Done (объявлен выше, узел уже полон).
-- **Low-level:** 
+- **Low-level:** поля сендера, без вербов.
 - **Cost:** ноль.
 - **Thread:** owning thread узла.
 - **Unit:** —

@@ -7,7 +7,7 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, Vector dest, float danger = 0.0f) n
 ```
 
 - **What:** время подхода героя к точке (геометрия, без магии).
-- **Low-level:** 
+- **Low-level:** nav::Eta по дистанции до точки на моей скорости; опасность — аргумент вызывающей стороны (0 — без скидки, маршрут в тумане — O-16).
 - **Cost:** чтения позиции и скорости; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Duration (тип возврата)
@@ -24,7 +24,7 @@ inline fn::Estimate<Duration> EtaTo(CNPC me, CHero target, float danger = 0.0f) 
 ```
 
 - **What:** время подхода героя к цели ганка (позиция цели, без предсказания).
-- **Low-level:** 
+- **Low-level:** EtaTo до позиции цели; пустая/мёртвая цель — доверие 0.
 - **Cost:** чтения двух позиций и скорости; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Duration (тип возврата)
@@ -41,7 +41,7 @@ inline bool KeepsBuyback(CPlayer me, Gold cost) noexcept {
 ```
 
 - **What:** останется ли выкуп после покупки на сумму cost (план §24.18).
-- **Low-level:** 
+- **Low-level:** чистая арифметика над CPlayer::TotalGold/BuybackCost.
 - **Cost:** нет; без аллокаций.
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ inline Gold TeamNetWorth(Enum::TeamNum team) noexcept {
 ```
 
 - **What:** суммарный нетворс команды (план §24.20, разница сетей).
-- **Low-level:** 
+- **Low-level:** Players::AllInto со стековым буфером, сумма NetWorth по команде.
 - **Cost:** один верб economies + скан до 24 записей; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Gold (тип возврата)
@@ -75,7 +75,7 @@ inline Gold Lead() noexcept {
 ```
 
 - **What:** лидерство по нетворсу (Radiant минус Dire, план §24.20).
-- **Low-level:** 
+- **Low-level:** два TeamNetWorth; прогноз графика — на вызывающей стороне.
 - **Cost:** два скана economies; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** Gold (тип возврата)
@@ -92,7 +92,7 @@ inline const db::HeroSpec *SpecOf(HeroId hero) noexcept {
 ```
 
 - **What:** статическая строка героя для оценки состава (план §24.21).
-- **Low-level:** 
+- **Low-level:** host_data::FindHero, без новых вербов; null когда нет.
 - **Cost:** один поиск по таблице; без аллокаций.
 - **Thread:** any; строки хоста иммутабельны.
 - **Unit:** —
@@ -109,7 +109,7 @@ inline size_t DefendersNear(Vector pos, Distance radius) noexcept {
 ```
 
 - **What:** сколько живых видимых врагов рядом с точкой пуша (план §24.23).
-- **Low-level:** 
+- **Low-level:** World::EnemyHeroesNearCount от локального героя; без него — 0.
 - **Cost:** скан героев + фильтры; без аллокаций.
 - **Thread:** game thread, любая фаза чтения сущностей.
 - **Unit:** —

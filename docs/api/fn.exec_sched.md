@@ -7,7 +7,7 @@ constexpr const char* Describe(ExecError e) noexcept {
 ```
 
 - **What:** human-readable text for the error value (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr const char* Describe(CastError e) noexcept {
 ```
 
 - **What:** human-readable text for the error value (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -41,7 +41,7 @@ constexpr const char* Describe(OrderError e) noexcept {
 ```
 
 - **What:** human-readable text for the error value (static string, never null).
-- **Low-level:** 
+- **Low-level:** pure switch, no host verbs.
 - **Cost:** no allocations, no locks, constexpr.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -364,7 +364,7 @@ static void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 ```
 
 - **What:** run fn(ctx) on the calling thread, synchronously.
-- **Low-level:** 
+- **Low-level:** direct call, no host verb.
 - **Cost:** one call, no allocations, no locks.
 - **Thread:** caller thread, any tick phase.
 - **Unit:** —
@@ -381,7 +381,7 @@ static void EnqueueOwned(void (*fn)(void*) noexcept, void* ctx, uint64_t) noexce
 ```
 
 - **What:** owner-token overload; the token is ignored, dispatch stays inline.
-- **Low-level:** 
+- **Low-level:** direct call, no host verb.
 - **Cost:** one call, no allocations, no locks.
 - **Thread:** caller thread, any tick phase.
 - **Unit:** —
@@ -398,7 +398,7 @@ void Enqueue(void (*fn)(void*) noexcept, void* ctx) noexcept {
 ```
 
 - **What:** append fn(ctx) to the queue; inline fallback when storage is missing or full, so a task is never dropped.
-- **Low-level:** 
+- **Low-level:** masked-index stores on the shared word, no host verb.
 - **Cost:** O(1), no allocations, no locks.
 - **Thread:** the single enqueuer thread; never concurrent with another Enqueue or with Drain.
 - **Unit:** —
@@ -415,7 +415,7 @@ uint32_t Drain() noexcept {
 ```
 
 - **What:** run queued continuations FIFO, including arrivals during the drain itself; resets the queue and returns the count that ran. NOT
-- **Low-level:** 
+- **Low-level:** plain loads/stores on the shared word, no host verb.
 - **Cost:** O(n) in queued tasks, no allocations, no locks.
 - **Thread:** the single drainer thread; never concurrent with Enqueue.
 - **Unit:** —

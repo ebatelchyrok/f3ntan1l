@@ -7,7 +7,7 @@ constexpr const char *Describe(RuleAction a) noexcept {
 ```
 
 - **What:** человекочитаемое имя действия (каноническое имя JSON-схемы).
-- **Low-level:** 
+- **Low-level:** чистый switch, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr const char *Describe(RuleCond c) noexcept {
 ```
 
 - **What:** человекочитаемое имя условия (каноническое имя JSON-схемы).
-- **Low-level:** 
+- **Low-level:** чистый switch, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -41,7 +41,7 @@ constexpr fn::Option<RuleAction> ParseAction(std::string_view s) noexcept {
 ```
 
 - **What:** разобрать имя действия JSON-схемы (пусто при опечатке).
-- **Low-level:** 
+- **Low-level:** сравнения строк, без вербов хоста.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr fn::Option<RuleCond> ParseCond(std::string_view s) noexcept {
 ```
 
 - **What:** разобрать имя условия JSON-схемы (пусто при опечатке).
-- **Low-level:** 
+- **Low-level:** сравнения строк, без вербов хоста.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -75,7 +75,7 @@ inline uint32_t BuiltinRules(PolicyRule *out, uint32_t cap) noexcept {
 ```
 
 - **What:** заполнить массив встроенными правилами каталога (порядок — канонический; вызывающий конкатенирует их с правилами плагинов в порядке списка плагинов). Пишет не больше cap, возвращает число записанных.
-- **Low-level:** 
+- **Low-level:** dota::Hash имён + статические причины, без вербов хоста.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой (обычно загрузка плагина).
 - **Unit:** —
@@ -92,7 +92,7 @@ template <size_t Cap> PolicyVerdict ApplyPolicyRules(order_pipe::OrderCtx &ctx, 
 ```
 
 - **What:** стадия политик ордера (O-12/O-14): прогнать правила в порядке массива (вызывающий держит порядок списка плагинов), записать каждое срабатывание в
-- **Low-level:** 
+- **Low-level:** MatchBuiltin/match/fix + Fail/SyncSpec + ToBuilder, без вербов.
 - **Cost:** O(n) + пробы; без аллокаций (журнал — кольцо, старые бои вытесняются).
 - **Thread:** игровой поток, стадия Policy.
 - **Unit:** —
@@ -109,7 +109,7 @@ template <size_t Cap> order_pipe::LinkFlow PolicyLinkStep(order_pipe::OrderCtx &
 ```
 
 - **What:** мост стадии Policy для звена плагина (M-02): прогнать правила через ApplyPolicyRules и отобразить вердикт в LinkFlow для RunOrderPipeline. Звено стадии Policy вызывает его со своими статическими правилами,
-- **Low-level:** 
+- **Low-level:** ApplyPolicyRules + next.Invoke, без вербов хоста.
 - **Cost:** O(n) + пробы; без аллокаций.
 - **Thread:** игровой поток, стадия Policy.
 - **Unit:** —
@@ -126,7 +126,7 @@ constexpr const char *Describe(RuleJsonError e) noexcept {
 ```
 
 - **What:** человекочитаемый текст ошибки разбора (статическая строка).
-- **Low-level:** 
+- **Low-level:** чистый switch, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -143,7 +143,7 @@ template <size_t N> bool EmitRulesJson(const PolicyRule *rules, uint32_t n, fn::
 ```
 
 - **What:** издать правила в JSON (схема O-12: id числом FNV-1a, cond/action — канонические имена, reason/version/source/enabled — как есть). Ложь при переполнении буфера (Truncated, дописано частично), а также когда правило
-- **Low-level:** 
+- **Low-level:** StrBuf + EscapeJson, без вербов хоста.
 - **Cost:** O(n + байты), без аллокаций.
 - **Thread:** любой поток.
 - **Unit:** —
@@ -160,7 +160,7 @@ template <size_t Nodes, size_t Chars> fn::Result<uint32_t, RuleJsonError> ParseR
 ```
 
 - **What:** разобрать JSON правил в массив вызывающего (данные, не код: cond — только известные имена, "custom" — ошибка CustomNotData; неизвестные поля — пропуск, как везде в fn::json). reason копируется C-строкой в strs вызывающего (арена строк Doc не NUL-терминирована): strs обязан жить, пока живут правила; размер — не меньше Chars документа (тогда переполнение
-- **Low-level:** 
+- **Low-level:** fn::json::Doc вызывающего + виды полей, без вербов хоста.
 - **Cost:** O(байты + правила); без аллокаций (переполнение арены — BadJson, тесно в out/strs — TooMany).
 - **Thread:** owning thread (обычно загрузка, не тик).
 - **Unit:** —

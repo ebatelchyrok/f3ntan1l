@@ -92,7 +92,7 @@ inline SnapshotView SnapshotAcquire() noexcept {
 ```
 
 - **What:** захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён).
-- **Low-level:** 
+- **Low-level:** тик из GameRules_GetTick + читаемые SoA-колонки из World_GetSoAView; при наличии верба дополнительно host-ручка Jobs_SnapshotAcquire (SAM-57: интерфейс, наполнение — задача [5/8]); SDK-счётчик живых снапшотов движется в обоих случаях.
 - **Cost:** один верб чтения колонок + инкремент счётчика; без аллокаций.
 - **Thread:** игровой поток (воркеры читают готовый вид через Snap-запросы).
 - **Unit:** —
@@ -109,7 +109,7 @@ inline void SnapshotRelease(SnapshotView& snap) noexcept {
 ```
 
 - **What:** SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид.
-- **Low-level:** 
+- **Low-level:** тонкая обёртка над SnapshotView::Release (та же семантика 1:1).
 - **Cost:** один декремент счётчика; без аллокаций.
 - **Thread:** любой (обычно игровой поток, парой к SnapshotAcquire).
 - **Unit:** —
@@ -126,7 +126,7 @@ inline void AssertSnapshotReadable(const char* op) noexcept {
 ```
 
 - **What:** запрет чтения мира с воркера вне снапшота.
-- **Low-level:** 
+- **Low-level:** вызывать из воркерного кода перед любым чтением колонок/грида; нарушение ловит debug-assert хоста (FN_ASSERT).
 - **Cost:** один atomic-load счётчика; без аллокаций.
 - **Thread:** любой (на игровом потоке — no-op).
 - **Unit:** —
@@ -160,7 +160,7 @@ inline SnapshotColumnReport MeasureSnapshotColumns(const SnapshotView& snap) noe
 ```
 
 - **What:** раскладывает байты снимка по колонкам (для строки профиля на колонку).
-- **Low-level:** 
+- **Low-level:** чистый sizeof-подсчёт над SoAEntityView, вербов не вызывает.
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** любой; вид должен быть валиден на вызывающем потоке.
 - **Unit:** —
@@ -177,7 +177,7 @@ double changed_fraction() const noexcept {
 ```
 
 - **What:** доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов.
-- **Low-level:** 
+- **Low-level:** чистое деление полей отчёта, вербов не вызывает.
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** любой.
 - **Unit:** —
@@ -194,7 +194,7 @@ inline SnapshotChangeReport CountSnapshotChanges(const SnapshotView& prev, const
 ```
 
 - **What:** считает изменившиеся ячейки между двумя видами (поэлементное !=).
-- **Low-level:** 
+- **Low-level:** прямое чтение SoA-буферов обоих видов, вербов не вызывает.
 - **Cost:** O(rows) сравнений, без аллокаций и локов.
 - **Thread:** любой; оба вида должны быть валидны на вызывающем потоке.
 - **Unit:** —
@@ -211,7 +211,7 @@ inline SnapshotChunkPlan PlanSnapshotChunks(size_t total_bytes, size_t chunk_byt
 ```
 
 - **What:** считает куски/таблицу/фрагментацию для заданного размера куска.
-- **Low-level:** 
+- **Low-level:** чистая целочисленная арифметика, вербов не вызывает.
 - **Cost:** O(1), без аллокаций и локов.
 - **Thread:** любой.
 - **Unit:** —

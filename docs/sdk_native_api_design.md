@@ -93,7 +93,7 @@ DOTA_HERO_SCRIPT(LionAI, heroes::Lion)
 ### 2.2 Три коротких «до/после»
 
 **(а) Поле схемы.** Было: имя без класса, тип угадан. Стало: класс проверен, тип из IR.
-```cpp
+```c++
 // до
 int32_t fx  = abil.ReadField<int32_t>(schema::FieldId::m_nFXIndex);
 Handle owner = npc.Field<FieldId::m_hOwnerEntity>();          // Handle без типа цели

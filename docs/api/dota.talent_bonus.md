@@ -7,7 +7,7 @@ float ValueAt(uint32_t level) const noexcept {
 ```
 
 - **What:** talent contribution at 1-based `level` (gains minus base).
-- **Low-level:** 
+- **Low-level:** values::AtGains minus values::At (clamped to the last table entry, same as the free functions).
 - **Cost:** two binary searches + O(1) samples; constant data.
 - **Thread:** any thread; static table data.
 - **Unit:** —
@@ -24,7 +24,7 @@ inline fn::SmallVec<TalentBonus, 8> TalentBonusesFor(AbilityId talent) noexcept 
 ```
 
 - **What:** every (ability, special) pair the talent boosts (empty when none).
-- **Low-level:** 
+- **Low-level:** one linear scan of the generated specials rows matching talent_hash; no verbs, no allocation beyond the inline SmallVec.
 - **Cost:** O(rows) once per call; constant data, thread-safe.
 - **Thread:** any thread; static table data.
 - **Unit:** —

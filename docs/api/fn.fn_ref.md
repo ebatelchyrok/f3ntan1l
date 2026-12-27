@@ -7,7 +7,7 @@ template <typename R, typename... Args> FnRef(R (*)(Args...)) -> FnRef<R(Args...
 ```
 
 - **What:** deduction guide for plain function pointers.
-- **Low-level:** 
+- **Low-level:** pure header code, no host verbs.
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread, any tick phase.
 - **Unit:** —
@@ -24,7 +24,7 @@ template <typename D> static const VTable* GetVTable() noexcept {
 ```
 
 - **What:** shared vtable for one stored callable type.
-- **Low-level:** 
+- **Low-level:** function-local static, no host verbs.
 - **Cost:** no allocations, no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -41,7 +41,7 @@ void Reset() noexcept {
 ```
 
 - **What:** drop the target when one is held.
-- **Low-level:** 
+- **Low-level:** vtable destroy plus one policy Free, no host verbs.
 - **Cost:** O(1) plus one T destructor, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —

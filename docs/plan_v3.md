@@ -427,7 +427,7 @@ void OnUnload() { Host()->Timers()->Remove(g_scan); }     // забыли, и т
 
 После:
 
-```cpp
+```c++
 struct Scanner : dota::Plugin<Scanner> {
     fn::Handle<fn::Timer> scan = fn::Timer::Every(250_ms, &Scanner::Scan);   // живёт, пока жив плагин
     void Scan(dota::GameCtx& g);
@@ -455,7 +455,7 @@ struct Scanner : dota::Plugin<Scanner> {
 
 Переходы между уровнями идут через отложенные вызовы, как APC и DPC в NT, и читаются как последовательный код:
 
-```cpp
+```c++
 dota::Task<> Think(dota::GameCtx& g) {
     auto snap = g.Snapshot();                                   // закреплённая версия
     auto plan = co_await g.On<Worker>(Plan(snap, g.Me()));      // считаем на воркере
@@ -611,7 +611,7 @@ co_await fn::io::Append("logs/kills.jsonl", fn::json::Write(kill));        // д
 
 **Решение.** Плагин описывает настройки обычной структурой с аннотациями `fn::reflect`: диапазон, шаг, описание, группа, видимость в простом режиме. Ядро хранит значения, строит по схеме экран настроек для пользователя (раздел U), проверяет диапазоны и переносит значения между версиями плагина. Переименованное поле указывается в схеме, удалённое уходит в архив, новое получает значение по умолчанию. Плагин читает настройки как структуру, изменения приходят событием. Значения хранятся в JSON, в файле settings.json в папке плагина (решение пользователя): его можно открыть и поправить руками, а ядро при загрузке сверяет файл со схемой, называет неизвестное поле или значение вне диапазона с номером строки и не теряет остальные значения. Тот же JSON используют правила антифейла и мидлвари, так что в проекте один формат для всего, что правит человек.
 
-```cpp
+```c++
 struct Settings {
     fn::Setting<bool>     enabled   {true,   "Включено"};
     fn::Setting<Duration> react     {120_ms, "Задержка реакции", fn::Range{0_ms, 400_ms}, fn::Step{10_ms}};
@@ -786,7 +786,7 @@ struct SnapshotRing {
 
 **Что видит плагин.** Ничего нового, только гарантию: любой `Snap<T>` и любой `Now<T>` на воркере читают целый тик.
 
-```cpp
+```c++
 auto s = g.Snap();                          // закреплённая эпоха
 co_await g.On<fn::Worker>();
 auto weakest = s.Heroes().Enemy().Visible().MinBy(&dota::Hero::Hp);   // целый тик N, даже если игра ушла на N+2
@@ -971,7 +971,7 @@ co_await dota::Until(me.InRange(target, 600_u)).Within(3_s);                    
 - После `co_await` в отменённой задаче возвращается `fn::Cancelled{reason}`, а не мусор.
 - Отмена не прерывает код посреди вызова: она срабатывает в точке `co_await` или в проверке `fn::CancelPoint()` внутри длинного цикла.
 
-```cpp
+```c++
 auto e = co_await dota::Next<ev::Damage>(me);
 if (!e) co_return;                    // отмена или конец потока, причина в e.Error()
 ```
@@ -1217,7 +1217,7 @@ KV-файлы игры это свободный формат, и сейчас �
 
 **Правило формул.** Если KV задаёт значение ссылкой на другое значение или таблицу, кодоген строит выражение `constexpr`, а не копирует число. Изменение в патче меняет одну строку данных, а не код.
 
-```cpp
+```c++
 // сгенерировано: трейты
 template <> struct dota::AbilityTraits<dota::abilities::lion::Voodoo> {
     static constexpr auto target      = dota::Target::Unit;
@@ -1277,7 +1277,7 @@ constexpr auto kSubs = dota::Subs{ dota::OnChange<&dota::Hero::Level, &Self::Lev
 
 Сгенерированный класс повторяет иерархию схемы (`C_DOTA_BaseNPC_Hero` → `dota::Hero`), но в виде тонких обёрток со свойствами. Члены сгруппированы как в игре: здоровье и мана, атака, движение, способности, предметы, модификаторы. Справка показывает единицу, поток, цену и источник.
 
-```cpp
+```c++
 // до (v2): CHero с Option<float> и сырым m_flAgility в комментарии
 // после (v3), сгенерировано:
 class dota::Hero : public dota::Unit {
@@ -1945,7 +1945,7 @@ dota::Watch<&Self::OnLowHp>           low_hp{[](auto& g){ return g.Me().HpPct() 
 
 Переходы: `co_await g.On<fn::Worker>()` уводит задачу в пул и меняет тип контекста, `co_await w.On<fn::Game>()` возвращает. `g.Post<fn::Game>(fn)` и `g.Defer<fn::Worker>(fn)` без ожидания. Вызов приказа с `WorkerCtx` не компилируется, потому что у `WorkerCtx` нет такого метода.
 
-```cpp
+```c++
 // Было
 auto me = World::LocalHero();
 auto now = Clocks::Game();
@@ -2096,7 +2096,7 @@ auto kill = co_await g.Next<ev::Killed>().Where(dota::Victim(target)).Timeout(2_
 
 Типы описаны в F-14. API:
 
-```cpp
+```c++
 fn::GameTime t0 = g.Now();                  // игровое время, стоит на паузе
 fn::Tick     k0 = g.TickNo();
 auto night = g.DayNight();                   // фаза суток
@@ -2966,7 +2966,7 @@ if (st.Has<dota::mod::Hex>()) { /* ... */ }
 
 Комбо. Было:
 
-```cpp
+```c++
 if (q.Ready() && w.Ready() && target.Health() < EstimateDamage(q, w)) { q.Cast(target); w.Cast(target); }
 // угадываем урон руками, не знаем про BKB, Linken и реген
 ```
@@ -3110,7 +3110,7 @@ auto best = co_await fn::ai::Search(g.Branch(), routes,
 
 Типизированная доска (`fn::ai::Board`) с ключами, объявленными как типы:
 
-```cpp
+```c++
 using Target    = fn::ai::Key<"target",     Live<dota::Hero>>;
 using DangerLvl = fn::ai::Key<"danger",     fn::Estimate<float>>;
 using GankPlan  = fn::ai::Key<"gank_plan",  fn::ai::Plan>;
@@ -4164,6 +4164,8 @@ F3N_TEST("Voodoo не тратится на иллюзию") {
 #### U-13. Примеры как тесты
 
 Каждый пример из документации и из этого плана компилируется и запускается в CI. Если пример перестал собираться, сборка SDK падает. Так документация не устаревает.
+
+Реализация гейта (`python3 tools/f3n.py docs --check`): каждый блок в fence `cpp` компилируется `clang++`/`g++` (`-fsyntax-only -std=c++20 -fno-exceptions -fno-rtti`) по сгенерированному TU с include'ами `sdk/include` (`dota/dota.hpp`, `fn/fn.hpp`). Блоки в fence `c++` — это иллюстрации/эскизы ещё не существующего API и фрагменты без внешнего контекста (не самостоятельный TU), поэтому они не компилируются, а проверяются только на баланс/запреты AGENTS.md/строку-в-число. Их список явно ограничен `docs/illustrations.json` (файл, точное число блоков, причина) — новый `c++` без обновления манифеста роняет гейт. Эскизы плана переводятся в `cpp` по мере реализации API.
 
 #### U-14. Диагностика окружения: f3n doctor
 

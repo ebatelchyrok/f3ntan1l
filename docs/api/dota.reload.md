@@ -7,7 +7,7 @@ constexpr std::string_view ReloadStepName(ReloadStep s) noexcept {
 ```
 
 - **What:** names one K-10 transaction step for logs and the overlay.
-- **Low-level:** 
+- **Low-level:** table lookup, no verbs.
 - **Cost:** none at runtime (constexpr string_view data).
 - **Thread:** any thread.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr BranchFate DecideBranchFate(uint32_t saved_version, uint32_t current_v
 ```
 
 - **What:** picks the Z-07 owner decision for a branch payload version.
-- **Low-level:** 
+- **Low-level:** integer compare, no verbs.
 - **Cost:** none at runtime.
 - **Thread:** any thread.
 - **Unit:** —
@@ -41,7 +41,7 @@ inline BranchFate CarryBranch(const BranchAnchor& saved, uint32_t current_versio
 ```
 
 - **What:** carries one branch/search anchor across the reload and journals why.
-- **Low-level:** 
+- **Low-level:** DecideBranchFate plus one host log line, no other verbs.
 - **Cost:** one log write on the reload path.
 - **Thread:** game thread on the transfer step (new generation, before first tick). A carried anchor must be re-anchored from its base epoch, never resumed blindly; a recomputed one restarts from the same base (Z-07 p.3).
 - **Unit:** —
@@ -58,7 +58,7 @@ template <typename T> uint32_t CarryStashedBranches(const T& state, uint32_t cur
 ```
 
 - **What:** carries every BranchAnchor stored in the restored state, journaling why (production caller of CarryBranch on the load path).
-- **Low-level:** 
+- **Low-level:** one reflect walk, one host log line per anchor, no other verbs.
 - **Cost:** O(fields); no allocations.
 - **Thread:** load path only (new generation, before the first tick).
 - **Unit:** —
@@ -75,7 +75,7 @@ template <typename T> bool StashStateVersioned(const T& obj, std::string_view pl
 ```
 
 - **What:** stashes reflectable plugin state with its schema version.
-- **Low-level:** 
+- **Low-level:** config blob codec + Reload_StashState verb + Mem_Alloc/Free.
 - **Cost:** two passes over the fields (dry count, then fill), one host alloc.
 - **Thread:** game thread on the freeze step (before unload hands the blob over).
 - **Unit:** —
@@ -92,7 +92,7 @@ template <typename T, uint32_t kCurV, uint32_t... kFromVs> StateRestore RestoreM
 ```
 
 - **What:** restores versioned plugin state, migrating or refusing with a reason.
-- **Low-level:** 
+- **Low-level:** Reload_TakeState (+StashState to put back) + reflect codec.
 - **Cost:** one blob parse + one field pass; one host alloc, freed before return.
 - **Thread:** game thread on the transfer step (new generation, before first tick).
 - **Unit:** —
@@ -109,7 +109,7 @@ template <typename T> StateRestore RestoreWithFroms(T& t, std::string_view plugi
 ```
 
 - **What:** restores through the declared Migrator set, or legacy when unversioned.
-- **Low-level:** 
+- **Low-level:** RestoreMigrated (versioned) or config::RestoreInstance (legacy).
 - **Cost:** one stash take; freed or put back before return.
 - **Thread:** game thread on the transfer step (new generation, before first tick).
 - **Unit:** —
@@ -126,7 +126,7 @@ template <typename T> StateRestore RestoreReloadedState(T& inst, std::string_vie
 ```
 
 - **What:** restores reload state and reports it as ReloadInfo (K-10 hook payload).
-- **Low-level:** 
+- **Low-level:** versioned path when kStateVersion is declared, legacy otherwise.
 - **Cost:** one stash take; freed or put back before return.
 - **Thread:** game thread on load (new generation, before the first tick).
 - **Unit:** —
@@ -143,7 +143,7 @@ constexpr bool ReloadEntryMayProceed(StateRestore::Status s) noexcept {
 ```
 
 - **What:** the entry may proceed after a restore (fail-closed only on data loss).
-- **Low-level:** 
+- **Low-level:** two status compares, no verbs.
 - **Cost:** none at runtime.
 - **Thread:** load path only (entry, new generation).
 - **Unit:** —
@@ -160,7 +160,7 @@ template <typename T> bool StashReloadedState(const T& obj, std::string_view plu
 ```
 
 - **What:** versioned-or-legacy stash on the framework unload path.
-- **Low-level:** 
+- **Low-level:** StashStateVersioned when kStateVersion is declared, legacy
 - **Cost:** two field passes; no allocations beyond the stash blob.
 - **Thread:** unload path only (old generation, inside its OnUnload).
 - **Unit:** —
@@ -177,7 +177,7 @@ template <typename T> StateRestore WireReloadedState(T& inst, std::string_view p
 ```
 
 - **What:** Plugin<T> load path — versioned-or-legacy restore, persisted-config fallback, menu build, branch carry, then the K-10 OnReload hook.
-- **Low-level:** 
+- **Low-level:** RestoreReloadedState + config::LoadPersisted/BuildMenu + CarryStashedBranches + hook.
 - **Cost:** one stash take plus menu verbs on first build.
 - **Thread:** load path only (entry, new generation).
 - **Unit:** —
@@ -194,7 +194,7 @@ template <typename T> StateRestore WireScriptReload(T& inst, std::string_view pl
 ```
 
 - **What:** DOTA_SCRIPT load path — versioned restore, branch carry, hook.
-- **Low-level:** 
+- **Low-level:** RestoreReloadedState + CarryStashedBranches + hook.
 - **Cost:** one stash take when versioned, none otherwise.
 - **Thread:** load path only (entry, new generation). Returns the restore outcome like WireReloadedState (the entry must fail on kNoRoute/kFieldMismatch); the hook fires on every proceeding load, with or without kStateVersion, exactly like the Plugin<T> path.
 - **Unit:** —

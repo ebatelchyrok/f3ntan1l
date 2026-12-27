@@ -126,7 +126,7 @@ Option<bool> At(size_t i) const noexcept {
 ```
 
 - **What:** checked bit test, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare plus one word test, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -143,7 +143,7 @@ static constexpr size_t Len() noexcept { return N; }
 ```
 
 - **What:** bit count, fn spelling of Size().
-- **Low-level:** 
+- **Low-level:** constant, no host verbs.
 - **Cost:** free.
 - **Thread:** any thread.
 - **Unit:** —

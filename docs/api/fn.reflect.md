@@ -41,7 +41,7 @@ template <class T, class C> constexpr bool SettingCheck(const Setting<T, C> &s) 
 ```
 
 - **What:** проверить значение Setting предикатом Check (читающий путь).
-- **Low-level:** 
+- **Low-level:** вызов Check над .value, ни во что не lowers.
 - **Cost:** предикат (обычно пара сравнений).
 - **Thread:** any.
 - **Unit:** —
@@ -58,7 +58,7 @@ template <class S> requires HasRangeV<typename S::Predicate> constexpr auto Sett
 ```
 
 - **What:** нижняя граница Setting (только Range).
-- **Low-level:** 
+- **Low-level:** константа предиката.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -75,7 +75,7 @@ template <class S> requires HasRangeV<typename S::Predicate> constexpr auto Sett
 ```
 
 - **What:** верхняя граница Setting (только Range).
-- **Low-level:** 
+- **Low-level:** константа предиката.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -92,7 +92,7 @@ template <FixedString S> constexpr std::string_view AnnotationText(const Doc<S> 
 ```
 
 - **What:** текстовая аннотация поля (Doc/Since/Group), пусто для остальных.
-- **Low-level:** 
+- **Low-level:** чтение kText, ни во что не lowers.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -109,7 +109,7 @@ template <FixedString S> constexpr std::string_view AnnotationText(const Since<S
 ```
 
 - **What:** текстовая аннотация поля Since (см. AnnotationText для Doc).
-- **Low-level:** 
+- **Low-level:** чтение kText, ни во что не lowers.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -126,7 +126,7 @@ template <FixedString S> constexpr std::string_view AnnotationText(const Group<S
 ```
 
 - **What:** текстовая аннотация поля Group (см. AnnotationText для Doc).
-- **Low-level:** 
+- **Low-level:** чтение kText, ни во что не lowers.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -143,7 +143,7 @@ constexpr std::string_view AnnotationText(const Hidden &) noexcept {
 ```
 
 - **What:** аннотация Hidden — текста нет (см. AnnotationText для Doc).
-- **Low-level:** 
+- **Low-level:** пустой view, ни во что не lowers.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -160,7 +160,7 @@ template <class A> constexpr std::string_view AnnotationText(const A &) noexcept
 ```
 
 - **What:** поле без текстовой аннотации — пусто (см. AnnotationText для Doc).
-- **Low-level:** 
+- **Low-level:** пустой view, ни во что не lowers.
 - **Cost:** compile time.
 - **Thread:** any.
 - **Unit:** —
@@ -177,7 +177,7 @@ template <class T> constexpr FieldKind FieldKindOf() noexcept {
 ```
 
 - **What:** kind of a field type for format dispatch (json/kv/ser).
-- **Low-level:** 
+- **Low-level:** compile-time trait fold, ни во что не lowers.
 - **Cost:** compile time only.
 - **Thread:** any.
 - **Unit:** —
@@ -194,7 +194,7 @@ template <class T, class F> constexpr void ForEachDeep(T& obj, F&& f, int depth 
 ```
 
 - **What:** visit every field, recursing into Setting/Option/containers/aggs.
-- **Low-level:** 
+- **Low-level:** ForEachField + index loops, ни во что не lowers.
 - **Cost:** O(fields x depth); без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -211,7 +211,7 @@ template <class T, class F> constexpr void ForEachDeep(const T& obj, F&& f, int 
 ```
 
 - **What:** const deep visit (read-only traversal of nested fields).
-- **Low-level:** 
+- **Low-level:** ForEachField + index loops, ни во что не lowers.
 - **Cost:** O(fields x depth); без аллокаций.
 - **Thread:** any while the object is not mutated.
 - **Unit:** —
@@ -228,7 +228,7 @@ template <class E> constexpr std::string_view EnumToString(E e) noexcept {
 ```
 
 - **What:** enum name by value (empty when out of range or unmapped).
-- **Low-level:** 
+- **Low-level:** bounds check + table lookup, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -245,7 +245,7 @@ template <class E> constexpr bool EnumIsValid(E e) noexcept {
 ```
 
 - **What:** whether the enum value is inside the mapped range.
-- **Low-level:** 
+- **Low-level:** integer compare, ни во что не lowers.
 - **Cost:** O(1).
 - **Thread:** any.
 - **Unit:** —
@@ -262,7 +262,7 @@ template <class E> constexpr ::fn::Option<E> EnumParse(std::string_view s) noexc
 ```
 
 - **What:** parse an enum name back to value (empty Option when unknown).
-- **Low-level:** 
+- **Low-level:** linear scan over kValues, ни во что не lowers.
 - **Cost:** O(count x len); без аллокаций.
 - **Thread:** any.
 - **Unit:** —

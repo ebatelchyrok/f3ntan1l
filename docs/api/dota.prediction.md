@@ -653,7 +653,7 @@ constexpr uint32_t HandleId() const noexcept {
 ```
 
 - **What:** сырой host handle_id, лежащий в основе ручки.
-- **Low-level:** 
+- **Low-level:** реинтерпретация бит stored Handle; совпадает с TrackingProjectile::Id.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
@@ -687,7 +687,7 @@ bool IsLive() const noexcept {
 ```
 
 - **What:** жив ли снаряд прямо сейчас (есть в живом сторе трекинга/линеек).
-- **Low-level:** 
+- **Low-level:** presence-скан Projectiles::TrackingInto/LinearInto по handle_id, окно 128/стор — то же, что видят TrackingStream/LinearStream.
 - **Cost:** до 256 чтений Abi без аллокаций; холодный путь (проверка при Now).
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -704,7 +704,7 @@ constexpr bool IsValid() const noexcept {
 ```
 
 - **What:** есть ли у записи реальный атакующий или цель.
-- **Low-level:** 
+- **Low-level:** Handle::IsValid по raw_.source/raw_.target.
 - **Cost:** нет; чистое чтение полей.
 - **Thread:** любой.
 - **Unit:** —
@@ -721,7 +721,7 @@ CNPC Source() const noexcept { return CNPC(raw_.source); }
 ```
 
 - **What:** атакующий юнит как ручка CNPC.
-- **Low-level:** 
+- **Low-level:** обёртка над stored Handle; вербов нет.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
@@ -738,7 +738,7 @@ CNPC Target() const noexcept { return CNPC(raw_.target); }
 ```
 
 - **What:** цель атаки как ручка CNPC.
-- **Low-level:** 
+- **Low-level:** обёртка над stored Handle; вербов нет.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
@@ -755,7 +755,7 @@ constexpr float StartTime() const noexcept { return raw_.start_time; }
 ```
 
 - **What:** игровое время начала замаха.
-- **Low-level:** 
+- **Low-level:** поле raw_.start_time из AttackEventAbi.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
@@ -772,7 +772,7 @@ constexpr Duration AttackPoint() const noexcept {
 ```
 
 - **What:** длительность точки атаки до урона/вылета снаряда.
-- **Low-level:** 
+- **Low-level:** поле raw_.attack_point из AttackEventAbi.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** Duration (тип возврата)
@@ -789,7 +789,7 @@ constexpr bool IsRanged() const noexcept { return raw_.is_ranged; }
 ```
 
 - **What:** дальняя ли это атака (есть летящий снаряд).
-- **Low-level:** 
+- **Low-level:** флаг raw_.is_ranged из AttackEventAbi.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
@@ -806,7 +806,7 @@ constexpr bool IsCrit() const noexcept { return raw_.is_crit; }
 ```
 
 - **What:** крит ли этот удар (для оценки урона).
-- **Low-level:** 
+- **Low-level:** флаг raw_.is_crit из AttackEventAbi.
 - **Cost:** нет; чистое чтение поля.
 - **Thread:** любой.
 - **Unit:** —
@@ -823,7 +823,7 @@ float ProjectileSpeed() const noexcept {
 ```
 
 - **What:** скорость снаряда атаки; 0 для ближнего боя.
-- **Low-level:** 
+- **Low-level:** dist/flight по позициям Abi либо ProjectileSpeed источника, иначе kDefaultRangedSpeed.
 - **Cost:** до одного чтения CNPC-полей; без вербов.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -840,7 +840,7 @@ Damage EstimatedDamage() const noexcept {
 ```
 
 - **What:** оценка урона этого удара с учётом крита.
-- **Low-level:** 
+- **Low-level:** поле raw_.damage либо EstimatedAttackDamageTo источника по цели.
 - **Cost:** чтение CNPC-полей/трейтов; без вербов.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** Damage (тип возврата)
@@ -857,7 +857,7 @@ float LandingTime() const noexcept {
 ```
 
 - **What:** игровое время попадания удара/прилёта снаряда.
-- **Low-level:** 
+- **Low-level:** raw_.impact_time либо start + point + dist/speed.
 - **Cost:** чтение CNPC-полей при фолбэке дистанции; без вербов.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** —
@@ -874,7 +874,7 @@ Duration RemainingTime() const noexcept {
 ```
 
 - **What:** остаток времени до попадания; 0 если уже прилетело.
-- **Low-level:** 
+- **Low-level:** LandingTime минус NowGameTime, кламп снизу нулём.
 - **Cost:** один верб GameRules_GetGameTime; без аллокаций.
 - **Thread:** игровой поток в фазе чтения тика.
 - **Unit:** Duration (тип возврата)

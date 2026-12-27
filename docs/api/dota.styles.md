@@ -7,7 +7,7 @@ constexpr const char *Describe(Style s) noexcept {
 ```
 
 - **What:** имя стиля для инспектора и choose-style (статика, никогда null).
-- **Low-level:** 
+- **Low-level:** чистый switch, без вербов.
 - **Cost:** нет аллокаций, constexpr.
 - **Thread:** любой.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr Lane LaneOf(Style s) noexcept {
 ```
 
 - **What:** дорожка формы (индекс — underlying Style).
-- **Low-level:** 
+- **Low-level:** чтение таблицы, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -41,7 +41,7 @@ constexpr bool CanIssueOrders(Lane lane) noexcept {
 ```
 
 - **What:** разрешены ли форме приказы (только игровая дорожка; Y-20).
-- **Low-level:** 
+- **Low-level:** сравнение дорожки, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr bool StyleCanIssueOrders(Style s) noexcept {
 ```
 
 - **What:** разрешены ли форме стиля приказы (свёртка LaneOf; Y-20).
-- **Low-level:** 
+- **Low-level:** чтение таблицы + сравнение, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -75,7 +75,7 @@ constexpr bool CanNest(Style outer, Style inner) noexcept {
 ```
 
 - **What:** структурное вложение (отмена outer через Defer-гард гасит inner).
-- **Low-level:** 
+- **Low-level:** чтение kCanNest, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -92,7 +92,7 @@ constexpr bool PureByConstruction(Style s) noexcept {
 ```
 
 - **What:** чиста ли форма по построению (копируется в ветвь без условий).
-- **Low-level:** 
+- **Low-level:** сравнение, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -109,7 +109,7 @@ constexpr const char *ReloadRule() noexcept {
 ```
 
 - **What:** инвариант перезагрузки одной строкой для инспектора/документации.
-- **Low-level:** 
+- **Low-level:** статика, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -126,7 +126,7 @@ inline StyleNode StyleNodeOf(uint64_t name, Style style, const fn::Node &node) n
 ```
 
 - **What:** строка инспектора из живой формы (последняя запись её Node).
-- **Low-level:** 
+- **Low-level:** чтение Name/Status/TraceAt(last), без вербов.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** owning thread формы.
 - **Unit:** —

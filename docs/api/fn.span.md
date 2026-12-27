@@ -24,7 +24,7 @@ constexpr size_t Len() const noexcept { return n_; }
 ```
 
 - **What:** live element count, fn spelling.
-- **Low-level:** 
+- **Low-level:** header load, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -58,7 +58,7 @@ Option<const T*> At(size_t i) const noexcept {
 ```
 
 - **What:** checked element access, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -194,7 +194,7 @@ constexpr size_t Len() const noexcept { return n_; }
 ```
 
 - **What:** live element count, fn spelling.
-- **Low-level:** 
+- **Low-level:** header load, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -228,7 +228,7 @@ Option<T*> At(size_t i) const noexcept {
 ```
 
 - **What:** checked element access, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -415,7 +415,7 @@ static constexpr size_t Len() noexcept { return N; }
 ```
 
 - **What:** slot count, fn spelling of size().
-- **Low-level:** 
+- **Low-level:** constant, no host verbs.
 - **Cost:** free.
 - **Thread:** any thread.
 - **Unit:** —
@@ -449,7 +449,7 @@ Option<T*> At(size_t i) noexcept {
 ```
 
 - **What:** checked element access, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -466,7 +466,7 @@ Option<const T*> At(size_t i) const noexcept {
 ```
 
 - **What:** checked const element access, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —

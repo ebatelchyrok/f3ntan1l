@@ -7,7 +7,7 @@ constexpr const char *Describe(IoResult r) noexcept {
 ```
 
 - **What:** текст кода файлового запроса для ошибок и журнала.
-- **Low-level:** 
+- **Low-level:** чистый constexpr switch, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -24,7 +24,7 @@ constexpr IoResult ValidatePluginPath(std::string_view path) noexcept {
 ```
 
 - **What:** проверить путь до обращения к ядру (та же функция режет побеги в хосте).
-- **Low-level:** 
+- **Low-level:** один проход по байтам, без вербов хоста.
 - **Cost:** нет аллокаций, нет блокировок.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -41,7 +41,7 @@ inline IoPathBuf MakeIoPath(std::string_view path) noexcept {
 ```
 
 - **What:** построить IoPathBuf из string_view (валидация + NUL-терминатор).
-- **Low-level:** 
+- **Low-level:** ValidatePluginPath плюс ручной цикл, без вербов хоста.
 - **Cost:** нет аллокаций; 129 байт на стеке вызывающего.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -58,7 +58,7 @@ inline IoResult Load(std::string_view path, void *out, size_t cap, size_t *out_u
 ```
 
 - **What:** прочитать файл плагина; out == nullptr — только узнать размер.
-- **Low-level:** 
+- **Low-level:** один верб Io_Load (сначала ждёт дописку своего файла — чтение после Write/Append видит свежее, включая недосброшенный хвост, — затем читает синхронно).
 - **Cost:** одна копия в буфер вызывающего; блокировок плагина нет.
 - **Thread:** любой поток; колбэк ядра не требуется.
 - **Unit:** —
@@ -75,7 +75,7 @@ inline IoResult Write(std::string_view path, const void *data, size_t size) noex
 ```
 
 - **What:** перезаписать файл плагина целиком (settings.json пишет этим).
-- **Low-level:** 
+- **Low-level:** один верб Io_Write (операция ставится фоновому писарю ядра; диск трогает только его поток, игровой не ждёт). Видимость на диске — после Flush/выгрузки; Load после Write видит свежее (ждёт очередь).
 - **Cost:** одна копия в очередь ядра; диска может не быть до Flush.
 - **Thread:** любой поток; колбэк ядра не требуется.
 - **Unit:** —
@@ -92,7 +92,7 @@ inline IoResult Append(std::string_view path, const void *data, size_t size) noe
 ```
 
 - **What:** дописать в конец файла; ядро копит мелкие дописки и сбрасывает пачкой.
-- **Low-level:** 
+- **Low-level:** один верб Io_Append (сброс — Flush или выгрузка плагина).
 - **Cost:** копия в ядерный буфер дописок; диска может не быть до Flush.
 - **Thread:** любой поток; колбэк ядра не требуется.
 - **Unit:** —
@@ -109,7 +109,7 @@ inline IoResult Flush() noexcept {
 ```
 
 - **What:** сбросить все накопленные Append-дописки плагина на диск.
-- **Low-level:** 
+- **Low-level:** один верб Io_Flush.
 - **Cost:** одна групповая запись на файл с pending-дописками.
 - **Thread:** любой поток; выгрузка плагина сбрасывает автоматически.
 - **Unit:** —

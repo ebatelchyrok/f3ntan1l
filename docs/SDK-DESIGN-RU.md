@@ -123,7 +123,7 @@ struct CNPC_Fields {                       // примесь к CNPC, не от�
 
 Сейчас состояние неровное: `Distance/Duration/Damage/Mana/Health/Gold/AngleDeg` и литералы (`1200_u`, `0.5_s`, `80_ms`, `200_hp`) уже есть, но `Seconds/Radians` в `types.hpp` — `using` на `float`, т.е. взаимозаменяемы с любым float и друг с другом. Целевое состояние — все единицы измерения и все «пространства» — непрозрачные strong types с явными конверсиями:
 
-```cpp
+```c++
 namespace dota {
 struct Seconds  { float v; /* только явные операции */ };
 struct Radians  { float v; };
@@ -415,7 +415,7 @@ auto cast = plan_combo() | continues_on(Phase<TickPhase::Orders>()) | then(emit_
 **М2. Snapshot-consistent parallel reads.**
 Параллельный обход живого мира невозможен: мир меняется игровым потоком. Решение — платформа в начале тика делает **снапшот читаемой проекции мира** (SoA-колонки: позиции, HP, мана, команда, alive, модификаторы-битсеты — только то, что нужно query; не весь мир). Снапшот иммутабелен, версионирован номером тика, живёт до конца тика (+1 тик grace для опоздавших задач, затем `Jobs_SnapshotRelease`). Параллельные query (§6.5) и симуляция (§8) читают только снапшот — конкурентных чтений живого состояния не существует как класса.
 
-```cpp
+```c++
 auto snap = World::Snapshot();            // SnapshotView, тик N
 auto s = snap.Heroes().par().map(score).collect_sender();   // безопасно на воркерах
 // snap.Tick() == N всегда; живые Handle из снапшота перед действием перепроверяются (§8.4)

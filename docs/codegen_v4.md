@@ -169,7 +169,7 @@ struct SheepstickHex : BuffOf<SheepstickHex> {
 
 ### 3.3 Герой
 
-```cpp
+```c++
 /// Lion — Support, Disabler, Nuker, Initiator · Intelligence · сложность 1
 class Lion : public HeroOf<Lion, HeroId::Lion> {
 public:
@@ -195,7 +195,7 @@ public:
 
 ### 3.5 События
 
-```cpp
+```c++
 namespace dota::events {
 /// entity_hurt
 struct EntityHurt : EventOf<EntityHurt, GameEventId::EntityHurt> {

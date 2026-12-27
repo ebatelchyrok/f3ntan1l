@@ -7,7 +7,7 @@ void Bump() noexcept { ++mut_; }
 ```
 
 - **What:** bump the mutation generation after a mutating op.
-- **Low-level:** 
+- **Low-level:** counter increment, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -211,7 +211,7 @@ size_t Len() const noexcept { return count_; }
 ```
 
 - **What:** live element count, fn spelling.
-- **Low-level:** 
+- **Low-level:** header load, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -228,7 +228,7 @@ Option<T*> At(size_t idx) noexcept {
 ```
 
 - **What:** checked element access, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** owning thread only.
 - **Unit:** —
@@ -245,7 +245,7 @@ Option<const T*> At(size_t idx) const noexcept {
 ```
 
 - **What:** checked const element access, empty Option when out of range.
-- **Low-level:** 
+- **Low-level:** bounds compare, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread while the buffer is not mutated.
 - **Unit:** —
@@ -262,7 +262,7 @@ uint32_t Mutation() const noexcept { return mut_; }
 ```
 
 - **What:** mutation generation, bumps on every mutating op.
-- **Low-level:** 
+- **Low-level:** header load, no host verbs.
 - **Cost:** O(1), no locks.
 - **Thread:** any thread.
 - **Unit:** —
@@ -330,7 +330,7 @@ void Clear() noexcept {
 ```
 
 - **What:** destroy all elements, keep capacity.
-- **Low-level:** 
+- **Low-level:** T dtors only, no host verbs.
 - **Cost:** O(count) destructor calls, no locks.
 - **Thread:** owning thread only.
 - **Unit:** —

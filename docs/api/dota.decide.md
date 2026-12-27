@@ -7,7 +7,7 @@ template <typename F> void Publish(const typename F::Value &v, Pub p) noexcept {
 ```
 
 - **What:** записать факт типа F (необъявленный тип не соберётся).
-- **Low-level:** 
+- **Low-level:** запись слота, вербов нет.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** только стадия восприятия/решения своего тика.
 - **Unit:** —
@@ -24,7 +24,7 @@ template <typename F> fn::Option<typename F::Value> Get(float now) const noexcep
 ```
 
 - **What:** живое значение факта (пусто, если не писали или протух).
-- **Low-level:** 
+- **Low-level:** чтение слота + DecayConf, вербов нет.
 - **Cost:** O(1), копия значения в Option.
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -41,7 +41,7 @@ template <typename F> float Confidence(float now) const noexcept {
 ```
 
 - **What:** текущая уверенность факта с учётом устаревания (0 — нет/протух).
-- **Low-level:** 
+- **Low-level:** чтение слота + DecayConf, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -58,7 +58,7 @@ template <typename F> bool Expired(float now) const noexcept {
 ```
 
 - **What:** протух ли факт (не писали либо уверенность не выше kMinConf).
-- **Low-level:** 
+- **Low-level:** чтение слота + DecayConf, вербов нет.
 - **Cost:** O(1).
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -75,7 +75,7 @@ template <typename F> Source SourceOf() const noexcept {
 ```
 
 - **What:** кем записан факт (источник последней публикации; валиден
-- **Low-level:** 
+- **Low-level:** чтение слота, вербов нет.
 - **Cost:** O(1).
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -92,7 +92,7 @@ template <typename F> float UpdatedAt() const noexcept {
 ```
 
 - **What:** время последней публикации факта (валидно только для живого
-- **Low-level:** 
+- **Low-level:** чтение слота, вербов нет.
 - **Cost:** O(1).
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -109,7 +109,7 @@ size_t FactCount() const noexcept { return sizeof...(Fs); }
 ```
 
 - **What:** число фактов доски (порядок объявления — порядок обхода).
-- **Low-level:** 
+- **Low-level:** sizeof...(Fs), вербов нет.
 - **Cost:** нет (константа сборки).
 - **Thread:** любая.
 - **Unit:** —
@@ -126,7 +126,7 @@ FactMeta MetaAt(size_t i, float now) const noexcept {
 ```
 
 - **What:** метаданные i-го факта (порядок объявления; детерминировано;
-- **Low-level:** 
+- **Low-level:** чтение слота, вербов нет.
 - **Cost:** O(N) по числу фактов.
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -143,7 +143,7 @@ private: template <typename F> FactMeta MetaOf(float now) const noexcept {
 ```
 
 - **What:** метаданные одного факта по типу (для перечисления MetaAt).
-- **Low-level:** 
+- **Low-level:** чтение слота + DecayConf, вербов нет.
 - **Cost:** O(1).
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -160,7 +160,7 @@ template <size_t... Is> FactMeta MetaAtImpl(size_t i, float now, std::index_sequ
 ```
 
 - **What:** развернуть пакет фактов и взять i-й (первое совпадение индекса).
-- **Low-level:** 
+- **Low-level:** fold по пакету, вербов нет.
 - **Cost:** O(N) по числу фактов.
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -177,7 +177,7 @@ inline Pick Choose(const Scored *first, const Scored *last, ChooseCfg cfg) noexc
 ```
 
 - **What:** выбор варианта (I-09): максимум оценки не ниже min_score;
-- **Low-level:** 
+- **Low-level:** два линейных прохода по массиву автора, вербов нет.
 - **Cost:** O(N) без аллокаций.
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -194,7 +194,7 @@ bool Push(const Order &o) noexcept {
 ```
 
 - **What:** добавить заявку (false — очередь полна).
-- **Low-level:** 
+- **Low-level:** запись в массив, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -211,7 +211,7 @@ size_t Size() const noexcept { return n_; }
 ```
 
 - **What:** число заявок в очереди.
-- **Low-level:** 
+- **Low-level:** чтение счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** любая стадия своего тика.
 - **Unit:** —
@@ -228,7 +228,7 @@ const Order &At(size_t i) const noexcept {
 ```
 
 - **What:** i-я заявка (порядок предложений решения).
-- **Low-level:** 
+- **Low-level:** индекс в массив, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия ордеров своего тика.
 - **Unit:** —
@@ -245,7 +245,7 @@ void Clear() noexcept { n_ = 0; }
 ```
 
 - **What:** очистить очередь (после Flush или отмены плана).
-- **Low-level:** 
+- **Low-level:** сброс счётчика, вербов нет.
 - **Cost:** нет.
 - **Thread:** owning thread тика.
 - **Unit:** —
@@ -262,7 +262,7 @@ template <typename F> void Publish(const typename F::Value &v, float conf, float
 ```
 
 - **What:** опубликовать факт (источник по умолчанию — восприятие).
-- **Low-level:** 
+- **Low-level:** Board::Publish, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия восприятия своего тика.
 - **Unit:** —
@@ -279,7 +279,7 @@ float Now() const noexcept { return now_; }
 ```
 
 - **What:** время тика, для которого собираются факты.
-- **Low-level:** 
+- **Low-level:** чтение поля, вербов нет.
 - **Cost:** нет.
 - **Thread:** стадия восприятия своего тика.
 - **Unit:** —
@@ -296,7 +296,7 @@ template <typename F> fn::Option<typename F::Value> Get() const noexcept {
 ```
 
 - **What:** живое значение факта (пусто — нет или протух).
-- **Low-level:** 
+- **Low-level:** Board::Get, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -313,7 +313,7 @@ template <typename F> float Confidence() const noexcept {
 ```
 
 - **What:** уверенность факта с учётом устаревания.
-- **Low-level:** 
+- **Low-level:** Board::Confidence, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -330,7 +330,7 @@ template <typename F> Source SourceOf() const noexcept {
 ```
 
 - **What:** кем записан факт (запрос по источнику — поверх MetaAt доски).
-- **Low-level:** 
+- **Low-level:** Board::SourceOf, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -347,7 +347,7 @@ template <typename F> float UpdatedAt() const noexcept {
 ```
 
 - **What:** время последней публикации факта.
-- **Low-level:** 
+- **Low-level:** Board::UpdatedAt, вербов нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -364,7 +364,7 @@ float Now() const noexcept { return now_; }
 ```
 
 - **What:** время тика, для которого принимается решение.
-- **Low-level:** 
+- **Low-level:** чтение поля, вербов нет.
 - **Cost:** нет.
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -381,7 +381,7 @@ bool Propose(const Order &o) noexcept { return out_->Push(o); }
 ```
 
 - **What:** предложить приказ (единственный выход стадии решения).
-- **Low-level:** 
+- **Low-level:** OrderBuf::Push, вербов хоста нет.
 - **Cost:** O(1).
 - **Thread:** стадия решения своего тика.
 - **Unit:** —
@@ -398,7 +398,7 @@ template <typename Emit> void Flush(OrderBuf &buf, Emit emit) noexcept {
 ```
 
 - **What:** слить очередь заявок в вербы через колбэк вызывателя (единственная
-- **Low-level:** 
+- **Low-level:** вызовы emit по порядку + Clear; сами вербы — в emit.
 - **Cost:** O(N) вызовов emit, без аллокаций.
 - **Thread:** стадия ордеров игрового тика (эмиттер обязан быть noexcept).
 - **Unit:** —
@@ -415,7 +415,7 @@ template <typename B> void ObserveFoes(PerceiveCtx<B> &ctx, CHero me, Distance m
 ```
 
 - **What:** восприятие (I-04): видимые враги -> факты; невидимые протухают
-- **Low-level:** 
+- **Low-level:** Entities::Heroes + DistanceTo/HealthPct/Pos (схема, не RVA).
 - **Cost:** O(H) по числу героев, без аллокаций.
 - **Thread:** стадия восприятия игрового тика (чтение мира).
 - **Unit:** —

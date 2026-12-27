@@ -7,7 +7,7 @@ using LeafFn = BrickStatus (*)(void *ctx, float now_sec, float dt_sec) noexcept;
 ```
 
 - **What:** действие листа (вызывается из Tick вызывающего).
-- **Low-level:** 
+- **Low-level:** указатель плагина, без вербов хоста.
 - **Cost:** вызов плагина, без аллокаций.
 - **Thread:** поток Tick (Game или Worker — где тикает вызывающий).
 - **Unit:** —
@@ -24,7 +24,7 @@ template <typename Tag, typename T> constexpr Key<T> TypeKey() noexcept {
 ```
 
 - **What:** ключ из типа-тэга (ид без строк: TypeId<Tag>()).
-- **Low-level:** 
+- **Low-level:** TypeId, без вербов.
 - **Cost:** нет.
 - **Thread:** любой.
 - **Unit:** —
@@ -41,7 +41,7 @@ template <typename T> fn::Option<T> Get(Key<T> key) const noexcept {
 ```
 
 - **What:** прочитать слот (пусто — ключа нет).
-- **Low-level:** 
+- **Low-level:** линейный скан id, без вербов.
 - **Cost:** O(слоты), без аллокаций.
 - **Thread:** owning thread доски.
 - **Unit:** —
@@ -58,7 +58,7 @@ template <typename T> bool Set(Key<T> key, T value) noexcept {
 ```
 
 - **What:** записать слот (false — нет места; старое значение затирается).
-- **Low-level:** 
+- **Low-level:** скан + Push/перезапись, без вербов.
 - **Cost:** O(слоты), без аллокаций.
 - **Thread:** owning thread доски.
 - **Unit:** —
@@ -75,7 +75,7 @@ void Clear() noexcept {
 ```
 
 - **What:** сбросить все слоты (дерево начинает с чистой доски).
-- **Low-level:** 
+- **Low-level:** Clear трёх векторов, без вербов.
 - **Cost:** O(слоты).
 - **Thread:** owning thread доски.
 - **Unit:** —
@@ -92,7 +92,7 @@ uint32_t Size() const noexcept {
 ```
 
 - **What:** число занятых слотов (диагностика переполнения доской).
-- **Low-level:** 
+- **Low-level:** сумма Size, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread доски.
 - **Unit:** —
@@ -109,7 +109,7 @@ inline uint64_t ComputeSpecId(const NodeDesc *nodes, uint16_t n) noexcept {
 ```
 
 - **What:** FNV-свёртка спеки (привязка снимка к статике; смена спеки = сброс).
-- **Low-level:** 
+- **Low-level:** HashCombine над полями дескрипторов, без вербов.
 - **Cost:** O(узлы), без аллокаций.
 - **Thread:** любой.
 - **Unit:** —
@@ -126,7 +126,7 @@ bool Validate() const noexcept {
 ```
 
 - **What:** структурная проверка спеки (диапазоны, арности, счётчики,
-- **Low-level:** 
+- **Low-level:** сканы массива + итеративный DFS, без вербов.
 - **Cost:** O(узлы^2), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -143,7 +143,7 @@ uint64_t SpecId() const noexcept { return spec_id_; }
 ```
 
 - **What:** FNV-свёртка спеки (привязка снимков и дампов).
-- **Low-level:** 
+- **Low-level:** чтение поля, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -160,7 +160,7 @@ fn::Node &Trace() noexcept { return node_; }
 ```
 
 - **What:** трасса узла (общий формат Y-23; fn::AsTask(trace) ждёт дерево).
-- **Low-level:** 
+- **Low-level:** доступ к Node, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -177,7 +177,7 @@ const fn::Node &Trace() const noexcept { return node_; }
 ```
 
 - **What:** трасса узла (константный доступ для инспектора).
-- **Low-level:** 
+- **Low-level:** доступ к Node, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -194,7 +194,7 @@ Board &BoardRef() noexcept { return board_; }
 ```
 
 - **What:** общая доска дерева (ключи плагина, значения перетиков).
-- **Low-level:** 
+- **Low-level:** доступ к Board, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -211,7 +211,7 @@ const Board &BoardRef() const noexcept { return board_; }
 ```
 
 - **What:** общая доска дерева (константный доступ).
-- **Low-level:** 
+- **Low-level:** доступ к Board, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -228,7 +228,7 @@ BrickStatus NodeStatus(uint16_t i) const noexcept {
 ```
 
 - **What:** последний статус узла (живые статусы для инспектора U).
-- **Low-level:** 
+- **Low-level:** чтение массива, без вербов.
 - **Cost:** нет.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -245,7 +245,7 @@ void Reset(uint16_t root) noexcept {
 ```
 
 - **What:** сбросить поддерево в Idle (прерывание Running-ветви).
-- **Low-level:** 
+- **Low-level:** рекурсия по детям, без вербов.
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -262,7 +262,7 @@ BrickStatus Tick(uint16_t root, void *ctx, float now_sec, float dt_sec) noexcept
 ```
 
 - **What:** тикнуть дерево от корня (рекурсия по глубине, не по числу узлов).
-- **Low-level:** 
+- **Low-level:** обход с хуками плагина, статусы в массивы, без вербов хоста.
 - **Cost:** O(посещённые узлы) — обычно активная ветвь, без аллокаций.
 - **Thread:** поток вызывающего (Game или Worker); своих потоков нет.
 - **Unit:** —
@@ -279,7 +279,7 @@ bool Save(uint8_t *buf, size_t cap, size_t &out_n, uint16_t root = 0) const noex
 ```
 
 - **What:** сохранить рантайм в буфер вызывающего (перезагрузка K).
-- **Low-level:** 
+- **Low-level:** ser::WriteMessage поверх reflect-агрегата, без вербов.
 - **Cost:** O(узлы + слоты), два прохода; без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -296,7 +296,7 @@ bool Restore(const uint8_t *buf, size_t n, uint16_t root, float now_sec) noexcep
 ```
 
 - **What:** восстановить рантайм (чужой/битый снимок — false, живой конфиг и доска не меняются).
-- **Low-level:** 
+- **Low-level:** ser::ParseMessage + полная проверка до мутации, без вербов.
 - **Cost:** O(узлы + слоты), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -313,7 +313,7 @@ template <size_t N> void WriteDot(fn::StrBuf<N> &sb) const noexcept {
 ```
 
 - **What:** выгрузить схему в Graphviz dot (документация, Y: "одной командой").
-- **Low-level:** 
+- **Low-level:** Append в StrBuf вызывающего, ид — десятичные, без вербов.
 - **Cost:** O(узлы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -330,7 +330,7 @@ template <typename Buf> void WriteJson(fn::JsonWriter<Buf> &w) const noexcept {
 ```
 
 - **What:** выгрузить схему, рантайм и доску в JSON (инспектор U).
-- **Low-level:** 
+- **Low-level:** JsonWriter вызывающего, без вербов.
 - **Cost:** O(узлы + слоты + трасса), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -364,7 +364,7 @@ void Note(uint16_t i, BrickStatus s, float now_sec, uint64_t reason) noexcept {
 ```
 
 - **What:** записать смену статуса узла (Running — только корень/аборты).
-- **Low-level:** 
+- **Low-level:** сравнение + SetStatus, без вербов.
 - **Cost:** O(1).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -381,7 +381,7 @@ void ResetSubtree(uint16_t i, float now_sec, uint64_t reason, uint16_t depth = 0
 ```
 
 - **What:** сбросить поддерево (аборт Running-ветви условием).
-- **Low-level:** 
+- **Low-level:** рекурсия по детям + запись Cancelled, без вербов.
 - **Cost:** O(поддерево).
 - **Thread:** owning thread.
 - **Unit:** —
@@ -398,7 +398,7 @@ BrickStatus TickNode(uint16_t i, void *ctx, float now_sec, float dt_sec, uint16_
 ```
 
 - **What:** тикнуть узел (диспетч по Kind, рекурсия по глубине).
-- **Low-level:** 
+- **Low-level:** switch + хуки плагина, без вербов хоста.
 - **Cost:** O(поддерево), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -415,7 +415,7 @@ BrickStatus TickSequence(uint16_t i, void *ctx, float now_sec, float dt_sec, boo
 ```
 
 - **What:** Sequence/Selector (память или реактивный с прерыванием).
-- **Low-level:** 
+- **Low-level:** цикл по детям, сброс вытесненных, без вербов хоста.
 - **Cost:** O(дети + сбросы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -432,7 +432,7 @@ void AbortRunning(uint16_t i, float now_sec) noexcept {
 ```
 
 - **What:** сбросить всех Running-детей (решение Parallel принято).
-- **Low-level:** 
+- **Low-level:** цикл + ResetSubtree, без вербов.
 - **Cost:** O(дети), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -449,7 +449,7 @@ void AbortSiblings(uint16_t i, int16_t except, float now_sec) noexcept {
 ```
 
 - **What:** сбросить Running-братьев (условие опередило работающую ветвь).
-- **Low-level:** 
+- **Low-level:** цикл + ResetSubtree, без вербов.
 - **Cost:** O(братья), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -466,7 +466,7 @@ BrickStatus TickParallel(uint16_t i, void *ctx, float now_sec, float dt_sec, uin
 ```
 
 - **What:** Parallel (всех детей каждый тик; успех при succ>=need; Idle или Cancelled ребёнка — нарушение контракта и Failure с записью).
-- **Low-level:** 
+- **Low-level:** цикл по детям, сброс остальных по решению, без вербов.
 - **Cost:** O(дети + сбросы), без аллокаций.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -483,7 +483,7 @@ BrickStatus TickRepeat(uint16_t i, void *ctx, float now_sec, float dt_sec, uint1
 ```
 
 - **What:** Repeat (ребёнок param раз подряд; провал ребёнка, его Idle или Cancelled = провал).
-- **Low-level:** 
+- **Low-level:** счётчик в cursor_, сброс по терминалу, без вербов.
 - **Cost:** O(1) + тик ребёнка.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -500,7 +500,7 @@ BrickStatus TickRetry(uint16_t i, void *ctx, float now_sec, float dt_sec, uint16
 ```
 
 - **What:** Retry (повторы при провале; param попыток сверх первой).
-- **Low-level:** 
+- **Low-level:** счётчик в cursor_, сброс ребёнка, без вербов.
 - **Cost:** O(1) + тик ребёнка.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -517,7 +517,7 @@ BrickStatus TickTimeout(uint16_t i, void *ctx, float now_sec, float dt_sec, uint
 ```
 
 - **What:** Timeout (провал ребёнка по истечении budget_sec, со сбросом).
-- **Low-level:** 
+- **Low-level:** старт в stamp_, сброс по сроку, без вербов.
 - **Cost:** O(1) + тик ребёнка.
 - **Thread:** owning thread.
 - **Unit:** —
@@ -534,7 +534,7 @@ BrickStatus TickCooldown(uint16_t i, void *ctx, float now_sec, float dt_sec, uin
 ```
 
 - **What:** Cooldown (не чаще раза в budget_sec; в окне — Failure со сбросом ребёнка, без его тика).
-- **Low-level:** 
+- **Low-level:** метка в stamp_, ребёнок не тикает в окне, без вербов.
 - **Cost:** O(1) (+ тик ребёнка вне окна).
 - **Thread:** owning thread.
 - **Unit:** —

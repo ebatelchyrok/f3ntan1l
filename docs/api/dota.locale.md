@@ -7,7 +7,7 @@ inline const char *FindText(const Entry *table, size_t n, std::string_view key) 
 ```
 
 - **What:** текст по ключу в одной таблице; nullptr, если ключа нет.
-- **Low-level:** 
+- **Low-level:** линейный поиск по малой таблице (ключи пакета — десятки), без вербов хоста.
 - **Cost:** O(N) сравнений строк, без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -24,7 +24,7 @@ inline Resolved Resolve(std::string_view key, const Entry *table, size_t n, cons
 ```
 
 - **What:** разрешить ключ: сначала активная таблица языка, затем запасная (английская, en.json покрывает все ключи). Ключа нет нигде — текст "?", fell_back=true (пустой строки в UI не бывает).
-- **Low-level:** 
+- **Low-level:** два FindText, без вербов хоста.
 - **Cost:** O(N), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -41,7 +41,7 @@ constexpr char GroupSep(Lang lang) noexcept {
 ```
 
 - **What:** разделитель групп разрядов: RU — пробел, EN — запятая.
-- **Low-level:** 
+- **Low-level:** тернарник, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr char DecimalSep(Lang lang) noexcept {
 ```
 
 - **What:** десятичный разделитель: RU — запятая, EN — точка.
-- **Low-level:** 
+- **Low-level:** тернарник, без вербов хоста.
 - **Cost:** ноль.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -75,7 +75,7 @@ template <size_t N> void AppendGrouped(::fn::StrBuf<N> &out, uint64_t value, Lan
 ```
 
 - **What:** целая часть числа группами по три с языковым разделителем.
-- **Low-level:** 
+- **Low-level:** стековый буфер цифр, без вербов хоста и CRT.
 - **Cost:** O(цифры), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -92,7 +92,7 @@ template <size_t N> void FormatNumber(::fn::StrBuf<N> &out, int64_t value, Lang 
 ```
 
 - **What:** целое со знаком с группировкой ("1 234 567" / "1,234,567").
-- **Low-level:** 
+- **Low-level:** знак + AppendGrouped, без вербов хоста и CRT.
 - **Cost:** O(цифры), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -109,7 +109,7 @@ template <size_t N> void FormatNumber(::fn::StrBuf<N> &out, double value, int pr
 ```
 
 - **What:** дробное с фиксированной точностью и языковыми разделителями ("3,14" / "3.14", "1 234,50" / "1,234.50").
-- **Low-level:** 
+- **Low-level:** знак + целая часть + округление дроби полувверх, без вербов хоста и CRT.
 - **Cost:** O(цифры), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —
@@ -126,7 +126,7 @@ template <size_t N> void FormatClock(::fn::StrBuf<N> &out, double seconds) noexc
 ```
 
 - **What:** длительность компактными часами "M:SS" / "H:MM:SS" (таймеры, кулдауны). Цифры одинаковы в обоих языках; отрицательное — "0:00".
-- **Low-level:** 
+- **Low-level:** целочисленная арифметика + AppendUInt, без вербов хоста и CRT.
 - **Cost:** O(1), без аллокаций.
 - **Thread:** любой поток, любая фаза тика.
 - **Unit:** —

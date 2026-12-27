@@ -143,7 +143,7 @@ template <typename T> FN_NOINLINE Option<T> Option<T>::FromCoro(std::coroutine_h
 ```
 
 - **What:** drain an Option coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** 
+- **Low-level:** coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —
@@ -432,7 +432,7 @@ template <typename T> template <typename FnT> const Option<T>& Option<T>::Inspec
 ```
 
 - **What:** observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -449,7 +449,7 @@ template <typename T> template <typename FnT> Option<T>&& Option<T>::Inspect(FnT
 ```
 
 - **What:** observe the value without changing it (Tap alias, SAM-184).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -466,7 +466,7 @@ template <typename T> detail::OptTryConst<T> Option<T>::Try(std::source_location
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -483,7 +483,7 @@ template <typename T> detail::OptTryMut<T> Option<T>::Try(std::source_location l
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -500,7 +500,7 @@ template <typename T> detail::OptTryMove<T> Option<T>::Try(std::source_location 
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -534,7 +534,7 @@ constexpr bool HasValue() const noexcept { return p_ != nullptr; }
 ```
 
 - **What:** true when a reference is bound.
-- **Low-level:** 
+- **Low-level:** none (pointer test).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -551,7 +551,7 @@ T& Value() noexcept {
 ```
 
 - **What:** bound reference (checked; FN_ASSERT reports the site in release).
-- **Low-level:** 
+- **Low-level:** none (pointer dereference).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -568,7 +568,7 @@ const T& Value() const noexcept {
 ```
 
 - **What:** bound reference, read-only (checked).
-- **Low-level:** 
+- **Low-level:** none (pointer dereference).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -585,7 +585,7 @@ T& ValueOr(T& fallback) const noexcept { return p_ != nullptr ? *p_ : fallback; 
 ```
 
 - **What:** bound reference or the fallback reference.
-- **Low-level:** 
+- **Low-level:** none (pointer test).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -738,7 +738,7 @@ template <typename FnT> const Option& Inspect(FnT&& fn) const& noexcept(std::is_
 ```
 
 - **What:** observe the borrowed value without changing it (Tap alias).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -755,7 +755,7 @@ template <typename FnT> Option&& Inspect(FnT&& fn) && noexcept(std::is_nothrow_i
 ```
 
 - **What:** observe the borrowed value without changing it (Tap alias).
-- **Low-level:** 
+- **Low-level:** none (direct call).
 - **Cost:** zero.
 - **Thread:** any.
 - **Unit:** —
@@ -772,7 +772,7 @@ detail::OptTryConst<T&> Try(std::source_location loc = std::source_location::cur
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -789,7 +789,7 @@ detail::OptTryMut<T&> Try(std::source_location loc = std::source_location::curre
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -806,7 +806,7 @@ detail::OptTryMove<T&> Try(std::source_location loc = std::source_location::curr
 ```
 
 - **What:** named early-exit point; co_await it to leave on empty (SAM-184).
-- **Low-level:** 
+- **Low-level:** Option awaiter in Option coroutines, ErrorTraits default in Result ones.
 - **Cost:** zero (one pointer + source_location).
 - **Thread:** any.
 - **Unit:** —
@@ -959,7 +959,7 @@ template <typename T> FN_NOINLINE Option<T&> Option<T&>::FromCoro(std::coroutine
 ```
 
 - **What:** drain an Option<T&> coroutine ramp into a value (CoroCarrier conversion).
-- **Low-level:** 
+- **Low-level:** coroutine_handle resume/destroy; frame via detail::CoroFrameAlloc.
 - **Cost:** zero (one resume + destroy, no allocation).
 - **Thread:** any (synchronous ramp: resumes inline on the caller thread).
 - **Unit:** —

@@ -7,7 +7,7 @@ constexpr Duration ToDuration() const noexcept {
 ```
 
 - **What:** тик в длительность через частоту тика хоста (30 тиков/с).
-- **Low-level:** 
+- **Low-level:** чистое constexpr-умножение, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** Duration (тип возврата)
@@ -24,7 +24,7 @@ static constexpr Tick FromDuration(Duration d) noexcept {
 ```
 
 - **What:** длительность в тик с округлением до ближайшего (RoundToTicks).
-- **Low-level:** 
+- **Low-level:** чистое constexpr-умножение, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -41,7 +41,7 @@ static constexpr GameTime FromSeconds(float seconds) noexcept {
 ```
 
 - **What:** точка из секунд матча (чтение GameRules_GetGameTime на стороне хоста).
-- **Low-level:** 
+- **Low-level:** тонкая обёртка, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -58,7 +58,7 @@ constexpr Tick ToTick() const noexcept {
 ```
 
 - **What:** точка в номер тика через частоту тика хоста (округление RoundToTicks).
-- **Low-level:** 
+- **Low-level:** чистое constexpr-умножение, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -75,7 +75,7 @@ static constexpr GameTime FromTick(Tick t) noexcept {
 ```
 
 - **What:** номер тика в точку матча (тик k = k/30 с).
-- **Low-level:** 
+- **Low-level:** чистое constexpr-деление, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -92,7 +92,7 @@ static constexpr EngineTime FromSeconds(float seconds) noexcept {
 ```
 
 - **What:** точка из секунд движка (чтение Clock_GetEngineTime на стороне хоста).
-- **Low-level:** 
+- **Low-level:** тонкая обёртка, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any; constant-evaluated.
 - **Unit:** —
@@ -109,7 +109,7 @@ static constexpr WallTime FromSeconds(double seconds) noexcept {
 ```
 
 - **What:** точка из секунд монотонных часов ОС (чтение NanoTime на стороне хоста).
-- **Low-level:** 
+- **Low-level:** тонкая обёртка, ни во что не lowers.
 - **Cost:** 0 байт в .obj; один регистр.
 - **Thread:** any (обычно поток профайлера/логов); constant-evaluated.
 - **Unit:** —
