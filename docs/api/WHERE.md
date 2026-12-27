@@ -1242,7 +1242,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::sim::ApplyPlanChecked` | `sdk/include/dota/sim_search.hpp` | приказы плана только своих юнитов (W-13, граница ветви/игры): шаги |
 | `dota::sim::BranchVerdictName` | `sdk/include/dota/sim_inspect.hpp` | имя причины для лога и оверлея отладчика (W-15). |
 | `dota::sim::BuildJointPlans` | `sdk/include/dota/sim_search.hpp` | совместные планы из вариантов по юнитам (W-07, декомпозиция): смешанная |
-| `dota::sim::CalibrationError` | `sdk/include/dota/sim_accuracy.hpp` | средняя \|шанс − факт\| по пачке (0 — идеальная калибровка); пустая |
+| `dota::sim::CalibrationError` | `sdk/include/dota/sim_accuracy.hpp` | калибровочная ошибка уверенности ECE по пачке (W-14): по каждому из |
 | `dota::sim::Capture` | `sdk/include/dota/sim.hpp` | тело World::Capture (определение вне класса — однострочные ctor |
 | `dota::sim::CheckAccuracy` | `sdk/include/dota/sim_accuracy.hpp` | сверяет прогноз модели с тем, что случилось (W-14): построчно hp, |
 | `dota::sim::CheckAllFidelities` | `sdk/include/dota/sim_accuracy.hpp` | прогоняет основу на всех точностях и сверяет каждую с реальностью |

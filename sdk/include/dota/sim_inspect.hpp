@@ -4,8 +4,9 @@
 //
 // Read-only вид дерева последнего поиска: варианты (хеш плана), значения
 // (mean/worst/chance/unknown из Outcome), причина выбора (BranchVerdict:
-// победа, уточнение, очередь, скоринг, отсечение грубым проходом, визит не
-// дошёл). Подключение к отладчику/рисованию — через эти данные: оверлей
+// победа, уточнение, очередь, скоринг, отсечение грубым проходом, дубликат
+// плана, визит не дошёл). Подключение к отладчику/рисованию — через эти
+// данные: оверлей
 // рисует призраки лучшей ветви, лог — BranchVerdictName; новых вербов и
 // бампа ABI нет (AGENTS.md §4: ABI только через X-таблицу).
 //
@@ -16,7 +17,9 @@
 // одного плана показывают один и тот же Winner-вердикт на каждом повторе.
 //
 // shortcut: инспектор — срез состояния, живёт пока жив SearchState; union
-// истории тиков нет (апгрейд — рекордер W-15: «сохранить ветвь в файл»).
+// истории тиков нет (апгрейд — рекордер W-15: «сохранить ветвь в файл»);
+// Ghost<T>-оверлей рисует отладчик по BranchTree, файловый рекордер ветви
+// в объём SAM-234 не входит.
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
 // типизированные enum-ID, Duration, хеши планов; без исключений/RTTI/
@@ -30,8 +33,10 @@
 namespace dota::sim {
 
 // What: причина выбора ветви в дереве поиска (W-15): победа, уточнение на
-// refine-точности, очередь уточнения, скоринг грубого прохода, отсечение
-// грубым проходом (в refine-набор не вошла), визит грубого прохода не дошёл.
+// refine-точности, очередь уточнения, скоринг (при refine_top == 0 — сразу
+// на refine-точности), отсечение грубым проходом (в refine-набор не вошла),
+// дубликат плана (дедупликация свела его к первому вхождению), визит не
+// дошёл.
 // Low-level: plain enum, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -41,7 +46,8 @@ enum class BranchVerdict : uint8_t {
   QueuedForRefine = 2,
   Scored = 3,
   CutByCoarse = 4,
-  Unvisited = 5
+  Unvisited = 5,
+  Duplicate = 6
 };
 
 // What: имя причины для лога и оверлея отладчика (W-15).
@@ -68,6 +74,8 @@ constexpr std::string_view BranchVerdictName(BranchVerdict v) noexcept {
     return "cut_by_coarse";
   case BranchVerdict::Unvisited:
     return "unvisited";
+  case BranchVerdict::Duplicate:
+    return "duplicate";
   }
   return "?";
 }
@@ -103,13 +111,13 @@ struct BranchTree {
 // What: срез дерева поиска: варианты, значения, причины выбора (W-15).
 // Read-only: состояние не меняется, вербов нет, аллокаций нет.
 // Low-level: ComboPlan/PlanHash + сканы таблиц состояния, вербов нет.
-// Cost: O(комбинаций x (план + refine-набор + dedupe-таблица)), без
-// аллокаций и локов.
+// Cost: O(комбинаций x (план + refine-набор + dedupe-таблица + дубликаты)),
+// без аллокаций и локов.
 // Thread: owning thread поиска (SearchState — не shared).
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Costly — O(комбинаций x (план + refine-набор + dedupe-таблица)), без аллокаций и локов.
+// Price: Costly — O(комбинаций x (план + refine-набор + dedupe-таблица + дубликаты)), без аллокаций и локов.
 // Source: —
 // Since: —
 inline BranchTree InspectSearch(const SearchState& st) noexcept {
@@ -147,6 +155,21 @@ inline BranchTree InspectSearch(const SearchState& st) noexcept {
         break;
       }
     }
+    // Дедупликация как в SearchStep: runs == 1 и движковая политика врага.
+    const uint32_t runs = detail::RunCount(st.cfg);
+    const bool dedupe = runs == 1u &&
+                        (st.cfg.enemy.policy == EnemyPolicy::Passive ||
+                         st.cfg.enemy.policy == EnemyPolicy::Likely ||
+                         st.cfg.enemy.policy == EnemyPolicy::Worst);
+    bool duplicate = false;
+    if (dedupe && j > 0u) {
+      for (uint32_t i = 0u; i < j; ++i) {
+        if (t.nodes[i].plan_hash == key) {
+          duplicate = true;
+          break;
+        }
+      }
+    }
     bool visited = st.refining;  // refine-набор строится после полного прохода
     if (!visited && st.combos > 0u) {
       for (uint32_t k = 0u; k < st.cursor; ++k) {
@@ -168,7 +191,9 @@ inline BranchTree InspectSearch(const SearchState& st) noexcept {
     } else if (in_refine) {
       v.verdict =
           refine_done ? BranchVerdict::Refined : BranchVerdict::QueuedForRefine;
-    } else if (st.refining) {
+    } else if (duplicate) {
+      v.verdict = BranchVerdict::Duplicate;
+    } else if (st.refining && st.cfg.refine_top != 0u) {
       v.verdict = BranchVerdict::CutByCoarse;
       ++t.cut;
     } else {

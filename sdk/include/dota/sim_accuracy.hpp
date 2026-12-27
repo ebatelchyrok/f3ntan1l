@@ -3,12 +3,15 @@
 // SAM-234 [plan v3 W-14; В6-5]: проверка точности модели мира на записи.
 //
 // Прогон модели на записи: вызывающий код берёт записанный снимок `before`,
-// накатывает в форке те же ордеры (Attack/Cast/MoveTo уже лежат в строках или
+// накатывает в форке те же ордера (Attack/Cast/MoveTo уже лежат в строках или
 // подаются до Advance) и двигает время; итог сверяется с тем, что случилось
 // на самом деле (`actual`) через CheckAccuracy. Отчёт — расхождения по
-// здоровью, позиции, времени горизонта и доля промахов «убил или нет»;
-// калибровка уверенности («0.8 сбывается в 80% случаев») считается пачкой
-// CalibrationBatch поверх многих прогонов, а не одного отчёта.
+// здоровью, позиции, времени горизонта, доля промахов «убил или нет» и
+// разбивка по способностям (AbilityAccuracy: id, расхождение описания,
+// тайминга ready_at, unknown, худшие hp/pos/kill строк с этой способностью).
+// Калибровка уверенности («0.8 сбывается в 80% случаев») считается пачкой
+// CalibrationBatch поверх многих прогонов как взвешенная по бинам
+// калибровочная ошибка (ECE, 10 бинов), а не как MAE одного прогноза.
 // CheckAllFidelities прогоняет ту же основу на Coarse/Normal/Fine и показывает,
 // где модель врёт на каждой точности (W-04; после патча — прогон patch-day).
 //
@@ -17,6 +20,9 @@
 // отдельного тайминга событий нет (апгрейд — журнал событий ветви).
 // shortcut: unknown снижает уверенность потребителя (W-03), а не валит
 // AccuracyPasses: unknown_marks в отчёте есть, в отказе — нет.
+// shortcut: в строке World пока только слоты способностей (Unit не хранит
+// предметы), поэтому отчёт по способностям — AbilityAccuracy по id из
+// AbilitySpec; атрибуция предметов появится вместе с полями предметов строки.
 //
 // Zero-Hardcode, Dual-Backend, COFF-чистота (AGENTS.md §2-3): только Handle,
 // типизированные enum-ID, Duration, fn::Option; без исключений/RTTI/
@@ -28,15 +34,15 @@
 namespace dota::sim {
 
 // What: допуски сравнения прогноза с реальностью (W-14): здоровье, позиция,
-// время горизонта. Механика — только через именованную структуру (AGENTS.md
-// §2), не литералы в коде.
+// время горизонта. Значения по умолчанию — kDefaultAccuracyTolerance
+// (единственный источник: у полей нет собственных инициализаторов).
 // Low-level: plain data, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
 struct AccuracyTolerance {
-  float hp = 1.0f;
-  float pos = 1.0f;
-  float time = 0.001f;
+  float hp;
+  float pos;
+  float time;
 };
 
 // What: допуски по умолчанию: 1 hp, 1 юнит позиции, 1 мс горизонта.
@@ -44,6 +50,13 @@ struct AccuracyTolerance {
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
 inline constexpr AccuracyTolerance kDefaultAccuracyTolerance{1.0f, 1.0f, 0.001f};
+
+// What: максимум записей по способностям в одном отчёте (по id из
+// AbilitySpec; переполнение — счётчик ability_overflow, не затирание).
+// Low-level: константа, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+inline constexpr uint32_t kMaxAccuracyAbilities = 32u;
 
 // What: расхождение одной строки: |hp|, дистанция позиций (2D), флаг
 // «убил/не убил». compared — строка сравнивалась (ложь не ставится: отчёт
@@ -58,10 +71,30 @@ struct AccuracySample {
   bool compared = false;
 };
 
+// What: расхождения по одной способности (W-14): id, число строк с ней,
+// несовпадения AbilitySpec (id/урон/кулдаун/точка каста/мана/радиус/дальность/
+// вид/known), несовпадения ready_at сверх tol.time с худшей ошибкой, число
+// unknown-описаний, худшие hp/pos/kill-ошибки строк, где способность стоит.
+// Low-level: plain data, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+struct AbilityAccuracy {
+  Hash32 id = 0u;
+  uint32_t rows = 0u;
+  uint32_t spec_mismatches = 0u;
+  uint32_t ready_mismatches = 0u;
+  float max_ready_err = 0.0f;
+  uint32_t unknown = 0u;
+  float max_hp_err = 0.0f;
+  float max_pos_err = 0.0f;
+  uint32_t kill_mismatches = 0u;
+};
+
 // What: отчёт точности одного прогона (W-14): сколько строк сверено, худшие
 // ошибки hp/позиции/времени, число промахов «убил или нет», меток
 // «неизвестного» модели и строк вне допуска; size_mismatch — размеры миров
-// разошлись (сверено пересечение).
+// разошлись (сверено пересечение); abilities/ability_count — разбивка по
+// способностям (id из AbilitySpec строк).
 // Low-level: plain data, ни во что не lowers.
 // Cost: ноль; без аллокаций и локов.
 // Thread: any.
@@ -74,6 +107,9 @@ struct AccuracyReport {
   uint32_t unknown_marks = 0u;
   uint32_t over_tolerance = 0u;
   bool size_mismatch = false;
+  AbilityAccuracy abilities[kMaxAccuracyAbilities]{};
+  uint32_t ability_count = 0u;
+  uint32_t ability_overflow = 0u;
 };
 
 // What: расхождение одной строки прогноза с реальностью.
@@ -100,14 +136,16 @@ inline AccuracySample CompareUnit(const Unit& predicted, const Unit& actual) noe
 
 // What: сверяет прогноз модели с тем, что случилось (W-14): построчно hp,
 // позиции, флаг смерти; время — разница горизонтов; unknown — счётчик
-// модели, не отказ.
-// Low-level: цикл по строкам + CompareUnit, вербов нет.
-// Cost: O(строк), без аллокаций и локов.
+// модели, не отказ; разбивка по способностям строк (spec/ready_at/unknown и
+// худшие ошибки строки). NaN в данных не теряется: ошибка остаётся NaN,
+// попадает в over_tolerance и валит AccuracyPasses.
+// Low-level: цикл по строкам + CompareUnit + скан слотов способностей.
+// Cost: O(строк x слотов), без аллокаций и локов.
 // Thread: owning thread (миры — свои копии вызывающего).
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(строк), без аллокаций и локов.
+// Price: Cheap — O(строк x слотов), без аллокаций и локов.
 // Source: —
 // Since: —
 inline AccuracyReport CheckAccuracy(const World& predicted, const World& actual,
@@ -117,16 +155,81 @@ inline AccuracyReport CheckAccuracy(const World& predicted, const World& actual,
   const uint32_t n =
       predicted.Size() < actual.Size() ? predicted.Size() : actual.Size();
   r.compared = n;
+  auto note_ability = [&](Hash32 id, const AbilitySpec* pa,
+                          const AbilitySpec* aa, uint32_t slot,
+                          const Unit& up, const Unit& ua,
+                          const AccuracySample& s) {
+    AbilityAccuracy* e = nullptr;
+    for (uint32_t k = 0u; k < r.ability_count; ++k) {
+      if (r.abilities[k].id == id) {
+        e = &r.abilities[k];
+        break;
+      }
+    }
+    if (e == nullptr) {
+      if (r.ability_count >= kMaxAccuracyAbilities) {
+        ++r.ability_overflow;
+        return;
+      }
+      e = &r.abilities[r.ability_count];
+      *e = AbilityAccuracy{};
+      e->id = id;
+      ++r.ability_count;
+    }
+    ++e->rows;
+    if (pa == nullptr || aa == nullptr) {
+      ++e->spec_mismatches;
+    } else {
+      if (pa->id != aa->id || pa->mana_cost != aa->mana_cost ||
+          pa->cooldown != aa->cooldown || pa->cast_point != aa->cast_point ||
+          pa->damage != aa->damage || pa->kind != aa->kind ||
+          pa->radius != aa->radius || pa->range != aa->range ||
+          pa->known != aa->known)
+        ++e->spec_mismatches;
+      const float dr = up.ability_ready_at[slot] - ua.ability_ready_at[slot];
+      const float re = dr < 0.0f ? -dr : dr;
+      if (!(re <= tol.time))
+        ++e->ready_mismatches;
+      if (!(re == re) || re > e->max_ready_err)
+        e->max_ready_err = re;
+      if (!pa->known || !aa->known)
+        ++e->unknown;
+    }
+    if (!(s.hp_err == s.hp_err) || s.hp_err > e->max_hp_err)
+      e->max_hp_err = s.hp_err;
+    if (!(s.pos_err == s.pos_err) || s.pos_err > e->max_pos_err)
+      e->max_pos_err = s.pos_err;
+    if (s.kill_mismatch)
+      ++e->kill_mismatches;
+  };
   for (uint32_t i = 0u; i < n; ++i) {
-    const AccuracySample s = CompareUnit(predicted.Get(i), actual.Get(i));
-    if (s.hp_err > r.max_hp_err)
+    const Unit& up = predicted.Get(i);
+    const Unit& ua = actual.Get(i);
+    const AccuracySample s = CompareUnit(up, ua);
+    // NaN-safe max: NaN кладётся и не затирается последующими строками.
+    if (!(s.hp_err == s.hp_err) || s.hp_err > r.max_hp_err)
       r.max_hp_err = s.hp_err;
-    if (s.pos_err > r.max_pos_err)
+    if (!(s.pos_err == s.pos_err) || s.pos_err > r.max_pos_err)
       r.max_pos_err = s.pos_err;
     if (s.kill_mismatch)
       ++r.kill_mismatches;
-    if (s.hp_err > tol.hp || s.pos_err > tol.pos)
+    if (!(s.hp_err <= tol.hp) || !(s.pos_err <= tol.pos))
       ++r.over_tolerance;
+    for (uint32_t slot = 0u; slot < kAbilitySlots; ++slot) {
+      const Hash32 pid = up.abilities[slot].id;
+      const Hash32 aid = ua.abilities[slot].id;
+      if (pid == 0u && aid == 0u)
+        continue;
+      if (pid != 0u && pid == aid) {
+        note_ability(pid, &up.abilities[slot], &ua.abilities[slot], slot, up, ua,
+                     s);
+      } else {
+        if (pid != 0u)
+          note_ability(pid, &up.abilities[slot], nullptr, slot, up, ua, s);
+        if (aid != 0u)
+          note_ability(aid, nullptr, &ua.abilities[slot], slot, up, ua, s);
+      }
+    }
   }
   const float dt = predicted.Time().seconds - actual.Time().seconds;
   r.time_err = dt < 0.0f ? -dt : dt;
@@ -136,7 +239,8 @@ inline AccuracyReport CheckAccuracy(const World& predicted, const World& actual,
 
 // What: проходит ли отчёт допуски: худшие hp/позиция/время в пределах,
 // ноль промахов «убил или нет», размеры сошлись. unknown_marks не валит:
-// неизвестное снижает уверенность (W-03), а не точность известного.
+// неизвестное снижает уверенность (W-03), а не точность известного. NaN в
+// ошибке даёт ложь (сравнение <= с NaN ложно).
 // Low-level: сравнения полей, вербов нет.
 // Cost: O(1), без аллокаций и локов.
 // Thread: any.
@@ -218,6 +322,12 @@ struct CalibrationPoint {
 // Thread: any.
 inline constexpr uint32_t kMaxCalibrationPoints = 64u;
 
+// What: число бинов калибровочной ошибки ECE (шаг 0.1 по шансу [0, 1]).
+// Low-level: константа, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+inline constexpr uint32_t kCalibrationBins = 10u;
+
 // What: пачка точек калибровки: «говорим 0.8 — сбывается в 80% случаев»
 // проверяется только серией, не одним отчётом.
 // Low-level: plain data, ни во что не lowers.
@@ -246,32 +356,58 @@ inline bool AddCalibration(CalibrationBatch& batch, float predicted_chance, bool
   return true;
 }
 
-// What: средняя |шанс − факт| по пачке (0 — идеальная калибровка); пустая
-// пачка — None (калибровать нечего).
-// Low-level: цикл по точкам, вербов нет.
-// Cost: O(точек), без аллокаций и локов.
+// What: калибровочная ошибка уверенности ECE по пачке (W-14): по каждому из
+// kCalibrationBins бинов |средний шанс − доля сбывшихся|, взвешенно по числу
+// точек; 0 — идеальная калибровка («0.8 сбывается в 80%»), пустая пачка —
+// None (калибровать нечего). Шанс клампится в [0, 1], NaN уходит в 0 и
+// учитывается как ошибка, а не разносит отчёт в NaN.
+// Low-level: два прохода по точкам (бины + сумма), вербов нет.
+// Cost: O(точек + бинов), без аллокаций и локов.
 // Thread: any.
 // Unit: —
 // Thread level: Any
 // Phase: —
-// Price: Cheap — O(точек), без аллокаций и локов.
+// Price: Cheap — O(точек + бинов), без аллокаций и локов.
 // Source: —
 // Since: —
 inline ::fn::Option<float> CalibrationError(const CalibrationBatch& batch) noexcept {
   if (batch.count == 0u)
     return ::fn::Option<float>{};
-  float sum = 0.0f;
+  float sum_pred[kCalibrationBins]{};
+  float hits[kCalibrationBins]{};
+  uint32_t counts[kCalibrationBins]{};
   for (uint32_t i = 0u; i < batch.count; ++i) {
-    const float d = batch.points[i].predicted_chance - (batch.points[i].actual_hit ? 1.0f : 0.0f);
-    sum += d < 0.0f ? -d : d;
+    float p = batch.points[i].predicted_chance;
+    if (!(p >= 0.0f))
+      p = 0.0f;
+    if (p > 1.0f)
+      p = 1.0f;
+    uint32_t b = static_cast<uint32_t>(p * static_cast<float>(kCalibrationBins));
+    if (b >= kCalibrationBins)
+      b = kCalibrationBins - 1u;
+    sum_pred[b] += p;
+    if (batch.points[i].actual_hit)
+      hits[b] += 1.0f;
+    ++counts[b];
   }
-  return ::fn::Option<float>{sum / static_cast<float>(batch.count)};
+  float err = 0.0f;
+  for (uint32_t b = 0u; b < kCalibrationBins; ++b) {
+    if (counts[b] == 0u)
+      continue;
+    const float n = static_cast<float>(counts[b]);
+    const float d = sum_pred[b] / n - hits[b] / n;
+    const float ad = d < 0.0f ? -d : d;
+    err += ad * n;
+  }
+  return ::fn::Option<float>{err / static_cast<float>(batch.count)};
 }
 
 static_assert(std::is_trivially_copyable_v<dota::sim::AccuracyTolerance>,
               "sim_accuracy::AccuracyTolerance must stay trivially copyable (AGENTS.md p.4)");
 static_assert(std::is_trivially_copyable_v<dota::sim::AccuracySample>,
               "sim_accuracy::AccuracySample must stay trivially copyable (AGENTS.md p.4)");
+static_assert(std::is_trivially_copyable_v<dota::sim::AbilityAccuracy>,
+              "sim_accuracy::AbilityAccuracy must stay trivially copyable (AGENTS.md p.4)");
 static_assert(std::is_trivially_copyable_v<dota::sim::AccuracyReport>,
               "sim_accuracy::AccuracyReport must stay trivially copyable (AGENTS.md p.4)");
 static_assert(std::is_trivially_copyable_v<dota::sim::FidelityReport>,

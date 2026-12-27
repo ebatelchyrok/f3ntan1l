@@ -25,12 +25,12 @@ inline BranchTree InspectSearch(const SearchState& st) noexcept {
 
 - **What:** срез дерева поиска: варианты, значения, причины выбора (W-15).
 - **Low-level:** ComboPlan/PlanHash + сканы таблиц состояния, вербов нет.
-- **Cost:** O(комбинаций x (план + refine-набор + dedupe-таблица)), без аллокаций и локов.
+- **Cost:** O(комбинаций x (план + refine-набор + dedupe-таблица + дубликаты)), без аллокаций и локов.
 - **Thread:** owning thread поиска (SearchState — не shared).
 - **Unit:** —
 - **Thread level:** Any
 - **Phase:** —
-- **Price:** Costly — O(комбинаций x (план + refine-набор + dedupe-таблица)), без аллокаций и локов.
+- **Price:** Costly — O(комбинаций x (план + refine-набор + dedupe-таблица + дубликаты)), без аллокаций и локов.
 - **Source:** —
 - **Since:** —
 

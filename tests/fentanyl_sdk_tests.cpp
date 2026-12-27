@@ -30465,6 +30465,14 @@ struct Anchored {
   int32_t casts = 0;
   dota::reload::BranchAnchor anchor{};
 };
+struct AnchoredVersioned {
+  static constexpr uint32_t kStateVersion = 3;
+  dota::reload::BranchAnchor anchor{};
+  uint32_t carried = 0;
+  void OnReload(dota::ctx::InitCtx&, const dota::reload::ReloadInfo& info) {
+    carried = info.branches_carried;
+  }
+};
 }  // namespace sam234
 
 bool RunSuiteSam234() {
@@ -30473,6 +30481,7 @@ bool RunSuiteSam234() {
   // 1. Layout: тривиально копируемые value-типы; имена причин; пустое дерево.
   {
     static_assert(std::is_trivially_copyable_v<sim::AccuracyReport>);
+    static_assert(std::is_trivially_copyable_v<sim::AbilityAccuracy>);
     static_assert(std::is_trivially_copyable_v<sim::FidelityReport>);
     static_assert(std::is_trivially_copyable_v<sim::CalibrationBatch>);
     static_assert(std::is_trivially_copyable_v<sim::BranchView>);
@@ -30485,6 +30494,7 @@ bool RunSuiteSam234() {
     CHECK(sim::BranchVerdictName(sim::BranchVerdict::Scored) == "scored");
     CHECK(sim::BranchVerdictName(sim::BranchVerdict::CutByCoarse) == "cut_by_coarse");
     CHECK(sim::BranchVerdictName(sim::BranchVerdict::Unvisited) == "unvisited");
+    CHECK(sim::BranchVerdictName(sim::BranchVerdict::Duplicate) == "duplicate");
     const sim::BranchTree empty = sim::InspectSearch(sim::SearchState{});
     CHECK(empty.count == 0u && !empty.has_best && empty.cut == 0u);
     CHECK(sim::FindBranch(empty, 1u) == nullptr);
@@ -30567,19 +30577,109 @@ bool RunSuiteSam234() {
     CHECK(fr.coarse.unknown_marks == 0u);
   }
 
-  // 2e. Калибровка уверенности — пачкой: пустая не калибруется, полная не пишет.
+  // 2e. Калибровка уверенности — пачкой: ECE по бинам, 0.8 сбывается в 80% -> 0;
+  // пустая не калибруется, полная не пишет, шанс клампится в [0, 1].
   {
+    sim::CalibrationBatch empty{};
+    CHECK(!sim::CalibrationError(empty).HasValue());
+    // Идеальная калибровка: 10 точек по 0.8, сбылось 8 -> ошибка 0.
+    sim::CalibrationBatch perfect{};
+    for (int i = 0; i < 10; ++i)
+      CHECK(sim::AddCalibration(perfect, 0.8f, i < 8));
+    const ::fn::Option<float> perr = sim::CalibrationError(perfect);
+    CHECK(perr.HasValue());
+    CHECK_NEAR(perr.Value(), 0.0f, 1e-6f);
+    // 0.8 сказана дважды, сбылась один раз: |0.8 - 0.5| = 0.3.
     sim::CalibrationBatch b{};
-    CHECK(!sim::CalibrationError(b).HasValue());
     CHECK(sim::AddCalibration(b, 0.8f, true));
     CHECK(sim::AddCalibration(b, 0.8f, false));
     const ::fn::Option<float> err = sim::CalibrationError(b);
     CHECK(err.HasValue());
-    CHECK_NEAR(err.Value(), 0.5f, 1e-6f);
+    CHECK_NEAR(err.Value(), 0.3f, 1e-6f);
+    // Кламп: 1.5 -> 1.0 (сбылось) даёт 0, NaN не превращает отчёт в NaN.
+    sim::CalibrationBatch clamped{};
+    CHECK(sim::AddCalibration(clamped, 1.5f, true));
+    CHECK(sim::AddCalibration(clamped, -0.5f, false));
+    CHECK(sim::AddCalibration(clamped, 0.5f, true));
+    CHECK(sim::AddCalibration(clamped, 0.5f, false));
+    const ::fn::Option<float> cerr = sim::CalibrationError(clamped);
+    CHECK(cerr.HasValue());
+    CHECK_NEAR(cerr.Value(), 0.0f, 1e-6f);
+    sim::CalibrationBatch nanb{};
+    CHECK(sim::AddCalibration(nanb, std::numeric_limits<float>::quiet_NaN(), false));
+    const ::fn::Option<float> nerr = sim::CalibrationError(nanb);
+    CHECK(nerr.HasValue());
+    CHECK(nerr.Value() >= 0.0f && nerr.Value() <= 1.0f);
     for (uint32_t i = b.count; i < sim::kMaxCalibrationPoints; ++i)
       CHECK(sim::AddCalibration(b, 1.0f, true));
     CHECK(b.count == sim::kMaxCalibrationPoints);
     CHECK(!sim::AddCalibration(b, 1.0f, true));
+  }
+
+  // 2f. NaN в данных не проходит как точность (fail-closed): max остаётся NaN,
+  // строка вне допуска, AccuracyPasses — ложь.
+  {
+    sim::World base = Sam228NukeDuel();
+    CHECK(base.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    sim::World actual = base;
+    actual.Advance(Duration{1.0f});
+    sim::Unit* t = actual.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = std::numeric_limits<float>::quiet_NaN();
+    const sim::World predicted =
+        sim::Predict(base, sim::Fidelity::Normal, Duration{1.0f});
+    const sim::AccuracyReport r = sim::CheckAccuracy(predicted, actual);
+    CHECK(!(r.max_hp_err == r.max_hp_err));
+    CHECK(r.over_tolerance == 1u && !sim::AccuracyPasses(r));
+  }
+
+  // 2g. Отчёт по способностям: расхождение описания/тайминга, unknown и
+  // худшие ошибки строки, где способность стоит.
+  {
+    const Hash32 nuke_id = Sam228Nuke().id;
+    sim::World base = Sam228NukeDuel();
+    CHECK(base.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    sim::World actual = base;
+    actual.Advance(Duration{1.0f});
+    const sim::World predicted =
+        sim::Predict(base, sim::Fidelity::Normal, Duration{1.0f});
+    const sim::AccuracyReport same = sim::CheckAccuracy(predicted, actual);
+    CHECK(same.ability_count == 1u && same.ability_overflow == 0u);
+    const sim::AbilityAccuracy* a = nullptr;
+    for (uint32_t k = 0; k < same.ability_count; ++k)
+      if (same.abilities[k].id == nuke_id)
+        a = &same.abilities[k];
+    CHECK(a != nullptr && a->rows == 1u && a->spec_mismatches == 0u);
+    CHECK(a->ready_mismatches == 0u && a->max_hp_err == 0.0f);
+    // Патч: у способности другой урон и сдвинутый откат — видно по её id.
+    sim::World patched = base;
+    sim::Unit* c = patched.Mutable(0u);
+    CHECK(c != nullptr);
+    c->abilities[0].damage = 220.0f;
+    c->ability_ready_at[0] = 5.0f;
+    const sim::AccuracyReport pr = sim::CheckAccuracy(predicted, patched);
+    const sim::AbilityAccuracy* pa = nullptr;
+    for (uint32_t k = 0; k < pr.ability_count; ++k)
+      if (pr.abilities[k].id == nuke_id)
+        pa = &pr.abilities[k];
+    CHECK(pa != nullptr && pa->rows == 1u);
+    CHECK(pa->spec_mismatches == 1u && pa->ready_mismatches == 1u);
+    CHECK_NEAR(pa->max_ready_err, 3.0f, 1e-3f);
+    // unknown: known == false виден по id способности.
+    sim::World unk = Sam228NukeDuel();
+    sim::Unit* uc = unk.Mutable(0u);
+    CHECK(uc != nullptr);
+    uc->abilities[0].known = false;
+    CHECK(unk.Cast(0u, 0u, 1u) == sim::CastVerdict::Ok);
+    sim::World ua = unk.Fork();
+    ua.Advance(Duration{1.0f});
+    const sim::World up = sim::Predict(unk, sim::Fidelity::Normal, Duration{1.0f});
+    const sim::AccuracyReport ur = sim::CheckAccuracy(up, ua);
+    const sim::AbilityAccuracy* uk = nullptr;
+    for (uint32_t k = 0; k < ur.ability_count; ++k)
+      if (ur.abilities[k].id == nuke_id)
+        uk = &ur.abilities[k];
+    CHECK(uk != nullptr && uk->unknown == 1u);
   }
 
   // 3. Инспектор ветвей: дерево, значения, причина выбора.
@@ -30652,6 +30752,66 @@ bool RunSuiteSam234() {
     CHECK(tree.cut > 0u && tree.cut < tree.count);
   }
 
+  // 3c. refine_top == 0: coarse идёт сразу на refine-точности, отсечения
+  // грубым проходом нет — ни одной CutByCoarse и tree.cut == 0.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit* t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.refine_top = 0u;
+    cfg.ctx.target_hp_before = 120.0f;
+    const sim::SearchState st = Sam233RunAll(root, p, cfg);
+    const sim::BranchTree tree = sim::InspectSearch(st);
+    CHECK(tree.count == 2u && tree.cut == 0u);
+    uint32_t winners = 0u;
+    for (uint32_t i = 0; i < tree.count; ++i) {
+      CHECK(tree.nodes[i].verdict != sim::BranchVerdict::CutByCoarse);
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Winner)
+        ++winners;
+      else
+        CHECK(tree.nodes[i].verdict == sim::BranchVerdict::Scored);
+    }
+    CHECK(winners == 1u);
+  }
+
+  // 3d. Дубликат плана при дедупликации — Duplicate, а не отсечение грубым
+  // проходом; отсечённых нет, потому что refine_top покрывает все уникальные.
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit* t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 3u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[2] = sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    const sim::SearchState st = Sam233RunAll(root, p, cfg);
+    const sim::BranchTree tree = sim::InspectSearch(st);
+    CHECK(tree.count == 3u && tree.cut == 0u);
+    uint32_t dup = 0u, winners = 0u;
+    for (uint32_t i = 0; i < tree.count; ++i) {
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Duplicate)
+        ++dup;
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Winner)
+        ++winners;
+      CHECK(tree.nodes[i].verdict != sim::BranchVerdict::CutByCoarse);
+    }
+    CHECK(dup == 1u && winners == 1u);
+  }
+
   // 4. Перенос веток при перезагрузке: версия формата, отказ с причиной.
   {
     using dota::reload::BranchAnchor;
@@ -30681,6 +30841,24 @@ bool RunSuiteSam234() {
     CHECK(dota::reload::CarryStashedBranches(st, dota::reload::kBranchFormatVersion,
                                             "sam234/br") == 0u);
     CHECK(st.anchor.base_epoch == 911u);
+    // Production path: WireReloadedState сверяет якоря с kBranchFormatVersion,
+    // а не с версией схемы состояния (kStateVersion == 3 != 1).
+    sam234::AnchoredVersioned v{};
+    v.anchor = {911u, dota::reload::kBranchFormatVersion};
+    CHECK(dota::reload::StashStateVersioned(v, "sam234/wire1", 3u));
+    v = {};
+    const auto rep = dota::reload::WireReloadedState(v, "sam234/wire1");
+    CHECK(rep.status == dota::reload::StateRestore::kRestored);
+    CHECK(rep.to_version == 3u &&
+          rep.to_version != dota::reload::kBranchFormatVersion);
+    CHECK(v.carried == 1u && v.anchor.base_epoch == 911u);
+    sam234::AnchoredVersioned badv{};
+    badv.anchor = {912u, 0u};
+    CHECK(dota::reload::StashStateVersioned(badv, "sam234/wire2", 3u));
+    badv = {};
+    const auto rep2 = dota::reload::WireReloadedState(badv, "sam234/wire2");
+    CHECK(rep2.status == dota::reload::StateRestore::kRestored);
+    CHECK(badv.carried == 0u && badv.anchor.base_epoch == 912u);
   }
 
   std::printf("[Suite SAM-234] PASSED\n");
