@@ -2123,10 +2123,18 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
       const uint8_t *p = nullptr;
       size_t n = 0;
     };
-    Span last_strings{}, last_checksums{};
-    constexpr size_t kMaxLineRows = 1024;
-    for (uint16_t i = 0;
-         i < obj.nsec && out.lines.size() < kMaxLineRows; ++i) {
+    // MSVC /Z7 emits one .debug$S per COMDAT function: line-only sections
+    // reference the shared string/checksum tables in the main .debug$S.
+    // Keep every section copy alive while resolving those references.
+    struct DebugSec {
+      std::vector<Span> lines;
+      Span strings{};
+      Span checksums{};
+    };
+    std::vector<std::vector<uint8_t>> debug_blobs;
+    std::vector<DebugSec> debug_secs;
+    Span global_strings{}, global_checksums{};
+    for (uint16_t i = 0; i < obj.nsec; ++i) {
       const auto &sec = obj.secs[i];
       // .debug$S is discardable (never mapped) but stays in the raw object.
       if (sec.SizeOfRawData < 8 || sec.PointerToRawData == 0)
@@ -2175,11 +2183,11 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
           }
         }
       }
-      const uint8_t *bp = dbgbuf.data();
-      if (dsz < 4 || rd32(bp) != 4u) // CV_SIGNATURE_C13
+      if (dsz < 4 || rd32(dbgbuf.data()) != 4u) // CV_SIGNATURE_C13
         continue;
-      Span strings{}, checksums{};
-      std::vector<Span> line_spans;
+      debug_blobs.push_back(std::move(dbgbuf));
+      const uint8_t *bp = debug_blobs.back().data();
+      DebugSec ds{};
       size_t off = 4;
       while (off + 8 <= dsz) {
         const uint32_t kind = rd32(bp + off);
@@ -2189,22 +2197,29 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
           break;
         Span sp{bp + off, len};
         if (kind == 0xF3u) // DEBUG_S_STRINGTABLE
-          strings = sp;
+          ds.strings = sp;
         else if (kind == 0xF4u) // DEBUG_S_FILECHKSMS
-          checksums = sp;
+          ds.checksums = sp;
         else if (kind == 0xF2u) // DEBUG_S_LINES
-          line_spans.push_back(sp);
+          ds.lines.push_back(sp);
         off += (static_cast<size_t>(len) + 3u) & ~size_t{3};
       }
-      if (strings.p != nullptr)
-        last_strings = strings;
-      if (checksums.p != nullptr)
-        last_checksums = checksums;
-      const Span use_strings = strings.p ? strings : last_strings;
-      const Span use_checksums = checksums.p ? checksums : last_checksums;
+      if (ds.strings.p != nullptr)
+        global_strings = ds.strings;
+      if (ds.checksums.p != nullptr)
+        global_checksums = ds.checksums;
+      debug_secs.push_back(std::move(ds));
+    }
+    constexpr size_t kMaxLineRows = 1024;
+    for (const DebugSec &ds : debug_secs) {
+      if (out.lines.size() >= kMaxLineRows)
+        break;
+      const Span use_strings = ds.strings.p ? ds.strings : global_strings;
+      const Span use_checksums =
+          ds.checksums.p ? ds.checksums : global_checksums;
       if (use_strings.p == nullptr || use_checksums.p == nullptr)
         continue;
-      for (const Span &ls : line_spans) {
+      for (const Span &ls : ds.lines) {
         const uint8_t *p2 = ls.p;
         const uint8_t *end = ls.p + ls.n;
         if (static_cast<size_t>(end - p2) < 12)
@@ -2242,7 +2257,7 @@ bool MapAndProtect(const ParsedObj &obj, CoffEnvironment &env,
           if (num_lines == 0)
             continue;
           uint32_t raw_name = 0;
-          if (name_idx + 4 <= use_checksums.n)
+          if (use_checksums.n >= 4 && name_idx <= use_checksums.n - 4)
             raw_name = rd32(use_checksums.p + name_idx);
           std::string file;
           if (raw_name < use_strings.n) {
