@@ -1161,6 +1161,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::raw::Table` | `sdk/include/dota/raw.hpp` | прямой доступ к X-таблице вербов — единственный легальный путь |
 | `dota::reload::CarryBranch` | `sdk/include/dota/reload.hpp` | carries one branch/search anchor across the reload and journals why. |
 | `dota::reload::CarryStashedBranches` | `sdk/include/dota/reload.hpp` | carries every BranchAnchor stored in the restored state, journaling |
+| `dota::reload::CheckBranchCarry` | `sdk/include/dota/reload.hpp` | проверяет перенос ветви и называет причину (W-16): совпала версия — |
 | `dota::reload::DecideBranchFate` | `sdk/include/dota/reload.hpp` | picks the Z-07 owner decision for a branch payload version. |
 | `dota::reload::ReloadEntryMayProceed` | `sdk/include/dota/reload.hpp` | the entry may proceed after a restore (fail-closed only on data loss). |
 | `dota::reload::ReloadStepName` | `sdk/include/dota/reload.hpp` | names one K-10 transaction step for logs and the overlay. |
@@ -1234,17 +1235,27 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::settings::Registry::UnsubscribeChanges` | `sdk/include/dota/settings_registry.hpp` | отписаться (нет такой пары = no-op). |
 | `dota::settings::Registry::WidgetChangedThunk` | `sdk/include/dota/settings_registry.hpp` | thunk виджет-колбэка меню (ctx = маршрут поля). |
 | `dota::settings::SchemaVersion` | `sdk/include/dota/settings_registry.hpp` | версия схемы (kSettingsVersion поля или 1); смена тянет миграцию. |
+| `dota::sim::AccuracyPasses` | `sdk/include/dota/sim_accuracy.hpp` | проходит ли отчёт допуски: худшие hp/позиция/время в пределах, |
+| `dota::sim::AddCalibration` | `sdk/include/dota/sim_accuracy.hpp` | кладёт точку калибровки в пачку; ложь (без записи) — пачка полна. |
 | `dota::sim::ApplyEnemyBehavior` | `sdk/include/dota/sim_search.hpp` | приказы врага внутри ветви по модели (W-06): детерминированный обход |
 | `dota::sim::ApplyPlan` | `sdk/include/dota/sim_search.hpp` | приказы плана внутри ветви (W-07/W-13): Move/Attack/Cast по строкам; |
 | `dota::sim::ApplyPlanChecked` | `sdk/include/dota/sim_search.hpp` | приказы плана только своих юнитов (W-13, граница ветви/игры): шаги |
+| `dota::sim::BranchVerdictName` | `sdk/include/dota/sim_inspect.hpp` | имя причины для лога и оверлея отладчика (W-15). |
 | `dota::sim::BuildJointPlans` | `sdk/include/dota/sim_search.hpp` | совместные планы из вариантов по юнитам (W-07, декомпозиция): смешанная |
+| `dota::sim::CalibrationError` | `sdk/include/dota/sim_accuracy.hpp` | средняя \|шанс − факт\| по пачке (0 — идеальная калибровка); пустая |
 | `dota::sim::Capture` | `sdk/include/dota/sim.hpp` | тело World::Capture (определение вне класса — однострочные ctor |
+| `dota::sim::CheckAccuracy` | `sdk/include/dota/sim_accuracy.hpp` | сверяет прогноз модели с тем, что случилось (W-14): построчно hp, |
+| `dota::sim::CheckAllFidelities` | `sdk/include/dota/sim_accuracy.hpp` | прогоняет основу на всех точностях и сверяет каждую с реальностью |
 | `dota::sim::ClampEnemyTuning` | `sdk/include/dota/sim_search.hpp` | санация тюнинга врага (пороги — в [0, 1], attack/flee упорядочены, |
+| `dota::sim::CompareUnit` | `sdk/include/dota/sim_accuracy.hpp` | расхождение одной строки прогноза с реальностью. |
+| `dota::sim::FindBranch` | `sdk/include/dota/sim_inspect.hpp` | вид ветви по хешу плана; nullptr — такого варианта в дереве нет. |
 | `dota::sim::GoalTargetDead` | `sdk/include/dota/sim_search.hpp` | цель мертва (предикат успеха для chance по умолчанию). |
 | `dota::sim::InitSearch` | `sdk/include/dota/sim_search.hpp` | стартует поиск на копии корня (W-09): копирует входы, считает combos |
+| `dota::sim::InspectSearch` | `sdk/include/dota/sim_inspect.hpp` | срез дерева поиска: варианты, значения, причины выбора (W-15). |
 | `dota::sim::Outcome::Confidence` | `sdk/include/dota/sim_search.hpp` | доверие к оценке (1 минус доля неизвестного, в [0, 1]). |
 | `dota::sim::PlanOwnSteps` | `sdk/include/dota/sim_search.hpp` | шаги плана только своих юнитов (W-13, конверсия в ордера M-02): |
 | `dota::sim::PlanTagHash` | `sdk/include/dota/sim_search.hpp` | origin-штамп плана для конвейера ордеров M-02 (W-13): свёртка хеша |
+| `dota::sim::Predict` | `sdk/include/dota/sim_accuracy.hpp` | прогноз основы на заданной точности (W-04): форк, точность, горизонт. |
 | `dota::sim::ScoreCard::Evaluate` | `sdk/include/dota/sim_search.hpp` | взвешенная сумма слагаемых (пустые fn пропускаются). |
 | `dota::sim::ScoreDamage` | `sdk/include/dota/sim_search.hpp` | доля урона по цели от hp до ветви в [0, 1]; плохой индекс или |
 | `dota::sim::ScoreHpLeft` | `sdk/include/dota/sim_search.hpp` | доля hp своего юнита me в [0, 1]; плохой индекс — 0. |
