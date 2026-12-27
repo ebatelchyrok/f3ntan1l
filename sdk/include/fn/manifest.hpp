@@ -47,6 +47,12 @@ inline constexpr uint64_t kBenign = kCapNet | kCapOrders | kCapDraw | kCapFiles;
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr std::string_view CapName(uint64_t cap) noexcept {
   switch (cap) {
   case kCapNet:
@@ -100,6 +106,12 @@ inline constexpr uint32_t kModeKnownMask = kModeMenu | kModeLobby | kModeMatch |
 // Low-level: чистая битовая проверка, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
   return (modes & mode) != 0;
 }
@@ -108,6 +120,12 @@ constexpr bool ModeAllowed(uint32_t modes, uint32_t mode) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr std::string_view ModeName(uint32_t mode) noexcept {
   switch (mode) {
   case kModeMenu:
@@ -148,6 +166,12 @@ enum class EditionVerdict : uint8_t {
 // Low-level: чистое constexpr-сравнение, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr EditionVerdict CheckEdition(uint32_t host_edition,
                                       bool plugin_has_edition,
                                       uint32_t plugin_edition) noexcept {
@@ -164,6 +188,12 @@ constexpr EditionVerdict CheckEdition(uint32_t host_edition,
 // Low-level: чистое constexpr-сравнение, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only.
+// Source: —
+// Since: —
 constexpr bool ManifestEditionMatch(uint32_t edition_export,
                                     uint32_t manifest_edition) noexcept {
   return edition_export == manifest_edition;
@@ -241,6 +271,12 @@ struct Manifest {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr std::string_view RestartName(RestartStrategy s) noexcept {
   switch (s) {
   case RestartStrategy::OneForOne:
@@ -273,6 +309,12 @@ enum class ManifestError : uint8_t {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr std::string_view ManifestErrorName(ManifestError e) noexcept {
   switch (e) {
   case ManifestError::Ok:
@@ -511,6 +553,12 @@ constexpr bool IsDepEntry(std::string_view s) noexcept {
 // Low-level: чистый constexpr, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
   if (m.name.empty())
     return ManifestError::EmptyName;
@@ -560,6 +608,12 @@ constexpr ManifestError CheckManifest(const Manifest &m) noexcept {
 // Low-level: чистое constexpr-сравнение строк, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only.
+// Source: —
+// Since: —
 constexpr bool ManifestExportsMatch(std::string_view name_export,
                                     std::string_view deps_export,
                                     const Manifest &m) noexcept {
@@ -575,6 +629,12 @@ constexpr bool ManifestExportsMatch(std::string_view name_export,
 // Low-level: чистое constexpr-сравнение строк, без вербов хоста.
 // Cost: compile time only.
 // Thread: compile time.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: compile time only.
+// Source: —
+// Since: —
 constexpr bool ManifestOrderLinksMatch(std::string_view order_links_export,
                                        const Manifest &m) noexcept {
   return order_links_export == m.order_links;

@@ -49,7 +49,7 @@ python3 tools/f3n.py migrate --dir <каталог> [--edition N] [--dry-run] [-
 Новое издание указывается дважды (single-source, сверка через
 `static_assert(fn::ManifestEditionMatch(...))`):
 
-```cpp
+```c++
 inline constexpr fn::Manifest kPluginManifest{..., .edition = 2, ...};
 DOTA_EXPORT_ATTR const uint32_t DotaPluginEdition = 2;
 ```

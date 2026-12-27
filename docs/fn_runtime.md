@@ -167,7 +167,7 @@ follow-up, требующий прогона сборки.
 Тройной пример — гейт кулдауна + нормализация направления (один смысл,
 три записи; так пишется эталонный скрипт в любом из слоёв):
 
-```cpp
+```c++
 // (a) целиком low-level: сырые часы + таблица CRT, ручная арифметика.
 const fn::CrtApi* crt = fn::CrtApiTable();
 float now = crt->GameTime();
@@ -267,7 +267,7 @@ fn::Sleeper не дублируются и не ломаются: это уро�
 
 Low-level эквивалент Edge::Rising:
 
-```cpp
+```c++
 // bool prev_ — член скрипта; now — GameRules::GetGameTime()
 bool Rising(bool v) noexcept {
   const bool edge = v && !prev_;  // первый вызов при v=true: prev_=false

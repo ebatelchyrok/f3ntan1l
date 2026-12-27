@@ -54,6 +54,12 @@ inline const void* ServiceQueryVersionedRaw(Hash64 id, SemVer min_version,
 
 namespace SDK {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
     return detail::g_Api && detail::g_Api->Service_RegisterVersioned
@@ -61,6 +67,12 @@ inline bool ExposeVersioned(const T* impl, SemVer version) noexcept {
                : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 inline const T* UseVersioned(SemVer min_version, SemVer* out_actual_ver = nullptr) noexcept {
     SemVer actual{};
@@ -83,6 +95,12 @@ namespace Watchdog {
 // Сторож один для всех — 250 мс метка в профиле, 3 с зависание по лестнице
 // (host::WatchdogPolicy, docs/recovery.md).
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline uint32_t LastElapsedUs() noexcept {
     return detail::g_Api && detail::g_Api->Watchdog_GetLastElapsedUs
                ? detail::g_Api->Watchdog_GetLastElapsedUs()
@@ -110,6 +128,12 @@ public:
     // Low-level: FNV-1a смешивание трёх полей, без вербов.
     // Cost: нет аллокаций, нет блокировок.
     // Thread: любой поток, любая фаза тика.
+    // Unit: —
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: Cheap — нет аллокаций, нет блокировок.
+    // Source: —
+    // Since: —
     static ChainId MakeChainId(uint32_t tag_hash, Handle actor, uint32_t tick) noexcept {
         uint64_t h = 14695981039346656037ULL;
         h ^= tag_hash;
@@ -127,6 +151,12 @@ public:
     // одного тика дают разные id, чужие цепочки не склеиваются.
     // Cost: один верб тика, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — один верб тика, без аллокаций.
+    // Source: —
+    // Since: —
     static ChainId OpenChain(std::string_view tag, const CNPC& actor) noexcept {
         const uint32_t tick =
             detail::g_Api && detail::g_Api->GameRules_GetTick
@@ -140,17 +170,35 @@ public:
     // Low-level: как OpenChain, тег — NTTP (опечатка даёт другой id, не сборку).
     // Cost: один верб тика, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — один верб тика, без аллокаций.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static ChainId OpenChain(const CNPC& actor) noexcept {
         return OpenChain(std::string_view(Name.data(), Name.size()), actor);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void Record(const FlightRecordEntry& entry) noexcept {
         if (detail::g_Api && detail::g_Api->Recorder_Log) {
             detail::g_Api->Recorder_Log(entry);
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static void RecordDecision(
         std::string_view tag,
         const CNPC& actor,
@@ -179,6 +227,12 @@ public:
     // Low-level: RecordDecision с Hash(Name) и тем же chain_id.
     // Cost: как RecordDecision, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — как RecordDecision, без аллокаций.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static void Decision(
         const CNPC& actor,
@@ -194,6 +248,12 @@ public:
     // Low-level: RecordDecision с категорией Anomaly и переданным chain_id.
     // Cost: как RecordDecision, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — как RecordDecision, без аллокаций.
+    // Source: —
+    // Since: —
     static void RecordEvent(
         std::string_view tag,
         const CNPC& actor,
@@ -209,6 +269,12 @@ public:
     // Low-level: RecordDecision с категорией Cast и переданным chain_id.
     // Cost: как RecordDecision, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — как RecordDecision, без аллокаций.
+    // Source: —
+    // Since: —
     static void RecordOrder(
         std::string_view tag,
         const CNPC& actor,
@@ -223,6 +289,12 @@ public:
     // Low-level: один верб Ui_PlotLines, без аллокаций.
     // Cost: как Ui_PlotLines, без блокировок.
     // Thread: игровой поток (отрисовка).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — как Ui_PlotLines, без блокировок.
+    // Source: —
+    // Since: —
     static void Plot(std::string_view label, std::span<const float> values) noexcept {
         if (detail::g_Api && detail::g_Api->Ui_PlotLines) {
             detail::g_Api->Ui_PlotLines(label, values);
@@ -233,6 +305,12 @@ public:
     // Low-level: Plot с Name.view().
     // Cost: как Plot, без аллокаций.
     // Thread: игровой поток (отрисовка).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — как Plot, без аллокаций.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static void Plot(std::span<const float> values) noexcept {
         Plot(std::string_view(Name.data(), Name.size()), values);
@@ -242,6 +320,12 @@ public:
     // Low-level: RecordDecision с категорией Preempt и пустым актёром.
     // Cost: как RecordDecision, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — как RecordDecision, без аллокаций.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     static void Mark(ChainId chain_id = 0) noexcept {
         FlightRecordEntry e{};
@@ -258,6 +342,12 @@ public:
     }
 
     // COFF-safe core: writes into caller-provided storage, returns count.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static size_t RecentEntriesInto(std::span<FlightRecordEntry> out) noexcept {
         if (!detail::g_Api || !detail::g_Api->Recorder_GetRecent || out.empty()) return 0;
         size_t n = detail::g_Api->Recorder_GetRecent(out.data(), out.size());
@@ -266,6 +356,12 @@ public:
     }
 
     // Value variant: fully caller-owned, no aliasing across calls.
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static fn::Vec<FlightRecordEntry, 128> RecentEntriesStream() noexcept {
         fn::Vec<FlightRecordEntry, 128> s;
         FlightRecordEntry buf[128]{};
@@ -274,6 +370,12 @@ public:
         return s;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     [[deprecated("Use RecentEntriesInto(out) or RecentEntriesStream(): "
                  "shared static buffer is racy under fn::par")]]
     static std::span<const FlightRecordEntry> RecentEntries() noexcept {
@@ -285,6 +387,12 @@ public:
         return {s_entries.data(), n};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static bool DumpToFile(std::string_view file_path) noexcept {
         return detail::g_Api && detail::g_Api->Recorder_DumpToFile
                    ? detail::g_Api->Recorder_DumpToFile(file_path)
@@ -301,6 +409,12 @@ public:
     // без аллокаций и без внутренних статических буферов.
     // Cost: O(buf.size()), без блокировок сверх верба чтения.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — O(buf.size()), без блокировок сверх верба чтения.
+    // Source: —
+    // Since: —
     static size_t ChainInto(ChainId chain, std::span<FlightRecordEntry> buf) noexcept {
         if (chain == 0 || buf.empty()) return 0;
         const size_t n = RecentEntriesInto(buf);
@@ -323,6 +437,12 @@ struct RecRef {
     // Low-level: FlightRecorder::OpenChain, один верб тика.
     // Cost: без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — без аллокаций.
+    // Source: —
+    // Since: —
     FlightRecorder::ChainId OpenChain(std::string_view tag, const CNPC& actor) const noexcept {
         return FlightRecorder::OpenChain(tag, actor);
     }
@@ -331,6 +451,12 @@ struct RecRef {
     // Low-level: FlightRecorder::OpenChain<Name>.
     // Cost: без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — без аллокаций.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     FlightRecorder::ChainId OpenChain(const CNPC& actor) const noexcept {
         return FlightRecorder::OpenChain<Name>(actor);
@@ -340,6 +466,12 @@ struct RecRef {
     // Low-level: FlightRecorder::Decision<Name>.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     void Decision(
         const CNPC& actor,
@@ -354,6 +486,12 @@ struct RecRef {
     // Low-level: FlightRecorder::RecordEvent.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
+    // Since: —
     void Event(
         std::string_view tag,
         const CNPC& actor,
@@ -367,6 +505,12 @@ struct RecRef {
     // Low-level: FlightRecorder::RecordOrder.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
+    // Since: —
     void Order(
         std::string_view tag,
         const CNPC& actor,
@@ -380,6 +524,12 @@ struct RecRef {
     // Low-level: FlightRecorder::Plot<Name>.
     // Cost: один верб отрисовки.
     // Thread: игровой поток (отрисовка).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: один верб отрисовки.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     void Plot(std::span<const float> values) const noexcept {
         FlightRecorder::Plot<Name>(values);
@@ -389,6 +539,12 @@ struct RecRef {
     // Low-level: FlightRecorder::Mark<Name>.
     // Cost: как запись рекордера.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: как запись рекордера.
+    // Source: —
+    // Since: —
     template <fn::FixedString Name>
     void Mark(FlightRecorder::ChainId chain_id = 0) const noexcept {
         FlightRecorder::Mark<Name>(chain_id);
@@ -405,6 +561,12 @@ namespace Supervision {
 // Low-level: один верб Supervision_ReportComponentFault, без копирования.
 // Cost: мьютекс таблицы модулей, без аллокаций.
 // Thread: любой поток (верб резолвит вызывающий модуль сам).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — мьютекс таблицы модулей, без аллокаций.
+// Source: —
+// Since: —
 inline bool ReportComponentFault(uint32_t failed, uint32_t total,
                                  uint32_t* out_begin,
                                  uint32_t* out_count) noexcept {
@@ -421,6 +583,12 @@ inline bool ReportComponentFault(uint32_t failed, uint32_t total,
 // Low-level: ReportComponentFault + вызовы читателя, без вербов.
 // Cost: как ReportComponentFault плюс стоимость самих перезапусков.
 // Thread: поток вызывающего (обычно тот же, что упал).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: как ReportComponentFault плюс стоимость самих перезапусков.
+// Source: —
+// Since: —
 template <typename RestartOne>
 inline bool ReportFaultAndRestart(uint32_t failed, uint32_t total,
                                   RestartOne&& restart_one) noexcept {

@@ -115,13 +115,13 @@ DOTA_HERO_SCRIPT(MyHeroScript, heroes::Lina)
 
 ### Типизированные ID
 
-```cpp
+```c++
 ItemId::Blink
 AbilityId::LionFingerOfDeath
 BuffId::Modifier_Stunned
 HeroId::Lina
-UnitClassId::CDOTA_Unit_Hero_Lina
-special::FieldId::...
+UnitClassId::Creep
+schema::FieldId::m_eMoveType
 ```
 
 Все значения — compile-time FNV-1a; строковых доменных вызовов нет.
@@ -130,7 +130,7 @@ special::FieldId::...
 
 `Distance`, `Duration`, `Damage`, `Mana`, `Health`, `Gold`, `AngleDeg` + литералы:
 
-```cpp
+```c++
 1200_u   // Distance
 0.5_s    // Duration
 80_ms
@@ -218,7 +218,7 @@ auto camps   = Camps::AllStream();
 
 ### Позиция, видимость, путь
 
-```cpp
+```c++
 Distance d = me.DistanceTo(target);
 // Позиции — fn::Option<Vector>: разворачиваем до вызова (пусто == нет данных).
 const Vector here = me.Pos().ValueOr(Vector{});
@@ -230,7 +230,7 @@ auto path    = GridNav::BuildPath(here, there);
 
 ## 5. Способности, предметы, модификаторы
 
-```cpp
+```c++
 // Типизированная способность (класс сгенерирован).
 // Result-вердикт живёт на CAbility: RawAbility() — та же способность,
 // тонкая обёртка 1:1 над вербами (см. поправку о слоях в §1).
@@ -249,7 +249,7 @@ if (auto ult = me.Ultimate()) {
 }
 
 // Предмет (Item<T> возвращает fn::Option — доступ через ->)
-if (auto hex = me.Item<items::Sheepstick>()) {
+if (auto hex = me.Item(ItemId::Sheepstick)) {
   auto can = hex->RawAbility().CanCast(target);
   if (can.IsOk() && can.Value())
     hex->CastOn(target);
@@ -263,7 +263,7 @@ if (me.Has<modifiers::Modifier_Stunned>()) {
 
 Типизированные special-значения:
 
-```cpp
+```c++
 Damage dmg = finger.DamageValue();     // или Special_Damage() как deprecated alias
 Duration cd = finger.Cooldown();         // живое оставшееся КД (база CAbilityBase)
 Distance range = finger.CastRange();     // живая дальность (база CAbilityBase)
@@ -275,21 +275,22 @@ Distance splash = finger.SplashRadius(); // спешл из KV (сгенерир
 
 ### Таланты, фасеты, роли
 
-```cpp
+```c++
 auto talents = me.Talents();           // std::span<const AbilityId>
 auto t10     = me.TalentAt(10);        // fn::Option<CHero::TalentBranch> (.left/.right — пара тира)
 auto facets  = me.Facets();            // std::span<const db::HeroFacetSpec> (name-only спеки)
-// Role()/Complexity() — только на сгенерированном классе героя, не на CHero:
+// Roles()/Complexity() — только на сгенерированном классе героя, не на CHero:
 if (auto lina = me.As<heroes::Lina>()) {
-  auto role = lina->Role();            // fn::Option<std::string_view> из VPK
-  int complexity = lina->Complexity(); // 1..3
+  HeroRoles roles = lina->Roles();     // флаги HeroRole из таблиц VPK
+  int complexity = lina->Complexity(); // 0..3
+  (void)roles;
 }
 ```
 
 ### Предметы и рецепты
 
-```cpp
-if (auto blink = me.Item<items::BlinkDagger>()) {
+```c++
+if (auto blink = me.Item(ItemId::BlinkDagger)) {
   Gold cost = blink.Cost();
   auto recipes = blink.Recipes();      // db::RecipeSpec: components[], consumed_mask, recipe_cost
 }
@@ -452,7 +453,7 @@ public:
 
 Host-DLL владеет ImGui v1.93.0 и DX11/headless backend. Внешний loader может вызвать:
 
-```cpp
+```c++
 FentanylImGui_Init(swapchain, hwnd);
 FentanylImGui_NewFrame();
 FentanylDraw();          // публикует OnDraw
@@ -467,8 +468,9 @@ Live DXGI Present/WndProc путь в репозитории не проверя
 
 ### Data-parallel
 
-```cpp
+```c++
 std::array<float, 64> scores{};
+auto Evaluate = [](const CNPC &e) { return e.CurrentHealth(); };
 fn::par::par_for(enemies.Size(), [&](size_t i) {
   scores[i] = Evaluate(enemies[i]); // только чтение, disjoint slots
 });
@@ -483,9 +485,14 @@ fn::par::par_for(enemies.Size(), [&](size_t i) {
 однократная инициализация — `fn::Once`; backoff уступают пулу через хост-верб
 `Jobs_YieldNow`. Канонический возврат результата в игровой поток через корутину:
 
-```cpp
+```c++
 // Пул считает, игровой тик забирает: commit — только на main tick.
-auto h = fn::spawn([] { return EvalSnapshot(snap); }); // pool
+// Скоринг и применение — код автора (объявления ради компилируемости).
+struct Snap {}; // снимок мира автора: воркер только читает
+float EvalSnapshot(const Snap& snap); // скоринг автора
+void ApplyOnTick(float v); // применение на игровом потоке
+Snap snap{}; // контекст автора
+auto h = fn::spawn([snap] { return EvalSnapshot(snap); }); // pool
 t.Spawn([h = std::move(h)]() mutable {                  // game thread
   if (auto r = h.TryJoin())   // Option<Result<T>>: пусто = ещё не готово
     if (r->IsOk())            // Err = отменено/упало: коммитить нечего
@@ -627,7 +634,7 @@ SAM-175 (проверяет и import gate, и сырое поле копии т
 
 ```cpp
 struct MyState { int counter = 0; };
-fn::HotState<MyState> state{"myplugin.state"};
+dota::HotState<MyState> state{"myplugin.state"};
 
 bool OnLoad() { state->counter++; return true; }
 ```
@@ -741,7 +748,7 @@ CI. В скобках — раздел AGENTS.md.
 | руны | `dota::ctx::g.Runes()` |
 | варды/деревья | ручной остаток волны (см. §4 выше) |
 | способность | `me.GetAbility<abilities::X>()`, `me.Ultimate()` |
-| предмет | `me.Item<items::X>()`, `CItem::Cost()` |
+| предмет | `me.Item(ItemId::X)`, `CItem::Cost()` |
 | каст | `ability.CanCast(t)`, `ability.CastOn(t)` |
 | урон/убийство | `damage::EvalDamage`, `damage::TimeToKill`, `play::Fight` |
 | ластхит/фарм | `farm::BestLastHit`, `farm::SafeFarmSpot` |
@@ -769,7 +776,7 @@ CI. В скобках — раздел AGENTS.md.
 
 Условия и скоринг выражением (`dota/pred.hpp`, `using namespace dota::pred`):
 
-```cpp
+```c++
 auto target = Enemies(me, 1200_u)
     .Where(alive && visible && !magic_immune
            && hp_pct < 40_pct && dist(me) < 900_u)
@@ -785,10 +792,12 @@ auto target = Enemies(me, 1200_u)
 
 Темпоральное состояние (`fn/temporal.hpp`, часы — те же, что у `fn::Sleeper`):
 
-```cpp
+```c++
 fn::Hysteresis retreat{35_pct, 55_pct}; // член скрипта, не temporary
 fn::Edge danger_edge;
 fn::Latch<CHero> lock{2.0_s};
+bool near = false;         // контекст тика: враг рядом или нет
+float hp_pct_of_me = 1.0f; // контекст тика: наше здоровье [0, 1]
 
 if (danger_edge.Rising(near > 0)) { /* фронт, первый вызов молчит */ }
 if (retreat.Update(hp_pct_of_me)) { /* отступление без флипа */ }
@@ -797,10 +806,10 @@ auto held = lock.Hold(pick, alive && visible); // держать, пока жи�
 
 Фабрики ордеров (`orders::draft::`, тот же `OrderBuilder` + `Submit`):
 
-```cpp
+```c++
 orders::draft::CastNoTarget(me, phase)
     .Priority<Enum::OrderPriority::InstantPhase>()
-    .Tag<MyModule::Orbwalk>()
+    .Tag(orders::OrderTag{.module = 7, .seq = 1}) // метка автора
     .Ttl(300_ms)
     .Submit();
 orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
@@ -817,7 +826,7 @@ orders::draft::Move(me, pos).Queue().Submit(); // sync-терминал
 
 Канонический путь — именованные опции поверх транспорта `Orders_SubmitTagged`:
 
-```cpp
+```c++
 orders::MoveToPosition(me, pos, orders::OrderOpts{.queue = true});
 me.AttackTarget(creep, orders::OrderOpts{.prio = Enum::OrderPriority::ComboCast});
 me.Hold(orders::OrderOpts{});
@@ -874,7 +883,7 @@ core/low, состояние — только членами скрипта. Э�
 `Tick<TickPhase::X>`, подписки живут ровно столько, сколько экземпляр.
 Заголовок — `dota/plugin.hpp` (уже в `dota/omni.hpp`).
 
-```cpp
+```c++
 #include <dota/omni.hpp>
 
 using namespace dota;

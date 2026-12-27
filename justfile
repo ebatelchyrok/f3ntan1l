@@ -1256,8 +1256,8 @@ vscript-coverage-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fn-budget-check:
     $ErrorActionPreference = 'Stop'
-    $t0max = 88354
-    $t1max = 294371
+    $t0max = 113311
+    $t1max = 357611
     # SAM-192 review round 1 (this branch): stop_token move-guard asserts +
     # docs (+494: T0 lean 87860 -> 88354 exact, T1 unchanged); re-pinned to fact.
     # Merge SAM-192 + dev SAM-191 (this merge, union): T0 lean 88354 = 87447
@@ -1414,12 +1414,51 @@ fn-budget-check:
     # bt 45606 -> 46755 (Retry Idle/Cancelled diagnosis + cursor range check);
     # docs/fn_tiers.json regenerated - carries the same fact; T0 lean 88354
     # / T1 294371 unchanged, tier/dota edges unchanged).
+    # SAM-222 review fix 3: T0 lean 88354 -> 92085 (+3731),
+    # T1 294371 -> 310361 (+15990), all 1480517 -> 1563635 (+83118):
+    # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
+    # required by the api-docs completeness gate; tier/dota edges
+    # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
+    # re-pinned to fact.
+    # SAM-222 CI fix 1 (review fix 1 follow-up): T0 lean 92085 -> 92415 (+330),
+    # T1 310361 -> 314199 (+3838), all 1563635 -> 1587258 (+23623):
+    # remaining Unit/Thread-level/Phase/Price/Source doc blocks from review
+    # fix 1 across fn/*.hpp, required by the api-docs completeness gate;
+    # tier/dota edges unchanged; docs/fn_tiers.json regenerated - carries
+    # the same fact; re-pinned to fact.
+    # SAM-222 review round 3 (D-22: every member carries the fields):
+    # T0 lean 92415 -> 109769 (+17354), T1 314199 -> 349003 (+34804),
+    # all 1587258 -> 1676398 (+89140): Unit/Thread-level/Phase/Price/
+    # Source doc blocks now materialized into EVERY function (incl.
+    # allowlist debt), so the IDE hint carries them for all 6235
+    # functions; tier/dota edges unchanged; docs/fn_tiers.json
+    # regenerated - carries the same fact; re-pinned to fact.
+    # SAM-222 CI fix 2: all 1676398 -> 1676495 (+97): `private:`-prefix
+    # fix in api_docs.py added a Unit/Thread-level/Phase/Price/Source doc
+    # block on fn::AtomicCell::WideDst (fn/sync.hpp); re-pinned to fact.
     # SAM-230 (this branch): all 1480517 -> 1483836 (+3319:
     # manifest.hpp 24779 -> 28098, kCurrentEdition/CheckEdition/
     # ManifestEditionMatch + Manifest::edition + BadEdition; T0 lean
     # 88354 / T1 294371 unchanged, tier/dota edges unchanged;
     # docs/fn_tiers.json regenerated - carries the same fact).
-    $allmax = 1483836
+    # Merge SAM-222 + dev (SAM-230/SAM-236/SAM-216, this merge, union):
+    # all 1676495 (SAM-222 pin) + 3319 (SAM-230 manifest.hpp 24779 ->
+    # 28098) = 1679814; T0 lean 109769 / T1 349003 both sides exact,
+    # tier/dota edges unchanged; docs/fn_tiers.json regenerated - carries
+    # the same fact; re-pinned to fact.
+    # SAM-222 CI fix (attempt 1): all 1679814 -> 1680104 (+290, manifest.hpp
+    # 29430 -> 29720: annotate-headers codegen blocks for CheckEdition /
+    # ManifestEditionMatch, required by the api-docs completeness gate);
+    # T0 lean 109769 / T1 349003 exact, tier/dota edges unchanged;
+    # docs/fn_tiers.json regenerated - carries the same fact; re-pinned
+    # to fact.
+    # SAM-222 CI fix 3: T0 lean 109769 -> 113311 (+3542), T1 349003 ->
+    # 357611 (+8608), all 1680104 -> 1706004 (+25900): remaining
+    # Unit/Thread-level/Phase/Price/Source doc blocks across fn/*.hpp,
+    # required by the api-docs completeness gate (D-22); tier/dota edges
+    # unchanged; docs/fn_tiers.json regenerated - carries the same fact;
+    # re-pinned to fact.
+    $allmax = 1706004
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
@@ -2534,8 +2573,14 @@ new-plugin name:
 # SAM-130: API docs completeness gate. A public function without all four
 # doc fields (What/Low-level/Cost/Thread) fails; the allowlist can only shrink.
 # just docs-check
+# SAM-222 (plan_v3 U-12/U-13/B4-6): api self-test, completeness gate,
+# doc examples as tests (fails on a non-canonical example or a stale page).
+# just docs-check
 docs-check:
+    python tools/api_docs.py --self-test
     python tools/api_docs.py --check
+    python tools/f3n.py docs --check
+    python tools/changelog.py --check
 # SAM-223 (plan_v3 U-24/B4-7): locale completeness gate. locale/en.json must
 # cover every user.*/a11y.*/telemetry.* key in sdk/include/dota (CI red on
 # gaps); other languages may lag (warning + English fallback at runtime).
@@ -2600,7 +2645,8 @@ decay-gates:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     python tools/changelog.py --check --enforce
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/changelog.py --out build/CHANGES.md
+    python tools/changelog.py --out build/CHANGES.md --docs-out docs/api/CHANGES.md
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit $LASTEXITCODE
 
 # SAM-176 (plan_v3 V-16): health metrics JSON per release (build/health.json).

@@ -37,7 +37,7 @@ Watchers/LotusPools/WisdomShrines/TwinGates/Tormentors`, `World::detail_q`,
 | `World::Snapshot()` / `SnapshotAcquire()` | `SnapshotAcquire()`; чтение — `g.SnapHeroes(snap)` / `SnapUnits` / `SnapCreeps` / `SnapItems` / `SnapRunes` | `World::Snapshot()` удалён в В3-24 (то же тело) |
 | `World::SoA()` / `World::EnemyHeroes()` | `dota::q::Heroes()` / `g.Heroes()` | `EnemyHeroes()` удалён в В3-24 (вызовов не было); `SoA` — ручной остаток |
 | `Clocks::Game()` | `dota::ctx::Time()` / `GameRules::GetGameTime()` сегодня → `g.Now()` в В3-24 | Игровое время; метод контекста пока не заведён |
-| `Clocks::Engine()` / `Clocks::Real()` | `GameRules::GetEngineTime()` / вербы часов пула | Разные часы не смешиваются |
+| `Clocks::Engine()` / `Clocks::Real()` | `GameRules::EngineTime()` / вербы часов пула | Разные часы не смешиваются |
 | `FrameArena::AllocSpan<T>()` / `Reset()` / `UsedBytes()` | `dota::ScratchScope` RAII сегодня → `g.Tick().Alloc<T>()` в В3-24 | Арена тика; метод контекста пока не заведён |
 | `Watchdog::SetBudgetUs()` | ничего (удалено понятием) | Уже `[[deprecated]]`; бюджет и так игнорируется хостом |
 | `Watchdog::LastElapsedUs()` | профайлер / оверлей | Наблюдение, не квота |

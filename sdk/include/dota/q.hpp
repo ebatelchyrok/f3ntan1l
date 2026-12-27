@@ -64,22 +64,46 @@ template <auto Member> struct ColTag {
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
+// Since: —
 inline constexpr ColTag<&Unit::Hp> Hp() noexcept { return {}; }
 // What: column tag for MaxHp() expressions.
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
+// Since: —
 inline constexpr ColTag<&Unit::MaxHp> MaxHp() noexcept { return {}; }
 // What: column tag for Mana() expressions.
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: Mana (тип возврата)
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
+// Since: —
 inline constexpr ColTag<&Unit::Mana> Mana() noexcept { return {}; }
 // What: column tag for Armor(); Armor has no snapshot lane, so Where(Armor()
 // ...) is rejected with [SAM197-E02] (verb-backed field, game thread only).
 // Low-level: pure tag, no codegen.
 // Cost: zero (compile time).
 // Thread: any (compile time).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: zero (compile time).
+// Source: —
+// Since: —
 inline constexpr ColTag<&Unit::Armor> Armor() noexcept { return {}; }
 
 enum class Cmp : uint8_t { Lt, Le, Gt, Ge, Eq, Ne };
@@ -193,6 +217,12 @@ struct LaneRange {
   // Low-level: float compares, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   void Intersect(Cmp cmp, float t) noexcept {
     if (t != t) { // NaN threshold: empty range (min > max matches nothing)
       has_min = has_max = true;
@@ -260,6 +290,12 @@ struct LaneRange {
   // Low-level: float compares, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   bool Matches(float v) const noexcept {
     if (v != v)
       return false;
@@ -274,6 +310,12 @@ struct LaneRange {
   // Low-level: flag read, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   constexpr bool Active() const noexcept { return has_min || has_max; }
 };
 
@@ -482,6 +524,12 @@ template <typename E, size_t Cap> class Query {
   // Cost: one pin per row; no allocation.
   // Thread: game thread for Live pins; any thread holding the view for Snap;
   // worker pool inside the branch for Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pin per row; no allocation.
+  // Source: —
+  // Since: —
   bool EmitOne(E &out, Handle h, size_t row) const noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       (void)row;
@@ -558,6 +606,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: scalar lane compares, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any thread holding the view.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   static bool RowMatches(const SoAEntityView &v, const FilterSpec &s,
                          size_t i) noexcept {
     if (s.has_radius) {
@@ -579,6 +633,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: lane reads + LaneRange compares, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any thread holding the view.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   bool LaneMatchesRow(size_t i) const noexcept {
     if (lane_hp_.Active() &&
         (view_.healths == nullptr || !lane_hp_.Matches(view_.healths[i])))
@@ -600,6 +660,12 @@ template <typename E, size_t Cap> class Query {
   // Cost: O(1); no allocation.
   // Thread: game thread for Live rows; any thread holding the view for Snap;
   // worker pool inside the branch for Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   bool EmitRow(size_t i) const noexcept {
     const Handle h = view_.handles[i];
     if (!h.IsValid())
@@ -628,6 +694,12 @@ template <typename E, size_t Cap> class Query {
   // loop with the same predicate; no allocation.
   // Cost: one pass over columns + EmitRow per match; no allocation.
   // Thread: game thread for live views; any thread holding a valid view.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pass over columns + EmitRow per match; no allocation.
+  // Source: —
+  // Since: —
   void Materialize() const noexcept {
     if (!pending_)
       return;
@@ -658,6 +730,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: Team verb or frozen read, no allocation.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   static Enum::TeamNum TeamOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Entity().Team();
@@ -678,6 +756,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: IsAlive verb or frozen kFlagAlive read, no allocation.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   static bool AliveOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Entity().IsAlive();
@@ -698,6 +782,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: IsDormant verb or frozen kFlagDormant read, no allocation.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   static bool DormantOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Entity().IsDormant();
@@ -719,6 +809,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: Pos verb or frozen read, no allocation.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   static Vec3 PosOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       return e.Pos();
@@ -743,6 +839,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: in-place partition, no verbs.
   // Cost: O(n) over candidates; no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Costly — O(n) over candidates; no allocation.
+  // Source: —
+  // Since: —
   template <typename Pred> void FilterScalar(Pred &&pred) noexcept {
     size_t write = 0;
     for (size_t i = 0; i < count_; ++i) {
@@ -757,6 +859,12 @@ template <typename E, size_t Cap> class Query {
   // Low-level: count reset, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   void ClearAll() noexcept {
     count_ = 0;
     pending_ = false;
@@ -773,6 +881,12 @@ public:
   // Low-level: FilterSpec team fields, or a scalar team pass when fused.
   // Cost: O(1) while pending, O(n) after materialization; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
+  // Source: —
+  // Since: —
   Query &EnemyOf(Enum::TeamNum my_team) noexcept {
     if (my_team == Enum::TeamNum::None) {
       ClearAll(); // mirrors UnitStream: no team means no enemies, not all
@@ -801,12 +915,24 @@ public:
   // Low-level: EnemyOf(team) above.
   // Cost: one team read + EnemyOf(team); no allocation.
   // Thread: game thread for Live observers; any thread for Snap observers.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one team read + EnemyOf(team); no allocation.
+  // Source: —
+  // Since: —
   Query &EnemyOf(CEntity me) noexcept { return EnemyOf(me.Team()); }
 
   // What: enemies of a Live handle.
   // Low-level: EnemyOf(team) above.
   // Cost: one team read + EnemyOf(team); no allocation.
   // Thread: game thread (Live probe reads the world).
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one team read + EnemyOf(team); no allocation.
+  // Source: —
+  // Since: —
   template <typename T> Query &EnemyOf(const Live<T> &me) noexcept {
     return EnemyOf(CEntity(me.Id()).Team());
   }
@@ -815,6 +941,12 @@ public:
   // Low-level: EnemyOf(team) above.
   // Cost: one frozen read + EnemyOf(team); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — one frozen read + EnemyOf(team); no allocation.
+  // Source: —
+  // Since: —
   template <typename T> Query &EnemyOf(const Snap<T> &me) noexcept {
     return EnemyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
   }
@@ -825,6 +957,12 @@ public:
   // Low-level: EnemyOf(team) over Heroes_GetLocal.
   // Cost: one verb + EnemyOf(team); no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one verb + EnemyOf(team); no allocation.
+  // Source: —
+  // Since: —
   Query &Enemy() noexcept {
     static_assert(!detail::IsSnapElem<E>::value &&
                       !detail::IsSimElem<E>::value,
@@ -840,6 +978,12 @@ public:
   // Low-level: FilterSpec team fields, or a scalar team pass when fused.
   // Cost: O(1) while pending, O(n) after materialization; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
+  // Source: —
+  // Since: —
   Query &AllyOf(Enum::TeamNum my_team) noexcept {
     if (my_team == Enum::TeamNum::None) {
       ClearAll();
@@ -864,12 +1008,24 @@ public:
   // Low-level: AllyOf(team) above.
   // Cost: one team read + AllyOf(team); no allocation.
   // Thread: game thread for Live observers; any thread for Snap observers.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one team read + AllyOf(team); no allocation.
+  // Source: —
+  // Since: —
   Query &AllyOf(CEntity me) noexcept { return AllyOf(me.Team()); }
 
   // What: allies of a Live handle.
   // Low-level: AllyOf(team) above.
   // Cost: one team read + AllyOf(team); no allocation.
   // Thread: game thread (Live probe reads the world).
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one team read + AllyOf(team); no allocation.
+  // Source: —
+  // Since: —
   template <typename T> Query &AllyOf(const Live<T> &me) noexcept {
     return AllyOf(CEntity(me.Id()).Team());
   }
@@ -878,6 +1034,12 @@ public:
   // Low-level: AllyOf(team) above.
   // Cost: one frozen read + AllyOf(team); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — one frozen read + AllyOf(team); no allocation.
+  // Source: —
+  // Since: —
   template <typename T> Query &AllyOf(const Snap<T> &me) noexcept {
     return AllyOf(static_cast<Enum::TeamNum>(me.Frozen().Team()));
   }
@@ -888,6 +1050,12 @@ public:
   // Low-level: AllyOf(team) over Heroes_GetLocal.
   // Cost: one verb + AllyOf(team); no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one verb + AllyOf(team); no allocation.
+  // Source: —
+  // Since: —
   Query &Ally() noexcept {
     static_assert(!detail::IsSnapElem<E>::value &&
                       !detail::IsSimElem<E>::value,
@@ -903,6 +1071,12 @@ public:
   // Low-level: FilterSpec required kFlagAlive, or a scalar pass when fused.
   // Cost: O(1) while pending, O(n) after materialization; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
+  // Source: —
+  // Since: —
   Query &Alive() noexcept {
     if (pending_) {
       spec_.required_flags |= SoAEntityView::kFlagAlive;
@@ -918,6 +1092,12 @@ public:
   // Low-level: FilterSpec forbidden kFlagIllusion, or a scalar flags pass.
   // Cost: O(1) while pending, O(n) after materialization; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
+  // Source: —
+  // Since: —
   Query &ExcludeIllusions() noexcept {
     if (pending_) {
       spec_.forbidden_flags |= SoAEntityView::kFlagIllusion;
@@ -946,6 +1126,12 @@ public:
   // Low-level: FilterSpec circle, or a scalar 2D-distance pass when fused.
   // Cost: O(1) while pending, O(n) after materialization; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) while pending, O(n) after materialization; no allocation.
+  // Source: —
+  // Since: —
   Query &InRadius(Vector center, float radius) noexcept {
     if (pending_ && spec_.has_radius) {
       // Second circle is an intersection one FilterSpec cannot express:
@@ -979,6 +1165,12 @@ public:
   // Low-level: InRadius(center, radius.units).
   // Cost: same as InRadius; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — same as InRadius; no allocation.
+  // Source: —
+  // Since: —
   Query &InRadius(Vector center, Distance radius) noexcept {
     return InRadius(center, radius.units);
   }
@@ -987,6 +1179,12 @@ public:
   // Low-level: InRadius(pos, radius); empty observer clears the query.
   // Cost: one pos read + InRadius; no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pos read + InRadius; no allocation.
+  // Source: —
+  // Since: —
   Query &InRadiusOf(CEntity center_ent, Distance radius) noexcept {
     if (!center_ent) {
       ClearAll();
@@ -999,6 +1197,12 @@ public:
   // Low-level: InRadius(pos, radius).
   // Cost: one pos read + InRadius; no allocation.
   // Thread: game thread for Live observers; any thread for Snap observers.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pos read + InRadius; no allocation.
+  // Source: —
+  // Since: —
   template <typename T>
   Query &InRadiusOf(const Live<T> &center_ent, Distance radius) noexcept {
     return InRadiusOf(CEntity(center_ent.Id()), radius);
@@ -1008,6 +1212,12 @@ public:
   // Low-level: InRadius(pos, radius).
   // Cost: one frozen read + InRadius; no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — one frozen read + InRadius; no allocation.
+  // Source: —
+  // Since: —
   template <typename T>
   Query &InRadiusOf(const Snap<T> &center_ent, Distance radius) noexcept {
     return InRadius(center_ent.Frozen().Pos(), radius);
@@ -1018,6 +1228,12 @@ public:
   // bit for Snap/Sim (the snapshot carries no visibility bit).
   // Cost: one scalar pass; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one scalar pass; no allocation.
+  // Source: —
+  // Since: —
   Query &Visible() noexcept {
     Materialize();
     const Branch b = branch_;
@@ -1042,6 +1258,12 @@ public:
   // Low-level: radius prefilter fused while pending, then a 2D angle pass.
   // Cost: one fused prefilter + one scalar pass; no allocation.
   // Thread: game thread for Live reads; any thread for Snap/Sim bytes.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one fused prefilter + one scalar pass; no allocation.
+  // Source: —
+  // Since: —
   Query &InCone(Vector origin, AngleDeg facing, AngleDeg half,
                 Distance range) noexcept {
     if (range.units < 0.0f) {
@@ -1073,6 +1295,12 @@ public:
   // Low-level: InCone(pos, facing, half, range); empty observer clears.
   // Cost: one pos/facing read + InCone; no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pos/facing read + InCone; no allocation.
+  // Source: —
+  // Since: —
   Query &InConeOf(const CNPC &from, AngleDeg half, Distance range) noexcept {
     if (!from) {
       ClearAll();
@@ -1085,6 +1313,12 @@ public:
   // Low-level: InConeOf(CNPC, half, range).
   // Cost: one probe + InConeOf; no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one probe + InConeOf; no allocation.
+  // Source: —
+  // Since: —
   template <typename T>
   Query &InConeOf(const Live<T> &from, AngleDeg half,
                   Distance range) noexcept {
@@ -1095,6 +1329,12 @@ public:
   // Low-level: Materialize + one scalar pass over candidates.
   // Cost: O(n) over candidates; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Costly — O(n) over candidates; no allocation.
+  // Source: —
+  // Since: —
   template <typename Pred> Query &Where(Pred &&pred) noexcept {
     Materialize();
     FilterScalar(std::forward<Pred>(pred));
@@ -1107,6 +1347,12 @@ public:
   // Low-level: typed getter or frozen read, no verbs beyond the probe.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   template <auto Member>
   static float CellOf(const E &e, const Branch &b) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
@@ -1162,6 +1408,12 @@ public:
   // Low-level: CellOf + comparison, no allocation.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   template <auto Member>
   static bool MatchCol(const E &e, const Branch &b,
                        ColPred<Member> pred) noexcept {
@@ -1199,6 +1451,12 @@ public:
   // Low-level: field address, no verbs.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   template <auto Member> LaneRange *LaneOf() noexcept {
     if constexpr (detail::MembersEqual<Member, &Unit::Hp>())
       return &lane_hp_;
@@ -1215,6 +1473,12 @@ public:
   // Low-level: LaneRange intersect while pending, else Materialize + MatchCol.
   // Cost: O(1) while pending, O(n) over candidates otherwise; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Costly — O(1) while pending, O(n) over candidates otherwise; no allocation.
+  // Source: —
+  // Since: —
   template <auto Member> Query &Where(ColPred<Member> pred) noexcept {
     if constexpr (std::is_same_v<E, CPhysicalItem>) {
       static_assert(!sizeof(E),
@@ -1247,6 +1511,12 @@ public:
   // candidate is dropped (the SDK empty-safe convention).
   // Cost: one scalar pass; no allocation.
   // Thread: game thread (verb reads); elsewhere yields empty.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one scalar pass; no allocation.
+  // Source: —
+  // Since: —
   Query &CastableBy(const CAbility &ab) noexcept {
     Materialize();
     const Branch b = branch_;
@@ -1263,6 +1533,12 @@ public:
   // Low-level: pure conversion, no codegen beyond a cast.
   // Cost: zero; no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — zero; no allocation.
+  // Source: —
+  // Since: —
   template <typename S> static float ScoreOf(S s) noexcept {
     if constexpr (std::is_arithmetic_v<S>) {
       return static_cast<float>(s);
@@ -1279,6 +1555,12 @@ public:
   // Low-level: scalar passes over the materialized array.
   // Cost: O(n) score calls + O(n^2) moves worst case; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(n) score calls + O(n^2) moves worst case; no allocation.
+  // Source: —
+  // Since: —
   template <typename ScoreFn> Query &OrderBy(ScoreFn &&score) noexcept {
     static_assert(Cap <= 512, "[SAM197-E10] q::OrderBy caches one float per "
                               "slot: keep Cap <= 512 (2 KiB) so the score "
@@ -1306,6 +1588,12 @@ public:
   // Low-level: count clamp, no moves.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   Query &Take(size_t n) noexcept {
     Materialize();
     if (n < count_)
@@ -1317,6 +1605,12 @@ public:
   // Low-level: index read over the materialized array.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   fn::Option<E> First() const noexcept {
     Materialize();
     if (count_ == 0)
@@ -1328,6 +1622,12 @@ public:
   // Low-level: one linear scan over frozen/probed positions.
   // Cost: O(n); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(n); no allocation.
+  // Source: —
+  // Since: —
   fn::Option<E> ClosestTo(Vector pt) const noexcept {
     Materialize();
     if (count_ == 0)
@@ -1349,6 +1649,12 @@ public:
   // Low-level: ClosestTo(pos); empty reference yields empty.
   // Cost: one pos read + ClosestTo; no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pos read + ClosestTo; no allocation.
+  // Source: —
+  // Since: —
   fn::Option<E> ClosestTo(CEntity ref) const noexcept {
     if (!ref)
       return fn::Option<E>{};
@@ -1359,6 +1665,12 @@ public:
   // Low-level: ClosestTo(pos of the probe).
   // Cost: one pos read + ClosestTo; no allocation.
   // Thread: game thread.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — one pos read + ClosestTo; no allocation.
+  // Source: —
+  // Since: —
   template <typename T> fn::Option<E> ClosestTo(const Live<T> &ref) const noexcept {
     return ClosestTo(CEntity(ref.Id()));
   }
@@ -1367,6 +1679,12 @@ public:
   // Low-level: ClosestTo(frozen pos).
   // Cost: one frozen read + ClosestTo; no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — one frozen read + ClosestTo; no allocation.
+  // Source: —
+  // Since: —
   template <typename T> fn::Option<E> ClosestTo(const Snap<T> &ref) const noexcept {
     return ClosestTo(ref.Frozen().Pos());
   }
@@ -1375,6 +1693,12 @@ public:
   // Low-level: Materialize + count read.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   size_t Count() const noexcept {
     Materialize();
     return count_;
@@ -1384,6 +1708,12 @@ public:
   // Low-level: Materialize + empty check.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   bool Any() const noexcept {
     Materialize();
     return count_ > 0;
@@ -1393,6 +1723,12 @@ public:
   // Low-level: Materialize + one linear scan.
   // Cost: O(n); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(n); no allocation.
+  // Source: —
+  // Since: —
   template <typename Pred> bool Any(Pred &&pred) const noexcept {
     Materialize();
     for (size_t i = 0; i < count_; ++i) {
@@ -1408,6 +1744,12 @@ public:
   // Low-level: Materialize + array store, no verbs.
   // Cost: O(1) past the fused pass; no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1) past the fused pass; no allocation.
+  // Source: —
+  // Since: —
   bool Push(const E &e) noexcept {
     if (pending_)
       Materialize();
@@ -1423,6 +1765,12 @@ public:
   // Low-level: flag read.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   bool Overflowed() const noexcept {
     Materialize();
     return overflowed_;
@@ -1432,12 +1780,24 @@ public:
   // Low-level: flag read; the inspector uses it to show the query plan.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   bool Fused() const noexcept { return pending_; }
 
   // What: recorded fused filter projection for the pending pass.
   // Low-level: field read.
   // Cost: O(1); no allocation.
   // Thread: any.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   const FilterSpec &Spec() const noexcept { return spec_; }
 
   // What: builds a query over a SoA view; pin_now materializes immediately
@@ -1447,6 +1807,12 @@ public:
   // Low-level: field init + optional Materialize.
   // Cost: O(1) lazy, one fused pass when pinning; no allocation.
   // Thread: game thread for live views; any thread holding a valid view.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) lazy, one fused pass when pinning; no allocation.
+  // Source: —
+  // Since: —
   static Query FromView(SoAEntityView view, FilterSpec spec, Kind kind,
                         const SpatialGrid *grid, Branch branch, bool pin_now,
                         uint32_t epoch = 0, bool has_epoch = false) noexcept {
@@ -1468,12 +1834,24 @@ public:
   // Low-level: Count().
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   size_t Size() const noexcept { return Count(); }
 
   // What: true when the query holds no elements.
   // Low-level: Count() == 0.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   bool Empty() const noexcept { return Count() == 0; }
 
   // What: element by index (caller-checked, like UnitStream).
@@ -1498,6 +1876,12 @@ public:
   // Low-level: array pointer.
   // Cost: O(1); no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1); no allocation.
+  // Source: —
+  // Since: —
   const E *Data() const noexcept {
     Materialize();
     return items_.data();
@@ -1507,6 +1891,12 @@ public:
   // Low-level: span over the materialized array.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   std::span<const E> AsSpan() const noexcept {
     Materialize();
     return {items_.data(), count_};
@@ -1516,6 +1906,12 @@ public:
   // Low-level: Materialize + array iterator.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   auto begin() const noexcept {
     Materialize();
     return items_.begin();
@@ -1525,6 +1921,12 @@ public:
   // Low-level: Materialize + array iterator.
   // Cost: O(1) after Materialize; no allocation.
   // Thread: game thread for Live; any thread for Snap/Sim.
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: Cheap — O(1) after Materialize; no allocation.
+  // Source: —
+  // Since: —
   auto end() const noexcept {
     Materialize();
     return items_.begin() + count_;
@@ -1538,6 +1940,12 @@ public:
 // Low-level: lazy fused pass over World_GetSoAView; Snap/Sim pin at build.
 // Cost: O(1) at build; one fused pass at first use; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — O(1) at build; one fused pass at first use; no allocation.
+// Source: —
+// Since: —
 inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
   spec.required_flags |= SoAEntityView::kFlagHero;
@@ -1550,6 +1958,12 @@ inline Query<Live<CHero>, 32> Heroes(const SpatialGrid *grid = nullptr) noexcept
 // Low-level: lazy fused pass over World_GetSoAView.
 // Cost: O(1) at build; one fused pass at first use; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — O(1) at build; one fused pass at first use; no allocation.
+// Source: —
+// Since: —
 inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
   return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
                                          Kind::Any, grid, Branch{}, false);
@@ -1560,6 +1974,12 @@ inline Query<Live<CNPC>, 64> Units(const SpatialGrid *grid = nullptr) noexcept {
 // Low-level: lazy fused pass over World_GetSoAView + scalar IsCreep tail.
 // Cost: O(1) at build; one fused pass + one small tail; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — O(1) at build; one fused pass + one small tail; no allocation.
+// Source: —
+// Since: —
 inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept {
   return Query<Live<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
                                          Kind::Creep, grid, Branch{}, false);
@@ -1570,6 +1990,12 @@ inline Query<Live<CNPC>, 64> Creeps(const SpatialGrid *grid = nullptr) noexcept 
 // Low-level: World_GetPhysicalItems into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CPhysicalItem, 64> Items() noexcept {
   Query<CPhysicalItem, 64> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetPhysicalItems)
@@ -1590,6 +2016,12 @@ inline Query<CPhysicalItem, 64> Items() noexcept {
 // Low-level: World_GetRunes into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<Live<CRune>, 32> Runes() noexcept {
   Query<Live<CRune>, 32> q;
   if (!::dota::detail::g_Api || !::dota::detail::g_Api->World_GetRunes)
@@ -1611,6 +2043,12 @@ inline Query<Live<CRune>, 32> Runes() noexcept {
 // Low-level: World_GetRunes into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CRune, 32> RuneValues() noexcept {
   Query<CRune, 32> q;
   detail::FetchAbi<CRune, RuneInfoAbi, 32>(
@@ -1623,6 +2061,12 @@ inline Query<CRune, 32> RuneValues() noexcept {
 // Low-level: World_GetTrees into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CTree, 128> Trees() noexcept {
   Query<CTree, 128> q;
   detail::FetchAbi<CTree, TreeInfoAbi, 128>(
@@ -1635,6 +2079,12 @@ inline Query<CTree, 128> Trees() noexcept {
 // Low-level: World_GetWards into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CWard, 64> Wards() noexcept {
   Query<CWard, 64> q;
   detail::FetchAbi<CWard, WardInfoAbi, 64>(
@@ -1648,6 +2098,12 @@ inline Query<CWard, 64> Wards() noexcept {
 // Low-level: World_GetThinkers into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CThinker, 64> Thinkers() noexcept {
   Query<CThinker, 64> q;
   detail::FetchAbi<CThinker, ThinkerInfoAbi, 64>(
@@ -1660,6 +2116,12 @@ inline Query<CThinker, 64> Thinkers() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CWatcher, 32> Watchers() noexcept {
   Query<CWatcher, 32> q;
   detail::FetchMapUnits(UnitClassId::Lantern, q);
@@ -1671,6 +2133,12 @@ inline Query<CWatcher, 32> Watchers() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CLotusPool, 16> LotusPools() noexcept {
   Query<CLotusPool, 16> q;
   detail::FetchMapUnits(UnitClassId::LotusPool, q);
@@ -1682,6 +2150,12 @@ inline Query<CLotusPool, 16> LotusPools() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
   Query<CWisdomShrine, 16> q;
   detail::FetchMapUnits(UnitClassId::XPFountain, q);
@@ -1692,6 +2166,12 @@ inline Query<CWisdomShrine, 16> WisdomShrines() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CTwinGate, 16> TwinGates() noexcept {
   Query<CTwinGate, 16> q;
   detail::FetchMapUnits(UnitClassId::TwinGate, q);
@@ -1703,6 +2183,12 @@ inline Query<CTwinGate, 16> TwinGates() noexcept {
 // Low-level: World_GetMapObjectives (+schema fallback), see FetchMapUnits.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CTormentor, 16> Tormentors() noexcept {
   Query<CTormentor, 16> q;
   detail::FetchMapUnits(UnitClassId::Miniboss, q);
@@ -1717,6 +2203,12 @@ inline Query<CTormentor, 16> Tormentors() noexcept {
 // Low-level: one fused pass over snap.cols + PinSnapRow per row.
 // Cost: one pass over snapshot columns; no allocation.
 // Thread: game thread (fresh snapshot) or worker (live snapshot).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Free — one pass over snapshot columns; no allocation.
+// Source: —
+// Since: —
 inline Query<Snap<CHero>, 32>
 SnapHeroes(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -1731,6 +2223,12 @@ SnapHeroes(const SnapshotView &snap,
 // Low-level: one fused pass over snap.cols + PinSnapRow per row.
 // Cost: one pass over snapshot columns; no allocation.
 // Thread: game thread (fresh snapshot) or worker (live snapshot).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Free — one pass over snapshot columns; no allocation.
+// Source: —
+// Since: —
 inline Query<Snap<CNPC>, 64>
 SnapUnits(const SnapshotView &snap,
           const SpatialGrid *grid = nullptr) noexcept {
@@ -1746,6 +2244,12 @@ SnapUnits(const SnapshotView &snap,
 // Low-level: one fused pass over snap.cols + live IsCreep tail + PinSnapRow.
 // Cost: one pass + one small tail; no allocation.
 // Thread: game thread (build from a fresh snapshot).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one pass + one small tail; no allocation.
+// Source: —
+// Since: —
 inline Query<Snap<CNPC>, 64>
 SnapCreeps(const SnapshotView &snap,
            const SpatialGrid *grid = nullptr) noexcept {
@@ -1763,6 +2267,12 @@ SnapCreeps(const SnapshotView &snap,
 // Low-level: World_GetPhysicalItems into the caller-side array.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
   (void)snap; // no item lanes: uniform entry, game-thread verb fetch
   return Items();
@@ -1777,6 +2287,12 @@ inline Query<CPhysicalItem, 64> SnapItems(const SnapshotView &snap) noexcept {
 // Low-level: World_GetRunes + CaptureSnap per row.
 // Cost: one verb + one pass; no allocation.
 // Thread: game thread.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one verb + one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
   (void)snap; // no rune lanes: uniform entry, game-thread verb fetch
   Query<Snap<CRune>, 32> q;
@@ -1801,6 +2317,12 @@ inline Query<Snap<CRune>, 32> SnapRunes(const SnapshotView &snap) noexcept {
 // row (the bound view row, no per-element live rescan).
 // Cost: one pass; no allocation.
 // Thread: worker pool, inside the branch.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
                                        const SpatialGrid *grid = nullptr) noexcept {
   FilterSpec spec{};
@@ -1814,6 +2336,12 @@ inline Query<Sim<CHero>, 32> SimHeroes(const Branch &branch,
 // row (the bound view row, no per-element live rescan).
 // Cost: one pass; no allocation.
 // Thread: worker pool, inside the branch.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — one pass; no allocation.
+// Source: —
+// Since: —
 inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
                                      const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},
@@ -1827,6 +2355,12 @@ inline Query<Sim<CNPC>, 64> SimUnits(const Branch &branch,
 // (the bound view row, no per-element live rescan).
 // Cost: one pass + one small tail; no allocation.
 // Thread: game thread (build); worker pool, inside the branch (reads).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — one pass + one small tail; no allocation.
+// Source: —
+// Since: —
 inline Query<Sim<CNPC>, 64> SimCreeps(const Branch &branch,
                                       const SpatialGrid *grid = nullptr) noexcept {
   return Query<Sim<CNPC>, 64>::FromView(detail::LiveView(), FilterSpec{},

@@ -55,7 +55,7 @@
 
 ## До/после (образец)
 
-```cpp
+```c++
 // До: флаги и ручная очистка
 bool comboRunning = false; int step = 0; float started = 0;
 void OnTick() { /* ... */ }

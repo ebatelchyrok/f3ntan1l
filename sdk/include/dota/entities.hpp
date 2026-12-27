@@ -148,8 +148,20 @@ struct CastSender;
 class CObject {
 protected:
   Handle h_{};
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Hash32 mod_ = Hash("client");
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   constexpr CObject(Handle h = {},
                     Hash32 module_scope = Hash("client")) noexcept
@@ -168,14 +180,38 @@ public:
   // Low-level: returns mod_ set at construction; scope for low::GetField/SetField.
   // Cost: O(1), no allocation.
   // Thread: any; reads immutable handle state.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), no allocation.
+  // Source: —
+  // Since: —
   constexpr Hash32 ModuleScope() const noexcept { return mod_; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr uint64_t HandleRaw() const noexcept { return h_.raw; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool IsValid() const noexcept { return h_.IsValid(); }
   constexpr explicit operator bool() const noexcept { return h_.IsValid(); }
   constexpr bool operator==(const CObject &o) const noexcept {
     return h_ == o.h_;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsA(Hash32 class_hash) const noexcept {
     if (!detail::g_Api || !detail::g_Api->Schema_IsA)
       return false;
@@ -184,8 +220,20 @@ public:
 
   // Typed shorthand over the schema_class::k* constants (dota/types.hpp):
   // `e.IsA<schema_class::kBaseNPC>()`. No strings in the public API.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Hash32 H> bool IsA() const noexcept { return IsA(H); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::string_view ClassName() const noexcept {
     if (!detail::g_Api || !detail::g_Api->Schema_GetClassName)
       return {};
@@ -202,6 +250,12 @@ public:
   // point — detail::raw. The string-chained operator[]/Prop()/Field() are
   // gone with FieldProxy/SchemaFieldRef (removed from schema_proxy.hpp
   // by §4.1).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldId Id,
             typename T = typename schema::FieldTrait<Id>::ValueType>
   std::optional<T> TryRead() const noexcept {
@@ -234,6 +288,12 @@ public:
   // (FieldTrait<Id>::kIsEnum, see dota/field_traits.hpp); reads exactly
   // sizeof(ValueType) wire bytes and wraps the engine enum value, so 8/16-bit
   // engine enums keep their wire width.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldId Id>
   fn::Option<typename schema::FieldTrait<Id>::Raw> ReadEnum() const noexcept {
     using Raw = typename schema::FieldTrait<Id>::Raw;
@@ -254,6 +314,12 @@ public:
   // existing Schema_ReadField path with the generated element stride/count;
   // no new ABI, no heap, no shared scratch.
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldArrayId Id>
   size_t
   ReadArrayInto(std::span<typename schema::FieldArrayTrait<Id>::Element> out)
@@ -300,6 +366,12 @@ public:
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldArrayId Id>
   fn::Option<typename schema::FieldArrayTrait<Id>::Element>
   ArrayAt(uint32_t index) const noexcept {
@@ -339,6 +411,12 @@ public:
     }
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldArrayId Id>
   fn::SmallVec<typename schema::FieldArrayTrait<Id>::Element,
                schema::FieldArrayTrait<Id>::kCount>
@@ -365,6 +443,12 @@ public:
   // scratch below); for pointer-backed carriers it is only a dump-reported
   // blob size and is never used as storage here.
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <auto Id>
   size_t ReadStringInto(char *out, size_t cap) const noexcept {
     using Tr = schema::StringFieldTrait<static_cast<uint32_t>(Id)>;
@@ -394,6 +478,12 @@ public:
   // Raw pointer fallback for engine-interned strings (CUtlSymbolLarge,
   // CUtlString, KeyValues, ...). For 16-byte carriers this is the first
   // pointer word; CUtlStringToken returns its 32-bit hash in the low bytes.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <auto Id> uintptr_t StringPointer() const noexcept {
     using Tr = schema::StringFieldTrait<static_cast<uint32_t>(Id)>;
     static_assert(Tr::kKnown, "not a classified string field");
@@ -408,6 +498,12 @@ public:
     return ptr;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename TraitT> std::optional<TraitT> AsTrait() const noexcept {
     if (TraitT::IsSupported(*this))
       return TraitT(h_, mod_);
@@ -421,29 +517,107 @@ class CEntity : public CObject {
 public:
   using CObject::CObject;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t Index() const noexcept {
     return detail::g_Api ? detail::g_Api->Entity_GetIndex(h_) : -1;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   EntityKind Kind() const noexcept {
     return (detail::g_Api && detail::g_Api->Entity_GetKind)
                ? detail::g_Api->Entity_GetKind(h_)
                : EntityKind::Unknown;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsHero() const noexcept { return Kind() == EntityKind::Hero; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCreep() const noexcept { return Kind() == EntityKind::Creep; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsTower() const noexcept { return Kind() == EntityKind::Tower; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsBuilding() const noexcept { return Kind() == EntityKind::Building; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsWard() const noexcept { return Kind() == EntityKind::Ward; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCourier() const noexcept { return Kind() == EntityKind::Courier; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsRune() const noexcept { return Kind() == EntityKind::Rune; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsTree() const noexcept { return Kind() == EntityKind::Tree; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsOther() const noexcept { return Kind() == EntityKind::Unknown; }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::string_view Name() const noexcept {
     return detail::g_Api ? detail::g_Api->Entity_GetUnitName(h_)
                          : std::string_view{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_GetRuntimeNameHash)
@@ -451,6 +625,12 @@ public:
                : 0u;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   const HeroInfo *Snapshot() const noexcept {
     if (!h_.IsValid() || !detail::g_Api || !detail::g_Api->Entity_GetSnapshot)
       return nullptr;
@@ -466,6 +646,12 @@ public:
   // Entity_IsAlive verb that low::UnitAlive reads, instead of reporting
   // every live entity as empty. No API, no datum: "no data" stays an empty
   // Option downstream, never 0.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLive() const noexcept {
     if (!h_.IsValid())
       return false;
@@ -479,6 +665,12 @@ public:
   }
 
   // Канон §4.2: единственное имя — Team(); GetTeamNum удалён.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Enum::TeamNum Team() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -489,21 +681,45 @@ public:
                          : Enum::TeamNum::None;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsSameTeam(CEntity other) const noexcept {
     return Team() == other.Team();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsEnemy(CEntity other) const noexcept {
     Enum::TeamNum my_team = Team();
     Enum::TeamNum other_team = other.Team();
     return my_team != Enum::TeamNum::None &&
            other_team != Enum::TeamNum::None && my_team != other_team;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsAlly(CEntity other) const noexcept {
     Enum::TeamNum my_team = Team();
     Enum::TeamNum other_team = other.Team();
     return my_team != Enum::TeamNum::None && my_team == other_team;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsAlive() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -513,6 +729,12 @@ public:
     return detail::g_Api ? detail::g_Api->Entity_IsAlive(h_) : false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDormant() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -532,6 +754,12 @@ public:
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
   // §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities. §4.4: полуинициализированная сущность (фаза Spawning) — пусто, а не 0.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   fn::Option<int32_t> Hp() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
@@ -553,6 +781,12 @@ public:
   // invalid handle, missing API, or missing verb is "no data" (empty).
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   fn::Option<int32_t> MaxHp() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_))
@@ -565,6 +799,12 @@ public:
       return {};
     return fn::Option<int32_t>{detail::g_Api->Entity_GetMaxHealth(h_)};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float HealthPct() const noexcept {
     int32_t max_hp = MaxHp().ValueOr(0);
     if (max_hp <= 0)
@@ -573,17 +813,41 @@ public:
                 static_cast<float>(max_hp);
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t MissingHealth() const noexcept {
     int32_t diff = MaxHp().ValueOr(0) - Hp().ValueOr(0);
     return diff > 0 ? diff : 0;
   }
+  // Unit: Health (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ::dota::Health CurrentHealth() const noexcept {
     return ::dota::Health{Hp().ValueOr(0)};
   }
+  // Unit: Health (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ::dota::Health MissingHealthTyped() const noexcept {
     return ::dota::Health{MissingHealth()};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<Vector> Pos() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -601,30 +865,72 @@ public:
     return fn::Option<Vector>{detail::g_Api->Entity_GetAbsOrigin(h_)};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float Dist2D(CEntity other) const noexcept {
     return Pos().ValueOr(Vector{}).Dist2D(other.Pos().ValueOr(Vector{}));
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Distance DistanceTo(CEntity other) const noexcept {
     return Distance{Dist2D(other)};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Distance DistanceTo(Vector pos) const noexcept {
     return Distance{Pos().ValueOr(Vector{}).Dist2D(pos)};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInRange(Vector pos, float r) const noexcept {
     if (!h_.IsValid() || r < 0.0f)
       return false;
     const fn::Option<Vector> p = Pos();
     return p.HasValue() && p->IsInRange2D(pos, r);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInRange(Vector pos, Distance r) const noexcept {
     return IsInRange(pos, r.units);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInRange(CEntity other, float r) const noexcept {
     if (!other.h_.IsValid())
       return false;
     const fn::Option<Vector> p = other.Pos();
     return p.HasValue() && IsInRange(*p, r);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInRange(CEntity other, Distance r) const noexcept {
     return IsInRange(other, r.units);
   }
@@ -634,26 +940,56 @@ public:
   // API, or missing verb yields an invalid entity.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   CEntity Owner() const noexcept {
     return detail::g_Api ? CEntity(detail::g_Api->Entity_GetOwner(h_))
                          : CEntity{};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SetModel(std::string_view vmdl_path) const noexcept {
     if (detail::g_Api && detail::g_Api->Scene_SetEntityModel) {
       detail::g_Api->Scene_SetEntityModel(h_, vmdl_path);
     }
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SetMeshGroupMask(uint64_t mask) const noexcept {
     if (detail::g_Api && detail::g_Api->Scene_SetMeshGroupMask) {
       detail::g_Api->Scene_SetMeshGroupMask(h_, mask);
     }
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SetArcanaColorGem(Color gem_color) const noexcept {
     if (detail::g_Api && detail::g_Api->Scene_SetArcanaColorGem) {
       detail::g_Api->Scene_SetArcanaColorGem(h_, gem_color);
     }
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SetGlow(bool enable,
                Color glow_color = Color(255, 60, 80)) const noexcept {
     if (detail::g_Api && detail::g_Api->Scene_SetEntityGlow) {
@@ -662,21 +998,51 @@ public:
   }
 
   // COFF-safe core: writes into caller-provided storage, returns count.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t GetHeroesInRadiusInto(std::span<CHero> out, float radius,
                                Enum::TeamType type = Enum::TeamType::Enemy,
                                bool omit_illusions = true,
                                bool omit_dormant = true) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t GetHeroesInRadiusInto(std::span<CHero> out, Distance radius,
                                Enum::TeamType type = Enum::TeamType::Enemy,
                                bool omit_illusions = true,
                                bool omit_dormant = true) const noexcept;
   // Value variants (defined in dota/query.hpp): fully caller-owned.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   UnitStream<CHero, 64> GetHeroesInRadiusStream(
       float radius, Enum::TeamType type = Enum::TeamType::Enemy,
       bool omit_illusions = true, bool omit_dormant = true) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   UnitStream<CHero, 64> GetHeroesInRadiusStream(
       Distance radius, Enum::TeamType type = Enum::TeamType::Enemy,
       bool omit_illusions = true, bool omit_dormant = true) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use GetHeroesInRadiusInto(out, ...) or "
                "GetHeroesInRadiusStream(...): shared static buffer is racy "
                "under fn::par")]]
@@ -684,6 +1050,12 @@ public:
   GetHeroesInRadius(float radius, Enum::TeamType type = Enum::TeamType::Enemy,
                     bool omit_illusions = true,
                     bool omit_dormant = true) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use GetHeroesInRadiusInto(out, ...) or "
                "GetHeroesInRadiusStream(...): shared static buffer is racy "
                "under fn::par")]]
@@ -693,6 +1065,12 @@ public:
 
   // Типизированное чтение поля (§4.1): только schema::FieldId.
   // Untyped-путь — low::GetField / detail::raw::Get, не метод этого класса.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldId Id>
   typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
     return Read<Id>();
@@ -704,6 +1082,12 @@ public:
 // Low-level: Entity_GetUnitName + Entity_GetIndex + Team() verbs.
 // Cost: no allocation, no locks; bounded stack sink writes.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Cheap — no allocation, no locks; bounded stack sink writes.
+// Source: —
+// Since: —
 template <typename S>
 requires ::fn::FmtSink<S>
 void FnFormat(S &sb, int, const CEntity &e) {
@@ -736,6 +1120,12 @@ class CModifier {
 protected:
   Handle h_{};
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   constexpr CModifier(Handle h = {}) noexcept : h_(h) {}
   constexpr Handle Id() const noexcept { return h_; }
@@ -751,6 +1141,12 @@ public:
                                             static_cast<Hash32>(id), fallback);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <schema::FieldId Id>
   typename schema::FieldTrait<Id>::ValueType Field() const noexcept {
     using T = typename schema::FieldTrait<Id>::ValueType;
@@ -762,10 +1158,22 @@ public:
   // Low-level: same Modifier_GetName verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   std::string_view Name() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetName(h_)
                          : std::string_view{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Hash32 NameHash() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Data_GetRuntimeNameHash)
@@ -774,57 +1182,171 @@ public:
   }
   // Buff caches are keyed on the full handle (index + serial): an expired
   // modifier unregisters, so a stale handle hashes to 0 here.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLive() const noexcept { return NameHash() != 0u; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Is(BuffId id) const noexcept {
     return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename BuffT> fn::Option<BuffT> As() const noexcept {
     if (Is(BuffT::kId))
       return BuffT(h_);
     return {};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetDuration() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetDuration(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetDieTime() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetDieTime(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetRemainingTime() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetRemainingTime(h_) : 0.0f;
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration Remaining() const noexcept { return Duration{GetRemainingTime()}; }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration FullDuration() const noexcept { return Duration{GetDuration()}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetStackCount() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_GetStackCount(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Stacks GetStacks() const noexcept { return Stacks{GetStackCount()}; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDebuff() const noexcept {
     return detail::g_Api ? detail::g_Api->Modifier_IsDebuff(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CNPC AuraOwner() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::CreationTime
+  // Since: —
   float CreationTime() const noexcept { return Field<fields::CreationTime>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::AuraApplyToCaster (server); offline fields::AuraApplyToParent (server)
+  // Since: —
   bool IsAura() const noexcept {
     return Field<fields::AuraApplyToCaster>() ||
            Field<fields::AuraApplyToParent>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: db::ThreatSpec
+  // Since: —
   const db::ThreatSpec *Threat() const noexcept {
     return host_data::FindThreat(static_cast<BuffId>(NameHash()));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsThreat() const noexcept { return Threat() != nullptr; }
   // What: способность-источник модификатора (A-25: одно имя — Ability).
   // Low-level: same Entity_GetAbility verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   inline CAbility Ability() const noexcept;
   // What: кастер модификатора (A-25: одно имя — Caster).
   // Low-level: same Entity_GetCaster verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   inline CNPC Caster() const noexcept;
   // What: родитель модификатора (A-25: одно имя — Parent).
   // Low-level: same Entity_GetParent verb; no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   inline CNPC Parent() const noexcept;
 };
 
@@ -840,6 +1362,12 @@ template <typename Derived> struct BuffOf : CModifier {
   // Low-level: reads Derived::kStates; no verbs.
   // Cost: O(1), no allocation.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), no allocation.
+  // Source: —
+  // Since: —
   StateSet States() const noexcept {
     if constexpr (requires { Derived::kStates; }) {
       return Derived::kStates;
@@ -855,6 +1383,12 @@ template <typename Derived> struct BuffOf : CModifier {
   // Low-level: reads Derived::kDispel; no verbs.
   // Cost: O(1), no allocation.
   // Thread: any thread.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — O(1), no allocation.
+  // Source: —
+  // Since: —
   ::dota::Dispel DispelLevel() const noexcept {
     if constexpr (requires { Derived::kDispel; }) {
       return Derived::kDispel;
@@ -921,6 +1455,12 @@ namespace loc {
 // host only has its "#token_0x..." missing-entry placeholder. The internal
 // fallback (e.g. GetName()/GetUnitName()) stays with the caller, which owns
 // the entity string.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<std::string_view> Name(Kind kind,
                                          Hash32 internal_hash) noexcept {
   if (internal_hash == 0u)
@@ -942,6 +1482,12 @@ inline fn::Option<std::string_view> Name(Kind kind,
 class CAbility : public CEntity {
   static constexpr uint32_t kDefaultOrderTtlMs = 250u;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SubmitAbilityOrder(OrderType ord, Handle target_unit, Vector target_pos,
                           bool queue, bool show_effects, bool execute_fast,
                           int32_t prio) const noexcept {
@@ -964,6 +1510,12 @@ class CAbility : public CEntity {
 public:
   using CEntity::CEntity;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   const ActionInfo *Snapshot() const noexcept {
     return (h_.IsValid() && detail::g_Api && detail::g_Api->Ability_GetSnapshot)
                ? detail::g_Api->Ability_GetSnapshot(h_)
@@ -971,7 +1523,19 @@ public:
   }
   // Same serial contract as CEntity::IsLive, over the action cache: a spent
   // or removed ability resolves to null, reads fall back to 0 downstream.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLive() const noexcept { return Snapshot() != nullptr; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Hash32 NameHash() const noexcept {
     if (const auto *snap = Snapshot(); snap && snap->name_hash != 0)
       return snap->name_hash;
@@ -980,12 +1544,30 @@ public:
                ? detail::g_Api->Data_GetRuntimeNameHash(h_)
                : 0u;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Is(AbilityId id) const noexcept {
     return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsItem(ItemId id) const noexcept {
     return h_.IsValid() && NameHash() == static_cast<Hash32>(id);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename T> fn::Option<T> As() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1002,6 +1584,12 @@ public:
     return {};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::string_view GetName() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetName(h_)
                          : std::string_view{};
@@ -1010,6 +1598,12 @@ public:
   // (dota::loc::FindByKind), falling back to Localizer_FindAbilityName and
   // finally the internal name (e.g. "lina_laguna_blade"). None when the
   // handle is invalid or no source has a name.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1030,6 +1624,12 @@ public:
   // Localized tooltip description via the generated loc token table
   // ("..._Description" token; falls back to runtime token construction for
   // VPKs newer than codegen). None when neither resolves.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<std::string_view> Description() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1040,6 +1640,12 @@ public:
     return detail::TryDescriptionToken(GetName(), "DOTA_Tooltip_ability_",
                                        "DOTA_Tooltip_Ability_");
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Enum::AbilityBehavior Behavior() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
       return Enum::AbilityBehavior::None;
@@ -1051,27 +1657,75 @@ public:
       return snap->behavior;
     return Enum::AbilityBehavior::None;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasBehavior(Enum::AbilityBehavior flag) const noexcept {
     return HasFlag(Behavior(), flag);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsUnitTarget() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::UnitTarget);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsPointTarget() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::Point);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsNoTarget() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::NoTarget);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsToggle() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::Toggle);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsPassive() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::Passive);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsItemAbility() const noexcept {
     return HasBehavior(Enum::AbilityBehavior::Item);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t Level() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
@@ -1079,6 +1733,12 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetLevel(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLearned() const noexcept { return Level() > 0; }
 
   // What: канон готовности способности (A-25: одно имя — Ready; V3-24:
@@ -1086,22 +1746,53 @@ public:
   // с State() (сырой хостовый флаг Ability_IsReady может стоять, пока цель
   // замолчана, без зарядов или без маны, поэтому Ready() его не читает).
   // Для сырого флага готовности без вердикта каста — IsCastable().
+  // Low-level: same verbs as State() (compare to AbilityState::Ready, no raw-flag read).
   // Cost: same verbs as State(), no allocation, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — same verbs as State(), no allocation, no locks.
+  // Source: —
+  // Since: —
   bool Ready() const noexcept { return State() == AbilityState::Ready; }
   // What: one-call cast verdict for this ability (plan_v3 A-06).
   // Low-level: owner + self reads only (no host order verbs); same fields
   // as Judge, minus the target-dependent fails.
   // Cost: a few verbs, no allocation, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — a few verbs, no allocation, no locks.
+  // Source: —
+  // Since: —
   AbilityState State() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCastable(float owner_mana = -1.0f) const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_IsCastable(h_, owner_mana)
                          : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsChannelling() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_IsChannelling(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInAbilityPhase() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
@@ -1109,6 +1800,12 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsInAbilityPhase(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsHidden() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
@@ -1116,22 +1813,58 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Ability_IsHidden(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float Cooldown() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCooldown(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float CooldownTotal() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCooldownTotal(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t Charges() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCurrentCharges(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t MaxCharges() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetMaxCharges(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasCharge() const noexcept {
     const int32_t max_c = MaxCharges();
     return max_c <= 0 || Charges() > 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float ManaCost() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTABaseAbility>(h_))
@@ -1139,21 +1872,63 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Ability_GetManaCost(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float CastRange() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCastRange(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float CastPoint() const noexcept {
     return detail::g_Api ? detail::g_Api->Ability_GetCastPoint(h_) : 0.0f;
   }
   // Full delivery delay of this cast from now: cast point + caster turn +
   // half ping. One core computation instead of per-script math (defined
   // after CNPC, whose TurnTime it uses).
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration DeliveryDelay(const CNPC &caster, WorldPos target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::ToggleState
+  // Since: —
   bool ToggleState() const noexcept { return Field<fields::ToggleState>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::AutoCastState
+  // Since: —
   bool AutoCastState() const noexcept { return Field<fields::AutoCastState>(); }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::ChargeRestoreRemaining (server)
+  // Since: —
   Duration ChargeRestoreRemaining() const noexcept {
     return Duration{Field<fields::ChargeRestoreRemaining>()};
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::LastCastClickTime (server)
+  // Since: —
   Duration SecondsSinceLastUse() const noexcept {
     float last = Field<fields::LastCastClickTime>();
     if (last <= 0.0f || !detail::g_Api || !detail::g_Api->GameRules_GetGameTime)
@@ -1161,7 +1936,19 @@ public:
     float dt = detail::g_Api->GameRules_GetGameTime() - last;
     return Duration{dt > 0.0f ? dt : 0.0f};
   }
+  // Unit: Health
+  // Thread level: Game
+  // Phase: —
+  // Price: —
+  // Source: kv SpecialKey::HealthCost
+  // Since: —
   float HealthCost() const noexcept { return Special(SpecialKey::HealthCost); }
+  // Unit: Distance
+  // Thread level: Game
+  // Phase: —
+  // Price: —
+  // Source: kv SpecialKey::AoeRadius (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::Radius (scripts/npc/npc_abilities.txt + npc_items.txt)
+  // Since: —
   float AoeRadius() const noexcept {
     float radius = Special(SpecialKey::Radius);
     if (radius <= 0.0f)
@@ -1173,6 +1960,12 @@ public:
     }
     return radius > 0.0f ? radius : 0.0f;
   }
+  // Unit: —
+  // Thread level: Game
+  // Phase: —
+  // Price: —
+  // Source: offline fields::DamageType (server)
+  // Since: —
   Enum::DamageType DamageTypeOf() const noexcept {
     if (const auto *spec =
             host_data::FindAbility(static_cast<AbilityId>(NameHash()))) {
@@ -1186,6 +1979,12 @@ public:
       return static_cast<Enum::DamageType>(raw);
     return Enum::DamageType::Magical;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Enum::TargetTeam TargetTeamOf() const noexcept {
     if (const auto *spec =
             host_data::FindAbility(static_cast<AbilityId>(NameHash()))) {
@@ -1196,6 +1995,12 @@ public:
       return Enum::TargetTeam::Enemy;
     return Enum::TargetTeam::None;
   }
+  // Unit: Damage
+  // Thread level: Game
+  // Phase: —
+  // Price: —
+  // Source: kv SpecialKey::Damage (scripts/npc/npc_abilities.txt + npc_items.txt)
+  // Since: —
   Damage RawSpellDamage() const noexcept {
     float amount = Special(SpecialKey::Damage);
     if (amount <= 0.0f) {
@@ -1205,24 +2010,90 @@ public:
     }
     return Damage{amount > 0.0f ? amount : 0.0f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CastReport Judge(const CNPC &caster) const noexcept;
   CastReport JudgeOn(const CNPC &caster, const CNPC &target,
                      Distance buffer = Distance{250.0f}) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   DamagePacket DealtTo(const CNPC &caster, const CNPC &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool WillKill(const CNPC &caster, const CNPC &target) const noexcept;
   // ---- Human-friendly thin aliases over the above (no new ABI) ----
+  // Unit: Mana (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Mana Cost() const noexcept { return Mana{ManaCost()}; }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration CooldownRemaining() const noexcept {
     return Duration{Cooldown()};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Distance Range() const noexcept { return Distance{CastRange()}; }
   // Typed readiness verdict over Judge/JudgeOn (owner = caster overloads).
   // Defined out-of-line below (needs complete CNPC).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CastError CheckCast(const CNPC &caster, const CNPC &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CastError CheckCast(const CNPC &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Result<bool, CastError> CanCast(const CNPC &caster,
                                       const CNPC &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Result<bool, CastError> CanCast(const CNPC &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float Special(SpecialKey key, int32_t lvl = -1) const noexcept {
     if (!h_.IsValid() || !detail::g_Api ||
         !detail::g_Api->Data_EvalAbilitySpecial)
@@ -1234,6 +2105,12 @@ public:
   }
   // Typed special read: the C++ type comes from the IR kind table
   // (SpecialType<Key>), so a stale special fails at compile time.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <SpecialKey Key>
   SpecialType<Key> Special(int32_t lvl = -1) const noexcept {
     float raw = Special(Key, lvl);
@@ -1257,44 +2134,116 @@ public:
   }
   // No string-key lookup exists: the public API is SpecialKey-typed only
   // (SAM-62, SAM-89).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   const AbilityVData *VData() const noexcept {
     return detail::g_Api ? detail::g_Api->Data_FindAbilityVData(GetName())
                          : nullptr;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CNPC GetOwnerNPC() const noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Cast(bool queue = false) const noexcept {
     CastNoTarget(queue, false, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Cast(Enum::OrderPriority prio, bool queue = false) const noexcept {
     CastNoTarget(prio, queue, false, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Cast(Vector pos, bool queue = false) const noexcept {
     CastPosition(pos, queue, false, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Cast(Vector pos, Enum::OrderPriority prio,
             bool queue = false) const noexcept {
     CastPosition(pos, prio, queue, false, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline void Cast(const CNPC &target, bool queue = false) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline void Cast(const CNPC &target, Enum::OrderPriority prio,
                    bool queue = false) const noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastVector(Vector start, Vector direction,
                   bool queue = false) const noexcept {
     CastVector(start, direction, Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastVector(Vector start, Vector direction, Enum::OrderPriority prio,
                   bool queue = false) const noexcept {
     SubmitAbilityOrder(OrderType::CastPosition, {}, start + direction, queue,
                        false, false, static_cast<int32_t>(prio));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastVector(Vector start, Vector direction, bool queue,
                   Enum::OrderPriority prio) const noexcept {
     CastVector(start, direction, prio, queue);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastNoTarget(bool queue = false, bool push = false,
                     bool execute_fast = false,
                     int32_t prio = static_cast<int32_t>(
@@ -1302,16 +2251,34 @@ public:
     SubmitAbilityOrder(OrderType::CastNoTarget, {}, {}, queue, !push,
                        execute_fast, prio);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastNoTarget(Enum::OrderPriority prio, bool queue = false,
                     bool push = false,
                     bool execute_fast = false) const noexcept {
     CastNoTarget(queue, push, execute_fast, static_cast<int32_t>(prio));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastNoTarget(bool queue, bool push, bool execute_fast,
                     Enum::OrderPriority prio) const noexcept {
     CastNoTarget(queue, push, execute_fast, static_cast<int32_t>(prio));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastPosition(Vector pos, bool queue = false, bool push = false,
                     bool execute_fast = false,
                     int32_t prio = static_cast<int32_t>(
@@ -1319,45 +2286,111 @@ public:
     SubmitAbilityOrder(OrderType::CastPosition, {}, pos, queue, !push,
                        execute_fast, prio);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastPosition(Vector pos, Enum::OrderPriority prio, bool queue = false,
                     bool push = false,
                     bool execute_fast = false) const noexcept {
     CastPosition(pos, queue, push, execute_fast, static_cast<int32_t>(prio));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastPosition(Vector pos, bool queue, bool push, bool execute_fast,
                     Enum::OrderPriority prio) const noexcept {
     CastPosition(pos, queue, push, execute_fast, static_cast<int32_t>(prio));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline void CastTarget(const CNPC &target, bool queue = false,
                          bool push = false, bool execute_fast = false,
                          int32_t prio = static_cast<int32_t>(
                              Enum::OrderPriority::StandardCast)) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline void CastTarget(const CNPC &target, Enum::OrderPriority prio,
                          bool queue = false, bool push = false,
                          bool execute_fast = false) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline void CastTarget(const CNPC &target, bool queue, bool push,
                          bool execute_fast,
                          Enum::OrderPriority prio) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline bool CastSmart(const CNPC &target,
                         Enum::OrderPriority prio =
                             Enum::OrderPriority::StandardCast) const noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Toggle(bool queue = false) const noexcept {
     Toggle(Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Toggle(Enum::OrderPriority prio, bool queue = false) const noexcept {
     SubmitAbilityOrder(OrderType::CastToggle, {}, {}, queue, false, false,
                        static_cast<int32_t>(prio));
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void ToggleAutoCast(bool queue = false) const noexcept { Toggle(queue); }
 
   // Alt-toggle (order 40): second toggle state of dual-mode abilities.
   // Example: `blink_dagger.ToggleAlt();` Same payload shape as Toggle.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void ToggleAlt(bool queue = false) const noexcept {
     ToggleAlt(Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void ToggleAlt(Enum::OrderPriority prio,
                  bool queue = false) const noexcept {
     SubmitAbilityOrder(OrderType::CastToggleAlt, {}, {}, queue, false, false,
@@ -1367,9 +2400,21 @@ public:
   // Rune cast (order 26): activate this rune-granted ability via its own
   // order id instead of a generic no-target cast.
   // Example: `rune_ability.CastRune();`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastRune(bool queue = false) const noexcept {
     CastRune(Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastRune(Enum::OrderPriority prio,
                 bool queue = false) const noexcept {
     SubmitAbilityOrder(OrderType::CastRune, {}, {}, queue, false, false,
@@ -1377,11 +2422,29 @@ public:
   }
 
   inline CastSender CastVerified(Vector pos = {}) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CastSender CastVerified(const CNPC &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CDrunkenBrawler AsDrunkenBrawler() const noexcept;
 };
 
 class CItem : public CAbility {
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SubmitItemOrder(OrderType ord, Handle target_unit, Vector target_pos,
                        bool queue, int32_t int_param,
                        Enum::OrderPriority prio =
@@ -1409,6 +2472,12 @@ class CItem : public CAbility {
 public:
   using CAbility::CAbility;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t Charges() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_Item>(h_))
@@ -1416,12 +2485,30 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Item_GetCurrentCharges(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetSecondaryCharges() const noexcept {
     return detail::g_Api ? detail::g_Api->Item_GetSecondaryCharges(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetCost() const noexcept {
     return detail::g_Api ? detail::g_Api->Item_GetCost(h_) : 0;
   }
+  // Unit: Gold (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Gold ItemCost() const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
       return Gold{0};
@@ -1435,42 +2522,114 @@ public:
     }
     return Gold{cost > 0 ? cost : 0};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t Slot() const noexcept {
     return detail::g_Api ? detail::g_Api->Item_GetSlot(h_) : -1;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool InActiveSlot() const noexcept {
     int32_t s = Slot();
     return s >= static_cast<int32_t>(Enum::InventorySlot::Slot1) &&
            s <= static_cast<int32_t>(Enum::InventorySlot::Slot6);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool InBackpack() const noexcept {
     int32_t s = Slot();
     return s >= static_cast<int32_t>(Enum::InventorySlot::Backpack1) &&
            s <= static_cast<int32_t>(Enum::InventorySlot::Backpack3);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool InStash() const noexcept {
     int32_t s = Slot();
     return s >= static_cast<int32_t>(Enum::InventorySlot::Stash1) &&
            s <= static_cast<int32_t>(Enum::InventorySlot::Stash6);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsTPScrollSlot() const noexcept {
     return Slot() == static_cast<int32_t>(Enum::InventorySlot::TeleportScroll);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsNeutralSlot() const noexcept {
     return Slot() == static_cast<int32_t>(Enum::InventorySlot::NeutralItem);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCombineLocked() const noexcept {
     return detail::g_Api ? detail::g_Api->Item_IsCombineLocked(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDisassemblable() const noexcept {
     return detail::g_Api ? detail::g_Api->Item_IsDisassemblable(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::Recipe
+  // Since: —
   bool IsRecipe() const noexcept { return Field<fields::Recipe>(); }
   // Alternative ingredient sets that combine into this item.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: db::RecipeSpec
+  // Since: —
   std::span<const db::RecipeSpec> Recipes() const noexcept {
     return host_data::RecipesFor(static_cast<ItemId>(NameHash()));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasRecipe() const noexcept { return !Recipes().empty(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsComponentOf(ItemId result) const noexcept {
     const ItemId self = static_cast<ItemId>(NameHash());
     for (const db::RecipeSpec &r : host_data::RecipesFor(result)) {
@@ -1481,21 +2640,51 @@ public:
     }
     return false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::Sellable
+  // Since: —
   bool IsSellable() const noexcept { return Field<fields::Sellable>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::AssembledTime (server)
+  // Since: —
   float AssembledTime() const noexcept {
     return Field<fields::AssembledTime>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsItemEnabled() const noexcept {
     return detail::g_Api ? detail::g_Api->Item_IsItemEnabled(h_) : false;
   }
 
   // ---- Human-friendly shop/localization aliases (no new ABI) ----
   // One-call alias of ItemCost() for symmetry with CAbility::Cost().
+  // Unit: Gold (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Gold Cost() const noexcept { return ItemCost(); }
   // Localized display name via the generated loc token table, falling back
   // to Localizer_FindItemName and finally the internal name
   // (e.g. the Blink internal name). None when the handle is invalid or
   // neither source has a name.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<std::string_view> Name() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1518,6 +2707,12 @@ public:
   // "DOTA_Tooltip_Ability_..." tried as a second prefix in the fallback).
   // None when neither token resolves or the host only has a "#token_0x..."
   // missing-entry placeholder.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<std::string_view> Description() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1532,6 +2727,12 @@ public:
   // (dota::loc::IconPathHash); the host resolves it to a path string via
   // host::loc::FindIcon. No texture manager involved. None when the
   // generated table has no icon for this item.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<Hash32> IconId() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -1542,54 +2743,150 @@ public:
 #endif
     return {};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Sell() const noexcept {
     SubmitItemOrder(OrderType::SellItem, {}, {}, false, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Disassemble() const noexcept {
     SubmitItemOrder(OrderType::DisassembleItem, {}, {}, false, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SetCombineLock(bool locked) const noexcept {
     SubmitItemOrder(OrderType::SetItemCombineLock, {}, {}, false,
                     locked ? 1 : 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveToSlot(Enum::InventorySlot slot) const noexcept {
     SubmitItemOrder(OrderType::MoveItem, {}, {}, false,
                     static_cast<int32_t>(slot));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void DropAt(WorldPos pos, bool queue = false) const noexcept {
     SubmitItemOrder(OrderType::DropItem, {}, Vec3{pos.x, pos.y, pos.z}, queue,
                     0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void DropAtFountain(bool queue = false) const noexcept {
     SubmitItemOrder(OrderType::DropItemAtFountain, {}, {}, queue, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline void GiveTo(const CNPC &ally, bool queue = false) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void EjectFromStash() const noexcept {
     SubmitItemOrder(OrderType::EjectItemFromStash, {}, {}, false, 0);
   }
   // Consume (order 41): drink/activate a charge item in place.
   // Example: `smoke.Consume();` Carries no target position.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Consume(bool queue = false) const noexcept {
     Consume(Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Consume(Enum::OrderPriority prio,
                bool queue = false) const noexcept {
     SubmitItemOrder(OrderType::ConsumeItem, {}, {}, queue, 0, prio);
   }
   // Neutral stash take (order 38): pull this neutral item from the team
   // stash onto the issuing hero. Example: `neutral_item.TakeFromStash();`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void TakeFromStash(bool queue = false) const noexcept {
     TakeFromStash(Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void TakeFromStash(Enum::OrderPriority prio,
                      bool queue = false) const noexcept {
     SubmitItemOrder(OrderType::TakeItemFromNeutralItemStash, {}, {}, queue, 0,
                       prio);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CBottle AsBottle() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CPowerTreads AsPowerTreads() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CVambrace AsVambrace() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CTierToken AsTierToken() const noexcept;
 };
 
@@ -1617,6 +2914,12 @@ public:
   using CEntity::CEntity;
 
   // §4.4: мана может отсутствовать до OnNpcSpawned — пусто, а не 0.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<float> Mana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -1629,6 +2932,12 @@ public:
     return fn::Option<float>{detail::g_Api->NPC_GetMana(h_)};
   }
   // 1:1 over the same NPC_GetMaxMana verb that low::NpcMaxMana reads.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<float> MaxMana() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -1640,6 +2949,12 @@ public:
       return {};
     return fn::Option<float>{detail::g_Api->NPC_GetMaxMana(h_)};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float ManaPct() const noexcept {
     float max_m = MaxMana().ValueOr(0.0f);
     if (max_m <= 0.0f)
@@ -1647,43 +2962,115 @@ public:
     float pct = Mana().ValueOr(0.0f) / max_m;
     return pct < 0.0f ? 0.0f : (pct > 1.0f ? 1.0f : pct);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float MissingMana() const noexcept {
     float diff = MaxMana().ValueOr(0.0f) - Mana().ValueOr(0.0f);
     return diff > 0.0f ? diff : 0.0f;
   }
+  // Unit: Mana (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ::dota::Mana CurrentMana() const noexcept {
     return ::dota::Mana{Mana().ValueOr(0.0f)};
   }
+  // Unit: Mana (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ::dota::Mana MissingManaTyped() const noexcept {
     return ::dota::Mana{MissingMana()};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetManaRegen() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetManaRegen(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetHealthRegen() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetHealthRegen(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetPhysicalArmor() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetPhysicalArmor(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetMagicalResistance() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetMagicalResistance(h_) : 0.25f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetStatusResistance() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetStatusResistance(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetBarrier(Enum::DamageType dmg_type) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetBarrier(h_, dmg_type) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetModifierProperty(Enum::ModifierFunction fn) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetModifierProperty(h_, fn)
                          : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetModifierPropertyHighest(Enum::ModifierFunction fn) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_GetModifierPropertyHighest(h_, fn)
                          : 0.0f;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float EffectiveHP(
       Enum::DamageType dmg_type = Enum::DamageType::Physical) const noexcept {
     float hp = static_cast<float>(Hp().ValueOr(0));
@@ -1703,17 +3090,41 @@ public:
     return hp + barrier;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename TraitT>
   size_t QueryCapabilitiesInto(std::span<TraitT> out,
                                bool only_castable = true) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename TraitT>
   fn::Vec<TraitT, 32>
   QueryCapabilitiesVec(bool only_castable = true) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename TraitT>
   [[deprecated("Use QueryCapabilitiesInto/QueryCapabilitiesVec")]]
   std::span<const TraitT>
   QueryCapabilities(bool only_castable = true) const noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float MoveSpeed() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -1721,6 +3132,12 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->NPC_GetMoveSpeed(h_) : 0.0f;
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Distance AttackRange() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -1733,6 +3150,12 @@ public:
                        Distance extra_buffer = Distance{0.0f}) const noexcept {
     return IsInRange(target, AttackRange() + extra_buffer);
   }
+  // Unit: AngleDeg (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   AngleDeg Yaw() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_BaseEntity>(h_)) {
@@ -1750,11 +3173,29 @@ public:
   // Low-level: same read as Yaw(); no extra cost.
   // Cost: no allocation, no extra verbs, no locks.
   // Thread: game thread, tick phase that may read entities.
+  // Unit: AngleDeg (тип возврата)
+  // Thread level: Game
+  // Phase: game thread, tick phase that may read entities.
+  // Price: Costly — no allocation, no extra verbs, no locks.
+  // Source: —
+  // Since: —
   AngleDeg Facing() const noexcept { return Yaw(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Vector Forward2D() const noexcept {
     float rad = Yaw().AsRadians().value();
     return Vector{std::cos(rad), std::sin(rad), 0.0f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Vector PosInFront(Distance dist) const noexcept {
     return Pos().ValueOr(Vector{}) + Forward2D() * dist.units;
   }
@@ -1770,64 +3211,202 @@ public:
     return std::fabs(Yaw().DeltaTo(to_target).degrees) <=
            max_half_angle.degrees;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetHealthBarOffset(bool check_override = true) const noexcept {
     return detail::g_Api
                ? detail::g_Api->NPC_GetHealthBarOffset(h_, check_override)
                : 0;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasState(Enum::ModifierState state) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_HasState(h_, state) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsRooted() const noexcept {
     return HasState(Enum::ModifierState::Rooted);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDisarmed() const noexcept {
     return HasState(Enum::ModifierState::Disarmed);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsMuted() const noexcept { return HasState(Enum::ModifierState::Muted); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInvisible() const noexcept {
     return HasState(Enum::ModifierState::Invisible);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsMagicImmune() const noexcept {
     return HasState(Enum::ModifierState::MagicImmune);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsStunned() const noexcept {
     return HasState(Enum::ModifierState::Stunned);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsSilenced() const noexcept {
     return HasState(Enum::ModifierState::Silenced);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsHexed() const noexcept { return HasState(Enum::ModifierState::Hexed); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInvulnerable() const noexcept {
     return HasState(Enum::ModifierState::Invulnerable);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsAttackImmune() const noexcept {
     return HasState(Enum::ModifierState::AttackImmune);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDebuffImmune() const noexcept {
     return HasState(Enum::ModifierState::DebuffImmune);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool CanAct() const noexcept {
     return IsAlive() && !IsStunned() && !IsHexed();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool CanCastSpells() const noexcept { return CanAct() && !IsSilenced(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool CanUseItems() const noexcept { return CanAct() && !IsMuted(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool CanAttack() const noexcept { return CanAct() && !IsDisarmed(); }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsRunning() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_IsRunning(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsChannellingAbility() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_IsChannelling(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsChanneling() const noexcept { return IsChannellingAbility(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDisabled() const noexcept {
     return IsStunned() || IsHexed() || IsSilenced();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsVisibleToEnemies() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_IsVisibleToEnemies(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsIllusion() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -1835,12 +3414,24 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->NPC_IsIllusion(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsClone() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_IsClone(h_) : false;
   }
 
   // Bone names have no typed-ID registry; the name stays a string, but a
   // missing bridge yields empty, not a guessed position.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<Vector> BonePos(std::string_view bone_or_attachment) const noexcept {
     if (!detail::g_Api || !detail::g_Api->NPC_GetBonePos)
       return {};
@@ -1848,6 +3439,12 @@ public:
         detail::g_Api->NPC_GetBonePos(h_, bone_or_attachment)};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   CItem Item(std::string_view name,
@@ -1856,6 +3453,12 @@ public:
                ? CItem(detail::g_Api->NPC_GetItem(h_, name, !include_backpack))
                : CItem{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   CItem GetItem(std::string_view name,
@@ -1864,21 +3467,45 @@ public:
                ? CItem(detail::g_Api->NPC_GetItem(h_, name, only_active_slots))
                : CItem{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CItem GetItemById(Hash32 item_id_hash,
                     bool only_active_slots = true) const noexcept {
     return detail::g_Api ? CItem(detail::g_Api->NPC_GetItemById(
                                h_, item_id_hash, only_active_slots))
                          : CItem{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CAbility GetAbilityById(Hash32 ability_id_hash) const noexcept {
     return detail::g_Api ? CAbility(detail::g_Api->NPC_GetAbilityById(
                                h_, ability_id_hash))
                          : CAbility{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasModifierById(Hash32 buff_id_hash) const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_HasModifierById(h_, buff_id_hash)
                          : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CModifier GetModifierById(Hash32 buff_id_hash) const noexcept {
     return detail::g_Api
                ? CModifier(detail::g_Api->NPC_GetModifierById(h_, buff_id_hash))
@@ -1887,33 +3514,87 @@ public:
 
   // Typed ID overloads (SAM-91): strong IDs need no static_cast at the
   // call site. Same verbs as the Hash32 versions above, no new ABI.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CAbility Ability(AbilityId id) const noexcept {
     return GetAbilityById(static_cast<Hash32>(id));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CItem Item(ItemId id, bool include_backpack = false) const noexcept {
     return GetItemById(static_cast<Hash32>(id), !include_backpack);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasBuff(BuffId id) const noexcept {
     return HasModifierById(static_cast<Hash32>(id));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CModifier GetBuff(BuffId id) const noexcept {
     return GetModifierById(static_cast<Hash32>(id));
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration BuffRemaining(BuffId id) const noexcept {
     return GetBuff(id).Remaining();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ::dota::Stacks BuffStacks(BuffId id) const noexcept {
     return GetBuff(id).GetStacks();
   }
 
   // SAM-141 typed buff queries (codegen_v4.md §3.2). The Buff concept keeps
   // misuse a compile error naming dota::Buff (e.g. Remaining<int>).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Buff B> bool HasBuff() const noexcept {
     return HasModifierById(static_cast<Hash32>(B::kId));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Buff B> bool Has() const noexcept { return HasBuff<B>(); }
   // Has<A> for an ability/item A with kApplies (task K6): any of its effects
   // present on this unit. No new ABI: one HasModifierById per applied buff.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <AbilityWithApplies A> bool Has() const noexcept {
     for (BuffId id : A::kApplies) {
       if (HasModifierById(static_cast<Hash32>(id)))
@@ -1922,22 +3603,52 @@ public:
     return false;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Buff B> fn::Option<B> GetBuff() const noexcept {
     CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
     if (!m)
       return {};
     return B(m.Id());
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Buff B> fn::Option<B> Get() const noexcept { return GetBuff<B>(); }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Buff B> Duration Remaining() const noexcept {
     return GetBuff(B::kId).Remaining();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <Buff B> ::dota::Stacks Stacks() const noexcept {
     return GetBuff(B::kId).GetStacks();
   }
   // Typed single-state check over the same NPC_HasState verbs as States().
   // Sleep/Fear/Taunt/Break have no ModifierState counterpart and always
   // read false here; they still appear in generated BuffOf::kStates.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool Has(State s) const noexcept {
     switch (s) {
     case State::Stunned: return HasState(Enum::ModifierState::Stunned);
@@ -1960,6 +3671,12 @@ public:
   // Low-level: Has(State) over NPC_HasState verbs.
   // Cost: up to six verbs, no allocation.
   // Thread: any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Any
+  // Phase: any tick phase that may read entities.
+  // Price: Costly — up to six verbs, no allocation.
+  // Source: —
+  // Since: —
   DisableSet Disables() const noexcept {
     DisableSet out{};
     if (Has(State::Stunned)) out |= Disable::Stun;
@@ -1973,6 +3690,12 @@ public:
   // Unit states from the existing NPC_HasState verbs, not by enumerating
   // modifiers. Sleep/Fear/Taunt/Break have no ModifierState counterpart and
   // are never set here; AttackImmune/DebuffImmune are not K4 states.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   StateSet States() const noexcept {
     StateSet out{};
     if (HasState(Enum::ModifierState::Stunned))
@@ -2008,6 +3731,12 @@ public:
   // Cost: up to nine verbs on the fast path; the table path adds one
   // NPC_GetModifiers verb plus one NameHash per active modifier; no allocation.
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: Costly — up to nine verbs on the fast path; the table path adds one NPC_GetModifiers verb plus one NameHash per active modifier; no allocation.
+  // Source: —
+  // Since: —
   bool Has(Tag t) const noexcept {
     if ((States().mask & t.mask.mask) != 0u)
       return true;
@@ -2034,6 +3763,12 @@ public:
   // Low-level: one NPC_GetModifierById verb plus one Modifier_GetCaster verb.
   // Cost: up to two verbs; no allocation, no locks.
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: Costly — up to two verbs; no allocation, no locks.
+  // Source: —
+  // Since: —
   template <Buff B> fn::Option<CNPC> Sources() const noexcept {
     CModifier m = GetModifierById(static_cast<Hash32>(B::kId));
     if (!m)
@@ -2056,8 +3791,20 @@ public:
   // small candidate set; no allocation, no locks (32-modifier cap, same
   // documented bound as Has(Tag)).
   // Thread: game thread, any tick phase that may read entities.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, any tick phase that may read entities.
+  // Price: Costly — up to one modifier-list verb plus per-modifier verbs on the small candidate set; no allocation, no locks (32-modifier cap, same documented bound as Has(Tag)).
+  // Source: —
+  // Since: —
   fn::Option<StateWhy> Why(State s) const noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename ItemT>
   fn::Option<ItemT> Item(bool include_backpack = false) const noexcept {
     CItem it = GetItemById(static_cast<Hash32>(ItemT::kId), !include_backpack);
@@ -2065,19 +3812,43 @@ public:
       return {};
     return ItemT(it.Id());
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasItemById(Hash32 item_id_hash,
                    bool only_active_slots = true) const noexcept {
     return static_cast<bool>(GetItemById(item_id_hash, only_active_slots));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename ItemT>
   bool HasItem(bool include_backpack = false) const noexcept {
     return HasItemById(static_cast<Hash32>(ItemT::kId), !include_backpack);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename AbilityT> AbilityT GetAbility() const noexcept {
     return AbilityT(GetAbilityById(static_cast<Hash32>(AbilityT::kId)).Id());
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename TargetT> fn::Option<TargetT> As() const noexcept {
     if (!h_.IsValid() || !detail::g_Api ||
         !detail::g_Api->Data_GetRuntimeNameHash)
@@ -2097,16 +3868,34 @@ public:
     }
     return {};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CItem GetItemByIndex(int32_t slot) const noexcept {
     return detail::g_Api ? CItem(detail::g_Api->NPC_GetItemByIndex(h_, slot))
                          : CItem{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void SwapItems(Enum::InventorySlot from,
                  Enum::InventorySlot to) const noexcept {
     CItem it = GetItemInSlot(from);
     if (it)
       it.MoveToSlot(to);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CItem GetItemInSlot(Enum::InventorySlot slot) const noexcept {
     if (!h_.IsValid() || !detail::g_Api)
       return {};
@@ -2126,24 +3915,72 @@ public:
     return GetItemByIndex(target_slot);
   }
   // COFF-safe core: writes into caller-provided storage, returns count.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t AbilitiesInto(std::span<CAbility> out) const noexcept {
     return detail::FetchNpcHandlesInto<CAbility, 64>(
         h_, detail::g_Api ? detail::g_Api->NPC_GetAbilities : nullptr, out);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t ItemsInto(std::span<CItem> out) const noexcept {
     return detail::FetchNpcHandlesInto<CItem, 64>(
         h_, detail::g_Api ? detail::g_Api->NPC_GetItems : nullptr, out);
   }
   // Typed slot/charge/value facade (defined in dota/core_objects.hpp).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CInventory Inventory() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   size_t ModifiersInto(std::span<CModifier> out) const noexcept {
     return detail::FetchNpcHandlesInto<CModifier, 64>(
         h_, detail::g_Api ? detail::g_Api->NPC_GetModifiers : nullptr, out);
   }
   // Value variants (defined in dota/query.hpp): fully caller-owned.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   UnitStream<CAbility, 64> AbilitiesStream() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   UnitStream<CItem, 64> ItemsStream() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   UnitStream<CModifier, 64> ModifiersStream() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use AbilitiesInto(out) or AbilitiesStream(): shared static "
                "buffer is racy under fn::par")]]
   std::span<const CAbility> Abilities() const noexcept {
@@ -2152,6 +3989,12 @@ public:
     size_t n = AbilitiesInto(std::span<CAbility>(s_buf.data(), s_buf.size()));
     return {s_buf.data(), n};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use ItemsInto(out) or ItemsStream(): shared static buffer is "
                "racy under fn::par")]]
   std::span<const CItem> Items() const noexcept {
@@ -2160,6 +4003,12 @@ public:
     size_t n = ItemsInto(std::span<CItem>(s_buf.data(), s_buf.size()));
     return {s_buf.data(), n};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use ModifiersInto(out) or ModifiersStream(): shared static "
                "buffer is racy under fn::par")]]
   std::span<const CModifier> Modifiers() const noexcept {
@@ -2169,6 +4018,12 @@ public:
     return {s_buf.data(), n};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename Pred>
   fn::Option<CAbility> FindAbility(Pred pred) const noexcept {
     CAbility buf[64]{};
@@ -2180,6 +4035,12 @@ public:
     return {};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename Pred>
   fn::Option<CItem> FindItem(Pred pred) const noexcept {
     CItem buf[64]{};
@@ -2190,6 +4051,12 @@ public:
     }
     return {};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   CAbility Ability(std::string_view name) const noexcept {
@@ -2197,6 +4064,12 @@ public:
                ? CAbility(detail::g_Api->NPC_GetAbility(h_, name))
                : CAbility{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   CAbility GetAbility(std::string_view name) const noexcept {
@@ -2204,14 +4077,32 @@ public:
                ? CAbility(detail::g_Api->NPC_GetAbility(h_, name))
                : CAbility{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CAbility GetAbilityByIndex(int32_t index) const noexcept {
     return detail::g_Api
                ? CAbility(detail::g_Api->NPC_GetAbilityByIndex(h_, index))
                : CAbility{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CAbility GetAbilityInSlot(Enum::AbilitySlot slot) const noexcept {
     return GetAbilityByIndex(static_cast<int32_t>(slot));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<float> SpellAmplification() const noexcept {
     if (!detail::g_Api || !detail::g_Api->NPC_GetModifierProperty)
       return {};
@@ -2219,15 +4110,33 @@ public:
         GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) *
         0.01f};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<Distance> HullRadius() const noexcept {
     if (!detail::g_Api || !detail::g_Api->NPC_GetHullRadius)
       return {};
     return fn::Option<Distance>{
         Distance{detail::g_Api->NPC_GetHullRadius(h_)}};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Vec3 PredictPos(Duration ahead, bool clamp_path = false) const noexcept {
     return PredictPos(ahead.seconds, clamp_path);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Vec3 PredictPos(float time_ahead, bool clamp_path = false) const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_PredictPos)
                ? detail::g_Api->NPC_PredictPos(h_, time_ahead, clamp_path)
@@ -2239,6 +4148,12 @@ public:
   // Low-level: NPC_PredictPos + Velocity/IsDormant/Pos, без новых вербов.
   // Cost: до четырёх вербов; без аллокаций.
   // Thread: game thread, любая фаза чтения сущностей.
+  // Unit: —
+  // Thread level: Game
+  // Phase: game thread, любая фаза чтения сущностей.
+  // Price: Cheap — до четырёх вербов; без аллокаций.
+  // Source: —
+  // Since: —
   fn::Estimate<WorldPos> PosIn(Duration ahead) const noexcept {
     constexpr uint32_t kLinear = Hash("predict.linear");
     const Vec3 cur = Pos().ValueOr(Vector{});
@@ -2254,11 +4169,23 @@ public:
         (vel.x * vel.x + vel.y * vel.y) > 25.0f * 25.0f;
     return fn::Estimate<WorldPos>{p, moving ? 0.9f : 0.6f, kLinear};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::span<const ActionInfo> AllActions() const noexcept {
     return (detail::g_Api && detail::g_Api->NPC_GetAllActions)
                ? detail::g_Api->NPC_GetAllActions(h_)
                : std::span<const ActionInfo>{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   CModifier Buff(std::string_view name) const noexcept {
@@ -2266,6 +4193,12 @@ public:
                ? CModifier(detail::g_Api->NPC_GetModifier(h_, name))
                : CModifier{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   CModifier GetModifier(std::string_view name) const noexcept {
@@ -2273,6 +4206,12 @@ public:
                ? CModifier(detail::g_Api->NPC_GetModifier(h_, name))
                : CModifier{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   [[deprecated("Use typed ItemId/AbilityId/BuffId/SpecialKey or generated "
                "dota:: classes instead of magic strings")]]
   bool HasModifier(std::string_view name) const noexcept {
@@ -2282,88 +4221,238 @@ public:
 
   // ---- CDOTA_BaseNPC VScript getters backed by existing schema/ABI rows ----
 
+  // Unit: Distance
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flBoundingRadius (server)
+  // Since: —
   Distance BoundingRadius2D() const noexcept {
     return Distance{Field<schema::FieldId::m_flBoundingRadius>()};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bCanSellItems (server)
+  // Since: —
   bool CanSellItems() const noexcept {
     return Field<schema::FieldId::m_bCanSellItems>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flAdditionalBattleMusicWeight (server)
+  // Since: —
   float GetAdditionalBattleMusicWeight() const noexcept {
     return Field<schema::FieldId::m_flAdditionalBattleMusicWeight>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hAggroTarget (server)
+  // Since: —
   Handle GetAggroTarget() const noexcept {
     return Field<schema::FieldId::m_hAggroTarget>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hCursorTarget (server)
+  // Since: —
   Handle GetCursorCastTarget() const noexcept {
     return Field<schema::FieldId::m_hCursorTarget>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hForceAttackTarget (server)
+  // Since: —
   Handle GetForceAttackTarget() const noexcept {
     return Field<schema::FieldId::m_hForceAttackTarget>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hActiveAbility (server)
+  // Since: —
   CAbility GetCurrentActiveAbility() const noexcept {
     return CAbility{Field<schema::FieldId::m_hActiveAbility>()};
   }
 
+  // Unit: Distance
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iAttackRangeBuffer (server)
+  // Since: —
   Distance GetAttackRangeBuffer() const noexcept {
     return Distance{
         static_cast<float>(Field<schema::FieldId::m_iAttackRangeBuffer>())};
   }
+  // Unit: Distance
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flBaseAttackRange (server)
+  // Since: —
   Distance GetBaseAttackRange() const noexcept {
     return Distance{Field<schema::FieldId::m_flBaseAttackRange>()};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetAttacksPerSecond() const noexcept {
     const float seconds = SecondsPerAttack().seconds;
     return seconds > 0.0f ? 1.0f / seconds : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetDisplayAttackSpeed() const noexcept {
     return static_cast<float>(BaseAttackSpeed()) * AttackSpeed();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetIncreasedAttackSpeed() const noexcept {
     return (AttackSpeed() - 1.0f) * 100.0f;
   }
 
+  // Unit: Distance
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iDayTimeVisionRange (server)
+  // Since: —
   Distance GetBaseDayTimeVisionRange() const noexcept {
     return Distance{
         static_cast<float>(Field<schema::FieldId::m_iDayTimeVisionRange>())};
   }
+  // Unit: Distance
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iNightTimeVisionRange (server)
+  // Since: —
   Distance GetBaseNightTimeVisionRange() const noexcept {
     return Distance{
         static_cast<float>(Field<schema::FieldId::m_iNightTimeVisionRange>())};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flHealthRegen (server)
+  // Since: —
   float GetBaseHealthRegen() const noexcept {
     return Field<schema::FieldId::m_flHealthRegen>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flMagicalResistanceValue (server)
+  // Since: —
   float GetBaseMagicalResistanceValue() const noexcept {
     return Field<schema::FieldId::m_flMagicalResistanceValue>();
   }
+  // Unit: Health
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flBaseMaxHealth (server)
+  // Since: —
   dota::Health GetBaseMaxHealth() const noexcept {
     return dota::Health{
         static_cast<int32_t>(Field<schema::FieldId::m_flBaseMaxHealth>())};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flManaRegenGain (server)
+  // Since: —
   float GetBonusManaRegen() const noexcept {
     return Field<schema::FieldId::m_flManaRegenGain>();
   }
+  // Unit: Distance
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flCollisionPadding (server)
+  // Since: —
   Distance GetCollisionPadding() const noexcept {
     return Distance{Field<schema::FieldId::m_flCollisionPadding>()};
   }
+  // Unit: Distance (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<Distance> GetPaddedCollisionRadius() const noexcept {
     if (auto hull = HullRadius())
       return fn::Option<Distance>{*hull + GetCollisionPadding()};
     return {};
   }
 
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flCreationTime (server)
+  // Since: —
   Duration GetCreationTime() const noexcept {
     return Duration{Field<schema::FieldId::m_flCreationTime>()};
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flLastAttackTime (server)
+  // Since: —
   Duration GetLastAttackTime() const noexcept {
     return Duration{Field<schema::FieldId::m_flLastAttackTime>()};
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flLastDamageTime (server)
+  // Since: —
   Duration GetLastDamageTime() const noexcept {
     return Duration{Field<schema::FieldId::m_flLastDamageTime>()};
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flLastIdleChangeTime (server)
+  // Since: —
   Duration GetLastIdleChangeTime() const noexcept {
     return Duration{Field<schema::FieldId::m_flLastIdleChangeTime>()};
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration TimeUntilNextAttack() const noexcept {
     const float now = detail::g_Api && detail::g_Api->GameRules_GetGameTime
                           ? detail::g_Api->GameRules_GetGameTime()
@@ -2372,10 +4461,22 @@ public:
         GetLastAttackTime().seconds + SecondsPerAttack().seconds;
     return Duration{ready > now ? ready - now : 0.0f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool AttackReady() const noexcept {
     return CanAttack() && TimeUntilNextAttack().seconds <= 0.0f;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetOpposingTeamNumber() const noexcept {
     const Enum::TeamNum team = Team();
     if (team == Enum::TeamNum::Radiant)
@@ -2384,111 +4485,309 @@ public:
       return static_cast<int32_t>(Enum::TeamNum::Radiant);
     return static_cast<int32_t>(Enum::TeamNum::None);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsOpposingTeam(int32_t team_number) const noexcept {
     return IsOpposingTeam(static_cast<Enum::TeamNum>(team_number));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsOpposingTeam(Enum::TeamNum team) const noexcept {
     return team != Enum::TeamNum::None && Team() != team &&
            Team() != Enum::TeamNum::None;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hGoalEntity (server)
+  // Since: —
   Handle GetInitialGoalEntity() const noexcept {
     return Field<schema::FieldId::m_hGoalEntity>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_vInitialGoalPosition (server)
+  // Since: —
   Vec3 GetInitialGoalPosition() const noexcept {
     return Vec3{Field<schema::FieldId::m_vInitialGoalPosition>()};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nSoleControllingPlayer (server)
+  // Since: —
   int32_t GetMainControllingPlayer() const noexcept {
     return Field<schema::FieldId::m_nSoleControllingPlayer>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_nPlayerOwnerID (server)
+  // Since: —
   int32_t GetPlayerOwnerID() const noexcept {
     return Field<schema::FieldId::m_nPlayerOwnerID>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bMustReachEachGoalEntity (server)
+  // Since: —
   bool GetMustReachEachGoalEntity() const noexcept {
     return Field<schema::FieldId::m_bMustReachEachGoalEntity>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bNeverMoveToClearSpace (server)
+  // Since: —
   bool GetNeverMoveToClearSpace() const noexcept {
     return Field<schema::FieldId::m_bNeverMoveToClearSpace>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bHasInventory (server)
+  // Since: —
   bool HasInventory() const noexcept {
     return Field<schema::FieldId::m_bHasInventory>();
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasAttackCapability() const noexcept {
     return AttackCapability() != Enum::AttackCapability::None;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_eMovementCapability (server)
+  // Since: —
   bool HasFlyMovementCapability() const noexcept {
     return (Field<schema::FieldId::m_eMovementCapability>() &
             static_cast<int32_t>(
                 Enum::UnitMoveCapability::DOTA_UNIT_CAP_MOVE_FLY)) != 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_eMovementCapability (server)
+  // Since: —
   bool HasGroundMovementCapability() const noexcept {
     return (Field<schema::FieldId::m_eMovementCapability>() &
             static_cast<int32_t>(
                 Enum::UnitMoveCapability::DOTA_UNIT_CAP_MOVE_GROUND)) != 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_eMovementCapability (server)
+  // Since: —
   bool HasMovementCapability() const noexcept {
     return Field<schema::FieldId::m_eMovementCapability>() != 0;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsBlind() const noexcept { return HasState(detail::kNpcStateBlind); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsBlockDisabled() const noexcept {
     return HasState(detail::kNpcStateBlockDisabled);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCommandRestricted() const noexcept {
     return HasState(detail::kNpcStateCommandRestricted);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDominated() const noexcept {
     return HasState(detail::kNpcStateDominated);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsEvadeDisabled() const noexcept {
     return HasState(detail::kNpcStateEvadeDisabled);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsFrozen() const noexcept { return HasState(detail::kNpcStateFrozen); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLowAttackPriority() const noexcept {
     return HasState(detail::kNpcStateLowAttackPriority);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsNightmared() const noexcept {
     return HasState(detail::kNpcStateNightmared);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsOutOfGame() const noexcept {
     return HasState(detail::kNpcStateOutOfGame);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsSpeciallyDeniable() const noexcept {
     return HasState(detail::kNpcStateSpeciallyDeniable);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsUnableToMiss() const noexcept {
     return HasState(detail::kNpcStateUnableToMiss);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsUnselectable() const noexcept {
     return HasState(detail::kNpcStateUnselectable);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsUntargetable() const noexcept {
     return HasState(detail::kNpcStateUntargetable) ||
            HasState(detail::kNpcStateUntargetableAllied) ||
            HasState(detail::kNpcStateUntargetableEnemy) ||
            HasState(detail::kNpcStateUntargetableSelf);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool PassivesDisabled() const noexcept {
     return HasState(detail::kNpcStatePassivesDisabled);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsPhantom (server)
+  // Since: —
   bool IsPhantom() const noexcept {
     return Field<schema::FieldId::m_bIsPhantom>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsRealHero (server)
+  // Since: —
   bool IsRealHero() const noexcept {
     return Field<schema::FieldId::m_bIsRealHero>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bCanRespawn (server)
+  // Since: —
   bool UnitCanRespawn() const noexcept {
     return Field<schema::FieldId::m_bCanRespawn>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bPrevProvidesVision (server)
+  // Since: —
   bool ProvidesVision() const noexcept {
     return Field<schema::FieldId::m_bPrevProvidesVision>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCreature() const noexcept {
     return NameHash() == static_cast<Hash32>(UnitClassId::Creature);
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 private:
   CAbility ResolveTreeCutter() const noexcept {
     static constexpr std::array<ItemId, 4> kCutterItems = {
@@ -2529,28 +4828,64 @@ private:
                                 detail::kDefaultOrderTtlMs);
   }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   void MoveTo(Vector pos, bool queue = false,
               bool execute_fast = false) const noexcept {
     MoveTo(pos, Enum::OrderPriority::Move, queue, execute_fast);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveTo(Vector pos, Enum::OrderPriority prio, bool queue = false,
               bool execute_fast = false) const noexcept {
     SubmitUnitOrder(OrderType::MoveToPosition, {}, pos, queue, execute_fast,
                     prio);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void AttackMoveTo(WorldPos pos, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::AttackMove, {}, Vec3{pos.x, pos.y, pos.z}, queue,
                     false, Enum::OrderPriority::Move);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PatrolTo(WorldPos pos, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::Patrol, {}, Vec3{pos.x, pos.y, pos.z}, queue,
                     false, Enum::OrderPriority::Patrol);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveToDirection(WorldPos pos, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::MoveToDirection, {}, Vec3{pos.x, pos.y, pos.z},
                     queue, false, Enum::OrderPriority::Move);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PickUpItem(CEntity physical_item, bool queue = false) const noexcept {
     if (!physical_item)
       return;
@@ -2558,6 +4893,12 @@ public:
                     physical_item.Pos().ValueOr(Vector{}), queue, false,
                     Enum::OrderPriority::Move);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PickUpRune(CEntity rune, bool queue = false) const noexcept {
     if (!rune)
       return;
@@ -2585,6 +4926,12 @@ public:
                     Enum::OrderPriority::StandardCast, cutter.Id(),
                     idx > 0 ? idx : 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void TrainAbility(CAbility ab, bool queue = false) const noexcept {
     if (!ab)
       return;
@@ -2593,9 +4940,21 @@ public:
   }
   // Follow-move (order 2): trail a unit instead of a ground position.
   // Example: `hero.MoveToTarget(ally);`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveToTarget(const CNPC &target, bool queue = false) const noexcept {
     MoveToTarget(target, Enum::OrderPriority::Move, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveToTarget(const CNPC &target, Enum::OrderPriority prio,
                     bool queue = false) const noexcept {
     if (!target)
@@ -2605,14 +4964,32 @@ public:
   }
   // Taunt (order 22): play the hero taunt, interrupts nothing.
   // Example: `hero.Taunt();`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Taunt(bool queue = false) const noexcept {
     Taunt(Enum::OrderPriority::StandardCast, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Taunt(Enum::OrderPriority prio, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::Taunt, {}, {}, queue, false, prio);
   }
   // Ability ping (order 27): ally-visible ping of one ability icon.
   // Example: `hero.PingAbility(ultimate);`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PingAbility(CAbility ab, bool queue = false) const noexcept {
     if (!ab)
       return;
@@ -2621,18 +4998,36 @@ public:
   }
   // Resume (order 33): continue the previously interrupted order.
   // Example: `hero.Continue();`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Continue(bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::Continue, {}, {}, queue, false,
                     Enum::OrderPriority::Hold);
   }
   // Cancel vector targeting (order 34): drop an armed vector-target cast.
   // Example: `hero.CancelVectorTarget();`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CancelVectorTarget(bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::VectorTargetCanceled, {}, {}, queue, false,
                     Enum::OrderPriority::StandardCast);
   }
   // River paint (order 35): spray at a ground point.
   // Example: `hero.CastRiverPaint(cursor);`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CastRiverPaint(WorldPos pos, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::CastRiverPaint, {},
                     Vec3{pos.x, pos.y, pos.z}, queue, false,
@@ -2641,6 +5036,12 @@ public:
   // Pregame item assignment (order 36): numeric assignment payload rides
   // int_param; the engine interprets it, the SDK carries it opaquely.
   // Example: `hero.PregameAdjustItemAssignment(slot);`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PregameAdjustItemAssignment(int32_t assignment,
                                    bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::PregameAdjustItemAssignment, {}, {}, queue,
@@ -2649,25 +5050,61 @@ public:
   }
   // Relative move (order 39): step by a local offset, not a world point.
   // Example: `hero.MoveRelative(Vector{100.0f, 0.0f, 0.0f});`
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveRelative(Vector offset, bool queue = false) const noexcept {
     MoveRelative(offset, Enum::OrderPriority::Move, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveRelative(Vector offset, Enum::OrderPriority prio,
                     bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::MoveRelative, {}, offset, queue, false, prio);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Attack(const CNPC &target, bool queue = false) const noexcept {
     AttackTarget(target, Enum::OrderPriority::Patrol, queue, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Attack(const CNPC &target, Enum::OrderPriority prio,
               bool queue = false) const noexcept {
     AttackTarget(target, prio, queue, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hAttackTarget (server)
+  // Since: —
   void AttackTarget(const CNPC &target, bool queue = false,
                     bool execute_fast = false) const noexcept {
     AttackTarget(target, Enum::OrderPriority::Patrol, queue, execute_fast);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hAttackTarget (server)
+  // Since: —
   void AttackTarget(const CNPC &target, Enum::OrderPriority prio,
                     bool queue = false,
                     bool execute_fast = false) const noexcept {
@@ -2678,6 +5115,12 @@ public:
   // Current attack target (C_DOTA_BaseNPC::m_hAttackTarget, typed FieldId).
   // Server-only field: returns an empty Handle on client builds and whenever
   // the host cannot serve it — never a stale target.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hAttackTarget (server)
+  // Since: —
   Handle AttackTarget() const noexcept {
     return ReadField<Handle>(schema::FieldId::m_hAttackTarget, Handle{});
   }
@@ -2686,6 +5129,12 @@ public:
   // into QueuedOrder). Server-only: zeroed overlay when unavailable.
   // BLOB-константа именованная (schema::blob), untyped Hash32/строк в API
   // нет; чтение — прямым detail::-вызовом, не методом доменного типа.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   QueuedOrder CurrentOrder() const noexcept {
     // SAM-136: hash of schema::blob::m_CurrentQueuedOrder (see
     // dota/generated/schema_blob_hashes.gen.hpp) as a literal so bridge TUs
@@ -2697,14 +5146,32 @@ public:
         h_, mod_, 0xD6EBD48Du, QueuedOrder{});
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void HoldPosition(bool queue = false) const noexcept {
     HoldPosition(Enum::OrderPriority::Hold, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void HoldPosition(Enum::OrderPriority prio,
                     bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::HoldPosition, {}, {}, queue, false, prio);
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename TargetT> bool Is() const noexcept {
     return static_cast<bool>(As<TargetT>());
   }
@@ -2722,34 +5189,82 @@ public:
   return ReadField<T>(Id, Fallback);
 #endif
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iAttackCapabilities (server)
+  // Since: —
   Enum::AttackCapability AttackCapability() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(Enum::AttackCapability, m_iAttackCapabilities(),
                             schema::FieldId::m_iAttackCapabilities,
                             Enum::AttackCapability::Melee);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsRanged() const noexcept {
     return AttackCapability() == Enum::AttackCapability::Ranged ||
            AttackRange() > Distance{200.0f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsMelee() const noexcept { return !IsRanged(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsAncient (server)
+  // Since: —
   bool IsAncient() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsAncient(), schema::FieldId::m_bIsAncient,
                             false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsNeutralUnitType (server)
+  // Since: —
   bool IsNeutralCreep() const noexcept {
     if (Team() == Enum::TeamNum::Neutral)
       return true;
     DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsNeutralUnitType(),
                             schema::FieldId::m_bIsNeutralUnitType, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsSummoned (server)
+  // Since: —
   bool IsSummoned() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsSummoned(),
                             schema::FieldId::m_bIsSummoned, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_bIsBossCreature (server)
+  // Since: —
   bool IsBoss() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(bool, m_bIsBossCreature(),
                             schema::FieldId::m_bIsBossCreature, false);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLaneCreep() const noexcept {
     if (IsNeutralCreep())
       return false;
@@ -2758,11 +5273,29 @@ public:
            nh == static_cast<Hash32>(UnitClassId::CreepSiege) ||
            nh == static_cast<Hash32>(UnitClassId::Creep);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsCreep() const noexcept { return IsLaneCreep() || IsNeutralCreep(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsTower() const noexcept {
     return NameHash() == static_cast<Hash32>(UnitClassId::Tower);
   }
 
+  // Unit: Damage
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iDamageMin (server)
+  // Since: —
   Damage BaseAttackDamageMin() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -2771,6 +5304,12 @@ public:
     return Damage{static_cast<float>(
         ReadField<int32_t>(schema::FieldId::m_iDamageMin, 0))};
   }
+  // Unit: Damage
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iDamageMax (server)
+  // Since: —
   Damage BaseAttackDamageMax() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -2779,6 +5318,12 @@ public:
     return Damage{static_cast<float>(
         ReadField<int32_t>(schema::FieldId::m_iDamageMax, 0))};
   }
+  // Unit: Damage
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iDamageBonus (server)
+  // Since: —
   Damage BonusAttackDamage() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC>(h_))
@@ -2787,15 +5332,39 @@ public:
     return Damage{static_cast<float>(
         ReadField<int32_t>(schema::FieldId::m_iDamageBonus, 0))};
   }
+  // Unit: Damage (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Damage AttackDamageMin() const noexcept {
     return BaseAttackDamageMin() + BonusAttackDamage();
   }
+  // Unit: Damage (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Damage AttackDamageMax() const noexcept {
     return BaseAttackDamageMax() + BonusAttackDamage();
   }
+  // Unit: Damage (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Damage AttackDamageAvg() const noexcept {
     return (AttackDamageMin() + AttackDamageMax()) * 0.5f;
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flBaseAttackTime (server)
+  // Since: —
   Duration BaseAttackTime() const noexcept {
     static constexpr float kDefaultBat = 1.7f;
     float bat = 0.0f;
@@ -2807,6 +5376,12 @@ public:
       bat = ReadField<float>(schema::FieldId::m_flBaseAttackTime, kDefaultBat);
     return Duration{bat > 0.05f ? bat : kDefaultBat};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iBaseAttackSpeed (server)
+  // Since: —
   int32_t BaseAttackSpeed() const noexcept {
     static constexpr int32_t kDefaultBaseAttackSpeed = 100;
     int32_t bas = 0;
@@ -2819,6 +5394,12 @@ public:
                                kDefaultBaseAttackSpeed);
     return bas > 0 ? bas : kDefaultBaseAttackSpeed;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float AttackSpeed() const noexcept {
     float raw = (static_cast<float>(BaseAttackSpeed()) +
                  GetModifierProperty(
@@ -2830,6 +5411,12 @@ public:
       return 7.0f;
     return raw;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_flTurnRate (server)
+  // Since: —
   float TurnRate() const noexcept {
     static constexpr float kDefaultTurnRate = 0.6f;
     float tr = ReadField<float>(schema::FieldId::m_flTurnRate, 0.0f);
@@ -2841,6 +5428,12 @@ public:
     }
     return kDefaultTurnRate;
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration TurnTime(WorldPos target) const noexcept {
     if (!h_.IsValid())
       return Duration{0.0f};
@@ -2854,6 +5447,12 @@ public:
     float tr = TurnRate();
     return Duration{angle_rad * 0.03f / (tr > 0.1f ? tr : 0.1f)};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasLinkensProtected() const noexcept {
     if (!h_.IsValid())
       return false;
@@ -2864,6 +5463,12 @@ public:
     // usability flag (IsCastable), not the State() cast verdict.
     return sphere && sphere.InActiveSlot() && sphere.IsCastable();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasSpellReflect() const noexcept {
     if (!h_.IsValid())
       return false;
@@ -2872,10 +5477,22 @@ public:
            HasModifierById(
                static_cast<Hash32>(BuffId::Modifier_AntimageCounterspell));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasBladeMail() const noexcept {
     return h_.IsValid() && HasModifierById(static_cast<Hash32>(
                                BuffId::Modifier_ItemBladeMailReflect));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsUnkillable() const noexcept {
     if (!h_.IsValid())
       return false;
@@ -2892,6 +5509,12 @@ public:
     }
     return false;
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::AttackPoint (server)
+  // Since: —
   Duration AttackPoint() const noexcept {
     float point = Field<fields::AttackPoint>();
     if (point > 0.01f && point < 2.0f)
@@ -2902,6 +5525,12 @@ public:
     }
     return Duration{0.3f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::ProjectileSpeed (server); offline fields::ProjectileSpeedInt (server)
+  // Since: —
   float ProjectileSpeed() const noexcept {
     if (!IsRanged())
       return 0.0f;
@@ -2917,12 +5546,24 @@ public:
     }
     return 900.0f;
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration SecondsPerAttack() const noexcept {
     float factor = AttackSpeed();
     if (factor < 0.01f)
       factor = 0.01f;
     return Duration{BaseAttackTime().seconds / factor};
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration TimeToFace(WorldPos target) const noexcept {
     return TurnTime(target);
   }
@@ -2930,28 +5571,70 @@ public:
                  Duration epsilon = Duration{0.03f}) const noexcept {
     return TurnTime(target).seconds > epsilon.seconds;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::WaitingToSpawn (server)
+  // Since: —
   bool IsWaitingToSpawn() const noexcept {
     return Field<fields::WaitingToSpawn>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsLinkensProtected() const noexcept { return HasLinkensProtected(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float ArmorDamageMultiplier() const noexcept {
     return detail::PhysicalDamageMultiplier(GetPhysicalArmor());
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float MagicalDamageMultiplier() const noexcept {
     return detail::MagicalDamageMultiplier(GetMagicalResistance());
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float AttackRangeBonus() const noexcept {
     return GetModifierProperty(
                Enum::ModifierFunction::MODIFIER_PROPERTY_ATTACK_RANGE_BONUS) +
            GetModifierProperty(Enum::ModifierFunction::
                                    MODIFIER_PROPERTY_ATTACK_RANGE_BONUS_UNIQUE);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float CastRangeBonus() const noexcept {
     return GetModifierProperty(
                Enum::ModifierFunction::MODIFIER_PROPERTY_CAST_RANGE_BONUS) +
            GetModifierProperty(Enum::ModifierFunction::
                                    MODIFIER_PROPERTY_CAST_RANGE_BONUS_STACKING);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float SpellAmp() const noexcept {
     return GetModifierProperty(Enum::ModifierFunction::SpellAmplifyPercentage) +
            GetModifierProperty(
@@ -2962,9 +5645,21 @@ public:
                    MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE_UNIQUE_2);
   }
   // Canonical NPC velocity: m_vecAbsVelocity, the same field NPC_PredictPos reads.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_vecAbsVelocity (server)
+  // Since: —
   Vec3 Velocity() const noexcept {
     return Field<schema::FieldId::m_vecAbsVelocity>();
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   SpellShield Shields() const noexcept {
     SpellShield shield{};
     shield.linken = HasLinkensProtected();
@@ -2976,16 +5671,46 @@ public:
     shield.blade_mail = HasBladeMail();
     return shield;
   }
+  // Unit: Damage (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Damage TrueDamage(const CNPC &target, bool maximum = false) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   AttackClock MeasureAttack(const CEntity &target) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   DamagePacket ApplyDamage(const CNPC &target, Damage raw,
                            Enum::DamageType type) const noexcept;
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration AttackLandingTime(CEntity target) const noexcept {
     float spd = ProjectileSpeed();
     if (!IsRanged() || spd <= 1.0f || !target)
       return AttackPoint();
     return AttackPoint() + Duration{DistanceTo(target).units / spd};
   }
+  // Unit: Damage (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Damage EstimatedAttackDamageTo(const CNPC &target,
                                  bool use_min_damage = true) const noexcept {
     static constexpr float kQuellingMeleeBonus = 12.0f;
@@ -3013,18 +5738,48 @@ public:
         (EstimatedAttackDamageTo(target, true) - safety_margin).value;
     return static_cast<float>(target.Hp().ValueOr(0)) <= eff_dmg;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsDenyable() const noexcept { return IsAlive() && HealthPct() < 0.5f; }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iGoldBountyMin (server)
+  // Since: —
   int32_t GoldBountyMin() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(int32_t, m_iGoldBountyMin(),
                             schema::FieldId::m_iGoldBountyMin, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iGoldBountyMax (server)
+  // Since: —
   int32_t GoldBountyMax() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(int32_t, m_iGoldBountyMax(),
                             schema::FieldId::m_iGoldBountyMax, 0);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GoldBountyAvg() const noexcept {
     return (GoldBountyMin() + GoldBountyMax()) / 2;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_iXPBounty (server)
+  // Since: —
   int32_t XPBounty() const noexcept {
     DOTA_NPC_SCHEMA_READ_ID(int32_t, m_iXPBounty(),
                             schema::FieldId::m_iXPBounty, 0);
@@ -3032,9 +5787,21 @@ public:
 #undef DOTA_NPC_SCHEMA_READ
 #undef DOTA_NPC_SCHEMA_READ_ID
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Stop(bool queue = false) const noexcept {
     Stop(Enum::OrderPriority::Hold, queue);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Stop(Enum::OrderPriority prio, bool queue = false) const noexcept {
     SubmitUnitOrder(OrderType::Stop, {}, {}, queue, false, prio);
   }
@@ -3044,56 +5811,236 @@ public:
   // defaults here: OrderOpts is only forward-declared above, and per-order
   // defaults live in the generated no-opts overloads. The (prio, queue)
   // overloads above stay on the L0 Order_Submit path.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveToTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void AttackMoveTo(Vector pos, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline FieldId::m_hAttackTarget (server)
+  // Since: —
   void AttackTarget(const CNPC &target, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void MoveToDirection(Vector pos, Vector dir,
                        orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Patrol(Vector pos, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void VectorTargetPosition(Vector pos, Vector dir,
                             orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PickUpItem(CEntity item, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PickUpRune(CEntity rune, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void InteractWithTarget(const CNPC &target,
                           orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void PurchaseItem(int32_t item_id, orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void TakeItemFromNeutralItemStash(int32_t slot,
                                     orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Hold() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Hold(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Stop(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Taunt(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Buyback() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Buyback(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Glyph() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Glyph(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Radar() const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Radar(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void Continue(orders::OrderOpts opts) const noexcept;
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void CancelVectorTarget(orders::OrderOpts opts) const noexcept;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Enum::UnitTypeFlags UnitTypeFlags() const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->NPC_GetUnitTypeFlags)
                ? detail::g_Api->NPC_GetUnitTypeFlags(h_)
                : Enum::UnitTypeFlags::None;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsStructure() const noexcept {
     return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Structure);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsFort() const noexcept {
     return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Fort);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsBarracks() const noexcept {
     return Enum::HasFlag(UnitTypeFlags(), Enum::UnitTypeFlags::Barracks);
   }
+  // Unit: Duration (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Duration StateDuration(Enum::ModifierState state) const noexcept {
     return Duration{
         (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_GetStateDuration)
             ? detail::g_Api->NPC_GetStateDuration(h_, state)
             : 0.0f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Vector AttachmentPos(Enum::AttachmentId attach) const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->NPC_GetAttachmentPosById)
@@ -3101,22 +6048,46 @@ public:
                      h_, static_cast<Hash32>(attach))
                : Pos().ValueOr(Vector{});
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasScepter() const noexcept {
     return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_HasScepter)
                ? detail::g_Api->NPC_HasScepter(h_)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasShard() const noexcept {
     return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_HasShard)
                ? detail::g_Api->NPC_HasShard(h_)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsInRangeOfShop(Enum::ShopType shop = Enum::ShopType::None,
                        bool specific = false) const noexcept {
     return (h_.IsValid() && detail::g_Api && detail::g_Api->NPC_IsInRangeOfShop)
                ? detail::g_Api->NPC_IsInRangeOfShop(h_, shop, specific)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   inline CTower AsTower() const noexcept;
 };
 
@@ -3138,6 +6109,12 @@ static_assert(std::is_trivially_copyable_v<StateWhy>);
 // Low-level: same verbs as the declaration documents.
 // Cost: no allocation, no locks.
 // Thread: game thread, any tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, any tick phase that may read entities.
+// Price: Cheap — no allocation, no locks.
+// Source: —
+// Since: —
 inline fn::Option<StateWhy> CNPC::Why(State s) const noexcept {
   const bool held = Has(s);
   CModifier buf[32]{};
@@ -3183,6 +6160,12 @@ class CHero : public CNPC {
 public:
   using CNPC::CNPC;
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetCurrentLevel() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
@@ -3190,9 +6173,21 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetCurrentLevel(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetAbilityPoints() const noexcept {
     return detail::g_Api ? detail::g_Api->Hero_GetAbilityPoints(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetStrengthTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
@@ -3200,6 +6195,12 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetStrengthTotal(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetAgilityTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
@@ -3207,6 +6208,12 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetAgilityTotal(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   float GetIntellectTotal() const noexcept {
 #if defined(DOTA_BACKEND_DIRECT)
     if (auto *p = detail::raw::ResolveRaw<::sdk::C_DOTA_BaseNPC_Hero>(h_))
@@ -3214,28 +6221,76 @@ public:
 #endif
     return detail::g_Api ? detail::g_Api->Hero_GetIntellectTotal(h_) : 0.0f;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetRecentDamage() const noexcept {
     return detail::g_Api ? detail::g_Api->Hero_GetRecentDamage(h_) : 0;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool IsClone() const noexcept {
     return detail::g_Api ? detail::g_Api->NPC_IsClone(h_) : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CHero OriginalHero() const noexcept { return GetReplicatingOtherHeroModel(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CHero GetReplicatingOtherHeroModel() const noexcept {
     return detail::g_Api ? CHero(detail::g_Api->NPC_GetOriginalHero(h_))
                          : CHero{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t GetFacetID() const noexcept {
     return detail::g_Api ? detail::g_Api->Hero_GetFacetID(h_) : 0;
   }
   // Static level 10..25 talent choices for this hero (by HeroId).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   std::span<const AbilityId> Talents() const noexcept {
     return host_data::TalentsFor(static_cast<HeroId>(NameHash()));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool HasTalent(AbilityId talent) const noexcept {
     return host_data::HasTalent(static_cast<HeroId>(NameHash()), talent);
   }
   // Selectable facets declared for this hero (name only).
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: db::HeroFacetSpec
+  // Since: —
   std::span<const db::HeroFacetSpec> Facets() const noexcept {
     return host_data::FacetsFor(static_cast<HeroId>(NameHash()));
   }
@@ -3244,6 +6299,12 @@ public:
   // finally the internal unit name (e.g. "npc_dota_hero_lina"). Hides
   // CEntity::Name (which returns the internal string_view); use
   // CEntity::Name() for the internal name.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<std::string_view> Name() const noexcept {
     if (!Id().IsValid())
       return {};
@@ -3263,6 +6324,12 @@ public:
   }
   // Localized hero bio ("<internal>_hype" token). None when the handle is
   // invalid or the table/API has no entry.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<std::string_view> Description() const noexcept {
     if (!Id().IsValid())
       return {};
@@ -3272,13 +6339,49 @@ public:
 #endif
     return {};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   int32_t PlayerID() const noexcept {
     return detail::g_Api ? detail::g_Api->Hero_GetPlayerID(h_) : -1;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::CurrentXP
+  // Since: —
   int32_t CurrentXP() const noexcept { return Field<fields::CurrentXP>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::Strength
+  // Since: —
   float BaseStrength() const noexcept { return Field<fields::Strength>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::Agility
+  // Since: —
   float BaseAgility() const noexcept { return Field<fields::Agility>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: fields::Intellect
+  // Since: —
   float BaseIntellect() const noexcept { return Field<fields::Intellect>(); }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::PrimaryAttribute (server); db::HeroAttr
+  // Since: —
   db::HeroAttr PrimaryAttribute() const noexcept {
     int32_t raw = Field<fields::PrimaryAttribute>();
     if (raw >= static_cast<int32_t>(db::HeroAttr::Strength) &&
@@ -3288,6 +6391,12 @@ public:
       return spec->primary_attr;
     return db::HeroAttr::Unknown;
   }
+  // Unit: Duration
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: offline fields::RespawnTime (server)
+  // Since: —
   Duration RespawnRemaining() const noexcept {
     float at = Field<fields::RespawnTime>();
     if (at <= 0.0f || !detail::g_Api || !detail::g_Api->GameRules_GetGameTime)
@@ -3297,6 +6406,12 @@ public:
       return Duration{at - now};
     return Duration{0.0f};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   HeroSheet Sheet() const noexcept {
     HeroSheet sheet{};
     sheet.level = GetCurrentLevel();
@@ -3313,6 +6428,12 @@ public:
     return sheet;
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<CItem> BestLinkensPopper(const CNPC &target) const noexcept {
     if (!CanUseItems() || !target || !target.IsAlive() ||
         target.IsInvulnerable())
@@ -3343,12 +6464,24 @@ public:
     return {};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool TalentIsLearned(int32_t talent_idx) const noexcept {
     return (h_.IsValid() && detail::g_Api &&
             detail::g_Api->Hero_TalentIsLearned)
                ? detail::g_Api->Hero_TalentIsLearned(h_, talent_idx)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   bool TalentIsLearned(AbilityId talent) const noexcept {
     if (!h_.IsValid() || talent == AbilityId{})
       return false;
@@ -3362,6 +6495,12 @@ public:
     }
     return false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   void LearnTalent(AbilityId talent, bool queue = false) const noexcept {
     if (!h_.IsValid() || talent == AbilityId{})
       return;
@@ -3378,6 +6517,12 @@ public:
   };
   // Talents() (level 10..25 static choices) already exists; this picks one
   // tier. None for invalid levels or short DB rows.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<TalentBranch> TalentAt(int32_t level) const noexcept {
     if (level < 10 || level > 25 || ((level - 10) % 5) != 0)
       return {};
@@ -3391,6 +6536,12 @@ public:
   // tie-broken by higher ability slot), falling back to the highest-slot
   // learned ability when no DB row is marked (documented heuristic for
   // custom modes). Invalid when the hero has no abilities at all.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CAbility Ultimate() const noexcept {
     if (!h_.IsValid())
       return {};
@@ -3439,6 +6590,12 @@ public:
 // Low-level: same Entity_GetAbility verb; no extra cost.
 // Cost: no allocation, no extra verbs, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation, no extra verbs, no locks.
+// Source: —
+// Since: —
 inline CAbility CModifier::Ability() const noexcept {
   return detail::g_Api ? CAbility(detail::g_Api->Modifier_GetAbility(h_))
                        : CAbility{};
@@ -3447,6 +6604,12 @@ inline CAbility CModifier::Ability() const noexcept {
 // Low-level: same Entity_GetCaster verb; no extra cost.
 // Cost: no allocation, no extra verbs, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation, no extra verbs, no locks.
+// Source: —
+// Since: —
 inline CNPC CModifier::Caster() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetCaster(h_)) : CNPC{};
 }
@@ -3454,14 +6617,32 @@ inline CNPC CModifier::Caster() const noexcept {
 // Low-level: same Entity_GetParent verb; no extra cost.
 // Cost: no allocation, no extra verbs, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — no allocation, no extra verbs, no locks.
+// Source: —
+// Since: —
 inline CNPC CModifier::Parent() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Modifier_GetParent(h_)) : CNPC{};
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CNPC CModifier::AuraOwner() const noexcept {
   return (detail::g_Api && detail::g_Api->Modifier_GetAuraOwner)
              ? CNPC(detail::g_Api->Modifier_GetAuraOwner(h_))
              : CNPC{};
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CNPC CAbility::GetOwnerNPC() const noexcept {
   return detail::g_Api ? CNPC(detail::g_Api->Ability_GetOwnerNPC(h_)) : CNPC{};
 }
@@ -3472,6 +6653,12 @@ inline CNPC CAbility::GetOwnerNPC() const noexcept {
 // Low-level: owner + self reads only (no host order verbs).
 // Cost: a few verbs, no allocation, no locks.
 // Thread: game thread, tick phase that may read entities.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, tick phase that may read entities.
+// Price: Costly — a few verbs, no allocation, no locks.
+// Source: —
+// Since: —
 inline AbilityState CAbility::State() const noexcept {
   if (!h_.IsValid())
     return AbilityState::Broken;
@@ -3503,34 +6690,76 @@ inline AbilityState CAbility::State() const noexcept {
     return AbilityState::Channeling;
   return AbilityState::Ready;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CItem::GiveTo(const CNPC &ally, bool queue) const noexcept {
   if (!ally.Id().IsValid())
     return;
   SubmitItemOrder(OrderType::GiveItem, ally.Id(), {}, queue, 0);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CAbility::Cast(const CNPC &target, bool queue) const noexcept {
   CastTarget(target, queue, false, false);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CAbility::Cast(const CNPC &target, Enum::OrderPriority prio,
                            bool queue) const noexcept {
   CastTarget(target, prio, queue, false, false);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CAbility::CastTarget(const CNPC &target, bool queue, bool push,
                                  bool execute_fast,
                                  int32_t prio) const noexcept {
   SubmitAbilityOrder(OrderType::CastTarget, target.Id(), {}, queue, !push,
                      execute_fast, prio);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CAbility::CastTarget(const CNPC &target, Enum::OrderPriority prio,
                                  bool queue, bool push,
                                  bool execute_fast) const noexcept {
   CastTarget(target, queue, push, execute_fast, static_cast<int32_t>(prio));
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CAbility::CastTarget(const CNPC &target, bool queue, bool push,
                                  bool execute_fast,
                                  Enum::OrderPriority prio) const noexcept {
   CastTarget(target, queue, push, execute_fast, static_cast<int32_t>(prio));
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CAbility::CastSmart(const CNPC &target,
                                 Enum::OrderPriority prio) const noexcept {
   if (!detail::g_Api || !detail::g_Api->Ability_GetSnapshot)
@@ -3552,6 +6781,12 @@ inline bool CAbility::CastSmart(const CNPC &target,
   return true;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
                                              Enum::TeamType type,
                                              bool omit_illusions,
@@ -3571,6 +6806,12 @@ inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out, float radius,
   return n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out,
                                              Distance radius,
                                              Enum::TeamType type,
@@ -3580,6 +6821,12 @@ inline size_t CEntity::GetHeroesInRadiusInto(std::span<CHero> out,
                                omit_dormant);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::span<const CHero>
 CEntity::GetHeroesInRadius(float radius, Enum::TeamType type,
                            bool omit_illusions,
@@ -3591,6 +6838,12 @@ CEntity::GetHeroesInRadius(float radius, Enum::TeamType type,
   return {s_buf.data(), n};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::span<const CHero>
 CEntity::GetHeroesInRadius(Distance radius, Enum::TeamType type,
                            bool omit_illusions,
@@ -3604,22 +6857,52 @@ CEntity::GetHeroesInRadius(Distance radius, Enum::TeamType type,
 
 namespace Log {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Debug(std::string_view msg) noexcept {
   if (detail::g_Api && detail::g_Api->Log_Write)
     detail::g_Api->Log_Write(0, msg);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Info(std::string_view msg) noexcept {
   if (detail::g_Api && detail::g_Api->Log_Write)
     detail::g_Api->Log_Write(1, msg);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Warn(std::string_view msg) noexcept {
   if (detail::g_Api && detail::g_Api->Log_Write)
     detail::g_Api->Log_Write(2, msg);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Error(std::string_view msg) noexcept {
   if (detail::g_Api && detail::g_Api->Log_Write)
     detail::g_Api->Log_Write(3, msg);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Fatal(std::string_view msg) noexcept {
   if (detail::g_Api && detail::g_Api->Log_Write)
     detail::g_Api->Log_Write(3, msg);
@@ -3631,6 +6914,12 @@ inline void Assert(bool ok, std::string_view msg = {}) noexcept {
 
 } // namespace Log
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Damage CNPC::TrueDamage(const CNPC &target,
                                bool maximum) const noexcept {
   if (!maximum)
@@ -3645,6 +6934,12 @@ inline Damage CNPC::TrueDamage(const CNPC &target,
   return Damage{dealt > 0.0f ? dealt : 0.0f};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline AttackClock CNPC::MeasureAttack(const CEntity &target) const noexcept {
   AttackClock clock{};
   clock.base_attack_time = BaseAttackTime();
@@ -3670,6 +6965,12 @@ inline AttackClock CNPC::MeasureAttack(const CEntity &target) const noexcept {
   return clock;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline DamagePacket CNPC::ApplyDamage(const CNPC &target, Damage raw,
                                       Enum::DamageType type) const noexcept {
   DamagePacket packet{};
@@ -3699,6 +7000,12 @@ inline DamagePacket CNPC::ApplyDamage(const CNPC &target, Damage raw,
   return packet;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Duration CAbility::DeliveryDelay(const CNPC &caster,
                                           WorldPos target) const noexcept {
   float point = CastPoint();
@@ -3711,6 +7018,12 @@ inline Duration CAbility::DeliveryDelay(const CNPC &caster,
   return Duration{total};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {
   if (!h_.IsValid())
     return CastReport{CastFail::NoAbility};
@@ -3741,6 +7054,12 @@ inline CastReport CAbility::Judge(const CNPC &caster) const noexcept {
   return CastReport{CastFail::Ready};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CastReport CAbility::JudgeOn(const CNPC &caster, const CNPC &target,
                                     Distance buffer) const noexcept {
   CastReport self = Judge(caster);
@@ -3769,11 +7088,23 @@ inline CastReport CAbility::JudgeOn(const CNPC &caster, const CNPC &target,
   return CastReport{CastFail::Ready};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline DamagePacket CAbility::DealtTo(const CNPC &caster,
                                       const CNPC &target) const noexcept {
   return caster.ApplyDamage(target, RawSpellDamage(), DamageTypeOf());
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool CAbility::WillKill(const CNPC &caster,
                                const CNPC &target) const noexcept {
   if (!target.IsAlive() || target.IsUnkillable() || target.IsInvulnerable())
@@ -3782,15 +7113,33 @@ inline bool CAbility::WillKill(const CNPC &caster,
          static_cast<float>(target.Hp().ValueOr(0));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CastError CAbility::CheckCast(const CNPC &caster,
                                      const CNPC &target) const noexcept {
   return ToCastError(JudgeOn(caster, target).fail);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CastError CAbility::CheckCast(const CNPC &target) const noexcept {
   return CheckCast(GetOwnerNPC(), target);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Result<bool, CastError>
 CAbility::CanCast(const CNPC &caster, const CNPC &target) const noexcept {
   const CastError err = CheckCast(caster, target);
@@ -3799,6 +7148,12 @@ CAbility::CanCast(const CNPC &caster, const CNPC &target) const noexcept {
   return fn::Err(err);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Result<bool, CastError>
 CAbility::CanCast(const CNPC &target) const noexcept {
   return CanCast(GetOwnerNPC(), target);
@@ -3825,30 +7180,66 @@ struct EntityKilledEvent {
 };
 
 class Storage {
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   static void SetRoot(const char *root) noexcept {
     if (detail::g_Api && detail::g_Api->Storage_SetRoot)
       detail::g_Api->Storage_SetRoot(root);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static const char *GetRoot() noexcept {
     return detail::g_Api && detail::g_Api->Storage_GetRoot
                ? detail::g_Api->Storage_GetRoot()
                : "";
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static bool Get(uint32_t key, void *out, size_t size,
                   size_t *out_size = nullptr) noexcept {
     return detail::g_Api && detail::g_Api->Storage_Get
                ? detail::g_Api->Storage_Get(key, out, size, out_size)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static bool Set(uint32_t key, const void *data, size_t size) noexcept {
     return detail::g_Api && detail::g_Api->Storage_Set
                ? detail::g_Api->Storage_Set(key, data, size)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename T> static bool GetT(uint32_t key, T &out) noexcept {
     return Get(key, &out, sizeof(T));
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   template <typename T>
   static bool SetT(uint32_t key, const T &value) noexcept {
     return Set(key, &value, sizeof(T));
@@ -3856,6 +7247,12 @@ public:
 };
 
 class Http {
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
   static bool Get(const char *url, char *out, size_t out_len,
                   size_t *out_used = nullptr) noexcept {
@@ -3863,6 +7260,12 @@ public:
                ? detail::g_Api->Http_Get(url, out, out_len, out_used)
                : false;
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   static bool Request(HttpMethod method, const char *url, const char *body,
                       char *out, size_t out_len,
                       size_t *out_used = nullptr) noexcept {

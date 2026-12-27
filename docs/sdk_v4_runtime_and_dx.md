@@ -154,7 +154,7 @@ ABI это не меняет: `JobsTaskDesc` (104 байта) и `JobHandle` (`u
 
 Целевой вид плагина. Всё ниже — чистый C++20, без макросов:
 
-```cpp
+```c++
 #include <dota/plugin.hpp>
 
 using namespace dota;
@@ -166,7 +166,7 @@ struct LionCombo {
     struct Config {
         Toggle            enabled{true};
         Slider<Distance>  search_radius{900_u, {300_u, 1500_u}};
-        Key               combo_key{VK::Space};
+        Key               combo_key{static_cast<int32_t>(Enum::KeyCode::Space)};
         PriorityList<AbilityId> order{abilities::LionImpale, abilities::LionVoodoo};
     } cfg;
 

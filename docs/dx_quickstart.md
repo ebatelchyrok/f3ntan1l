@@ -58,7 +58,7 @@ DOTA_SCRIPT(MyScript)
 
 ## 4. Настройки в 2 строки
 
-```cpp
+```c++
 dx::Toggle enabled_{"my/enabled", true};
 dx::Slider radius_{"my/radius", 900.0f, 100.0f, 1500.0f};
 // ...

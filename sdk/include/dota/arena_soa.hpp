@@ -39,11 +39,23 @@ public:
     ScratchScope(ScratchScope&&) = delete;
     ScratchScope& operator=(ScratchScope&&) = delete;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename T>
     T* Alloc(size_t count = 1) noexcept {
         return AllocSpan<T>(count).data();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename T>
     std::span<T> AllocSpan(size_t count) noexcept {
         // O(1) pointer bump over the Arena_* verbs; the deleted static
@@ -59,7 +71,19 @@ public:
         return {ptr, count};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     size_t Mark() const noexcept { return mark_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool   IsActive() const noexcept { return active_; }
 };
 
@@ -73,16 +97,34 @@ namespace query {
 // Low-level: std::views::filter over unit ranges; no verbs.
 // Cost: O(1) to compose, O(1) per element; no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element; no allocation.
+// Source: —
+// Since: —
 inline constexpr auto Alive = std::views::filter([](const auto& u) { return u.IsAlive(); });
 // What: range adaptor keeping only non-dormant units (!u.IsDormant()).
 // Low-level: std::views::filter over unit ranges; no verbs.
 // Cost: O(1) to compose, O(1) per element; no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element; no allocation.
+// Source: —
+// Since: —
 inline constexpr auto Visible = std::views::filter([](const auto& u) { return !u.IsDormant(); });
 // What: range adaptor keeping only real heroes (not an illusion, not a clone).
 // Low-level: std::views::filter over hero ranges; no verbs.
 // Cost: O(1) to compose, O(1) per element; no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element; no allocation.
+// Source: —
+// Since: —
 inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
     return !h.IsIllusion() && !h.IsClone();
 });
@@ -91,6 +133,12 @@ inline constexpr auto RealHeroes = std::views::filter([](const auto& h) {
 // Low-level: std::views::filter over unit ranges; position via u.Pos().ValueOr.
 // Cost: O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
 // Thread: any (evaluated where the range is iterated).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1) to compose, O(1) per element (one 2D distance compare); no allocation.
+// Source: —
+// Since: —
 inline auto Within(WorldPos center, float radius) {
     const float r2 = radius * radius;
     return std::views::filter([center, r2](const auto& u) {

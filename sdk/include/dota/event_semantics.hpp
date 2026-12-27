@@ -198,12 +198,30 @@ template <typename Derived, game_events::GameEventId kId> struct EventOf {
     return Derived{raw};
   }
 
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr bool Valid() const noexcept {
     return raw_ != nullptr && raw_->name == static_cast<uint32_t>(kId);
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr Handle Entity() const noexcept {
     return raw_ != nullptr ? raw_->entity : Handle{};
   }
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   constexpr const GameEventExAbi *Raw() const noexcept { return raw_; }
 };
 
@@ -214,25 +232,55 @@ struct EntityHurt
                 game_events::GameEventId::EntityHurt>::EventOf;
 
   /// Victim. Raw key `entindex_killed`. Always present.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CNPC Victim() const noexcept {
     return detail::RequiredNpc(raw_, game_events::GameEventKey::EntindexKilled);
   }
   /// Attacker. Raw key `entindex_attacker`. Empty for world damage.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<CNPC> Attacker() const noexcept {
     return detail::OptionalNpc(raw_,
                                game_events::GameEventKey::EntindexAttacker);
   }
   /// Inflictor ability/item entity. Raw key `entindex_inflictor`.
   /// Empty for plain attacks.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<CEntity> Inflictor() const noexcept {
     return detail::OptionalEntity(raw_,
                                   game_events::GameEventKey::EntindexInflictor);
   }
   /// Damage dealt. Raw key `damage`. Always present.
+  // Unit: Damage (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   Damage Amount() const noexcept {
     return detail::RequiredDamage(raw_, game_events::GameEventKey::Damage);
   }
   /// Damage flags. Raw key `damagebits`. Always present.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   DamageFlags Flags() const noexcept {
     return detail::RequiredFlags(raw_, game_events::GameEventKey::Damagebits);
   }
@@ -245,22 +293,52 @@ struct LastHit : EventOf<LastHit, game_events::GameEventId::LastHit> {
   using EventOf<LastHit, game_events::GameEventId::LastHit>::EventOf;
 
   /// Dead unit. Raw key `EntKilled`. Always present.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CNPC Victim() const noexcept {
     return detail::RequiredNpc(raw_, game_events::GameEventKey::EntKilled);
   }
   /// Credited player. Raw key `PlayerID`. Always present.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CPlayer Killer() const noexcept {
     return detail::RequiredPlayer(raw_, game_events::GameEventKey::PlayerID);
   }
   /// Raw key `TowerKill`. Set only on tower-credited kills.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<bool> TowerKill() const noexcept {
     return payload::detail::ReadBool(raw_, game_events::GameEventKey::TowerKill);
   }
   /// Raw key `HeroKill`. Set only on hero-credited kills.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<bool> HeroKill() const noexcept {
     return payload::detail::ReadBool(raw_, game_events::GameEventKey::HeroKill);
   }
   /// Raw key `FirstBlood`. Set only on first blood.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<bool> FirstBlood() const noexcept {
     return payload::detail::ReadBool(raw_, game_events::GameEventKey::FirstBlood);
   }
@@ -275,14 +353,32 @@ struct DotaItemPurchased
                 game_events::GameEventId::DotaItemPurchased>::EventOf;
 
   /// Bought item. Raw key `itemname` (FNV-1a hash). Always present.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   ItemId Item() const noexcept {
     return detail::RequiredItem(raw_, game_events::GameEventKey::Itemname);
   }
   /// Buying player. Raw key `PlayerID`. Always present.
+  // Unit: —
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   CPlayer Buyer() const noexcept {
     return detail::RequiredPlayer(raw_, game_events::GameEventKey::PlayerID);
   }
   /// Price paid. Raw key `itemcost`. Empty for free grants.
+  // Unit: Gold (тип возврата)
+  // Thread level: —
+  // Phase: —
+  // Price: —
+  // Source: —
+  // Since: —
   fn::Option<Gold> Cost() const noexcept {
     const auto slot =
         payload::detail::ReadInt(raw_, game_events::GameEventKey::Itemcost);

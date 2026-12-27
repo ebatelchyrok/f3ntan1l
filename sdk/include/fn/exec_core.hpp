@@ -1243,10 +1243,22 @@ using detail::operator|;
 using detail::Overflow;  // public policy enum (EventBuffer, tests)
 
 // ==================== Public Sender Factories & Pipe Adaptors ====================
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline constexpr detail::JustSender<void> Just() noexcept {
     return {};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 constexpr auto Just(T&& val) noexcept {
     return detail::JustSender<std::decay_t<T>>{{}, std::forward<T>(val)};
@@ -1259,16 +1271,34 @@ constexpr auto Just(T0&& v0, T1&& v1, Rest&&... rest) noexcept {
     return detail::JustSender<TupT>{{}, TupT{std::forward<T0>(v0), std::forward<T1>(v1), std::forward<Rest>(rest)...}};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <::fn::Executor Sched>
 constexpr auto Schedule(Sched sched) noexcept {
     return detail::ScheduleSender<std::decay_t<Sched>>{{}, std::move(sched)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <::fn::Executor Sched>
 constexpr auto ContinuesOn(Sched sched) noexcept {
     return detail::ContinuesOnClosure<std::decay_t<Sched>>{{}, std::move(sched)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, ::fn::Executor Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
@@ -1276,11 +1306,23 @@ constexpr auto ContinuesOn(Sender&& s, Sched sched) noexcept {
         {}, std::forward<Sender>(s), std::move(sched)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 constexpr auto Then(Fn&& fn) noexcept {
     return detail::ThenClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto Then(Sender&& s, Fn&& fn) noexcept {
@@ -1361,6 +1403,12 @@ inline auto SyncWaitTimeout(Sender&& s, dota::Duration timeout,
 }
 
 // Legacy entry point, 30 s bound; unbounded without a host clock (notes: docs/fn_runtime.md §7).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 inline auto SyncWait(Sender&& s) noexcept
@@ -1374,6 +1422,12 @@ template <typename T, typename E>
 class AsyncSlot {
     detail::SlotShared<T, E>* state_ = nullptr;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void ReleaseState() noexcept {
         if (state_) {
             auto* s = state_;
@@ -1405,12 +1459,24 @@ public:
         Cancel();
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename Sender>
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     bool Start(Sender&& sender) noexcept {
         return Start(std::forward<Sender>(sender), detail::Env{});
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename Sender>
     requires detail::IsSender<std::remove_cvref_t<Sender>>
     bool Start(Sender&& sender, detail::Env env) noexcept {
@@ -1448,16 +1514,34 @@ public:
         return true;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool IsPending() const noexcept {
         return state_ != nullptr &&
                state_->status.load(std::memory_order_acquire) == static_cast<uint8_t>(detail::SlotStatus::Pending);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool IsReady() const noexcept {
         return state_ != nullptr &&
                state_->status.load(std::memory_order_acquire) == static_cast<uint8_t>(detail::SlotStatus::Ready);
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Option<Result<T, E>> TakeResult() noexcept {
         if (!IsReady()) return {};
         Option<Result<T, E>> out(std::move(state_->result));
@@ -1466,6 +1550,12 @@ public:
         return out;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Cancel() noexcept {
         if (!state_) return;
         state_->cancelled.store(true, std::memory_order_release);
@@ -1895,26 +1985,56 @@ struct UponStoppedClosure : ClosureTag {
 // ==================== Factories: just_error / just_stopped / read_env ====================
 // Domain errors travel natively (§1: sender<void, E>): JustError(BadCast) is
 // a sender<void, CastError>; JustError(Failed) keeps the ExecError channel.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename E>
 requires detail::IsWireError<E>
 inline constexpr auto JustError(E e) noexcept {
     return detail::JustErrorSender<E>{{}, e};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline constexpr auto JustStopped() noexcept {
     return detail::JustStoppedSender{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Query>
 constexpr auto ReadEnv(Query&& q) noexcept {
     return detail::ReadEnvSender<std::decay_t<Query>>{{}, std::forward<Query>(q)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 constexpr auto UponError(Fn&& fn) noexcept {
     return detail::UponErrorClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto UponError(Sender&& s, Fn&& fn) noexcept {
@@ -1922,11 +2042,23 @@ constexpr auto UponError(Sender&& s, Fn&& fn) noexcept {
         {}, std::forward<Sender>(s), std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 constexpr auto UponStopped(Fn&& fn) noexcept {
     return detail::UponStoppedClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto UponStopped(Sender&& s, Fn&& fn) noexcept {
@@ -2393,11 +2525,23 @@ struct LetStoppedClosure : ClosureTag {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 constexpr auto LetValue(Fn&& fn) noexcept {
     return detail::LetValueClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto LetValue(Sender&& s, Fn&& fn) noexcept {
@@ -2405,11 +2549,23 @@ constexpr auto LetValue(Sender&& s, Fn&& fn) noexcept {
         {}, std::forward<Sender>(s), std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 constexpr auto LetError(Fn&& fn) noexcept {
     return detail::LetErrorClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto LetError(Sender&& s, Fn&& fn) noexcept {
@@ -2417,11 +2573,23 @@ constexpr auto LetError(Sender&& s, Fn&& fn) noexcept {
         {}, std::forward<Sender>(s), std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 constexpr auto LetStopped(Fn&& fn) noexcept {
     return detail::LetStoppedClosure<std::decay_t<Fn>>{{}, std::forward<Fn>(fn)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Fn>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto LetStopped(Sender&& s, Fn&& fn) noexcept {
@@ -2953,11 +3121,23 @@ struct StoppedAsOptionalClosure : ClosureTag {
 
 } // namespace detail
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sched>
 constexpr auto StartsOn(Sched sched) noexcept {
     return detail::StartsOnClosure<std::decay_t<Sched>>{{}, std::move(sched)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender, typename Sched>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
@@ -2966,6 +3146,12 @@ constexpr auto StartsOn(Sender&& s, Sched sched) noexcept {
 }
 
 // P2300 order (mirrors On(sched, sender) below): scheduler first.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sched, typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
@@ -2975,6 +3161,12 @@ constexpr auto StartsOn(Sched sched, Sender&& s) noexcept {
 
 // on(sched, sender) = starts_on(sched) + continues_on(sched): subscription and
 // delivery both on sched. Low-level equivalent is exactly that composition.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sched, typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto On(Sched sched, Sender&& s) noexcept {
@@ -2982,32 +3174,68 @@ constexpr auto On(Sched sched, Sender&& s) noexcept {
 }
 
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline constexpr auto WithDeadline(dota::Duration d) noexcept {
     return detail::WithEnvClosure<detail::DeadlineSetter>{
         {}, detail::DeadlineSetter{static_cast<double>(d.seconds)}};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto WithDeadline(Sender&& s, dota::Duration d) noexcept {
     return std::forward<Sender>(s) | WithDeadline(d);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline auto WithTickQuantum(detail::TickQuantum& q) noexcept {
     return detail::WithEnvClosure<detail::QuantumSetter>{{},
                                                         detail::QuantumSetter{&q}};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto WithTickQuantum(Sender&& s, detail::TickQuantum& q) noexcept {
     return std::forward<Sender>(s) | WithTickQuantum(q);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline constexpr auto StoppedAsError() noexcept {
     return detail::StoppedAsErrorClosure{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StoppedAsError(Sender&& s) noexcept {
@@ -3015,10 +3243,22 @@ constexpr auto StoppedAsError(Sender&& s) noexcept {
                                                               std::forward<Sender>(s)};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline constexpr auto StoppedAsOptional() noexcept {
     return detail::StoppedAsOptionalClosure{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Sender>
 requires detail::IsSender<std::remove_cvref_t<Sender>>
 constexpr auto StoppedAsOptional(Sender&& s) noexcept {

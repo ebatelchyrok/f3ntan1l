@@ -46,6 +46,12 @@ inline float RankSave(const traits::IShieldOrSave &sv) noexcept {
 
 // Best ready shield/save item on `me` that counters `threat` for `ally`.
 // Empty ally = self-save mode; a dead ally has nobody to save -> empty.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
                                      BuffId threat) noexcept {
   if (!me || !me.IsAlive() || !me.CanUseItems()) {
@@ -91,6 +97,12 @@ inline fn::Option<CItem> BestSaveFor(CHero me, CNPC ally,
 
 // Best ready dispel item on `me`: strong dispel when `need_strong`, else any
 // basic-or-strong dispel (strong preferred).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<CItem> BestDispel(CHero me, bool need_strong) noexcept {
   if (!me || !me.IsAlive() || !me.CanUseItems()) {
     return {};
@@ -131,6 +143,12 @@ inline fn::Option<CItem> BestDispel(CHero me, bool need_strong) noexcept {
 // `role_tag` is a preferred-tier hint (1..5); UNVERIFIED heuristic, see header
 // comment. Returns empty when no unlocked choice exists (e.g. headless mock
 // without a neutral token equipped).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline fn::Option<ItemId> BestNeutralFor(CHero me, uint8_t role_tag) noexcept {
   if (!me || !me.IsAlive()) {
     return {};

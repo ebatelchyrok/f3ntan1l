@@ -60,6 +60,12 @@ struct Uniform {
   // Low-level: одна ветвь + деление, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Pdf(float x) const noexcept {
     if (!(hi > lo))
       return 0.0f;
@@ -69,6 +75,12 @@ struct Uniform {
   // Low-level: ветви + деление, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Cdf(float x) const noexcept {
     if (!(hi > lo))
       return x < lo ? 0.0f : 1.0f;
@@ -107,6 +119,12 @@ struct Normal {
   // Low-level: fn::Exp от квадрата отклонения, без <cmath>.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Pdf(float x) const noexcept {
     if (!(sigma > 0.0f))
       return 0.0f;
@@ -117,6 +135,12 @@ struct Normal {
   // Low-level: detail_stats::Erf от нормированного отклонения.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Cdf(float x) const noexcept {
     if (!(sigma > 0.0f))
       return x < mean ? 0.0f : 1.0f;
@@ -147,6 +171,12 @@ struct Bernoulli {
   // Low-level: выбор ветви по k, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Pmf(bool k) const noexcept {
     const float c = p < 0.0f ? 0.0f : (p > 1.0f ? 1.0f : p);
     return k ? c : 1.0f - c;
@@ -163,6 +193,12 @@ struct Categorical {
   // Low-level: малые/большие стопки на стеке [32], один проход, без кучи.
   // Cost: без аллокаций; O(n) времени, ~160 байт стека.
   // Thread: any (таблицы принадлежат вызывающему).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; O(n) времени, ~160 байт стека.
+  // Source: —
+  // Since: —
   static bool Build(std::span<const float> weights, std::span<float> prob,
                     std::span<uint32_t> alias) noexcept {
     const size_t n = weights.size();
@@ -213,6 +249,12 @@ struct Categorical {
   // Low-level: Rng::RangeN + Rng::NextFloat01 + выбор, без кучи.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор и таблицы принадлежат вызывающему).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   static uint32_t Sample(Rng &rng, std::span<const float> prob,
                          std::span<const uint32_t> alias) noexcept {
     const size_t n = prob.size() < alias.size() ? prob.size() : alias.size();
@@ -244,6 +286,12 @@ struct Beta {
   // Low-level: сложение/умножение/деление с защитой, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Var() const noexcept {
     if (!(alpha > 0.0f) || !(beta > 0.0f))
       return 0.0f;
@@ -254,11 +302,23 @@ struct Beta {
   // Low-level: GammaSample дважды (см. ниже), без кучи.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   float Sample(Rng &rng) const noexcept;
   // What: байесовское обновление: успех растит alpha, провал — beta.
   // Low-level: инкремент счётчика, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr void Update(bool success) noexcept {
     if (success)
       alpha += 1.0f;
@@ -289,6 +349,12 @@ struct Gamma {
   // Low-level: деление с защитой знаменателя, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Var() const noexcept {
     if (!(shape > 0.0f) || !(rate > 0.0f))
       return 0.0f;
@@ -298,6 +364,12 @@ struct Gamma {
   // Low-level: нормальные пробы + fn::Log/fn::Exp, без кучи.
   // Cost: без аллокаций; регистры.
   // Thread: any (генератор принадлежит вызывающему).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   float Sample(Rng &rng) const noexcept;
 };
 
@@ -339,6 +411,12 @@ struct Poisson {
   // Low-level: цикл умножения/деления, без факториала и <cmath>.
   // Cost: без аллокаций; O(k).
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; O(k).
+  // Source: —
+  // Since: —
   constexpr float Pmf(uint32_t k) const noexcept {
     if (!(lambda > 0.0f))
       return k == 0 ? 1.0f : 0.0f;
@@ -353,6 +431,12 @@ struct Poisson {
   // Low-level: накопление Pmf(0..k), без кучи.
   // Cost: без аллокаций; O(k).
   // Thread: any (вызывающий ограничивает k разумным).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; O(k).
+  // Source: —
+  // Since: —
   constexpr float Cdf(uint32_t k) const noexcept {
     if (!(lambda > 0.0f))
       return 1.0f;
@@ -388,6 +472,12 @@ struct Exponential {
   // Low-level: fn::Exp, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Pdf(float x) const noexcept {
     if (!(rate > 0.0f) || x < 0.0f)
       return 0.0f;
@@ -397,6 +487,12 @@ struct Exponential {
   // Low-level: fn::Exp, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Cdf(float x) const noexcept {
     if (!(rate > 0.0f) || x <= 0.0f)
       return 0.0f;
@@ -408,6 +504,12 @@ struct Exponential {
 // Low-level: два Gamma::Sample + деление, без кучи.
 // Cost: без аллокаций; регистры.
 // Thread: any (генератор принадлежит вызывающему).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; регистры.
+// Source: —
+// Since: —
 inline float Beta::Sample(Rng &rng) const noexcept {
   if (!(alpha > 0.0f) || !(beta > 0.0f))
     return 0.5f;
@@ -421,6 +523,12 @@ inline float Beta::Sample(Rng &rng) const noexcept {
 // Low-level: Марсалья–Цан при shape >= 1, добор при shape < 1, без кучи.
 // Cost: без аллокаций; регистры.
 // Thread: any (генератор принадлежит вызывающему).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; регистры.
+// Source: —
+// Since: —
 inline float Gamma::Sample(Rng &rng) const noexcept {
   if (!(shape > 0.0f) || !(rate > 0.0f))
     return 0.0f;
@@ -461,6 +569,12 @@ struct OnlineStats {
   // Low-level: константное число операций над double, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any (владелец синхронизирует сам); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr void Push(float x) noexcept {
     ++n_;
     const double d = static_cast<double>(x) - mean_;
@@ -475,11 +589,23 @@ struct OnlineStats {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr uint64_t Count() const noexcept { return n_; }
   // What: среднее (пусто -> None).
   // Low-level: чтение аккумулятора, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr Option<float> Mean() const noexcept {
     if (n_ == 0)
       return Option<float>{};
@@ -489,6 +615,12 @@ struct OnlineStats {
   // Low-level: деление аккумулятора, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr Option<float> Var() const noexcept {
     if (n_ < 2)
       return Option<float>{};
@@ -499,6 +631,12 @@ struct OnlineStats {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr Option<float> Min() const noexcept {
     if (n_ == 0)
       return Option<float>{};
@@ -508,6 +646,12 @@ struct OnlineStats {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr Option<float> Max() const noexcept {
     if (n_ == 0)
       return Option<float>{};
@@ -606,6 +750,12 @@ struct P2Quantile {
   // Low-level: центральный маркер (или середина добра), ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr Option<float> Estimate() const noexcept {
     if (count_ == 0)
       return Option<float>{};
@@ -617,6 +767,12 @@ struct P2Quantile {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr uint32_t Count() const noexcept { return count_; }
 };
 
@@ -648,6 +804,12 @@ struct Histogram {
   // Low-level: нормировка + зажим индекса, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any (владелец синхронизирует сам); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr void Push(float x) noexcept {
     if (!(hi_ > lo_))
       return;
@@ -665,6 +827,12 @@ struct Histogram {
   // Low-level: чтение массива, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr uint32_t Count(size_t i) const noexcept {
     return i < NBins ? bins_[i] : 0;
   }
@@ -672,11 +840,23 @@ struct Histogram {
   // Low-level: чтение поля, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr uint32_t Total() const noexcept { return total_; }
   // What: доля корзины i (пусто даёт 0).
   // Low-level: деление на итог с защитой, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Frac(size_t i) const noexcept {
     if (total_ == 0 || i >= NBins)
       return 0.0f;
@@ -694,6 +874,12 @@ struct Interval {
 // Low-level: корень из p(1-p)/n, fn::Sqrt, границы зажаты в [0, 1].
 // Cost: без аллокаций; регистры.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; регистры.
+// Source: —
+// Since: —
 constexpr Interval WilsonInterval(uint32_t k, uint32_t n,
                                   float z = 1.96f) noexcept {
   if (n == 0)
@@ -718,6 +904,12 @@ constexpr Interval WilsonInterval(uint32_t k, uint32_t n,
 // Low-level: сложение и деление с защитой знаменателя.
 // Cost: без аллокаций; регистры.
 // Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — без аллокаций; регистры.
+// Source: —
+// Since: —
 constexpr float Laplace(uint32_t k, uint32_t n, uint32_t classes = 2) noexcept {
   const float d = static_cast<float>(n) + static_cast<float>(classes);
   if (!(d > 0.0f))
@@ -749,12 +941,24 @@ struct BetaBinomial {
   // Low-level: делегирует Beta::Mean, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr float Mean() const noexcept { return prior.Mean(); }
   // What: интервал Уилсона по наблюдаемым успехам/испытаниям (~95%;
   // без наблюдений даёт [0, 1]).
   // Low-level: WilsonInterval по точным счётчикам, ни во что не lowers.
   // Cost: без аллокаций; регистры.
   // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — без аллокаций; регистры.
+  // Source: —
+  // Since: —
   constexpr Interval Wilson() const noexcept {
     return WilsonInterval(hits_, total_);
   }

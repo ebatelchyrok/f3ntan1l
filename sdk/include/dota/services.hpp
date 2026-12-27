@@ -18,11 +18,29 @@ public:
     explicit InterceptContext(EventPayload& p) noexcept : payload_(p) {}
 
     const EventPayload& Data() const noexcept { return payload_; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     EventPayload& Mutate() noexcept {
         flow_ = InterceptFlow::Mutated;
         return payload_;
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Block() noexcept { flow_ = InterceptFlow::Block; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     InterceptFlow State() const noexcept { return flow_; }
 };
 
@@ -30,6 +48,12 @@ struct NetPacketEvent {
     uint32_t           message_id = 0;
     std::span<uint8_t> raw_bytes{};
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     template <typename ProtoStruct>
     ProtoStruct* As() noexcept {
         return raw_bytes.size() >= sizeof(ProtoStruct)
@@ -92,6 +116,12 @@ inline AoESolution MakeAoESolution(
 
 } // namespace detail_spatial
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename UnitT>
 requires std::derived_from<UnitT, CEntity>
 inline AoESolution BestCircleAoE(
@@ -106,6 +136,12 @@ inline AoESolution BestCircleAoE(
     return detail_spatial::MakeAoESolution(r, candidates, buf, n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename UnitT>
 requires std::derived_from<UnitT, CEntity>
 inline AoESolution BestCircleAoE(
@@ -118,6 +154,12 @@ inline AoESolution BestCircleAoE(
 
 // COFF-safe core: targets are written into caller-provided storage; the
 // returned AoESolution::targets view points into out_targets.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 inline AoESolution BestCircleAoEInto(
     Vector origin,
@@ -134,6 +176,12 @@ inline AoESolution BestCircleAoEInto(
     return {r.cast_pos, r.end_pos, r.hit_count, {out_targets.data(), m}};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 inline AoESolution BestCircleAoEInto(
     Vector origin,
@@ -144,6 +192,12 @@ inline AoESolution BestCircleAoEInto(
     return BestCircleAoEInto(origin, cast_range.units, radius.units, candidates, out_targets);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 [[deprecated("Use BestCircleAoEInto(origin, range, radius, candidates, "
              "out_targets): shared static buffer is racy under fn::par")]]
@@ -159,6 +213,12 @@ inline AoESolution BestCircleAoE(
     return detail_spatial::MakeAoESolution(r, candidates, buf, n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 [[deprecated("Use BestCircleAoEInto(origin, range, radius, candidates, "
              "out_targets): shared static buffer is racy under fn::par")]]
@@ -170,6 +230,12 @@ inline AoESolution BestCircleAoE(
     return BestCircleAoE(origin, cast_range.units, radius.units, candidates);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename UnitT>
 requires std::derived_from<UnitT, CEntity>
 inline AoESolution BestRectAoE(
@@ -185,6 +251,12 @@ inline AoESolution BestRectAoE(
     return detail_spatial::MakeAoESolution(r, candidates, buf, n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename UnitT>
 requires std::derived_from<UnitT, CEntity>
 inline AoESolution BestRectAoE(
@@ -198,6 +270,12 @@ inline AoESolution BestRectAoE(
 
 // COFF-safe core: targets are written into caller-provided storage; the
 // returned AoESolution::targets view points into out_targets.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 inline AoESolution BestRectAoEInto(
     Vector origin,
@@ -215,6 +293,12 @@ inline AoESolution BestRectAoEInto(
     return {r.cast_pos, r.end_pos, r.hit_count, {out_targets.data(), m}};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 inline AoESolution BestRectAoEInto(
     Vector origin,
@@ -226,6 +310,12 @@ inline AoESolution BestRectAoEInto(
     return BestRectAoEInto(origin, cast_range.units, length.units, width.units, candidates, out_targets);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 [[deprecated("Use BestRectAoEInto(origin, range, len, width, candidates, "
              "out_targets): shared static buffer is racy under fn::par")]]
@@ -242,6 +332,12 @@ inline AoESolution BestRectAoE(
     return detail_spatial::MakeAoESolution(r, candidates, buf, n);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 [[deprecated("Use BestRectAoEInto(origin, range, len, width, candidates, "
              "out_targets): shared static buffer is racy under fn::par")]]
@@ -254,6 +350,12 @@ inline AoESolution BestRectAoE(
     return BestRectAoE(origin, cast_range.units, length.units, width.units, candidates);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename UnitT>
 requires std::derived_from<UnitT, CEntity>
 inline std::pair<Vector, Vector> BestVectorAoE(
@@ -269,6 +371,12 @@ inline std::pair<Vector, Vector> BestVectorAoE(
     return {r.cast_pos, r.end_pos};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename UnitT>
 requires std::derived_from<UnitT, CEntity>
 inline std::pair<Vector, Vector> BestVectorAoE(
@@ -280,6 +388,12 @@ inline std::pair<Vector, Vector> BestVectorAoE(
     return BestVectorAoE<UnitT>(origin, cast_range.units, length.units, width.units, candidates);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 inline std::pair<Vector, Vector> BestVectorAoE(
     Vector origin,
@@ -294,6 +408,12 @@ inline std::pair<Vector, Vector> BestVectorAoE(
     return {r.cast_pos, r.end_pos};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <detail_spatial::EntityRange RangeT>
 inline std::pair<Vector, Vector> BestVectorAoE(
     Vector origin,
@@ -304,6 +424,12 @@ inline std::pair<Vector, Vector> BestVectorAoE(
     return BestVectorAoE(origin, cast_range.units, length.units, width.units, candidates);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vector FindSafestPointInDisc(Vector center, float radius) noexcept {
     if (detail::g_Api && detail::g_Api->Spatial_FindSafestPointInDisc) {
         return detail::g_Api->Spatial_FindSafestPointInDisc(center, radius);
@@ -311,6 +437,12 @@ inline Vector FindSafestPointInDisc(Vector center, float radius) noexcept {
     return center;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vector FindSafestPointInDisc(Vector center, Distance radius) noexcept {
     return FindSafestPointInDisc(center, radius.units);
 }
@@ -319,6 +451,12 @@ inline Vector FindSafestPointInDisc(Vector center, Distance radius) noexcept {
 
 namespace Jobs {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Fn>
 inline void ParallelFor(uint32_t count, Fn&& worker_fn) noexcept {
     if (count == 0) return;
@@ -357,23 +495,53 @@ public:
 
     NpcMap(const NpcMap&) = delete;
     NpcMap& operator=(const NpcMap&) = delete;
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     uint64_t Handle() const noexcept { return map_handle_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool IsTraversable(Vector pos) const noexcept {
         (void)map_handle_;
         return detail::g_Api ? detail::g_Api->GridNav_IsTraversable(pos) : false;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     std::span<const Vector> BuildPath(Vector start, Vector end, bool ignore_trees = false) const noexcept {
         if (!detail::g_Api || !detail::g_Api->GridNav_BuildPath) return {};
         return detail::g_Api->GridNav_BuildPath(start, end, ignore_trees, map_handle_);
     }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline bool IsTraversable(Vector pos) noexcept {
     return detail::g_Api ? detail::g_Api->GridNav_IsTraversable(pos) : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::span<const Vector> BuildPath(
     Vector start,
     Vector end,
@@ -391,10 +559,22 @@ class SimWorld {
     alignas(16) std::array<uint8_t, 8192> buf_{};
     bool valid_ = false;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
     static SimWorld Capture(CEntity center, Distance radius) noexcept {
         return Capture(center, radius.units);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static SimWorld Capture(CEntity center, float radius = 2200.0f) noexcept {
         SimWorld s;
         if (detail::g_Api && detail::g_Api->Sim_Capture) {
@@ -403,15 +583,39 @@ public:
         return s;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     SimWorld Fork() const noexcept { return *this; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void InjectAction(Handle act, Handle target, Vec3 pos) noexcept {
         if (valid_ && detail::g_Api && detail::g_Api->Sim_InjectAction) {
             detail::g_Api->Sim_InjectAction(buf_.data(), act, target, pos);
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Step(Duration d, uint8_t adversary_lvl = 1) noexcept { Step(d.seconds, adversary_lvl); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Step(float duration, uint8_t adversary_lvl = 1) noexcept {
         if (valid_ && detail::g_Api && detail::g_Api->Sim_Step) {
             detail::g_Api->Sim_Step(buf_.data(), duration, adversary_lvl);
@@ -430,6 +634,12 @@ namespace Render {
 
 using FontHandle = int32_t;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline FontHandle LoadFont(
     std::string_view name,
     Enum::FontCreate flags = Enum::FontCreate::AntiAlias,
@@ -441,6 +651,12 @@ inline FontHandle LoadFont(
     return detail::g_Api->Render_LoadFont(name, static_cast<uint32_t>(flags), weight);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline FontHandle LoadSystemFont(
     Enum::FontFamily family = Enum::FontFamily::MuseoSansEx,
     Enum::FontCreate flags = Enum::FontCreate::AntiAlias,
@@ -449,70 +665,148 @@ inline FontHandle LoadSystemFont(
     return LoadFont(name, flags, static_cast<int32_t>(weight));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline ScreenPoint WorldToScreen(Vector world_pos) noexcept {
     return detail::g_Api ? detail::g_Api->Render_WorldToScreen(world_pos) : ScreenPoint{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vec2 ScreenSize() noexcept {
     return detail::g_Api ? detail::g_Api->Render_ScreenSize() : Vec2{1920.0f, 1080.0f};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Vec2 TextSize(FontHandle font, float size, std::string_view text) noexcept {
     return detail::g_Api ? detail::g_Api->Render_TextSize(font, size, text) : Vec2{};
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Text(FontHandle font, float size, std::string_view text, Vec2 pos, Color col) noexcept {
     if (detail::g_Api && detail::g_Api->Render_Text) {
         detail::g_Api->Render_Text(font, size, text, pos, col);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void FilledRect(Vec2 start, Vec2 end, Color col, float rounding = 0.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_FilledRect) {
         detail::g_Api->Render_FilledRect(start, end, col, rounding);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Circle(Vec2 center, float radius, Color col, float thickness = 1.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_Circle2D) {
         detail::g_Api->Render_Circle2D(center, radius, col, thickness);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_Circle3D) {
         detail::g_Api->Render_Circle3D(center, radius, col, thickness);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 1.5f) noexcept {
     Circle3D(center, radius.units, col, thickness);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_Line3D) {
         detail::g_Api->Render_Line3D(p1, p2, col, thickness);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Line2D(Vec2 a, Vec2 b, Color col, float thickness = 1.5f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_Line2D) {
         detail::g_Api->Render_Line2D(a, b, col, thickness);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void RectOutline(Vec2 min_pt, Vec2 max_pt, Color col, float thickness = 1.0f, float rounding = 0.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_RectOutline) {
         detail::g_Api->Render_RectOutline(min_pt, max_pt, col, rounding, thickness);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void GradientRect(Vec2 min_pt, Vec2 max_pt, Color c_tl, Color c_tr, Color c_br, Color c_bl) noexcept {
     if (detail::g_Api && detail::g_Api->Render_GradientRect) {
         detail::g_Api->Render_GradientRect(min_pt, max_pt, c_tl, c_tr, c_br, c_bl);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Arc2D(
     Vec2 center,
     float radius,
@@ -525,6 +819,12 @@ inline void Arc2D(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Arc2D(
     Vec2 center,
     float radius,
@@ -535,6 +835,12 @@ inline void Arc2D(
     Arc2D(center, radius, start_deg.degrees, sweep_deg.degrees, col, thickness);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void ProgressRing(
     Vec2 center,
     float radius,
@@ -549,6 +855,12 @@ inline void ProgressRing(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Polyline2D(
     std::span<const Vec2> pts,
     Color col,
@@ -559,6 +871,12 @@ inline void Polyline2D(
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Polyline3D(
     std::span<const WorldPos> pts,
     Color col,
@@ -593,6 +911,12 @@ inline void Polyline3D(
     detail::g_Api->Render_Polyline3D({buf, kStackCap}, col, thickness, closed);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void HeroIcon(HeroId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_DrawIcon) {
         detail::g_Api->Render_DrawIcon(
@@ -600,6 +924,12 @@ inline void HeroIcon(HeroId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float r
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void AbilityIcon(AbilityId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_DrawIcon) {
         detail::g_Api->Render_DrawIcon(
@@ -607,6 +937,12 @@ inline void AbilityIcon(AbilityId id, Vec2 pos, Vec2 size, float alpha = 1.0f, f
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Image(Enum::IconKind kind, Hash32 id, Vec2 pos, Vec2 size,
                   float alpha = 1.0f, float rounding = 4.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_DrawIcon) {
@@ -614,15 +950,33 @@ inline void Image(Enum::IconKind kind, Hash32 id, Vec2 pos, Vec2 size,
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Dim(Vec2 min_pt, Vec2 max_pt, Color col) noexcept {
     FilledRect(min_pt, max_pt, col);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Triangle(Vec2 a, Vec2 b, Vec2 c, Color col, float thickness = 1.5f) noexcept {
     Vec2 pts[3] = {a, b, c};
     Polyline2D({pts, 3}, col, thickness, true);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void ItemIcon(ItemId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float rounding = 4.0f) noexcept {
     if (detail::g_Api && detail::g_Api->Render_DrawIcon) {
         detail::g_Api->Render_DrawIcon(
@@ -634,20 +988,50 @@ inline void ItemIcon(ItemId id, Vec2 pos, Vec2 size, float alpha = 1.0f, float r
 
 namespace Draw {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Circle3D(Vec3 center, float radius, Color col, float thickness = 1.5f) noexcept {
     Render::Circle3D(center, radius, col, thickness);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Circle3D(Vec3 center, Distance radius, Color col, float thickness = 1.5f) noexcept {
     Render::Circle3D(center, radius.units, col, thickness);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Line3D(Vec3 p1, Vec3 p2, Color col, float thickness = 1.5f) noexcept {
     Render::Line3D(p1, p2, col, thickness);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline std::optional<Vec2> WorldToScreen(Vec3 world_pos) noexcept {
     auto sp = Render::WorldToScreen(world_pos);
     if (!sp.visible) return std::nullopt;
     return sp.pos;
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Text(Vec2 pos, std::string_view text, Color col, float size = 14.0f) noexcept {
     Render::Text(0, size, text, pos, col);
 }
@@ -682,6 +1066,12 @@ public:
         return CParticle(detail::g_Api->Particle_CreateByHash(path_hash, attach, owner.Id()));
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SetControlPoint(int32_t cp, Vector val) noexcept {
         if (index_ > 0 && detail::g_Api && detail::g_Api->Particle_SetControlPoint) {
             detail::g_Api->Particle_SetControlPoint(index_, cp, val);
@@ -701,14 +1091,32 @@ public:
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SetShouldDraw(bool should_draw) noexcept {
         if (index_ > 0 && detail::g_Api && detail::g_Api->Particle_SetShouldDraw) {
             detail::g_Api->Particle_SetShouldDraw(index_, should_draw);
         }
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr int32_t Index() const noexcept { return index_; }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Destroy() noexcept {
         if (index_ > 0 && detail::g_Api && detail::g_Api->Particle_Destroy) {
             detail::g_Api->Particle_Destroy(index_);
@@ -728,6 +1136,12 @@ class RangeRingParticle {
     static constexpr int32_t kRadiusAlphaCP = 2;
     static constexpr float   kFullAlpha     = 255.0f;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 public:
     void Create(CEntity owner, Distance radius, Color col) noexcept {
         raw_ = CParticle::CreateByHash(particles::kDragSelectedRing,
@@ -735,12 +1149,30 @@ public:
         SetRadius(radius);
         SetColor(col);
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SetRadius(Distance radius) noexcept {
         raw_.SetControlPoint(kRadiusAlphaCP, Vector(radius.units, kFullAlpha, kFullAlpha));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SetColor(Color col) noexcept {
         raw_.SetControlPoint(kColorCP, Vector(col.r, col.g, col.b));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void Destroy() noexcept { raw_.Destroy(); }
     constexpr explicit operator bool() const noexcept { return static_cast<bool>(raw_); }
 };
@@ -749,6 +1181,12 @@ public:
 
 namespace SDK {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 inline bool Expose(const T* impl) noexcept {
     return detail::g_Api && detail::g_Api->Service_Register
@@ -756,6 +1194,12 @@ inline bool Expose(const T* impl) noexcept {
                : false;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename T>
 inline const T* Use() noexcept {
     return detail::g_Api && detail::g_Api->Service_Query
@@ -794,12 +1238,24 @@ class Handle {
 // Low-level: только zero-init, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
 public:
     static Handle Open() noexcept { return Handle{}; }
 // What: переопросить ядро и вернуть живой интерфейс или причину отказа.
 // Low-level: один верб Service_QueryVersioned через общий detail-хелпер.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
+// Source: —
+// Since: —
     fn::Result<const T*, SvcFault> Get() const noexcept {
         SemVer actual{};
         const void* raw = detail::ServiceQueryVersionedRaw(
@@ -825,6 +1281,12 @@ public:
 // Low-level: сводится к Get().IsOk(), один верб Service_QueryVersioned.
 // Cost: как один QueryVersioned; без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — как один QueryVersioned; без аллокаций.
+// Source: —
+// Since: —
     bool Has() const noexcept { return Get().IsOk(); }
 
 private:
@@ -846,6 +1308,12 @@ struct Need {
 // Low-level: один верб Service_QueryVersioned, без копирования.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: уровень Init (OnLoad) и Game; не вызывать с Worker без снимка.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
+// Source: —
+// Since: —
     static const T* Get() noexcept {
         SemVer actual{};
         return static_cast<const T*>(detail::ServiceQueryVersionedRaw(
@@ -855,6 +1323,12 @@ struct Need {
 // Low-level: только zero-init, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
     static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 };
 
@@ -873,6 +1347,12 @@ struct Want {
 // Low-level: делегирует Need<T>::Get, один верб Service_QueryVersioned.
 // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
+// Source: —
+// Since: —
     static const T* Get() noexcept {
         return Need<T>::Get();
     }
@@ -880,11 +1360,23 @@ struct Want {
 // Low-level: только zero-init, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
     static Handle<T> Open() noexcept { return Handle<T>::Open(); }
 // What: проверяет наличие провайдера сервиса без открытия.
 // Low-level: сводится к Open().Has(), один верб Service_QueryVersioned.
 // Cost: как один QueryVersioned; без аллокаций.
 // Thread: любой уровень, где доступна API-таблица.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — как один QueryVersioned; без аллокаций.
+// Source: —
+// Since: —
     static bool Has() noexcept { return Open().Has(); }
 };
 
@@ -904,6 +1396,12 @@ class Mailbox {
 // Low-level: копия в слот под счётчиком, без вербов хоста.
 // Cost: O(1), одна копия T, без аллокаций.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), одна копия T, без аллокаций.
+// Source: —
+// Since: —
 public:
     bool TryPush(const T& msg) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         if (count_ >= N)
@@ -916,6 +1414,12 @@ public:
 // Low-level: копия из слота под счётчиком, без вербов хоста.
 // Cost: O(1), одна копия T, без аллокаций.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), одна копия T, без аллокаций.
+// Source: —
+// Since: —
     bool TryPop(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         if (count_ == 0)
             return false;
@@ -928,11 +1432,23 @@ public:
 // Low-level: чтение счётчика, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
     size_t Size() const noexcept { return count_; }
 // What: сбросить очередь без чтения.
 // Low-level: только счётчики, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: см. класс: порядок — ответственностью поставщика.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
     void Clear() noexcept { head_ = 0; count_ = 0; }
 // What: ожидание сообщения (`co_await mailbox.Receive()` из dota::Task:
 // Option<T> — значение при доставке, пусто при капе тик-бюджета).
@@ -941,6 +1457,12 @@ public:
 // Low-level: объявление; тело строит сендер, без вербов.
 // Cost: ноль до постановки; диспетч на тик пока пусто.
 // Thread: owning thread ящика; постановка — игровой тик внутри Task.
+// Unit: —
+// Thread level: Game
+// Phase: owning thread ящика; постановка — игровой тик внутри Task.
+// Price: ноль до постановки; диспетч на тик пока пусто.
+// Source: —
+// Since: —
     MailboxReceive<T, N> Receive(uint32_t timeout_ticks = 150) noexcept;
 
 private:
@@ -963,6 +1485,12 @@ class Shared {
 // Low-level: копия в ячейку + инкремент поколения под спинлоком.
 // Cost: одна копия T, без аллокаций.
 // Thread: единственный писатель (игровой поток).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — одна копия T, без аллокаций.
+// Source: —
+// Since: —
 public:
     void Publish(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         mu_.lock();
@@ -975,6 +1503,12 @@ public:
 // Cost: ноль копий без изменений, одна копия T на новую версию.
 // Thread: любой поток; конкурентный Publish даёт целое (старое или новое)
 // поколение, но никогда рваную середину записи.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: ноль копий без изменений, одна копия T на новую версию.
+// Source: —
+// Since: —
     bool Snapshot(T& out, uint64_t& seen) const
         noexcept(std::is_nothrow_copy_assignable_v<T>) {
         mu_.lock();
@@ -989,6 +1523,12 @@ public:
 // Low-level: чтение счётчика под спинлоком, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой поток.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
     uint64_t Generation() const noexcept {
         mu_.lock();
         fn::Defer unlock([this]() noexcept { mu_.unlock(); });
@@ -1013,6 +1553,12 @@ class Extension {
 // Low-level: запись в первый свободный слот, без вербов хоста.
 // Cost: O(1), без аллокаций.
 // Thread: уровень Init (регистрация до первого чтения).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(1), без аллокаций.
+// Source: —
+// Since: —
 public:
     bool Add(Hash64 id, Fn* fn) noexcept {
         if (fn == nullptr || count_ >= N)
@@ -1025,6 +1571,12 @@ public:
 // Low-level: линейный поиск, без вербов хоста.
 // Cost: O(N), без аллокаций.
 // Thread: любой уровень после Init.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(N), без аллокаций.
+// Source: —
+// Since: —
     Fn* Find(Hash64 id) const noexcept {
         for (size_t i = 0; i < count_; ++i)
             if (entries_[i].id == id)
@@ -1035,6 +1587,12 @@ public:
 // Low-level: чтение счётчика, без вербов хоста.
 // Cost: нет аллокаций, нет блокировок.
 // Thread: любой уровень после Init.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — нет аллокаций, нет блокировок.
+// Source: —
+// Since: —
     size_t Size() const noexcept { return count_; }
 
 private:
@@ -1065,6 +1623,12 @@ struct Contract {
     // Cost: поиск в таблице сервисов под мьютексом, без аллокаций.
     // Thread: Init (OnLoad), Game и Worker (верб под мьютексом хоста;
     // указатель валиден, пока провайдер загружен — выгрузка только на Game).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Costly — поиск в таблице сервисов под мьютексом, без аллокаций.
+    // Source: —
+    // Since: —
     static const Shared<T>* Open() noexcept {
         SemVer actual{};
         return static_cast<const Shared<T>*>(detail::ServiceQueryVersionedRaw(
@@ -1074,6 +1638,12 @@ struct Contract {
     // Low-level: один верб Service_RegisterVersioned, без копирования значения.
     // Cost: как регистрация сервиса, без аллокаций значения.
     // Thread: уровень Init (OnLoad).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — как регистрация сервиса, без аллокаций значения.
+    // Source: —
+    // Since: —
     static bool Expose(Shared<T>* cell, SemVer version) noexcept {
         return detail::g_Api && detail::g_Api->Service_RegisterVersioned
                    ? detail::g_Api->Service_RegisterVersioned(T::kContractId, version, cell)
@@ -1094,6 +1664,12 @@ struct Publish {
     // Low-level: копия в ячейку, без вербов хоста.
     // Cost: одна копия T, без аллокаций.
     // Thread: игровой поток.
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: Cheap — одна копия T, без аллокаций.
+    // Source: —
+    // Since: —
     void Write(const T& v) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         cell.Publish(v);
     }
@@ -1101,6 +1677,12 @@ struct Publish {
     // Low-level: чтение счётчика, без вербов хоста.
     // Cost: нет аллокаций, нет блокировок.
     // Thread: см. Contract.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — нет аллокаций, нет блокировок.
+    // Source: —
+    // Since: —
     uint64_t Generation() const noexcept { return cell.Generation(); }
 };
 
@@ -1112,6 +1694,12 @@ struct Subscribe {
     // Low-level: Contract<T>::Open + Shared::Snapshot, одна копия новой версии.
     // Cost: ноль копий без изменений, одна копия T на новую версию.
     // Thread: любой поток (конкурентный Publish безопасен, см. Shared).
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль копий без изменений, одна копия T на новую версию.
+    // Source: —
+    // Since: —
     bool Read(T& out) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         const Shared<T>* cell = Contract<T>::Open();
         if (!cell) return false;
@@ -1121,6 +1709,12 @@ struct Subscribe {
     // Low-level: чтение счётчика, без вербов хоста.
     // Cost: нет аллокаций, нет блокировок.
     // Thread: см. Read.
+    // Unit: —
+    // Thread level: Any
+    // Phase: см. Read.
+    // Price: Cheap — нет аллокаций, нет блокировок.
+    // Source: —
+    // Since: —
     uint64_t Seen() const noexcept { return seen_; }
 
 private:
@@ -1176,6 +1770,12 @@ public:
     // Low-level: обнуление счётчика и флагов, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
+    // Since: —
     void ReportOk() noexcept {
         consecutive_ = 0;
         open_ = false;
@@ -1186,6 +1786,12 @@ public:
     // Low-level: инкремент счётчика, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
+    // Since: —
     void ReportFail(float now_game_time) noexcept {
         if (probing_) {
             probing_ = false;
@@ -1201,16 +1807,34 @@ public:
     // Low-level: чтение флага, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
+    // Since: —
     bool IsOpen() const noexcept { return open_; }
     // What: летит ли единственная полуоткрытая проба (для инспектора).
     // Low-level: чтение флага, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
+    // Since: —
     bool IsProbing() const noexcept { return probing_; }
     // What: сбросить в закрытое (звать при старте матча / выгрузке).
     // Low-level: обнуление полей, без вербов хоста.
     // Cost: ноль.
     // Thread: см. класс.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: ноль.
+    // Source: —
+    // Since: —
     void Reset() noexcept {
         open_ = false;
         probing_ = false;
@@ -1221,6 +1845,12 @@ public:
     // Low-level: см. Reset.
     // Cost: ноль.
     // Thread: игровой поток (старт матча).
+    // Unit: —
+    // Thread level: Game
+    // Phase: —
+    // Price: ноль.
+    // Source: —
+    // Since: —
     void BeginMatch() noexcept { Reset(); }
 
 private:
@@ -1255,6 +1885,12 @@ struct RetryBackoff {
 // и <= max_attempts - 1 задержек, без аллокаций.
 // Thread: вызывающий поток (попытки синхронны; на игровом потоке sleep
 // обязан быть неблокирующим — отложка, иначе срыв бюджета кадра).
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: Cheap — ноль попыток при разомкнутом breaker; иначе <= max_attempts попыток и <= max_attempts - 1 задержек, без аллокаций.
+// Source: —
+// Since: —
 template <typename AttemptFn, typename SleepFn>
 bool GuardedCall(SvcMetrics& m, CircuitBreaker& br, float now_game_time,
                  AttemptFn&& attempt, const RetryBackoff& cfg,
@@ -1292,12 +1928,24 @@ bool GuardedCall(SvcMetrics& m, CircuitBreaker& br, float now_game_time,
 
 namespace Runtime {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetHumanizerMode(HumanizerMode mode) noexcept {
     if (detail::g_Api && detail::g_Api->Order_SetHumanizerMode) {
         detail::g_Api->Order_SetHumanizerMode(mode);
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline uint64_t Subscribe(TopicId topic, EventCallback cb, void* ctx, int32_t priority = 500) noexcept {
     return detail::g_Api && detail::g_Api->Hook_Subscribe
                ? detail::g_Api->Hook_Subscribe(topic, cb, ctx, priority)
@@ -1309,6 +1957,12 @@ inline uint64_t Subscribe(TopicId topic, EventCallback cb, void* ctx, int32_t pr
 // ==================== DOMAIN SERVICES FOR DATA-DRIVEN / TINKER SCRIPTS ====================
 
 struct IOrderService {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr Hash64 ID = Hash64Str("IOrderService_v1");
 
     void (*CastNoTarget)(Handle issuer, Handle action, int32_t priority) = nullptr;
@@ -1317,18 +1971,48 @@ struct IOrderService {
     void (*Attack)(Handle issuer, Handle target, int32_t priority) = nullptr;
     void (*MoveTo)(Handle issuer, Vec3 pos, int32_t priority) = nullptr;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SubmitNoTarget(CEntity issuer, Handle action, Enum::OrderPriority priority) const noexcept {
         if (CastNoTarget) CastNoTarget(issuer.Id(), action, static_cast<int32_t>(priority));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SubmitTarget(CEntity issuer, Handle action, Handle target, Enum::OrderPriority priority) const noexcept {
         if (CastTarget) CastTarget(issuer.Id(), action, target, static_cast<int32_t>(priority));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SubmitPosition(CEntity issuer, Handle action, Vec3 pos, Enum::OrderPriority priority) const noexcept {
         if (CastPosition) CastPosition(issuer.Id(), action, pos, static_cast<int32_t>(priority));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SubmitAttack(CEntity issuer, Handle target, Enum::OrderPriority priority) const noexcept {
         if (Attack) Attack(issuer.Id(), target, static_cast<int32_t>(priority));
     }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     void SubmitMoveTo(CEntity issuer, Vec3 pos, Enum::OrderPriority priority) const noexcept {
         if (MoveTo) MoveTo(issuer.Id(), pos, static_cast<int32_t>(priority));
     }
@@ -1415,8 +2099,26 @@ struct FarmSpot {
     bool       arrived      = false;
     bool       reanchored   = false;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr Enum::CampTier Tier() const noexcept { return static_cast<Enum::CampTier>(camp_type); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr Enum::CampTier PartnerTier() const noexcept { return static_cast<Enum::CampTier>(stand_spot.partner_type); }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     constexpr bool HasAncient() const noexcept {
         return Tier() == Enum::CampTier::Ancient ||
                (stand_spot.paired && PartnerTier() == Enum::CampTier::Ancient);
@@ -1424,6 +2126,12 @@ struct FarmSpot {
 };
 
 struct ITinkerBrainService {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr Hash64 ID = Hash64Str("ITinkerBrainService_v1");
 
     float (*EnemyRiskAt)(Vec3 pt, float commit_widen) = nullptr;
@@ -1463,6 +2171,12 @@ struct ITinkerBrainService {
 
 namespace Render {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void RoundedProgressRect(Vec2 start, Vec2 end, Color col, float pct,
                                 float rounding = 4.0f,
                                 float thickness = 2.0f) noexcept {
@@ -1472,6 +2186,12 @@ inline void RoundedProgressRect(Vec2 start, Vec2 end, Color col, float pct,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void ShadowRect(Vec2 start, Vec2 end, Color col, float thickness = 8.0f,
                        float rounding = 4.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Render_ShadowRect) {
@@ -1479,6 +2199,12 @@ inline void ShadowRect(Vec2 start, Vec2 end, Color col, float thickness = 8.0f,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void ShadowCircle(Vec2 center, float radius, Color col,
                          float thickness = 8.0f) noexcept {
   if (detail::g_Api && detail::g_Api->Render_ShadowCircle) {
@@ -1486,30 +2212,60 @@ inline void ShadowCircle(Vec2 center, float radius, Color col,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void PushClip(Vec2 start, Vec2 end, bool intersect = true) noexcept {
   if (detail::g_Api && detail::g_Api->Render_PushClip) {
     detail::g_Api->Render_PushClip(start, end, intersect);
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void PopClip() noexcept {
   if (detail::g_Api && detail::g_Api->Render_PopClip) {
     detail::g_Api->Render_PopClip();
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetGlobalAlpha(float alpha) noexcept {
   if (detail::g_Api && detail::g_Api->Render_SetGlobalAlpha) {
     detail::g_Api->Render_SetGlobalAlpha(alpha);
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void ResetGlobalAlpha() noexcept {
   if (detail::g_Api && detail::g_Api->Render_ResetGlobalAlpha) {
     detail::g_Api->Render_ResetGlobalAlpha();
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CenteredNotification(std::string_view text,
                                  float duration_sec = 2.5f) noexcept {
   if (detail::g_Api && detail::g_Api->Render_CenteredNotification) {
@@ -1517,6 +2273,12 @@ inline void CenteredNotification(std::string_view text,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void CenteredNotification(std::string_view text, Duration dur) noexcept {
   CenteredNotification(text, dur.seconds);
 }
@@ -1570,6 +2332,12 @@ inline CParticle Create(std::string_view vpcf, Enum::ParticleAttachment attach,
   return CParticle::Create(vpcf, attach, owner);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetControlPoint(int32_t index, int32_t cp, Vector val) noexcept {
   if (index > 0 && detail::g_Api &&
       detail::g_Api->Particle_SetControlPoint) {
@@ -1590,6 +2358,12 @@ SetControlPointEnt(int32_t index, int32_t cp, CEntity ent,
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void SetShouldDraw(int32_t index, bool should_draw) noexcept {
   if (index > 0 && detail::g_Api &&
       detail::g_Api->Particle_SetShouldDraw) {
@@ -1597,6 +2371,12 @@ inline void SetShouldDraw(int32_t index, bool should_draw) noexcept {
   }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Destroy(int32_t index) noexcept {
   if (index > 0 && detail::g_Api && detail::g_Api->Particle_Destroy) {
     detail::g_Api->Particle_Destroy(index);

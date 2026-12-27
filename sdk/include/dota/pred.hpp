@@ -110,6 +110,12 @@ concept OrderedExpr = AnyExpr<T> && (std::remove_cvref_t<T>::kKind == Kind::Pct 
                                      std::remove_cvref_t<T>::kKind == Kind::Hp ||
                                      std::remove_cvref_t<T>::kKind == Kind::Mp);
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr bool IsOrderedKind(Kind k) noexcept {
   return k == Kind::Pct || k == Kind::Dist || k == Kind::Hp || k == Kind::Mp;
 }
@@ -142,12 +148,42 @@ concept StrongValue = ValueKindOf<std::remove_cvref_t<T>>::kIs;
 // Проекция сильной единицы в безразмерный скор (документированная шкала:
 // Percent -> 0..100, Distance -> юниты, Health -> hp, Mana -> мана).
 // Никакой нормировки: веса пишет автор скора.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr float ScoreOf(float v) noexcept { return v; }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr float ScoreOf(Percent v) noexcept { return v.value; }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr float ScoreOf(Distance v) noexcept { return v.units; }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr float ScoreOf(Health v) noexcept {
   return static_cast<float>(v.value);
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 constexpr float ScoreOf(Mana v) noexcept { return v.value; }
 
 // Ленивый адаптер проекции к скору: BestBy(hp_pct) и арифметика работают,
@@ -258,15 +294,33 @@ struct DistToPos {
   }
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Expr<Kind::Dist, DistToUnit> dist(CEntity anchor) noexcept {
   return Expr<Kind::Dist, DistToUnit>{DistToUnit{anchor}};
 }
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Expr<Kind::Dist, DistToPos> dist(WorldPos anchor) noexcept {
   return Expr<Kind::Dist, DistToPos>{DistToPos{Vector{anchor}}};
 }
 
 // Enemies(me, radius): та же цепочка, что пишут руками.
 // <=> ::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(me, radius).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline UnitStream<CHero, 32> Enemies(CEntity me, Distance radius) noexcept {
   return ::dota::Entities::Heroes().EnemiesOf(me).InRadiusOf(me, radius);
 }
@@ -367,6 +421,12 @@ constexpr Expr<Kind::Bool, NotFn<E>> operator!(E e) noexcept {
 // ---- Сравнения: только проекция с единицей ТОГО ЖЕ типа ---------------------
 // hp_pct < 40_pct — да; hp_pct < 900_u / dist(me) < 40_pct / hp_pct < 40 — нет
 // (не скомпилируется: нет подходящей перегрузки).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename X, typename U>
 constexpr auto EvalSide(const X &x, const U &u) noexcept {
   if constexpr (AnyExpr<X>) {
@@ -476,6 +536,12 @@ constexpr Expr<Kind::Num, DivScore<L, R>> operator/(L l, R r) noexcept {
 template <typename T>
 concept Numable = NumExpr<T> || OrderedExpr<T> || std::is_arithmetic_v<T>;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename X, typename U> constexpr float NumSide(const X &x,
                                                           const U &u) noexcept {
   if constexpr (AnyExpr<X>) {

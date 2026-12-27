@@ -64,6 +64,12 @@ struct DamageInstance {
 // RawSpellDamage/DamageTypeOf). Flags stay caller-provided (default None);
 // the ability path below re-derives spell-immunity piercing from the DB spec
 // exactly like EvalDamage does.
+// Unit: Damage
+// Thread level: Game
+// Phase: —
+// Price: —
+// Source: kv SpecialKey::Damage; offline fields::DamageType
+// Since: —
 inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
                                          CNPC victim) noexcept {
   DamageInstance in{};
@@ -79,8 +85,20 @@ inline DamageInstance MakeDamageInstance(CNPC attacker, CAbility ability,
 
 // Forward declaration (MSVC C3861): Predict() below calls it before its
 // definition; the single definition stays at the end of this header.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept;
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   DamageReport rep{};
   if (!src || !spell || !dst) {
@@ -158,6 +176,12 @@ inline DamageReport EvalDamage(CNPC src, CAbility spell, CNPC dst) noexcept {
   return rep;
 }
 
+// Unit: Damage (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
   if (!src || !dst || !dst.IsAlive() || dst.IsInvulnerable()) {
     return Damage{0.0f};
@@ -168,6 +192,12 @@ inline Damage EvalAttackDamage(CNPC src, CNPC dst) noexcept {
 // Estimate time for src to kill dst with ready spells (from pool) followed by
 // attacks. Returns Duration{-1} when the kill is not achievable with the
 // given pool + attacks (e.g. target immune or damage is zero).
+// Unit: Duration (тип возврата)
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline Duration TimeToKill(CNPC src, CNPC dst,
                            std::span<const CAbility> spells) noexcept {
   constexpr float kNoKill = -1.0f;
@@ -220,6 +250,12 @@ inline Duration TimeToKill(CNPC src, CNPC dst,
 // Low-level: EvalDamageInstance, без новых вербов и формул.
 // Cost: как один EvalDamage; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Damage (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как один EvalDamage; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
                                     CNPC dst) noexcept {
   const DamageReport rep = EvalDamage(src, spell, dst);
@@ -232,6 +268,12 @@ inline fn::Estimate<Damage> Predict(CNPC src, CAbility spell,
 // Low-level: EvalDamageInstance, без новых вербов и формул.
 // Cost: как один EvalDamageInstance; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Damage (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как один EvalDamageInstance; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
                                     CNPC dst) noexcept {
   DamageInstance full = in;
@@ -249,6 +291,12 @@ inline fn::Estimate<Damage> Predict(CNPC src, const DamageInstance &in,
 // Low-level: CAbility::Special, без новых вербов и формул.
 // Cost: до трёх чтений спецов; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Health
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — до трёх чтений спецов; без аллокаций.
+// Source: kv SpecialKey::Heal (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HealAmount (scripts/npc/npc_abilities.txt + npc_items.txt); kv SpecialKey::HealthRestore (scripts/npc/npc_abilities.txt + npc_items.txt)
+// Since: —
 inline Health RawHealAmount(CAbility spell) noexcept {
   if (!spell)
     return Health{0};
@@ -268,6 +316,12 @@ inline Health RawHealAmount(CAbility spell) noexcept {
 // Low-level: RawHealAmount, без новых вербов и формул.
 // Cost: как RawHealAmount; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: Health (тип возврата)
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — как RawHealAmount; без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<Health> PredictHeal(CNPC src, CAbility spell,
                                         CNPC dst) noexcept {
   if (!src || !spell || !dst || !dst.IsAlive())
@@ -287,6 +341,12 @@ inline constexpr float kKillHpTolerance = 0.5f;
 // Low-level: EvalDamage + HealthPrediction::PredictHP на DeliveryDelay кастера.
 // Cost: один EvalDamage плюс прогноз HP; без аллокаций.
 // Thread: game thread, любая фаза чтения сущностей.
+// Unit: —
+// Thread level: Game
+// Phase: game thread, любая фаза чтения сущностей.
+// Price: Cheap — один EvalDamage плюс прогноз HP; без аллокаций.
+// Source: —
+// Since: —
 inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
   if (!src || !spell || !dst || !dst.IsAlive() || dst.IsUnkillable() ||
       dst.IsInvulnerable())
@@ -304,6 +364,12 @@ inline bool Kills(CNPC src, CAbility spell, CNPC dst) noexcept {
   return rep.dealt.value + kKillHpTolerance >= hp_at_hit;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline DamageReport EvalDamageInstance(const DamageInstance &in) noexcept {
   DamageReport rep{};
   if (!in.attacker || !in.victim)

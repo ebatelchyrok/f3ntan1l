@@ -137,23 +137,47 @@ inline void CleanupPluginNetInterceptors() noexcept {
 
 } // namespace detail_net
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename ProtoMsg>
 inline void SendToServer(const ProtoMsg& msg, bool reliable = true) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_SendPacket) return;
     detail::g_Api->Net_SendPacket(detail_net::MsgIdOf<ProtoMsg>(), &msg, sizeof(ProtoMsg), reliable);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename ProtoMsg>
 inline void SpoofClientRecv(const ProtoMsg& fake_server_msg) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_SpoofRecvPacket) return;
     detail::g_Api->Net_SpoofRecvPacket(detail_net::MsgIdOf<ProtoMsg>(), &fake_server_msg, sizeof(ProtoMsg));
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename ProtoMsg, typename HandlerFn>
 inline uint64_t InterceptSend(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterInterceptor<ProtoMsg>(false, std::forward<HandlerFn>(handler), priority);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename ProtoMsg, typename HandlerFn>
 inline uint64_t InterceptRecv(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterInterceptor<ProtoMsg>(true, std::forward<HandlerFn>(handler), priority);
@@ -162,16 +186,34 @@ inline uint64_t InterceptRecv(HandlerFn&& handler, int32_t priority = 100) noexc
 // Wire-aware interceptors (SAM-94): the handler receives a zero-copy
 // proto::ProtoView over the packet bytes and returns Pass / Mutated / Drop.
 // The message type only pins the L0 route id; no struct cast happens.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Msg, typename HandlerFn>
 inline uint64_t InterceptSendView(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterViewInterceptor<Msg>(false, std::forward<HandlerFn>(handler), priority);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename Msg, typename HandlerFn>
 inline uint64_t InterceptRecvView(HandlerFn&& handler, int32_t priority = 100) noexcept {
     return detail_net::RegisterViewInterceptor<Msg>(true, std::forward<HandlerFn>(handler), priority);
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Unintercept(uint64_t id) noexcept {
     if (id == 0ULL) return;
     detail_net::NetInterceptNode** cur = &detail_net::g_NetInterceptors;
@@ -192,6 +234,12 @@ inline void Unintercept(uint64_t id) noexcept {
     }
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename ReqProto, typename RespProto>
 inline Task<std::optional<RespProto>> RequestGC(uint32_t emsg_id, const ReqProto& req) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_RequestGC) {
@@ -206,6 +254,12 @@ inline Task<std::optional<RespProto>> RequestGC(uint32_t emsg_id, const ReqProto
     co_return std::nullopt;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline CUserCmd* GetCurrentUserCmd() noexcept {
     return detail::g_Api && detail::g_Api->Net_GetCurrentUserCmd
                ? detail::g_Api->Net_GetCurrentUserCmd()
@@ -216,6 +270,12 @@ inline CUserCmd* GetCurrentUserCmd() noexcept {
 // `valid == false` means the host has no callable channel source: every other
 // field is zero and must not be read as a measurement. MockWorld returns a
 // deterministic synthetic snapshot with `valid == true`.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline NetChannelStatsAbi GetChannelStats() noexcept {
     NetChannelStatsAbi out{};
     if (detail::g_Api && detail::g_Api->Net_GetChannelStats) {
@@ -241,6 +301,12 @@ inline constexpr float kNominalTickHz = 30.0f;
 // CRT), без вербов хоста.
 // Cost: O(1) на доступ.
 // Thread: любой поток (синхронизирует владелец, как LatencyTable).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: O(1) на доступ.
+// Source: —
+// Since: —
 inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
     static dota::order_pipe::LatencyTable<8, 16> table{};
     return table;
@@ -251,6 +317,12 @@ inline dota::order_pipe::LatencyTable<8, 16>& OrderAckTable() noexcept {
 // Low-level: LatencyTable::Observe, без вербов хоста.
 // Cost: O(Kinds), без аллокаций.
 // Thread: любой поток (синхронизирует владелец).
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(Kinds), без аллокаций.
+// Source: —
+// Since: —
 inline void NoteOrderAckSample(Enum::UnitOrder kind,
                               dota::Duration rtt) noexcept {
     OrderAckTable().Observe(kind, rtt);
@@ -265,6 +337,12 @@ inline void NoteOrderAckSample(Enum::UnitOrder kind,
 // Low-level: один верб Net_GetChannelStats, без аллокаций.
 // Cost: O(1) на вызов.
 // Thread: любой поток, любая фаза тика.
+// Unit: Duration (тип возврата)
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(1) на вызов.
+// Source: —
+// Since: —
 inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
     const NetChannelStatsAbi st = GetChannelStats();
@@ -291,6 +369,12 @@ inline fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz)
 // Low-level: LatencyTable::EstimateFor + фолбэк выше, без аллокаций.
 // Cost: O(Kinds + Cap^2), без аллокаций.
 // Thread: любой поток, любая фаза тика.
+// Unit: Duration (тип возврата)
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(Kinds + Cap^2), без аллокаций.
+// Source: —
+// Since: —
 inline fn::Estimate<dota::Duration> OrderLatencyFor(
     Enum::UnitOrder kind, float tick_hz = kNominalTickHz) noexcept {
     const fn::Estimate<dota::Duration> e =
@@ -308,6 +392,12 @@ inline fn::Estimate<dota::Duration> OrderLatencyFor(
 // Low-level: один верб Net_GetChannelStats, без аллокаций.
 // Cost: O(1) на вызов.
 // Thread: любой поток, любая фаза тика.
+// Unit: Duration (тип возврата)
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(1) на вызов.
+// Source: —
+// Since: —
 inline fn::Estimate<dota::Duration> Ping() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
     const NetChannelStatsAbi st = GetChannelStats();
@@ -324,6 +414,12 @@ inline fn::Estimate<dota::Duration> Ping() noexcept {
 // Low-level: один верб Net_GetChannelStats, без аллокаций.
 // Cost: O(1) на вызов.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: Cheap — O(1) на вызов.
+// Source: —
+// Since: —
 inline fn::Estimate<float> Loss() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-channel");
     const NetChannelStatsAbi st = GetChannelStats();
@@ -339,6 +435,12 @@ inline fn::Estimate<float> Loss() noexcept {
 // Low-level: константа, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: —
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
+// Since: —
 inline fn::Estimate<float> TickRate() noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-nominal-tick");
     return fn::Estimate<float>{kNominalTickHz, 1.0f, kModel};
@@ -351,6 +453,12 @@ inline fn::Estimate<float> TickRate() noexcept {
 // Low-level: константа, без вербов хоста.
 // Cost: ноль.
 // Thread: любой поток, любая фаза тика.
+// Unit: Duration (тип возврата)
+// Thread level: Any
+// Phase: любой поток, любая фаза тика.
+// Price: ноль.
+// Source: —
+// Since: —
 inline fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) noexcept {
     constexpr uint32_t kModel = fn::Fnv1a32("net-nominal-tick");
     if (!(tick_hz > 0.0f))
@@ -369,6 +477,12 @@ struct NetRef {
     // Low-level: делегат, без аллокаций.
     // Cost: O(1) на вызов.
     // Thread: любой поток, любая фаза тика.
+    // Unit: Duration (тип возврата)
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: Cheap — O(1) на вызов.
+    // Source: —
+    // Since: —
     fn::Estimate<dota::Duration> OrderLatency(float tick_hz = kNominalTickHz) const noexcept {
         return net::OrderLatency(tick_hz);
     }
@@ -377,6 +491,12 @@ struct NetRef {
     // Low-level: делегат, без аллокаций.
     // Cost: O(Kinds + Cap^2), без аллокаций.
     // Thread: любой поток, любая фаза тика.
+    // Unit: Duration (тип возврата)
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: Cheap — O(Kinds + Cap^2), без аллокаций.
+    // Source: —
+    // Since: —
     fn::Estimate<dota::Duration> OrderLatencyFor(
         Enum::UnitOrder kind, float tick_hz = kNominalTickHz) const noexcept {
         return net::OrderLatencyFor(kind, tick_hz);
@@ -385,22 +505,46 @@ struct NetRef {
     // Low-level: делегат, без аллокаций.
     // Cost: O(1) на вызов.
     // Thread: любой поток, любая фаза тика.
+    // Unit: Duration (тип возврата)
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: Cheap — O(1) на вызов.
+    // Source: —
+    // Since: —
     fn::Estimate<dota::Duration> Ping() const noexcept { return net::Ping(); }
     // What: доля потерь канала как Estimate [0, 1] (делегат net::Loss).
     // Low-level: делегат, без аллокаций.
     // Cost: O(1) на вызов.
     // Thread: любой поток, любая фаза тика.
+    // Unit: —
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: Cheap — O(1) на вызов.
+    // Source: —
+    // Since: —
     fn::Estimate<float> Loss() const noexcept { return net::Loss(); }
     // What: тикрейт сервера как Estimate, Гц (делегат net::TickRate).
     // Low-level: делегат, без аллокаций.
     // Cost: ноль.
     // Thread: любой поток, любая фаза тика.
+    // Unit: —
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: ноль.
+    // Source: —
+    // Since: —
     fn::Estimate<float> TickRate() const noexcept { return net::TickRate(); }
     // What: окно интерполяции клиента как Estimate (делегат
     // net::InterpWindow).
     // Low-level: делегат, без аллокаций.
     // Cost: ноль.
     // Thread: любой поток, любая фаза тика.
+    // Unit: Duration (тип возврата)
+    // Thread level: Any
+    // Phase: любой поток, любая фаза тика.
+    // Price: ноль.
+    // Source: —
+    // Since: —
     fn::Estimate<dota::Duration> InterpWindow(float tick_hz = kNominalTickHz) const noexcept {
         return net::InterpWindow(tick_hz);
     }
@@ -418,6 +562,12 @@ struct StructuredOrder {
     bool                  bypass_humanizer = false;
 };
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 inline void Issue(const StructuredOrder& ord, int32_t priority = 100) noexcept {
     if (!detail::g_Api || !detail::g_Api->Net_IssueStructuredOrder) return;
     StructuredOrderAbi abi{};

@@ -6,6 +6,12 @@
 namespace dota::traits {
 
 struct INuke {
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     static constexpr Hash32 kAbilityDamageKey = Hash("abilitydamage");
 
     CAbility         ability{};
@@ -27,6 +33,12 @@ struct INuke {
         return dmg;
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float EffectiveDamage(CNPC target) const noexcept {
         if (!ability || !target) return 0.0f;
         if (detail::g_Api && detail::g_Api->Traits_CalcEffectiveDamage) {
@@ -35,10 +47,22 @@ struct INuke {
         return RawDamage(target);
     }
 
+    // Unit: Damage (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Damage EffectiveDamageTyped(CNPC target) const noexcept {
         return Damage{EffectiveDamage(target)};
     }
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float TimeToImpact(Vector target_pos) const noexcept {
         if (!ability) return 0.0f;
         float delay = cast_delay > 0.0f ? cast_delay : ability.CastPoint();
@@ -60,6 +84,12 @@ struct IDisable {
     bool     is_instant_hex_or_silence = false;
     float    base_duration             = 0.0f;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float EffectiveDuration(CNPC target) const noexcept {
         if (!ability || !target) return 0.0f;
         if (detail::g_Api && detail::g_Api->Traits_CalcEffectiveDuration) {
@@ -69,6 +99,12 @@ struct IDisable {
         return base_duration * (1.0f - (resist > 0.0f && resist < 0.99f ? resist : 0.0f));
     }
 
+    // Unit: Duration (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Duration EffectiveDurationTyped(CNPC target) const noexcept {
         return Duration{EffectiveDuration(target)};
     }
@@ -81,7 +117,19 @@ struct IShieldOrSave {
     bool     grants_invulnerability = false;
     float    absorb_capacity        = 0.0f;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float AbsorbCapacity() const noexcept { return absorb_capacity; }
+    // Unit: Health (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Health AbsorbCapacityTyped() const noexcept { return Health{static_cast<int32_t>(absorb_capacity)}; }
 };
 
@@ -90,8 +138,26 @@ struct IDisplacement {
     float    max_reach          = 0.0f;
     bool     dodges_projectiles = false;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float    MaxReach() const noexcept { return max_reach; }
+    // Unit: Distance (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Distance MaxReachTyped() const noexcept { return Distance{max_reach}; }
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     bool     DodgesProjectiles() const noexcept { return dodges_projectiles; }
 };
 
@@ -100,11 +166,23 @@ struct IHeal {
     float    base_heal = 0.0f;
     bool     is_aoe    = false;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float EffectiveHeal(CNPC target) const noexcept {
         if (!ability || !target) return 0.0f;
         return base_heal;
     }
 
+    // Unit: Health (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Health EffectiveHealTyped(CNPC target) const noexcept {
         return Health{static_cast<int32_t>(EffectiveHeal(target))};
     }
@@ -115,7 +193,19 @@ struct IManaRestore {
     float    base_mana = 0.0f;
     bool     is_aoe    = false;
 
+    // Unit: —
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     float Amount() const noexcept { return base_mana; }
+    // Unit: Mana (тип возврата)
+    // Thread level: —
+    // Phase: —
+    // Price: —
+    // Source: —
+    // Since: —
     Mana  AmountTyped() const noexcept { return Mana{base_mana}; }
 };
 
@@ -158,6 +248,12 @@ bool TryConvertDescriptor(CAbility ab, const TraitDescriptor& d, TraitT& out) no
 
 namespace dota {
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename TraitT>
 // COFF-safe core: writes into caller-provided storage, returns count.
 // No shared static buffer: safe under fn::par and re-entrant calls.
@@ -193,6 +289,12 @@ inline size_t CNPC::QueryCapabilitiesInto(std::span<TraitT> out, bool only_casta
     return out_n;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename TraitT>
 // Value variant: fully caller-owned, no aliasing across calls.
 inline fn::Vec<TraitT, 32> CNPC::QueryCapabilitiesVec(bool only_castable) const noexcept {
@@ -203,6 +305,12 @@ inline fn::Vec<TraitT, 32> CNPC::QueryCapabilitiesVec(bool only_castable) const 
     return s;
 }
 
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
 template <typename TraitT>
 [[deprecated("Use QueryCapabilitiesInto(out, ...) or QueryCapabilitiesVec(...): "
              "shared static buffer is racy under fn::par")]]
