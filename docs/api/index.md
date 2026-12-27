@@ -106,7 +106,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/raw.hpp` | 35 | 4 |
 | `sdk/include/dota/registries.hpp` | 13 | 0 |
 | `sdk/include/dota/reliability.hpp` | 28 | 19 |
-| `sdk/include/dota/reload.hpp` | 12 | 12 |
+| `sdk/include/dota/reload.hpp` | 13 | 13 |
 | `sdk/include/dota/rx.hpp` | 14 | 0 |
 | `sdk/include/dota/save_select.hpp` | 3 | 0 |
 | `sdk/include/dota/scene_gfx_gui.hpp` | 35 | 0 |
@@ -117,6 +117,8 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/settings_registry.hpp` | 52 | 52 |
 | `sdk/include/dota/shapes.hpp` | 16 | 0 |
 | `sdk/include/dota/sim.hpp` | 43 | 43 |
+| `sdk/include/dota/sim_accuracy.hpp` | 7 | 7 |
+| `sdk/include/dota/sim_inspect.hpp` | 3 | 3 |
 | `sdk/include/dota/sim_search.hpp` | 23 | 23 |
 | `sdk/include/dota/simd_soa.hpp` | 5 | 0 |
 | `sdk/include/dota/snapshot.hpp` | 28 | 7 |
@@ -234,4 +236,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6183 functions, 2321 documented.
+Total: 6194 functions, 2332 documented.
