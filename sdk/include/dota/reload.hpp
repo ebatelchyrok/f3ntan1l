@@ -34,15 +34,19 @@
 //   name/tag-compatible with what the previous Apply produces — in practice
 //   renames (via RenamedFrom markers) and added fields; anything else fails
 //   safe (blob put back for the host rollback), never half-migrated.
-// - DecideBranchFate/CarryBranch carry the Z-07 owner decision: a branch
-//   whose payload version the new code accepts is carried (re-anchored from
-//   the same base epoch, which travels inside the stashed state as a
-//   BranchAnchor); an incompatible branch is recomputed from that base, never
-//   resumed blindly, and the reason is journaled through the host log.
+// - DecideBranchFate/CheckBranchCarry/CarryBranch carry the Z-07 owner
+//   decision: a branch whose payload version the new code accepts is carried
+//   (re-anchored from the same base epoch, which travels inside the stashed
+//   state as a BranchAnchor); an incompatible branch is refused with a reason
+//   and recomputed from that base, never resumed blindly, and the reason is
+//   journaled through the host log. kBranchFormatVersion names the payload
+//   schema (BranchAnchor) the current code accepts; it is compared against
+//   BranchAnchor::version, NOT against the state schema version kStateVersion.
 //   CarryStashedBranches walks every BranchAnchor stored in the state and
-//   carries it against the restored state version; WireReloadedState and
-//   WireScriptReload call it on the load path, so CarryBranch is production
-//   code, not a journaling helper without callers.
+//   carries it against kBranchFormatVersion; WireReloadedState and
+//   WireScriptReload call it on the load path (the accepted count lands in
+//   ReloadInfo::branches_carried), so CarryBranch is production code, not a
+//   journaling helper without callers.
 // - OnReload is the K-10 hook: after the state is wired the framework calls
 //   `T::OnReload(InitCtx&, const ReloadInfo&)` when the plugin declares it,
 //   with the stored version and the restore outcome, so the plugin — not the
@@ -152,6 +156,49 @@ constexpr BranchFate DecideBranchFate(uint32_t saved_version,
                                           : BranchFate::Recomputed;
 }
 
+// What: версия формата полезной нагрузки ветви (W-16, SAM-234): схема
+// BranchAnchor, которую принимает текущий код. Несовпадение — отказ
+// в переносе с понятной причиной (см. CheckBranchCarry): ветвь не теряется
+// молча, а пересчитывается с той же основы.
+// Low-level: константа, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+inline constexpr uint32_t kBranchFormatVersion = 1u;
+
+// What: итог проверки переноса ветви: решение владельца и понятная причина
+// (статический литерал; версии saved/current CarryBranch дописывает в лог).
+// Low-level: plain data, ни во что не lowers.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+struct BranchCarryReport {
+  BranchFate fate;
+  const char* why;
+};
+
+// What: проверяет перенос ветви и называет причину (W-16): совпала версия —
+// перенос с привязкой к основе; нет — отказ с причиной и пересчёт с той же
+// основы, никогда не вслепую. Чистые данные без лога — тестируемое ядро,
+// журнал ведёт CarryBranch.
+// Low-level: сравнение версий, вербов нет.
+// Cost: ноль; без аллокаций и локов.
+// Thread: any.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — ноль; без аллокаций и локов.
+// Source: —
+// Since: —
+constexpr BranchCarryReport CheckBranchCarry(uint32_t saved_version,
+                                             uint32_t current_version) noexcept {
+  if (saved_version == current_version)
+    return BranchCarryReport{BranchFate::Carried,
+                             "branch carried, re-anchor from base epoch"};
+  return BranchCarryReport{
+      BranchFate::Recomputed,
+      "branch refused: payload version mismatch, recompute from base epoch, "
+      "never resume blindly"};
+}
+
 // What: the reload-crossing half of a world branch or unfinished search.
 // Low-level: plain value type, no verbs; stash it inside the plugin state.
 // Cost: none beyond the stash of two scalars.
@@ -165,7 +212,7 @@ struct BranchAnchor {
 };
 
 // What: carries one branch/search anchor across the reload and journals why.
-// Low-level: DecideBranchFate plus one host log line, no other verbs.
+// Low-level: CheckBranchCarry plus one host log line, no other verbs.
 // Cost: one log write on the reload path.
 // Thread: game thread on the transfer step (new generation, before first tick).
 // A carried anchor must be re-anchored from its base epoch, never resumed
@@ -179,13 +226,34 @@ struct BranchAnchor {
 inline BranchFate CarryBranch(const BranchAnchor& saved,
                               uint32_t current_version,
                               std::string_view label) noexcept {
-  const BranchFate fate = DecideBranchFate(saved.version, current_version);
-  if (fate == BranchFate::Carried)
-    config::EmitLog(0, "reload", label, ": branch carried, re-anchor from base");
-  else
-    config::EmitLog(1, "reload", label,
-                    ": branch recomputed from base (payload version mismatch)");
-  return fate;
+  const BranchCarryReport rep = CheckBranchCarry(saved.version, current_version);
+  char suffixed[160]{};
+  suffixed[0] = ':';
+  suffixed[1] = ' ';
+  size_t n = 2u;
+  auto append = [&](const char* s) {
+    for (; *s != '\0' && n + 1u < sizeof(suffixed); ++s)
+      suffixed[n++] = *s;
+  };
+  auto append_u32 = [&](uint32_t v) {
+    char digits[10]{};
+    size_t dn = 0u;
+    do {
+      digits[dn++] = static_cast<char>('0' + (v % 10u));
+      v /= 10u;
+    } while (v != 0u);
+    while (dn > 0u && n + 1u < sizeof(suffixed))
+      suffixed[n++] = digits[--dn];
+  };
+  append(rep.why);
+  append(" (saved=");
+  append_u32(saved.version);
+  append(", current=");
+  append_u32(current_version);
+  append(")");
+  suffixed[n] = '\0';
+  config::EmitLog(rep.fate == BranchFate::Carried ? 0 : 1, "reload", label, suffixed);
+  return rep.fate;
 }
 
 namespace detail {
@@ -249,10 +317,12 @@ uint32_t CarryAnchorsImpl(const T& obj, uint32_t current,
 // Limit: the walk constant-evaluates a T instance for field names, so T
 // must not hold fn::Vec/fn::InplaceVec members (MSVC C3615) — keep queues
 // out of the carried state or stash them by hand.
-// Anchors are compared against the RESTORED state version: a same-version
-// restore carries them (re-anchor from the base epoch, never resume), a
-// migrated restore recomputes them from the same base (Z-07 p.3). Returns
-// the carried count (recomputed anchors return Recomputed, not carried).
+// current_version is the payload format the new code accepts — pass
+// kBranchFormatVersion, not the restored state schema version: schema
+// migration and branch payload format are independent axes. Anchors whose
+// BranchAnchor::version matches are carried (re-anchor from the base epoch,
+// never resume); others recompute from the same base (Z-07 p.3). Returns the
+// carried count (recomputed anchors return Recomputed, not carried).
 // Unit: —
 // Thread level: Any
 // Phase: load path only (new generation, before the first tick).
@@ -291,7 +361,8 @@ struct StateRestore {
   char field[128] = {}; // kFieldMismatch: dotted field path, else empty
 };
 
-// What: the K-10 OnReload hook payload: stored state version and outcome.
+// What: the K-10 OnReload hook payload: stored state version, outcome and
+// the number of BranchAnchor fields carried against kBranchFormatVersion.
 // Low-level: plain value type, no verbs.
 // Cost: none.
 // Thread: load path only (the hook fires once per load).
@@ -302,6 +373,7 @@ struct ReloadInfo {
   uint32_t to_version = 0;
   StateRestore::Status status = StateRestore::kEmpty;
   char field[128] = {}; // kFieldMismatch: dotted field path, else empty
+  uint32_t branches_carried = 0; // anchors accepted by CarryStashedBranches
 };
 
 // What: the class opts into versioned reload with this schema version.
@@ -971,7 +1043,8 @@ StateRestore WireReloadedState(T& inst, std::string_view plugin) {
   // `if (restored)` alone could never do that.
   if constexpr (config::HasCfg<T> || HasStateVersion<T>) {
     if (restored)
-      CarryStashedBranches(inst, info.to_version, plugin);
+      info.branches_carried =
+          CarryStashedBranches(inst, kBranchFormatVersion, plugin);
   }
   if constexpr (HasOnReload<T>) {
     ::dota::ctx::InitCtx init;
@@ -1012,7 +1085,8 @@ StateRestore WireScriptReload(T& inst, std::string_view plugin) {
     }
     if (rep.status == StateRestore::kRestored ||
         rep.status == StateRestore::kMigrated)
-      CarryStashedBranches(inst, info.to_version, plugin);
+      info.branches_carried =
+          CarryStashedBranches(inst, kBranchFormatVersion, plugin);
   }
   if constexpr (HasOnReload<T>) {
     ::dota::ctx::InitCtx init;

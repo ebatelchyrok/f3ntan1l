@@ -34,6 +34,23 @@ constexpr BranchFate DecideBranchFate(uint32_t saved_version, uint32_t current_v
 - **Source:** —
 - **Since:** —
 
+## `dota::reload::CheckBranchCarry`
+
+```cpp
+constexpr BranchCarryReport CheckBranchCarry(uint32_t saved_version, uint32_t current_version) noexcept {
+```
+
+- **What:** проверяет перенос ветви и называет причину (W-16): совпала версия — перенос с привязкой к основе; нет — отказ с причиной и пересчёт с той же основы, никогда не вслепую. Чистые данные без лога — тестируемое ядро, журнал ведёт CarryBranch.
+- **Low-level:** сравнение версий, вербов нет.
+- **Cost:** ноль; без аллокаций и локов.
+- **Thread:** any.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — ноль; без аллокаций и локов.
+- **Source:** —
+- **Since:** —
+
 ## `dota::reload::CarryBranch`
 
 ```cpp
@@ -41,7 +58,7 @@ inline BranchFate CarryBranch(const BranchAnchor& saved, uint32_t current_versio
 ```
 
 - **What:** carries one branch/search anchor across the reload and journals why.
-- **Low-level:** DecideBranchFate plus one host log line, no other verbs.
+- **Low-level:** CheckBranchCarry plus one host log line, no other verbs.
 - **Cost:** one log write on the reload path.
 - **Thread:** game thread on the transfer step (new generation, before first tick). A carried anchor must be re-anchored from its base epoch, never resumed blindly; a recomputed one restarts from the same base (Z-07 p.3).
 - **Unit:** —
