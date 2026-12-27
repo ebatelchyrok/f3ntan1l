@@ -25,6 +25,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/ability_traits.hpp` | 12 | 12 |
 | `sdk/include/dota/ability_values.hpp` | 9 | 9 |
 | `sdk/include/dota/access.hpp` | 13 | 13 |
+| `sdk/include/dota/ai_review.hpp` | 16 | 16 |
 | `sdk/include/dota/arena_soa.hpp` | 8 | 4 |
 | `sdk/include/dota/async.hpp` | 57 | 16 |
 | `sdk/include/dota/automation.hpp` | 19 | 0 |
@@ -236,4 +237,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6193 functions, 2331 documented.
+Total: 6209 functions, 2347 documented.

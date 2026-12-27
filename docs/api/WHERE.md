@@ -496,6 +496,22 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::access::LinearChannel` | `sdk/include/dota/access.hpp` | линеаризованная яркость канала sRGB (таблица 16 точек + lerp). |
 | `dota::access::MeetsContrast` | `sdk/include/dota/access.hpp` | проходит ли пара проверку контраста (каждый оверлей, §24.38): |
 | `dota::access::RemapForColorBlind` | `sdk/include/dota/access.hpp` | пересчёт цвета под дефицит (палитра Okabe–Ito: красно-зелёную пару |
+| `dota::ai::CompareAb` | `sdk/include/dota/ai_review.hpp` | сравнить две версии мозга на одних окнах записи (I-28): совпадения |
+| `dota::ai::EnsembleVote` | `sdk/include/dota/ai_review.hpp` | голосование ансамбля (I-31): вес голоса = VoterWeight × уверенность |
+| `dota::ai::EvaluateReplay` | `sdk/include/dota/ai_review.hpp` | посчитать метрики записи (I-28): Бриер по уверенности vs исходу, |
+| `dota::ai::ExplainEnsemble` | `sdk/include/dota/ai_review.hpp` | собрать причину решения ансамбля (I-31/I-27): голоса и их веса — |
+| `dota::ai::ExplainUtil` | `sdk/include/dota/ai_review.hpp` | собрать причину utility-выбора (I-27): все слагаемые Scorer с |
+| `dota::ai::FormatReason` | `sdk/include/dota/ai_review.hpp` | однострочная причина для журнала и оверлея (I-27): действие, |
+| `dota::ai::PresetTuning` | `sdk/include/dota/ai_review.hpp` | параметры пресета роли (I-34); неизвестная роль — первый пресет. |
+| `dota::ai::ReplayLog::Add` | `sdk/include/dota/ai_review.hpp` | добавить окно (ложь — журнал полон; старое не затирается). |
+| `dota::ai::ReplayReproducible` | `sdk/include/dota/ai_review.hpp` | проверить воспроизводимость записи (I-28): повторный прогон мозга |
+| `dota::ai::ReviewAfterEvent` | `sdk/include/dota/ai_review.hpp` | контрфактический разбор после события (I-29): прогоняет выбранный |
+| `dota::ai::RoleName` | `sdk/include/dota/ai_review.hpp` | имя роли для лога и инспектора (статика, никогда null). |
+| `dota::ai::SanitizeTuning` | `sdk/include/dota/ai_review.hpp` | санировать параметры автора (I-26): NaN и отрицательные веса/ |
+| `dota::ai::ShadowStep` | `sdk/include/dota/ai_review.hpp` | один такт режима тени (I-28): сравнить выбор старого и нового мозга, |
+| `dota::ai::VoterFromCalibration` | `sdk/include/dota/ai_review.hpp` | собрать голосующего из пачки калибровки похожих ситуаций (I-31): |
+| `dota::ai::VoterWeight` | `sdk/include/dota/ai_review.hpp` | вес голоса (I-31): base_weight × (1 − ECE на похожих ситуациях); |
+| `dota::ai::uint64_t` | `sdk/include/dota/ai_review.hpp` | функция мозга для воспроизведения/сравнения записи: по отпечатку |
 | `dota::aim::DiscReachPoint` | `sdk/include/dota/tactical_intelligence.hpp` | точка диска радиуса reach, ближайшая к цели (цель внутри — остаток 0). |
 | `dota::aim::GlobalVelocityTracker` | `sdk/include/dota/tactical_intelligence.hpp` | долгоживущий трекер скоростей (TLS-синглтон истории, не per-call scratch). |
 | `dota::aim::PredictPos` | `sdk/include/dota/tactical_intelligence.hpp` | прогноз позиции цели с лидом по сглаженной скорости трекера. |
