@@ -179,7 +179,9 @@ inline BranchTree InspectSearch(const SearchState& st) noexcept {
         }
       }
     }
-    if (st.best.has_plan && key == best_key) {
+    if (duplicate) {
+      v.verdict = BranchVerdict::Duplicate;
+    } else if (st.best.has_plan && key == best_key) {
       v.verdict = BranchVerdict::Winner;
       v.mean = st.best.outcome.mean;
       v.worst = st.best.outcome.worst;
@@ -191,8 +193,6 @@ inline BranchTree InspectSearch(const SearchState& st) noexcept {
     } else if (in_refine) {
       v.verdict =
           refine_done ? BranchVerdict::Refined : BranchVerdict::QueuedForRefine;
-    } else if (duplicate) {
-      v.verdict = BranchVerdict::Duplicate;
     } else if (st.refining && st.cfg.refine_top != 0u) {
       v.verdict = BranchVerdict::CutByCoarse;
       ++t.cut;

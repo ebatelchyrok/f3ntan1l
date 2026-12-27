@@ -30812,6 +30812,34 @@ bool RunSuiteSam234() {
     CHECK(dup == 1u && winners == 1u);
   }
 
+  // 3e. Дубликат плана-победителя: Winner только у первого вхождения,
+  // повтор получает Duplicate (а не второй Winner).
+  {
+    sim::World root = Sam233Duel();
+    sim::Unit* t = root.Mutable(1u);
+    CHECK(t != nullptr);
+    t->hp = 120.0f;
+    sim::UnitOptions opts[1]{};
+    opts[0].count = 2u;
+    opts[0].options[0] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    opts[0].options[1] = sim::PlanStep{0u, sim::PlanStepKind::Attack, 1u, Vec3{}, 0u};
+    const uint32_t own[] = {0u};
+    sim::SearchParams p{own, 1u, 2u, opts};
+    sim::SearchConfig cfg = Sam233KillCfg();
+    cfg.ctx.target_hp_before = 120.0f;
+    const sim::SearchState st = Sam233RunAll(root, p, cfg);
+    const sim::BranchTree tree = sim::InspectSearch(st);
+    CHECK(tree.count == 2u && tree.cut == 0u);
+    uint32_t dup = 0u, winners = 0u;
+    for (uint32_t i = 0; i < tree.count; ++i) {
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Duplicate)
+        ++dup;
+      if (tree.nodes[i].verdict == sim::BranchVerdict::Winner)
+        ++winners;
+    }
+    CHECK(dup == 1u && winners == 1u);
+  }
+
   // 4. Перенос веток при перезагрузке: версия формата, отказ с причиной.
   {
     using dota::reload::BranchAnchor;
