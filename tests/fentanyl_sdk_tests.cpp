@@ -6,6 +6,7 @@
 #include <dota/heroes/lion.hpp>
 #include <dota/talent_bonus.hpp>
 #include <dota/coff_caps.hpp>
+#include <dota/service_play.hpp>
 #include <dota/columns.hpp>
 #include <dota/context.hpp>
 #include <dota/decide.hpp>
@@ -39903,6 +39904,496 @@ bool RunSuiteSam244(const HostBindings &host) {
   return true;
 }
 
+namespace sam246 {
+
+dota::Vec2 FakeScreenSize() noexcept { return {1920.0f, 1080.0f}; }
+
+dota::ScreenPoint FakeW2S(dota::Vec3 v) noexcept {
+  return {{v.x, v.y}, v.z >= 0.0f};
+}
+
+int RawAdd(int a, int b) noexcept { return a + b; }
+int RawVMethod(void *, int x) noexcept { return x + 100; }
+
+struct RawVObj { void **vtbl; };
+
+struct Cfg {
+  fn::settings::Setting<int32_t> radius{100, "Radius"};
+};
+
+struct Mig {
+  static constexpr uint32_t kSettingsVersion = 2;
+  fn::settings::Setting<int32_t> retries{3, "Retries"};
+  fn::settings::RenamedFrom<"old_retries", "retries"> mig{};
+};
+
+struct ChangeProbe {
+  int total = 0;
+  int bulk = 0;
+};
+
+void OnChange(void *ctx, std::string_view name) noexcept {
+  auto *p = static_cast<ChangeProbe *>(ctx);
+  ++p->total;
+  if (name.empty())
+    ++p->bulk;
+}
+
+} // namespace sam246
+
+namespace sam246rec {
+
+inline bool Check(uint32_t area, uint32_t order) {
+  return record_check::CheckArea("sam246", 8000, area, order);
+}
+
+} // namespace sam246rec
+
+// SAM-246 [В5-10]: каталог областей 24.29-24.40 (интерфейс, сервис, режимы).
+// По каждой области: один сценарий MockWorld + один record-тест на записи.
+bool RunSuiteSam246(const HostBindings &host) {
+  using namespace dota;
+  std::printf("[Suite SAM-246] interface/service/modes areas 24.29-24.40...\n");
+  TestHeroEntitySet s = PopulateOmniMockWorld(host, 200.0f);
+  const CNPC me(Handle{s.hero});
+
+  // 24.29. Камера и интерфейс: MockWorld + проекция на экран.
+  {
+    Camera::SetDistance(1450.0f);
+    CHECK_NEAR(Camera::Distance(), 1450.0f, 1e-3f);
+    const CameraStateAbi cam = Camera::State();
+    CHECK_NEAR(cam.fov, Camera::Fov(), 1e-6f);
+    CHECK_NEAR(Camera::Position().x, cam.pos.x, 1e-6f);
+    (void)Camera::Angles();
+    CHECK(Panorama::Visible(Panorama::HudPanel::Hud));
+    CHECK(Panorama::Bounds(Panorama::HudPanel::Hud).Width() > 0.0f);
+    CHECK(static_cast<bool>(Panorama::Find(Panorama::HudPanel::Hud)));
+    CNPC sel[4]{};
+    const size_t n_sel =
+        Players::Local().SelectedUnitsInto(std::span<CNPC>(sel, 4));
+    CHECK(n_sel >= 1u);
+    CHECK(sel[0].Id() == Handle{s.hero});
+
+    const dota::detail::CoreApiTable *saved = dota::detail::g_Api;
+    dota::detail::CoreApiTable fake = *saved;
+    fake.Render_WorldToScreen = &sam246::FakeW2S;
+    fake.Render_ScreenSize = &sam246::FakeScreenSize;
+    dota::detail::g_Api = &fake;
+    const auto sp = Project::ToScreen(WorldPos{100.0f, 200.0f, 0.0f});
+    CHECK(sp.has_value());
+    CHECK_NEAR(sp->x, 100.0f, 1e-4f);
+    CHECK(!Project::ToScreen(WorldPos{100.0f, 200.0f, -1.0f}).has_value());
+    CHECK(view::OnScreen(Vector{100.0f, 200.0f, 0.0f}));
+    CHECK(view::OnScreen(Vector{-5.0f, 200.0f, 0.0f}, 10.0f));
+    CHECK(!view::OnScreen(Vector{-11.0f, 200.0f, 0.0f}, 10.0f));
+    CHECK(!view::OnScreen(Vector{100.0f, 200.0f, -1.0f}));
+    dota::detail::g_Api = nullptr;
+    CHECK(!view::OnScreen(Vector{100.0f, 200.0f, 0.0f}));
+    CHECK(!Project::ToScreen(WorldPos{100.0f, 200.0f, 0.0f}).has_value());
+    dota::detail::g_Api = saved;
+    CHECK(sam246rec::Check(29, 229));
+  }
+
+  // 24.30. Настройки и профили: профили, подписка, миграция RenamedFrom.
+  {
+    dota::settings::Registry<sam246::Cfg> reg;
+    CHECK(reg.ActiveProfileName().empty());
+    CHECK(reg.ProfileCount() == 0u);
+    sam246::ChangeProbe probe{};
+    char hero_name[32]{};
+    const int hn = std::snprintf(hero_name, sizeof(hero_name), "hero:%u",
+                                 static_cast<uint32_t>(HeroId::Lion));
+    CHECK(hn > 0 && static_cast<size_t>(hn) < sizeof(hero_name));
+    {
+      dota::settings::Registry<sam246::Cfg>::ChangeGuard guard(
+          &reg, &sam246::OnChange, &probe);
+      CHECK(static_cast<bool>(guard));
+      reg.Current().radius.value = 777;
+      CHECK(reg.StoreProfile("p1"));
+      CHECK(reg.ProfileCount() == 1u);
+      reg.Current().radius.value = 100;
+      CHECK(reg.StoreProfile(hero_name));
+      CHECK(reg.ProfileCount() == 2u);
+      CHECK(reg.SetActiveProfile("p1"));
+      CHECK(reg.ActiveProfileName() == std::string_view("p1"));
+      CHECK(reg.Current().radius.value == 777);
+      CHECK(reg.SetActiveHero(HeroId::Lion));
+      CHECK(reg.ActiveProfileName() == std::string_view(hero_name));
+      CHECK(reg.Current().radius.value == 100);
+      CHECK(probe.total >= 4 && probe.bulk >= 4);
+    }
+    const int frozen = probe.total;
+    CHECK(reg.SetActiveProfile(""));
+    CHECK(reg.ActiveProfileName().empty());
+    CHECK(probe.total == frozen);
+
+    dota::settings::Registry<sam246::Mig> mig;
+    const dota::settings::LoadReport lr =
+        mig.Load("{\"version\":1,\"values\":{\"old_retries\":5}}");
+    CHECK(lr.ok);
+    CHECK(lr.migrated == 1u);
+    CHECK(lr.loaded == 1u);
+    CHECK(mig.Current().retries.value == 5);
+    CHECK(sam246rec::Check(30, 230));
+  }
+
+  // 24.31. Уведомления и оверлеи: лента, приоритет, лимит частоты, UI.
+  {
+    notify::Feed f{};
+    CHECK(notify::Current(f, 0.0f) == nullptr);
+    f.min_interval_s = 0.5f;
+    CHECK(notify::Toast(f, 1.0f, "hello", Duration{1.0f}, 1));
+    CHECK(!notify::Toast(f, 1.2f, "spam", Duration{1.0f}, 2));
+    CHECK(f.count == 1u);
+    CHECK(notify::Current(f, 1.5f) != nullptr);
+    CHECK(std::string_view(notify::Current(f, 1.5f)->text) == "hello");
+    CHECK(notify::Countdown(f, 2.0f, "rosh", Duration{3.0f},
+                            Vector{1.0f, 2.0f, 3.0f}, 5));
+    CHECK(notify::World(f, 3.0f, "tower", Vector{10.0f, 0.0f, 0.0f},
+                        Duration{2.0f}, 3));
+    CHECK(notify::Current(f, 3.5f) != nullptr);
+    CHECK(std::string_view(notify::Current(f, 3.5f)->text) == "rosh");
+    notify::Prune(f, 5.0f);
+    CHECK(notify::Current(f, 5.0f) == nullptr);
+    CHECK(!notify::Toast(f, 6.0f, "x", Duration{0.0f}));
+    CHECK(!notify::Countdown(f, 6.0f, "x", Duration{0.0f}));
+    CHECK(!notify::World(f, 6.0f, "x", Vector{}, Duration{0.0f}));
+
+    notify::Feed full{};
+    for (size_t i = 0; i < notify::kFeedCap; ++i) {
+      notify::Note n{};
+      n.priority = 1;
+      CHECK(notify::Push(full, n, 10.0f));
+    }
+    notify::Note low{};
+    low.priority = 1;
+    CHECK(!notify::Push(full, low, 11.0f));
+    notify::Note high{};
+    high.priority = 4;
+    CHECK(notify::Push(full, high, 12.0f));
+    CHECK(full.count == notify::kFeedCap);
+    CHECK(notify::Current(full, 12.0f) != nullptr);
+    CHECK(notify::Current(full, 12.0f)->priority == 4u);
+
+    Render::CenteredNotification("sam246 notify", 1.0f);
+    ui::Text("sam246");
+    ui::TextColored(Color{255u, 255u, 255u, 255u}, "sam246");
+    const bool old_debug = ui::LayerHidden(ui::Layer::Debug);
+    ui::SetLayerHidden(ui::Layer::Debug, true);
+    CHECK(ui::LayerHidden(ui::Layer::Debug));
+    int drew = 0;
+    ui::LayerScope(ui::Layer::Debug, [&]() noexcept { ++drew; });
+    CHECK(drew == 0);
+    ui::SetLayerHidden(ui::Layer::Debug, false);
+    ui::LayerScope(ui::Layer::Debug, [&]() noexcept { ++drew; });
+    CHECK(drew == 1);
+    ui::SetLayerHidden(ui::Layer::Debug, old_debug);
+    CHECK(sam246rec::Check(31, 231));
+  }
+
+  // 24.32. Пинги и чат: лимит частоты, входящая лента, курсор миникарты.
+  {
+    chat::RateGate gate{};
+    CHECK(chat::Allow(gate, 1u, 10.0f, 2.0f));
+    CHECK(!chat::Allow(gate, 1u, 11.0f, 2.0f));
+    CHECK(chat::Allow(gate, 1u, 12.0f, 2.0f));
+    CHECK(chat::Allow(gate, 2u, 10.5f, 2.0f));
+    chat::Reset(gate);
+    CHECK(chat::Allow(gate, 1u, 11.0f, 2.0f));
+    Chat::PrintClient("all", "sam246 chat");
+    ChatLineEvent lines[8]{};
+    const size_t n_chat = feed::RecentChat(lines, 8);
+    bool found_chat = false;
+    for (size_t i = 0; i < n_chat; ++i)
+      if (std::string_view(lines[i].text) == "sam246 chat")
+        found_chat = true;
+    CHECK(found_chat);
+    CHECK(Topic::OnChat != 0);
+    host.MockSetInput({10.0f, 1060.0f}, Vector{}, 0, 0);
+    CHECK(MiniMap::IsCursorOnMinimap());
+    host.MockSetInput({640.0f, 360.0f}, Vector{}, 0, 0);
+    CHECK(!MiniMap::IsCursorOnMinimap());
+    CHECK(sam246rec::Check(32, 232));
+  }
+
+  // 24.33. Реплеи и статистика: цепочки рекордера, метрики игрока.
+  {
+    const CPlayer p = Players::ById(0);
+    CHECK(p.IsValid());
+    CHECK(p.Kills() == 2 && p.Deaths() == 0 && p.Assists() == 1);
+    CHECK(p.LastHits() == 25);
+    CHECK(p.TotalGold() == Gold{2700});
+    CHECK(p.NetWorth() == Gold{4500});
+    const WorldPos pos{0.0f, 0.0f, 128.0f};
+    const auto chain = FlightRecorder::OpenChain("sam246", me);
+    CHECK(chain != 0);
+    FlightRecorder::RecordEvent("sam246_evt", me, pos, chain);
+    FlightRecorder::RecordOrder("sam246_ord", me, pos, chain);
+    FlightRecorder::RecordDecision(
+        "sam246_dec", me, pos, 0, 100,
+        FlightRecorder::Category::Decision, chain);
+    const RecRef rec{};
+    rec.Decision<"sam246_rec">(me, pos, 0, 100, chain);
+    rec.Event("sam246_rec_evt", me, pos, chain);
+    rec.Order("sam246_rec_ord", me, pos, chain);
+    rec.Mark<"sam246_mark">(chain);
+    const float vals[2]{1.0f, 2.0f};
+    FlightRecorder::Plot("sam246_plot", std::span<const float>(vals, 2));
+    rec.Plot<"sam246_rec_plot">(std::span<const float>(vals, 2));
+    FlightRecordEntry entries[64]{};
+    const size_t n_entries = FlightRecorder::RecentEntriesInto(
+        std::span<FlightRecordEntry>(entries, 64));
+    CHECK(n_entries >= 7u);
+    FlightRecordEntry found[64]{};
+    const size_t n_chain = FlightRecorder::ChainInto(
+        chain, std::span<FlightRecordEntry>(found, 64));
+    CHECK(n_chain >= 7u);
+    (void)Watchdog::LastElapsedUs();
+    CHECK(sam246rec::Check(33, 233));
+  }
+
+  // 24.34. Режимы и custom games: поддержка режима, манифест, топик.
+  {
+    CHECK(GameRules::Mode() == Enum::GameMode::None);
+    CHECK(modes::Supports(::fn::kModeAny, ::fn::kModeMatch));
+    CHECK(modes::Supports(::fn::kModeMatch | ::fn::kModeDemo,
+                          ::fn::kModeDemo));
+    CHECK(!modes::Supports(::fn::kModeMatch, ::fn::kModeDemo));
+    CHECK(!modes::Supports(::fn::kModeMatch, ::fn::kModeSpectate));
+    CHECK(!modes::Supports(::fn::kModeAny, 0u));
+    CHECK(!modes::Supports(::fn::kModeAny,
+                           ::fn::kModeMatch | ::fn::kModeDemo));
+    CHECK(!modes::Supports(::fn::kModeAny, 0x80000000u));
+    CHECK(coff::ModeAllowsOrders(::fn::kModeMatch));
+    CHECK(coff::ModeAllowsOrders(::fn::kModeTest));
+    CHECK(!coff::ModeAllowsOrders(::fn::kModeDemo));
+    CHECK(!coff::ModeAllowsOrders(::fn::kModeSpectate));
+    CHECK(!coff::ModeAllowsOrders(::fn::kModeMenu));
+    CHECK(!coff::ModeAllowsOrders(::fn::kModeLobby));
+    CHECK(!coff::ModeAllowsOrders(::fn::kModeAny));
+    CHECK(coff::ValidateManifestModes(::fn::kModeAny) == nullptr);
+    CHECK(coff::ValidateManifestModes(::fn::kModeMatch | ::fn::kModeDemo) ==
+          nullptr);
+    CHECK(coff::ValidateManifestModes(0u) != nullptr);
+    CHECK(coff::ValidateManifestModes(0x80000000u) != nullptr);
+    CHECK(Topic::OnModeChanged != 0);
+    ModeChangedPayload payload{};
+    payload.mode = ::fn::kModeMatch;
+    payload.prev_mode = ::fn::kModeLobby;
+    CHECK(payload.mode == ::fn::kModeMatch &&
+          payload.prev_mode == ::fn::kModeLobby);
+    CHECK(sam246rec::Check(34, 234));
+  }
+
+  // 24.35. Тренировка и песочница: сценарий, демо-режим, состояние игры.
+  {
+    squad::Scenario<4> sc{Hash64Str("sam246_train")};
+    CHECK(sc.State() == squad::RunState::Idle);
+    CHECK(sc.AddStep(Hash64Str("enter")));
+    CHECK(sc.AddStep(Hash64Str("shoot")));
+    CHECK(!sc.AddStep(0));
+    CHECK(!sc.Start(false));
+    CHECK(sc.Start(true));
+    CHECK(sc.State() == squad::RunState::Running);
+    sc.Tick(true, false);
+    CHECK(sc.At() == 1u);
+    sc.Tick(true, false);
+    CHECK(sc.State() == squad::RunState::Done);
+    sc.Reset();
+    CHECK(sc.Start(true));
+    sc.Tick(false, true);
+    CHECK(sc.State() == squad::RunState::Aborted);
+    CHECK(::fn::kModeDemo == (1u << 3));
+    CHECK(::fn::kModeTest == (1u << 5));
+    CHECK(Topic::OnGameStateChange != 0);
+    CHECK(GameRules::State() == Enum::GameState::GameInProgress);
+    CHECK(sam246rec::Check(35, 235));
+  }
+
+  // 24.36. Сеть и задержка: оценки канала, поправка таймингов, порог.
+  {
+    const NetChannelStatsAbi ch = net::GetChannelStats();
+    CHECK(ch.valid);
+    CHECK_NEAR(ch.avg_latency_ms, 33.0f, 1e-6f);
+    const net::NetRef nref{};
+    const auto ping = nref.Ping();
+    CHECK_NEAR(ping.Raw().seconds, 0.033f, 1e-6f);
+    CHECK(ping.Confidence() == 1.0f);
+    CHECK(nref.Loss().Raw() == 0.0f);
+    CHECK(nref.TickRate().Raw() == net::kNominalTickHz);
+    CHECK_NEAR(nref.InterpWindow().Raw().seconds,
+               1.0f / net::kNominalTickHz, 1e-6f);
+    const auto ol = nref.OrderLatency();
+    CHECK(ol.Confidence() > 0.0f && ol.Raw().seconds > 0.0f);
+    const auto per = nref.OrderLatencyFor(Enum::UnitOrder::Glyph);
+    CHECK(per.Confidence() > 0.0f);
+    const Duration base{2.0f};
+    const Duration adjusted = net::WithLatency(Enum::UnitOrder::Glyph, base);
+    CHECK_NEAR(adjusted.seconds, base.seconds + per.Raw().seconds, 1e-6f);
+    CHECK(net::HighLatency(Enum::UnitOrder::Glyph, Duration{0.0f}));
+    CHECK(!net::HighLatency(Enum::UnitOrder::Glyph, Duration{10.0f}));
+    CHECK(GameRules::GetPing() >= 0.0f);
+    CHECK(sam246rec::Check(36, 236));
+  }
+
+  // 24.37. Патчи и версии: таблица отключённых вербов и сборки.
+  {
+    using dota::abi::FindPatchDisabledReason;
+    CHECK(FindPatchDisabledReason(nullptr) == nullptr);
+    CHECK(FindPatchDisabledReason("NoSuchVerb") == nullptr);
+    for (unsigned i = 0; i < dota::abi::kPatchDisabledVerbCount; ++i) {
+      const auto &d = dota::abi::kPatchDisabledVerbs[i];
+      CHECK(patch::VerbDisabled(d.name));
+      CHECK(patch::PluginAffected(&d.name, 1u));
+    }
+    CHECK(!patch::VerbDisabled(nullptr));
+    CHECK(!patch::VerbDisabled("NoSuchVerb"));
+    const char *clean[] = {"NoSuchVerb"};
+    CHECK(!patch::PluginAffected(clean, 1));
+    CHECK(!patch::PluginAffected(nullptr, 1));
+    const bool builds_differ =
+        std::string_view(dota::abi::kPatchDisabledOldBuild) !=
+        std::string_view(dota::abi::kPatchDisabledNewBuild);
+    CHECK(patch::BuildChanged() == builds_differ);
+    CHECK(sam246rec::Check(37, 237));
+  }
+
+  // 24.38. Доступность: масштаб, контраст, дальтонизм, фокус, подсказки.
+  {
+    using namespace dota::access;
+    AccessSettings a{};
+    CHECK(ClampFontScale(0.5f) == 1.0f);
+    CHECK(ClampFontScale(3.0f) == 2.0f);
+    CHECK(FontSizePx(16.0f, a) == 16.0f);
+    a.font_scale = 1.5f;
+    CHECK(FontSizePx(16.0f, a) == 24.0f);
+    const Color black{0, 0, 0, 255};
+    const Color white{255, 255, 255, 255};
+    CHECK(ContrastRatio(black, white) > 15.0f);
+    CHECK(MeetsContrast(black, white, false));
+    CHECK(!MeetsContrast(black, black, false));
+    CHECK(MeetsContrast(
+        EnsureContrast(Color{140, 140, 140, 255}, white, false), white,
+        false));
+    const Color red{200, 30, 30, 255};
+    CHECK(RemapForColorBlind(red, ColorBlind::None) == red);
+    CHECK(RemapForColorBlind(red, ColorBlind::Deuteranopia) ==
+          Color(213, 94, 0, 255));
+    CHECK(RemapForColorBlind(red, ColorBlind::Protanopia) ==
+          Color(213, 94, 0, 255));
+    CHECK(AdvanceFocus(2, 3, 1) == 0);
+    CHECK(AdvanceFocus(0, 3, -1) == 2);
+    CHECK(AdvanceFocus(0, 0, 1) == 0);
+    CHECK(HintTimerKey() == "a11y.hint.timer");
+    CHECK(HintFocusKey() == "a11y.hint.focus");
+    const dota::locale::Entry en[] = {{"a11y.hint.timer", "Timer"}};
+    const dota::locale::Resolved r =
+        HintText(HintTimerKey(), nullptr, 0, en, 1);
+    CHECK(r.fell_back && std::string_view(r.text) == "Timer");
+    const dota::locale::Resolved direct =
+        dota::locale::Resolve(HintTimerKey(), en, 1, nullptr, 0);
+    CHECK(!direct.fell_back && std::string_view(direct.text) == "Timer");
+    CHECK(sam246rec::Check(38, 238));
+  }
+
+  // 24.39. Безопасность пользователя: Observe, выключатель, Override.
+  {
+    using namespace dota::user;
+    PluginRow row{};
+    row.id = 3;
+    CHECK(ControlModeOf(KillSwitch{}) == ControlMode::Normal);
+    NoteObserve(row, true);
+    CHECK(row.observe && IsObserved(row) &&
+          row.state == PluginState::Observed);
+    NoteObserve(row, false);
+    CHECK(!IsObserved(row) && row.state == PluginState::Running);
+    CHECK(ModeKey(ControlMode::Observe) == "user.mode.observe");
+    KillSwitch ks{};
+    CHECK(HaltPlugin(ks, 1));
+    CHECK(IsBlocked(ks, 1) && !IsBlocked(ks, 0));
+    CHECK(UnhaltPlugin(ks, 1));
+    CHECK(!IsBlocked(ks, 1));
+    CHECK(!HaltPlugin(ks, kMaxPanelPlugins));
+    EngageGlobal(ks);
+    CHECK(IsBlocked(ks, 2) && ControlModeOf(ks) == ControlMode::HaltOrders);
+    ReleaseGlobal(ks);
+    ks.safe_mode = true;
+    CHECK(ControlModeOf(ks) == ControlMode::SafeMode);
+    ks.safe_mode = false;
+    Ticket t = Order(me).MoveTo(WorldPos{10.0f, 20.0f, 128.0f});
+    t.NoteObserveOnly();
+    CHECK(t.IsObserveOnly());
+    CHECK(safety::CanIssueOrders(ks, 1u, false, ::fn::kModeMatch));
+    CHECK(!safety::CanIssueOrders(ks, 1u, true, ::fn::kModeMatch));
+    CHECK(!safety::CanIssueOrders(ks, 1u, false, ::fn::kModeDemo));
+    CHECK(safety::CanIssueOrders(ks, 1u, false, ::fn::kModeTest));
+    CHECK(order_pipe::TierOf(Enum::OrderPriority::InstantPhase) ==
+          order_pipe::OrderTier::Override);
+    CHECK(!orders::IsUnderManualOverride(CNPC{}, Duration{0.5f}));
+    CHECK(!orders::IsUnderManualOverride(me, Duration{0.0f}));
+    t.EnsureSent();
+    CHECK(t.Is(TicketState::Failed));
+    CHECK(sam246rec::Check(39, 239));
+  }
+
+  // 24.40. Всё остальное: сырой доступ dota::raw по kCapRaw.
+  {
+    CHECK(coff::kCapRaw != 0u);
+    CHECK(Topic::OnGameEventEx != 0);
+    CHECK(raw::Available());
+    if (raw::Available()) {
+      CHECK(raw::Table(raw::why<"sam246: table">) != nullptr);
+      int slot_value = 123;
+      auto peek =
+          raw::Peek<int>(raw::why<"sam246: peek">, raw::Addr{&slot_value});
+      CHECK(peek.IsOk() && peek.Value() == 123);
+      CHECK(raw::Poke(raw::why<"sam246: poke">, raw::Addr{&slot_value}, 456)
+                .IsOk());
+      CHECK(slot_value == 456);
+      int read_back = 0;
+      CHECK(raw::Read(raw::why<"sam246: read">, raw::Addr{&slot_value},
+                      &read_back, sizeof(read_back))
+                .IsOk());
+      CHECK(read_back == 456);
+      const int write_value = 789;
+      CHECK(raw::Write(raw::why<"sam246: write">, raw::Addr{&slot_value},
+                       &write_value, sizeof(write_value))
+                .IsOk());
+      CHECK(slot_value == 789);
+      int *ptr = &slot_value;
+      auto followed =
+          raw::Follow(raw::why<"sam246: follow">, raw::Addr{&ptr});
+      CHECK(followed.IsOk() && followed.Value() == raw::Addr{&slot_value});
+      auto add = raw::CallAt<int(int, int)>(
+          raw::why<"sam246: callat">,
+          raw::Addr{reinterpret_cast<void *>(&sam246::RawAdd)}, 2, 3);
+      CHECK(add.IsOk() && add.Value() == 5);
+      void *vtbl[1] = {
+          reinterpret_cast<void *>(&sam246::RawVMethod)};
+      sam246::RawVObj obj{vtbl};
+      auto vslot =
+          raw::VSlot(raw::why<"sam246: vslot">, raw::Addr{&obj}, 0u);
+      CHECK(vslot.IsOk() && vslot.Value() == raw::Addr{vtbl[0]});
+      auto vcall = raw::VCall<int(int)>(
+          raw::why<"sam246: vcall">, raw::Addr{&obj}, 0u, 7);
+      CHECK(vcall.IsOk() && vcall.Value() == 107);
+      auto miss = raw::FindPattern(
+          raw::why<"sam246: pattern">,
+          raw::Module("sam246_no_such_module.dll"),
+          "13 37 C0 DE 5A 5A A5 A5 F0 0D 99 77 31 41 59 26");
+      CHECK(miss.IsErr());
+      const size_t ledger_n = raw::ledger::Count();
+      CHECK(ledger_n > 0u);
+      if (ledger_n > 0u)
+        CHECK(raw::ledger::At(0).HasValue());
+    }
+    CHECK(sam246rec::Check(40, 240));
+  }
+
+  std::printf("[Suite SAM-246] PASSED\n");
+  return true;
+}
+
 bool RunSuiteSam201(const HostBindings &host,
                     const dota::detail::CoreApiTable *api) {
   using namespace dota;
@@ -47217,6 +47708,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam232(host);
   ok = ok && RunSuiteSam238(host);
   ok = ok && RunSuiteSam244(host);
+  ok = ok && RunSuiteSam246(host);
   ok = ok && RunSuiteSam229(host);
   ok = ok && RunSuiteSam241();
   ok = ok && RunSuiteSam242(host);
