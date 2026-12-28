@@ -18,4 +18,5 @@ none
 
 ## Commits
 
+- 156b7a42c5d9 2026-12-28 [SAM-30] Fix P0: B2 — доказать order emission вживую
 - 287f29bb91fc 2026-12-28 [SAM-30] Fix P0: B2 — доказать order emission вживую
