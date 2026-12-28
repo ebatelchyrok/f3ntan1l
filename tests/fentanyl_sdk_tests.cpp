@@ -16370,6 +16370,7 @@ bool RunSuite38(const HostBindings &host,
     CHECK(ogot[0].target_pos.x == dest.x);
     CHECK(ogot[0].target_pos.y == dest.y);
     detail::CleanupPluginHooks();
+    detail::CleanupMenuCallbacks();
   }
 
   host.MockReset();
