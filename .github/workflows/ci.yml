@@ -97,6 +97,17 @@ jobs:
           just-version: ${{ env.JUST_VERSION }}
       - name: docs gates (api pages + examples)
         run: just docs-check
+      - name: catalog completeness gate (40 areas)
+        run: just areas-check
+      - name: Upload catalog coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: areas-coverage-${{ github.run_id }}-${{ github.sha }}
+          path: |
+            build/areas-coverage.json
+            build/areas-coverage.md
+          retention-days: 14
 
   checks:
     name: codegen + header gates (linux)
@@ -246,7 +257,24 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: patch-day-${{ github.run_id }}-${{ github.sha }}
-          path: build/patch-day-report.md
+          path: |
+            build/patch-day-report.md
+            build/patch-day-areas.json
+          retention-days: 14
+      # SAM-247 (plan_v3 B5-11, O-27): catalog completeness — 40 areas §24
+      # each with a page, MockWorld+record test and documented gaps; the
+      # coverage report is uploaded as an artifact.
+      - name: catalog completeness gate
+        if: ${{ !cancelled() }}
+        run: just areas-check
+      - name: Upload catalog coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: areas-coverage-${{ github.run_id }}-${{ github.sha }}
+          path: |
+            build/areas-coverage.json
+            build/areas-coverage.md
           retention-days: 14
       # SAM-165: конвейер дампера/кодогена: кэш, детерминизм, fail-closed.
       # Stdlib-only self-test, секунды, без cue/игры.

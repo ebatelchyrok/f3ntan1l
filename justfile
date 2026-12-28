@@ -2336,7 +2336,7 @@ patch-day-check:
     $ErrorActionPreference = 'Stop'
     python tools/patch_day.py --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python tools/patch_day.py --check --report-out build/patch-day-report.md
+    python tools/patch_day.py --check --report-out build/patch-day-report.md --areas-out build/patch-day-areas.json
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
@@ -2345,7 +2345,7 @@ patch-day-check:
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 patch-day old new:
     $ErrorActionPreference = 'Stop'
-    python tools/f3n.py patch-day '{{old}}' '{{new}}' --report-out build/patch-day-report.md --verbs-out build/patch-day-verbs.json --disable-header-out sdk/include/dota/detail/patch_disabled_gen.hpp
+    python tools/f3n.py patch-day '{{old}}' '{{new}}' --report-out build/patch-day-report.md --verbs-out build/patch-day-verbs.json --disable-header-out sdk/include/dota/detail/patch_disabled_gen.hpp --areas-out build/patch-day-areas.json
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     exit 0
 
@@ -2588,6 +2588,13 @@ docs-check:
     python tools/api_docs.py --check
     python tools/f3n.py docs --check
     python tools/changelog.py --check
+    python3 tools/gen_area_docs.py --check --report-out build/areas-coverage.json --markdown-out build/areas-coverage.md
+# SAM-247 (plan_v3 B5-11, O-27): catalog completeness gate — 40 areas §24
+# have a page, MockWorld+record tests and documented gaps; report artifact.
+# just areas-check
+areas-check:
+    python3 tools/gen_area_docs.py --self-test
+    python3 tools/gen_area_docs.py --check --report-out build/areas-coverage.json --markdown-out build/areas-coverage.md
 # SAM-223 (plan_v3 U-24/B4-7): locale completeness gate. locale/en.json must
 # cover every user.*/a11y.*/telemetry.* key in sdk/include/dota (CI red on
 # gaps); other languages may lag (warning + English fallback at runtime).

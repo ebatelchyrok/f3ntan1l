@@ -61,6 +61,7 @@ import f3n_debug  # noqa: E402
 import f3n_ps  # noqa: E402
 import f3n_watch  # noqa: E402
 import f3p  # noqa: E402
+import gen_area_docs  # noqa: E402
 import patch_day  # noqa: E402
 
 # Y-04 формы плагина: один манифест, одни права, один COFF-маппинг.
@@ -4017,6 +4018,26 @@ def _doctor_checks() -> list[dict]:
         cands = [Path.home() / ".steam" / "steam" / "steamapps" / "common" / "dota 2 beta",
                  Path("C:/Program Files (x86)/Steam/steamapps/common/dota 2 beta")]
         game = next((str(p) for p in cands if p.is_dir()), "")
+    # O-27/B5-11: catalog completeness — 40 areas, pages, tests, documented gaps.
+    try:
+        cat = gen_area_docs.catalog_status()
+        cat_ok = cat["ok"]
+        cat_detail = (
+            f"{cat['total']} областей ({cat['plan_total']} в плане): "
+            f"страниц {cat['pages']}/{cat['total']}, "
+            f"тестов {cat['tests']}/{cat['total']}, "
+            f"пробелов {cat['missing']} (с причиной в docs/areas/*.md)"
+        )
+        cat_fix = "" if cat_ok else (
+            "python3 tools/gen_area_docs.py --gen; "
+            + "; ".join(cat["errors"][:3])
+        )
+    except Exception as e:  # keep doctor honest if catalog files vanish
+        cat_ok, cat_detail, cat_fix = False, f"catalog unreadable: {e}", (
+            "git checkout docs/areas tools/gen_area_docs.py с origin/dev"
+        )
+    checks.append({"name": "catalog", "ok": cat_ok, "detail": cat_detail,
+                   "fix": cat_fix})
     checks.append({"name": "game-path", "ok": bool(game), "optional": True,
                    "detail": game or "FENTANYL_DOTA_DIR не задан, каталог Steam не найден",
                    "fix": "" if game else "set FENTANYL_DOTA_DIR=<путь к 'dota 2 beta'> (путь игры нужен только для запуска, не для сборки)"})
@@ -4226,6 +4247,8 @@ def cmd_patch_day(args: argparse.Namespace) -> int:
             argv += ["--verbs-out", args.verbs_out]
         if args.disable_header_out:
             argv += ["--disable-header-out", args.disable_header_out]
+    if getattr(args, "areas_out", None):
+        argv += ["--areas-out", args.areas_out]
     if args.json:
         argv.append("--json")
     if args.check and (args.report_out or args.verbs_out or
@@ -4249,7 +4272,7 @@ def _ns(**kw) -> argparse.Namespace:
             "version": None, "store": None, "allow_unsigned": False,
             "edition": None, "dry_run": False, "old": None, "new": None,
             "check": False, "report_out": None, "verbs_out": None,
-            "disable_header_out": None}
+            "disable_header_out": None, "areas_out": None}
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -4785,6 +4808,9 @@ def self_test() -> int:
     check("doctor-shape", all({"name", "ok", "detail", "fix"} <= set(c) for c in checks))
     check("doctor-causes-have-fixes",
           all(c["fix"] for c in checks if not c["ok"]))
+    _cat = next((c for c in checks if c["name"] == "catalog"), None)
+    check("doctor-catalog",
+          _cat is not None and _cat["ok"] and "40 областей" in _cat["detail"])
     # buck2 gates only build --plugin; the scaffold flow (new/build --dir,
     # test/pack) works without it, so off Windows it warns instead of fails.
     if os.name != "nt":
@@ -5306,6 +5332,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--report-out", default=None)
     p.add_argument("--verbs-out", default=None)
     p.add_argument("--disable-header-out", default=None)
+    p.add_argument("--areas-out", default=None,
+                   help="catalog area test manifest (B5-11)")
     return ap
 
 
