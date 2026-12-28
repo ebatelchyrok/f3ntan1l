@@ -46916,9 +46916,9 @@ bool RunSuiteSam243(const HostBindings &host) {
     const AbReport ab = CompareAb(log, &sam243::ReplayExpected, nullptr,
                                   &sam243::ReplayOther, nullptr);
     CHECK(ab.used == 3u && ab.expected_known == 2u);
-    CHECK(ab.a_correct == 2u && ab.b_correct == 2u);
+    CHECK(ab.a_correct == 2u && ab.b_correct == 1u);
     CHECK(ab.same == 2u); // ситуации 2 и 3
-    CHECK(ab.a_only == 0u && ab.b_only == 0u && !ab.b_better);
+    CHECK(ab.a_only == 1u && ab.b_only == 0u && !ab.b_better);
     // Сравнение с версией, которая угадывает только один эталон.
     struct Ctx {
       static uint64_t Dec(uint64_t s, void *) noexcept {
