@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dota/ai_review.hpp"
 #include "dota/arena_soa.hpp"
 #include "dota/async.hpp"
 #include "dota/automation.hpp"

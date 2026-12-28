@@ -1118,8 +1118,8 @@ struct HtnCursor {
   }
 };
 // Прямое объявление рекурсии разложения (глубина ≤ max_depth ≤ кап).
-bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept;
-bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept {
+inline bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept;
+inline bool DecomposeTask(uint64_t task, HtnCursor &c, uint32_t depth) noexcept {
   if (c.exhausted)
     return false;
   if (depth > c.cfg.max_depth || depth >= kMaxHtnDepth)
