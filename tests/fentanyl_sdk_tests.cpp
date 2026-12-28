@@ -40367,7 +40367,7 @@ bool RunSuiteSam246(const HostBindings &host) {
       CHECK(slot_value == 789);
       int *ptr = &slot_value;
       auto followed =
-          raw::Follow(raw::why<"sam246: follow">, raw::Addr{&ptr});
+          raw::Follow(raw::why<"sam246: follow">, raw::Addr{&ptr}, 0);
       CHECK(followed.IsOk() && followed.Value() == raw::Addr{&slot_value});
       auto add = raw::CallAt<int(int, int)>(
           raw::why<"sam246: callat">,
