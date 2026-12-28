@@ -21,7 +21,6 @@ class B2Probe {
   CMenuGroup probe_grp_ = tab_.Create("Probe").CreateGroup("Emission");
   CMenuButton fire_btn_ = probe_grp_.Button("Fire single MoveTo");
 
-  bool armed_ = false;
   bool pending_ = false;
   bool intercept_seen_ = false;
   float t_issue_ = 0.0f;
@@ -33,6 +32,32 @@ public:
   B2Probe() {
     fire_btn_.OnClick([this] { FireOnce(); });
   }
+
+  // One MoveToPosition emission; public so Suite 38 drives the same path as
+  // the menu button.
+  void FireOnce() {
+    if (pending_)
+      return;
+    if (!script::Playing())
+      return;
+    CHero me = script::Me();
+    if (!me || !me.IsAlive())
+      return;
+    from_ = me.Pos().ValueOr(Vector{});
+    dest_ = Vector{from_.x + 300.0f, from_.y, from_.z};
+    t_issue_ = script::Time();
+    tick_ = 0;
+    intercept_seen_ = false;
+    // OnOrderIntercept is published synchronously inside MoveTo, so the
+    // pending gate must be up before the call, not after it.
+    pending_ = true;
+    me.MoveTo(dest_, orders::OrderOpts{.prio = Enum::OrderPriority::Move});
+    fn::StrBuf<128> msg;
+    msg << "b2probe: fired MoveTo t=" << t_issue_;
+    Log::Info(msg.View());
+  }
+
+  bool InterceptSeen() const noexcept { return intercept_seen_; }
 
   bool OnLoad() {
     Log::Info("b2probe loaded: press the button for one MoveTo");
@@ -91,27 +116,6 @@ public:
       Log::Info(msg.View());
       pending_ = false;
     }
-  }
-
-private:
-  void FireOnce() {
-    if (pending_)
-      return;
-    if (!script::Playing())
-      return;
-    CHero me = script::Me();
-    if (!me || !me.IsAlive())
-      return;
-    from_ = me.Pos().ValueOr(Vector{});
-    dest_ = Vector{from_.x + 300.0f, from_.y, from_.z};
-    t_issue_ = script::Time();
-    tick_ = 0;
-    intercept_seen_ = false;
-    me.MoveTo(dest_, orders::OrderOpts{.prio = Enum::OrderPriority::Move});
-    pending_ = true;
-    fn::StrBuf<128> msg;
-    msg << "b2probe: fired MoveTo t=" << t_issue_;
-    Log::Info(msg.View());
   }
 };
 
