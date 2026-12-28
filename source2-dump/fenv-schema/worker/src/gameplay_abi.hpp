@@ -48,6 +48,34 @@ inline constexpr std::uint32_t kOrderQueueEntryStride = 64;      // shl 6
 // not a queue and is treated as layout drift instead of being walked.
 inline constexpr std::int32_t kMaxOrderQueueEntries = 64;
 
+// --- projectile store (client) --------------------------------------------
+// `C_DOTA_ProjectileManager` owns two dense 1024-slot pointer arrays
+// (docs/dota_internals/projectile_store_layout.md):
+//   +0x2038 m_hProjectiles[1024]  linear projectiles, 8 B slot pointers;
+//           element size 0xB0, `+0x40` dword handle matched by destroy.
+//   +0x38   tracking projectiles[1024], 8 B slot pointers; element layout is
+//           only partly decoded, so the reader counts slots and never reads
+//           an entry body.
+// A slot is the per-projectile pointer, NULL when free; insertion reuses the
+// first NULL slot, so the scan must visit all 1024 slots instead of stopping
+// at the first hole. No count field exists.
+inline constexpr std::uintptr_t kProjectileLinearStoreOffset = 0x2038;
+inline constexpr std::uintptr_t kProjectileTrackingStoreOffset = 0x38;
+inline constexpr std::uint32_t kProjectileStoreSlots = 1024;
+inline constexpr std::uint32_t kLinearProjectileEntrySize = 0xB0;
+inline constexpr std::uintptr_t kLinearHandleOffset = 0x40;
+inline constexpr std::uintptr_t kLinearOriginOffset = 0x44;
+inline constexpr std::uintptr_t kLinearVelocityOffset = 0x5C;
+inline constexpr std::uintptr_t kLinearSourceHandleOffset = 0x90;
+
+static_assert(kProjectileLinearStoreOffset == 0x2038);
+static_assert(kProjectileTrackingStoreOffset == 0x38);
+static_assert(kProjectileStoreSlots == 1024);
+static_assert(kLinearProjectileEntrySize == 176);
+static_assert(kLinearOriginOffset + 12 <= kLinearProjectileEntrySize);
+static_assert(kLinearVelocityOffset + 12 <= kLinearProjectileEntrySize);
+static_assert(kLinearSourceHandleOffset + 4 <= kLinearProjectileEntrySize);
+
 // --- entity system (client + server) ---------------------------------------
 inline constexpr std::uintptr_t kEntityChunkTableOffset = 0x10; // GES+0x10
 inline constexpr std::uint32_t kEntityChunkCount = 64;          // 1 << 6

@@ -14,7 +14,12 @@
  *                      owner (`a1`) has no verified resolver, so the queue is
  *                      not read live -> Blocked. `ReadOrderQueue` is the ready
  *                      reader for the E1/E2 resolver.
- *   projectile_store   `sub_181BED250` anchor is resolved; its store layout is
+ *   projectile_store   `sub_181BED250` anchor is resolved and pins the linear
+ *                      store offset (+0x2038); the linear entry layout is
+ *                      decoded up to the identity/origin/velocity fields and
+ *                      `ReadProjectileStore` is the ready reader. The manager
+ *                      root has no verified resolver and the scalar/ability
+ *                      field semantics plus the tracking element layout stay
  *                      UNRESOLVED -> Blocked, no store fields are read.
  *   nav_mesh_instance  both server-side `CNavMesh` anchors resolve; the
  *                      `CNavMesh*` instance is UNRESOLVED -> Blocked.
@@ -51,6 +56,42 @@ struct OrderQueueView {
 // (bounded by count) but never interpreted.
 bool ReadOrderQueue(std::uintptr_t owner, OrderQueueView &out,
                     const char *&reason);
+
+// --- projectile store -----------------------------------------------------
+
+// Fields verified for one linear-projectile element (0xB0 bytes) by the
+// spawn/destroy decompile. The ABI event also needs max_dist/max_speed/
+// fow_radius/ability whose element offsets are not yet mapped, so callers must
+// not publish a complete LinearProjectileEventAbi from this view alone.
+struct LinearProjectileView {
+  std::uint32_t handle_id = 0;
+  float origin[3] = {};
+  float velocity[3] = {};
+  std::uint32_t source_handle = 0;
+};
+
+struct ProjectileStoreView {
+  std::uint32_t linear_occupied = 0; // non-NULL slot pointers
+  std::uint32_t linear_decoded = 0;  // elements that passed plausibility
+  std::uint32_t tracking_occupied = 0; // non-NULL slot pointers (not derefed)
+  std::uint32_t unreadable_slots = 0; // invalid pointer or read fault
+};
+
+// Decodes one 0xB0 linear-projectile element buffer. Rejects a zero handle and
+// non-finite origin/velocity floats; never interprets the unresolved scalar
+// group (+0x7C..+0x8C).
+bool DecodeLinearProjectileElement(const std::uint8_t *bytes,
+                                   LinearProjectileView &out,
+                                   const char *&reason);
+
+// Reads the two store arrays of an already-resolved, identity-validated
+// `C_DOTA_ProjectileManager`. Every pointer dereference is SEH-guarded; NULL
+// slots are holes (scan continues across all 1024), out-of-range pointers and
+// read faults are counted instead of guessed. Tracking entries are counted
+// only. Returns false only when the manager or a store array itself is
+// unreadable/invalid.
+bool ReadProjectileStore(std::uintptr_t manager, ProjectileStoreView &out,
+                         const char *&reason);
 
 // --- schema base walk -----------------------------------------------------
 

@@ -136,6 +136,9 @@ public:
   void SetI64(std::size_t offset, std::int64_t value) {
     std::memcpy(bytes_.data() + offset, &value, sizeof(value));
   }
+  void SetF32(std::size_t offset, float value) {
+    std::memcpy(bytes_.data() + offset, &value, sizeof(value));
+  }
   void SetPtr(std::size_t offset, std::uintptr_t value) {
     std::memcpy(bytes_.data() + offset, &value, sizeof(value));
   }
@@ -2258,6 +2261,83 @@ int main(int argc, char **argv) {
     checker.Check(!fenv::worker::ReadOrderQueue(0, view, reason) &&
                       std::strcmp(reason, "owner-invalid") == 0,
                   "null owner is never read");
+  }
+
+  // ---- projectile-store reader (layout slice, fail closed) ---------------
+  {
+    FakeImage store_image(0x20000);
+    constexpr std::size_t kManager = 0x0100;
+    constexpr std::size_t kElement = 0x8000;
+    constexpr std::size_t kLinearBase = kManager + 0x2038;
+    constexpr std::size_t kTrackingBase = kManager + 0x38;
+    const std::uintptr_t manager = store_image.Address(kManager);
+    const std::uintptr_t element = store_image.Address(kElement);
+
+    // Sparse linear store: slot 1 occupied while slot 0 is a hole, proving the
+    // scan does not stop at the first NULL (insertion reuses holes).
+    store_image.SetPtr(kLinearBase + 1 * sizeof(std::uintptr_t), element);
+    store_image.SetU32(kElement + 0x40, 0x1234);
+    store_image.SetF32(kElement + 0x44, 1.5f);
+    store_image.SetF32(kElement + 0x48, -2.25f);
+    store_image.SetF32(kElement + 0x4C, 3.0f);
+    store_image.SetF32(kElement + 0x5C, 4.0f);
+    store_image.SetF32(kElement + 0x60, 5.0f);
+    store_image.SetF32(kElement + 0x64, 6.0f);
+    store_image.SetU32(kElement + 0x90, 0xABCD);
+    // Tracking array: stable pointers counted only, never dereferenced.
+    store_image.SetPtr(kTrackingBase + 0 * sizeof(std::uintptr_t), element);
+    store_image.SetPtr(kTrackingBase + 2 * sizeof(std::uintptr_t), element);
+
+    fenv::worker::ProjectileStoreView view;
+    const char *reason = nullptr;
+    checker.Check(fenv::worker::ReadProjectileStore(manager, view, reason) &&
+                      view.linear_occupied == 1 && view.linear_decoded == 1 &&
+                      view.tracking_occupied == 2 &&
+                      view.unreadable_slots == 0 &&
+                      std::strcmp(reason, "ok") == 0,
+                  "projectile store decodes a sparse linear slot and counts tracking slots");
+
+    fenv::worker::LinearProjectileView decoded;
+    const std::uint8_t *entry =
+        reinterpret_cast<const std::uint8_t *>(element);
+    checker.Check(fenv::worker::DecodeLinearProjectileElement(entry, decoded,
+                                                              reason) &&
+                      decoded.handle_id == 0x1234 &&
+                      decoded.origin[0] == 1.5f &&
+                      decoded.origin[1] == -2.25f &&
+                      decoded.origin[2] == 3.0f &&
+                      decoded.velocity[2] == 6.0f &&
+                      decoded.source_handle == 0xABCD,
+                  "linear element handle/origin/velocity/source decoded");
+
+    // A low pointer in a slot is a fault, counted without dereference.
+    store_image.SetPtr(kLinearBase + 3 * sizeof(std::uintptr_t), 0x10);
+    checker.Check(fenv::worker::ReadProjectileStore(manager, view, reason) &&
+                      view.linear_decoded == 1 &&
+                      view.unreadable_slots == 1,
+                  "out-of-range slot pointer is counted, not dereferenced");
+    store_image.SetPtr(kLinearBase + 3 * sizeof(std::uintptr_t), 0);
+
+    // Zero handle and non-finite floats fail the element plausibility gate.
+    const std::uintptr_t bad_element = store_image.Address(0x9000);
+    const std::uint8_t *bad_bytes =
+        reinterpret_cast<const std::uint8_t *>(bad_element);
+    store_image.SetU32(0x9000 + 0x40, 0);
+    checker.Check(!fenv::worker::DecodeLinearProjectileElement(bad_bytes,
+                                                               decoded, reason) &&
+                      std::strcmp(reason, "handle-zero") == 0,
+                  "zero linear handle is rejected");
+    store_image.SetU32(0x9000 + 0x40, 0x55);
+    store_image.SetF32(0x9000 + 0x44,
+                       std::numeric_limits<float>::quiet_NaN());
+    checker.Check(!fenv::worker::DecodeLinearProjectileElement(bad_bytes,
+                                                               decoded, reason) &&
+                      std::strcmp(reason, "non-finite") == 0,
+                  "non-finite linear origin is rejected");
+
+    checker.Check(!fenv::worker::ReadProjectileStore(0, view, reason) &&
+                      std::strcmp(reason, "manager-invalid") == 0,
+                  "null projectile manager is never read");
   }
 
   // ---- world-tree diff (pure function) -----------------------------------

@@ -3,6 +3,7 @@
  */
 #include "game_probes.hpp"
 
+#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -180,10 +181,111 @@ fenv::ProbeIR ProbeOrderQueue(const std::vector<LoadedModule> &modules) {
 // Projectile store
 // ---------------------------------------------------------------------------
 
+bool DecodeLinearProjectileElement(const std::uint8_t *bytes,
+                                   LinearProjectileView &out,
+                                   const char *&reason) {
+  out = LinearProjectileView{};
+  reason = "ok";
+  if (bytes == nullptr) {
+    reason = "entry-null";
+    return false;
+  }
+  std::uint32_t handle = 0;
+  std::uint32_t source_handle = 0;
+  float origin[3] = {};
+  float velocity[3] = {};
+  std::memcpy(&handle, bytes + abi::kLinearHandleOffset, sizeof(handle));
+  std::memcpy(origin, bytes + abi::kLinearOriginOffset, sizeof(origin));
+  std::memcpy(velocity, bytes + abi::kLinearVelocityOffset, sizeof(velocity));
+  std::memcpy(&source_handle, bytes + abi::kLinearSourceHandleOffset,
+              sizeof(source_handle));
+  if (handle == 0) {
+    reason = "handle-zero";
+    return false;
+  }
+  for (float value : origin) {
+    if (!std::isfinite(value)) {
+      reason = "non-finite";
+      return false;
+    }
+  }
+  for (float value : velocity) {
+    if (!std::isfinite(value)) {
+      reason = "non-finite";
+      return false;
+    }
+  }
+  out.handle_id = handle;
+  out.origin[0] = origin[0];
+  out.origin[1] = origin[1];
+  out.origin[2] = origin[2];
+  out.velocity[0] = velocity[0];
+  out.velocity[1] = velocity[1];
+  out.velocity[2] = velocity[2];
+  out.source_handle = source_handle;
+  return true;
+}
+
+bool ReadProjectileStore(std::uintptr_t manager, ProjectileStoreView &out,
+                         const char *&reason) {
+  out = ProjectileStoreView{};
+  reason = "ok";
+  if (manager < kMinValidAddress) {
+    reason = "manager-invalid";
+    return false;
+  }
+
+  constexpr std::size_t kSlotBytes =
+      static_cast<std::size_t>(abi::kProjectileStoreSlots) * sizeof(std::uint64_t);
+  std::uintptr_t linear_slots[abi::kProjectileStoreSlots] = {};
+  std::uintptr_t tracking_slots[abi::kProjectileStoreSlots] = {};
+  if (!ReadBytes(manager + abi::kProjectileLinearStoreOffset, linear_slots,
+                 kSlotBytes)) {
+    reason = "linear-store-unreadable";
+    return false;
+  }
+  if (!ReadBytes(manager + abi::kProjectileTrackingStoreOffset, tracking_slots,
+                 kSlotBytes)) {
+    reason = "tracking-store-unreadable";
+    return false;
+  }
+
+  std::uint8_t scratch[abi::kLinearProjectileEntrySize] = {};
+  for (std::uintptr_t slot : linear_slots) {
+    if (slot == 0)
+      continue; // free slot: insertion reuses holes, so keep scanning
+    ++out.linear_occupied;
+    if (slot < kMinValidAddress) {
+      ++out.unreadable_slots;
+      continue;
+    }
+    if (!ReadBytes(slot, scratch, sizeof(scratch))) {
+      ++out.unreadable_slots;
+      continue;
+    }
+    LinearProjectileView view;
+    const char *decode_reason = nullptr;
+    if (DecodeLinearProjectileElement(scratch, view, decode_reason))
+      ++out.linear_decoded;
+    else
+      ++out.unreadable_slots;
+  }
+  for (std::uintptr_t slot : tracking_slots) {
+    if (slot == 0)
+      continue;
+    ++out.tracking_occupied;
+    if (slot < kMinValidAddress)
+      ++out.unreadable_slots;
+    // Element layout is only partly decoded (source/target u16 at +0x18,
+    // position/target at +0x0C/+0x24, homogeneity unproven): count only.
+  }
+  return true;
+}
+
 fenv::ProbeIR ProbeProjectileStore(const std::vector<LoadedModule> &modules) {
   fenv::ProbeIR probe =
       MakeProbe("projectile_store", fenv::ProbeStatus::Blocked,
-                "projectile-store-layout-unverified");
+                "projectile-manager-root-unverified");
   const ProbePattern &pattern = PatternFor(ProbePatternId::ProjectileSpawnCore);
   if (ModuleFor(modules, pattern) == nullptr) {
     probe.status = fenv::ProbeStatus::Skip;
@@ -199,9 +301,11 @@ fenv::ProbeIR ProbeProjectileStore(const std::vector<LoadedModule> &modules) {
     probe.skipped = 1;
     return probe;
   }
-  // `sub_181BED250(projman, &parsed)` is the spawn core, but neither the
-  // manager instance nor the store header/entry layout is verified (E6 open),
-  // so the store is not read at all.
+  // `sub_181BED250(projman, &parsed)` is the spawn core and its signature now
+  // pins the linear-store offset (+0x2038); `ReadProjectileStore` is ready for
+  // an identity-validated manager, but the manager root has no verified
+  // resolver and the per-element scalar/tracking semantics are still open (E6),
+  // so the store is not read live.
   probe.skipped = 1;
   return probe;
 }

@@ -28,12 +28,17 @@ HP-diff + monotonic counters (`m_iKills`, `m_flHeroDamage`, `m_iLastHitCount`) +
 `entity_hurt`/`dota_combatlog` streams. `dota_combatlog` names are not
 attribution. Needs disassembly work, not a facade.
 
-### P0-3. Projectile M3 store offsets (`+0x2038`, `+0x38`)
+### P0-3. Projectile M3 store offsets (`+0x2038`, `+0x38`) — offline decode done, live E6 open
 Host-ABI observation works (`Projectiles_GetTracking/GetLinear` + TTL/generation
-in `host_core.hpp`), but the linear store read was empty and the tracking layout
-is only partly decoded (one element: speed@+8, vec3@+12, u16 handles@+18, second
-element did not match). Needs a controlled lobby re-read with a projectile in
-flight. No consumer on raw offsets meanwhile.
+in `host_core.hpp`), but the store is still mock/runtime-only live. Offline pass
+2026-12-28 decoded the linear-store element to `handle/origin/velocity/source`
+and pinned the store offset `0x2038` via the `ProjectileSpawnCore` pattern;
+worker `ReadProjectileStore`/`DecodeLinearProjectileElement` are ready and
+fixture-tested. Remaining: manager resolver (no RVA), scalar-group
+(`max_dist/max_speed/fow_radius/ability`) mapping, tracking-element homogeneity,
+and a controlled lobby re-read with a projectile in flight
+(`docs/dota_internals/projectile_store_layout.md` §5). No consumer on raw
+offsets meanwhile.
 
 ### P0-4. RIP globals have no live gate
 `check_patterns.py` proves headers match `patterns.json`, but only the entity
