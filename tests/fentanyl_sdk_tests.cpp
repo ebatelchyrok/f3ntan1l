@@ -1,5 +1,6 @@
 #include <dota/ability_traits.hpp>
 #include <dota/ability_values.hpp>
+#include <dota/ai_review.hpp>
 #include <dota/belief.hpp>
 #include <dota/bricks.hpp>
 #include <dota/generated/heroes/facets.gen.hpp>
@@ -128,6 +129,7 @@
 #include "../plugins/sam63_threat_par_low.cpp"
 #include "../plugins/sam126_lion_combo.cpp"
 #include "../plugins/sam212_mixed_styles.cpp"
+#include "../plugins/sam243_full_ai.cpp"
 #undef DOTA_SCRIPT
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
@@ -46620,6 +46622,413 @@ bool RunSuiteSam239(const HostBindings &host) {
   return true;
 }
 
+// SAM-243 [План v3][В6-13]: объяснение решений, проверка на записях,
+// разбор после события, ансамбли и пресеты. Чистая логика + MockWorld-
+// конвейер эталонного плагина plugins/sam243_full_ai.cpp.
+namespace sam243 {
+uint64_t ReplaySame(uint64_t situation, void *) noexcept {
+  switch (situation) {
+  case 1:
+    return 2u;
+  case 2:
+    return 1u;
+  case 3:
+    return 3u;
+  default:
+    return 0u;
+  }
+}
+uint64_t ReplayOther(uint64_t situation, void *) noexcept {
+  switch (situation) {
+  case 1:
+    return 1u;
+  case 2:
+    return 2u;
+  case 3:
+    return 3u;
+  default:
+    return 0u;
+  }
+}
+uint64_t ReplayExpected(uint64_t situation, void *) noexcept {
+  switch (situation) {
+  case 1:
+  case 2:
+    return 2u;
+  case 3:
+    return 3u;
+  default:
+    return 0u;
+  }
+}
+} // namespace sam243
+
+bool RunSuiteSam243(const HostBindings &host) {
+  using namespace dota;
+  using namespace dota::ai;
+  std::printf("[Suite SAM-243] explain / replay / after-event / ensemble / presets...\n");
+
+  static_assert(std::is_trivially_copyable_v<DecisionReason>);
+  static_assert(std::is_trivially_copyable_v<ReplayLog>);
+  static_assert(std::is_trivially_copyable_v<EnsembleResult>);
+  static_assert(std::is_trivially_copyable_v<AfterEventReview>);
+  static_assert(std::is_trivially_copyable_v<Tuning>);
+
+  // 1. Объяснение utility-выбора: все факторы (вес и вклад), победитель,
+  // второй, margin, «почему не X» и одна строка для журнала/оверлея.
+  {
+    using namespace dota::utility;
+    const Scorer s = sam239::MakeScorer();
+    UtilOption opts[3]{};
+    opts[0].action = 1u;
+    opts[0].feats[0] = 0.0f;
+    opts[0].feats[1] = 0.8f;
+    opts[1].action = 2u;
+    opts[1].feats[0] = 1.0f;
+    opts[1].feats[1] = 0.6f;
+    opts[2].action = 3u;
+    opts[2].feats[0] = 0.9f;
+    opts[2].feats[1] = 0.6f;
+    UtilScored sc[3]{};
+    ScoreOptions(s, opts, sc, 3);
+    NormalizeMinMax(sc, sc + 3);
+    UtilChooseCfg cfg{};
+    cfg.min_score = 0.5f;
+    const UtilPick pick = ChooseUtil(sc, sc + 3, cfg);
+    const uint64_t names[2] = {101u, 102u};
+    const DecisionReason r = ExplainUtil(pick, s, names, sc, sc + 3);
+    CHECK(r.kind == ReasonKind::Utility);
+    CHECK(r.has && r.action == pick.action);
+    CHECK(r.runner_up == pick.runner_up);
+    CHECK_NEAR(r.margin, pick.margin, 1e-6f);
+    CHECK(r.factor_count == 2u);
+    CHECK(r.factors[0].name == 101u && r.factors[1].name == 102u);
+    CHECK_NEAR(r.factors[0].weight, 0.8f, 1e-6f);
+    CHECK_NEAR(r.factors[1].weight, 0.2f, 1e-6f);
+    CHECK_NEAR(r.factors[0].contribution, pick.parts[0], 1e-6f);
+    CHECK_NEAR(r.factors[1].contribution, pick.parts[1], 1e-6f);
+    CHECK(r.option_count == 3u);
+    uint32_t selected = 0u;
+    for (uint32_t i = 0u; i < r.option_count; ++i) {
+      if (r.options[i].selected) {
+        ++selected;
+        CHECK(r.options[i].action == pick.action);
+        CHECK_NEAR(r.options[i].deficit, 0.0f, 1e-6f);
+      } else {
+        const auto d = DeficitVsWinner(sc, sc + 3, r.options[i].action);
+        CHECK(d.HasValue());
+        CHECK_NEAR(r.options[i].deficit, d.ValueOr(-1.0f), 1e-6f);
+      }
+    }
+    CHECK(selected == 1u);
+    char line[768]{};
+    const uint32_t len = FormatReason(r, line, sizeof(line));
+    CHECK(len > 0u);
+    CHECK(std::strstr(line, "action=") != nullptr);
+    CHECK(std::strstr(line, "factors=2") != nullptr);
+    CHECK(std::strstr(line, "f0:101=") != nullptr);
+    CHECK(std::strstr(line, "f1:102=") != nullptr);
+    CHECK(std::strstr(line, "options=3") != nullptr);
+    // Пустой выбор — причина с кодом, но все факторы скорера на месте.
+    UtilPick empty{};
+    empty.reason = kReasonEmpty;
+    const DecisionReason re = ExplainUtil(empty, s, nullptr, nullptr, nullptr);
+    CHECK(!re.has && re.why == kReasonEmpty);
+    CHECK(re.factor_count == 2u);
+    CHECK(re.factors[0].name == 1u && re.factors[1].name == 2u);
+    CHECK(re.option_count == 0u);
+    char small[8]{};
+    const uint32_t slen = FormatReason(re, small, sizeof(small));
+    CHECK(slen == sizeof(small) - 1u && small[sizeof(small) - 1u] == '\0');
+  }
+
+  // 2. Ансамбль: вес голоса зависит от калибровки на похожих ситуациях;
+  // приор без наблюдений; пусто/нулевые веса — причина; причина собрана.
+  {
+    EnsembleVoter v[3]{};
+    v[0].id = 1u;
+    v[0].base_weight = 1.0f;
+    v[0].similar_ece = 0.0f;
+    v[0].similar_samples = 4u;
+    v[1].id = 2u;
+    v[1].base_weight = 1.0f;
+    v[1].similar_ece = 0.8f;
+    v[1].similar_samples = 4u;
+    v[2].id = 3u;
+    v[2].base_weight = 1.0f;
+    v[2].similar_samples = 0u; // приор 0.5
+    CHECK_NEAR(VoterWeight(v[0]), 1.0f, 1e-6f);
+    CHECK_NEAR(VoterWeight(v[1]), 0.2f, 1e-6f);
+    CHECK_NEAR(VoterWeight(v[2]), 0.5f, 1e-6f);
+    const uint64_t acts[3] = {2u, 3u, 2u};
+    const float conf[3] = {1.0f, 1.0f, 0.8f};
+    const EnsembleResult e = EnsembleVote(v, acts, conf, 3u);
+    CHECK(e.has && e.action == 2u);
+    CHECK_NEAR(e.weight, 1.4f, 1e-6f);
+    CHECK_NEAR(e.total_weight, 1.6f, 1e-6f);
+    CHECK(e.runner_up == 3u);
+    CHECK_NEAR(e.runner_weight, 0.2f, 1e-6f);
+    CHECK_NEAR(e.margin, 1.2f, 1e-6f);
+    CHECK(e.voters == 3u && e.agreed == 2u);
+    CHECK(e.action_count == 2u);
+    CHECK_NEAR(e.voter_weights[2], 0.4f, 1e-6f);
+    const DecisionReason er = ExplainEnsemble(e);
+    CHECK(er.kind == ReasonKind::Ensemble && er.has);
+    CHECK(er.action == 2u && er.factor_count == 3u);
+    CHECK(er.factors[0].name == 1u && er.factors[1].name == 2u &&
+          er.factors[2].name == 3u);
+    CHECK_NEAR(er.factors[0].contribution, 1.0f, 1e-6f);
+    CHECK_NEAR(er.factors[1].contribution, 0.0f, 1e-6f);
+    CHECK_NEAR(er.factors[2].contribution, 0.4f, 1e-6f);
+    CHECK(er.option_count == 2u);
+    // Нулевые веса и пустой вход.
+    EnsembleVoter zero[1]{};
+    zero[0].base_weight = 0.0f;
+    const EnsembleResult ez = EnsembleVote(zero, acts, conf, 1u);
+    CHECK(!ez.has && ez.reason == kEnsembleNoWeight);
+    const EnsembleResult ee = EnsembleVote(nullptr, nullptr, nullptr, 0u);
+    CHECK(!ee.has && ee.reason == kEnsembleEmpty);
+    // Один голос — margin 0, второй равен победителю; спор — первому.
+    EnsembleVoter one[1]{};
+    one[0].id = 5u;
+    one[0].base_weight = 1.0f;
+    one[0].similar_ece = 0.0f;
+    one[0].similar_samples = 1u;
+    const EnsembleResult e1 = EnsembleVote(one, acts, conf, 1u);
+    CHECK(e1.has && e1.action == 2u && e1.runner_up == 2u);
+    CHECK_NEAR(e1.margin, 0.0f, 1e-6f);
+    EnsembleVoter tiev[2]{};
+    tiev[0].id = 6u;
+    tiev[0].base_weight = 1.0f;
+    tiev[0].similar_ece = 0.0f;
+    tiev[0].similar_samples = 1u;
+    tiev[1] = tiev[0];
+    tiev[1].id = 7u;
+    const uint64_t tacts[2] = {4u, 9u};
+    const EnsembleResult et = EnsembleVote(tiev, tacts, conf, 2u);
+    CHECK(et.has && et.action == 4u && et.runner_up == 9u);
+    CHECK_NEAR(et.margin, 0.0f, 1e-6f);
+    // Голосующий из пачки калибровки похожих ситуаций.
+    sim::CalibrationBatch batch{};
+    (void)sim::AddCalibration(batch, 0.8f, true);
+    (void)sim::AddCalibration(batch, 0.2f, false);
+    const EnsembleVoter cv = VoterFromCalibration(8u, 1.0f, batch);
+    CHECK(cv.similar_samples == 2u);
+    CHECK(cv.similar_ece > 0.0f && cv.similar_ece < 1.0f);
+    sim::CalibrationBatch none{};
+    const EnsembleVoter cn = VoterFromCalibration(9u, 1.0f, none);
+    CHECK(cn.similar_samples == 0u);
+    CHECK_NEAR(cn.similar_ece, kUnknownCalibrationEce, 1e-6f);
+  }
+
+  // 3. Пресеты ролей и санация параметров автора (I-26, I-34).
+  {
+    CHECK(kRoleCount == 5u);
+    for (uint32_t i = 0u; i < kRoleCount; ++i) {
+      const StylePreset &p = kRolePresets[i];
+      CHECK(static_cast<uint32_t>(p.role) == i);
+      CHECK(RoleName(p.role) != nullptr && RoleName(p.role)[0] != '\0');
+      const Tuning t = PresetTuning(p.role);
+      for (uint32_t k = 0u; k < static_cast<uint32_t>(Consideration::Count);
+           ++k) {
+        CHECK(t.weight[k] >= 0.0f);
+      }
+      CHECK(t.min_score >= 0.0f && t.min_score <= 1.0f);
+      CHECK(t.hysteresis >= 0.0f && t.risk_lambda >= 0.0f);
+    }
+    const Tuning carry = PresetTuning(Role::Carry);
+    const Tuning sup = PresetTuning(Role::Support);
+    const Tuning hs = PresetTuning(Role::HardSupport);
+    CHECK(carry.weight[0] > carry.weight[3]);
+    CHECK(sup.weight[3] > sup.weight[0]);
+    CHECK(hs.weight[3] >= sup.weight[3]);
+    const Tuning bad_role = PresetTuning(static_cast<Role>(99));
+    CHECK_NEAR(bad_role.weight[0], carry.weight[0], 1e-6f);
+    Tuning dirty{};
+    dirty.weight[0] = std::numeric_limits<float>::quiet_NaN();
+    dirty.weight[1] = -2.0f;
+    dirty.weight[2] = 3.0f;
+    dirty.risk_lambda = std::numeric_limits<float>::quiet_NaN();
+    dirty.hysteresis = -1.0f;
+    dirty.min_score = 2.0f;
+    const Tuning clean = SanitizeTuning(dirty);
+    CHECK(clean.weight[0] == 0.0f);
+    CHECK(clean.weight[1] == 0.0f);
+    CHECK(clean.weight[2] == 3.0f);
+    CHECK(clean.risk_lambda == 0.0f);
+    CHECK(clean.hysteresis == 0.0f);
+    CHECK(clean.min_score == 1.0f);
+    dirty.min_score = -1.0f;
+    CHECK(SanitizeTuning(dirty).min_score == 0.0f);
+  }
+
+  // 4. Проверка на записях (I-28): Бриер, ECE, использованные окна,
+  // смерти при «безопасно», воспроизводимость, A/B и режим тени.
+  {
+    ReplayLog log{};
+    ReplayWindow w{};
+    w.situation = 1u;
+    w.chosen = 2u;
+    w.expected = 2u;
+    w.confidence = 0.8f;
+    w.outcome = true;
+    w.safe_claim = true;
+    CHECK(log.Add(w));
+    w = ReplayWindow{};
+    w.situation = 2u;
+    w.chosen = 1u;
+    w.expected = 2u;
+    w.confidence = 0.2f;
+    w.outcome = false;
+    CHECK(log.Add(w));
+    w = ReplayWindow{};
+    w.situation = 3u;
+    w.chosen = 3u;
+    w.confidence = 0.5f;
+    w.outcome = true;
+    w.safe_claim = true;
+    w.died = true;
+    CHECK(log.Add(w));
+    w = ReplayWindow{};
+    w.situation = 4u;
+    w.chosen = 1u;
+    w.confidence = 0.5f;
+    w.used = false;
+    CHECK(log.Add(w));
+    const ReplayReport r = EvaluateReplay(log);
+    CHECK(r.windows == 4u && r.used == 3u && r.unused == 1u);
+    CHECK(r.expected_known == 2u && r.correct == 1u);
+    CHECK_NEAR(r.accuracy, 0.5f, 1e-6f);
+    CHECK_NEAR(r.brier, 0.11f, 1e-5f);
+    CHECK_NEAR(r.ece, 0.3f, 1e-5f);
+    CHECK(r.calibration_points == 3u);
+    CHECK(r.safe_deaths == 1u);
+    uint32_t mism = 99u;
+    CHECK(ReplayReproducible(log, &sam243::ReplaySame, nullptr, &mism));
+    CHECK(mism == 0u);
+    CHECK(!ReplayReproducible(log, &sam243::ReplayOther, nullptr, &mism));
+    CHECK(mism == 2u);
+    CHECK(!ReplayReproducible(log, nullptr, nullptr, &mism));
+    CHECK(mism == 3u);
+    ReplayLog empty_log{};
+    CHECK(ReplayReproducible(empty_log, nullptr, nullptr, &mism));
+    CHECK(mism == 0u);
+    const AbReport ab = CompareAb(log, &sam243::ReplayExpected, nullptr,
+                                  &sam243::ReplayOther, nullptr);
+    CHECK(ab.used == 3u && ab.expected_known == 2u);
+    CHECK(ab.a_correct == 2u && ab.b_correct == 1u);
+    CHECK(ab.same == 2u); // ситуации 2 и 3
+    CHECK(ab.a_only == 1u && ab.b_only == 0u && !ab.b_better);
+    // Сравнение с версией, которая угадывает только один эталон.
+    struct Ctx {
+      static uint64_t Dec(uint64_t s, void *) noexcept {
+        return s == 2u ? 2u : 0u;
+      }
+    };
+    const AbReport ab2 = CompareAb(log, &sam243::ReplayExpected, nullptr,
+                                   &Ctx::Dec, nullptr);
+    CHECK(ab2.a_correct == 2u && ab2.b_correct == 1u);
+    CHECK(ab2.a_only == 1u && ab2.b_only == 0u && !ab2.b_better);
+    // Полнота журнала: лишнее окно — отказ, счётчик не растёт.
+    ReplayLog full{};
+    ReplayWindow fw{};
+    for (uint32_t i = 0u; i < kMaxReplayWindows; ++i)
+      CHECK(full.Add(fw));
+    CHECK(!full.Add(fw));
+    CHECK(full.count == kMaxReplayWindows);
+    // Режим тени: расхождения считаются, приказов нет.
+    ShadowState sh{};
+    CHECK(!ShadowStep(sh, 5u, 5u));
+    CHECK(sh.compared == 1u && sh.divergences == 0u);
+    CHECK(ShadowStep(sh, 5u, 7u));
+    CHECK(sh.compared == 2u && sh.divergences == 1u);
+    CHECK(sh.last_primary == 5u && sh.last_shadow == 7u &&
+          sh.last_diverged);
+    CHECK(!ShadowStep(sh, 7u, 7u));
+    CHECK(sh.compared == 3u && sh.divergences == 1u && !sh.last_diverged);
+  }
+
+  // 5. Разбор после события (I-29): выбранный план против альтернативы в
+  // ветвях W; лучшая альтернатива даёт gain, равная — нет.
+  {
+    sim::World root = Sam240Duel();
+    sim::SearchConfig cfg = Sam240Cfg(sim::EnemyPolicy::Likely, 1u);
+    const uint32_t own[] = {0u};
+    sim::SearchParams params{own, 1u, 2u, nullptr};
+    sim::Plan chosen{};
+    chosen.count = 1u;
+    chosen.steps[0] =
+        sim::PlanStep{0u, sim::PlanStepKind::Move, sim::kNoIndex,
+                      Vec3{200.0f, 0.0f, 0.0f}, 0u};
+    BranchAlternative alt{};
+    alt.id = 77u;
+    alt.plan.count = 1u;
+    alt.plan.steps[0] =
+        sim::PlanStep{0u, sim::PlanStepKind::Cast, 1u, Vec3{}, 0u};
+    const AfterEventReview r =
+        ReviewAfterEvent(root, chosen, 1u, &alt, 1u, cfg, params, 42u);
+    CHECK(r.event == 42u && r.chosen_id == 1u);
+    CHECK(r.chosen.has && r.count == 1u);
+    CHECK(r.alternatives[0].has && r.alternatives[0].id == 77u);
+    CHECK(r.alternatives[0].outcome.mean > r.chosen.outcome.mean);
+    CHECK(r.has_better && r.best_id == 77u);
+    CHECK(r.gain_mean > 0.0f);
+    CHECK(r.gain_chance > 0.0f);
+    // Альтернатива не лучше выбранного плана — has_better ложь.
+    BranchAlternative same{};
+    same.id = 78u;
+    same.plan = chosen;
+    const AfterEventReview rs =
+        ReviewAfterEvent(root, chosen, 1u, &same, 1u, cfg, params);
+    CHECK(rs.count == 1u && !rs.has_better && rs.best_id == 0u);
+    const AfterEventReview rn =
+        ReviewAfterEvent(root, chosen, 1u, nullptr, 0u, cfg, params);
+    CHECK(rn.count == 0u && !rn.has_better);
+    // Сэмплированный враг: число прогонов ветви идёт в outcome.samples.
+    sim::SearchConfig smp = Sam240Cfg(sim::EnemyPolicy::Sampled, 2u);
+    const AfterEventReview rsm =
+        ReviewAfterEvent(root, chosen, 1u, &alt, 1u, smp, params);
+    CHECK(rsm.chosen.outcome.samples == 2u);
+    CHECK(rsm.alternatives[0].outcome.samples == 2u);
+  }
+
+  // 6. Эталонный плагин «ИИ целиком» (plugins/sam243_full_ai.cpp) на
+  // MockWorld: восприятие -> utility двух пресетов -> ансамбль -> причина.
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 300.0f);
+    const CHero me(Handle{s.hero});
+    const CHero foe(Handle{s.enemy_hero});
+    CHECK(me && me.IsAlive() && foe);
+    Sam243FullAi plugin{};
+    CHECK(plugin.OnLoad());
+    const Sam243Decision d = plugin.Evaluate(me, 300.0f);
+    CHECK(d.has);
+    CHECK(d.action == Sam243Act::Cast);
+    CHECK(d.cast_ready && d.has_foe && d.has_pos);
+    CHECK(d.reason.has && d.reason.kind == ReasonKind::Ensemble);
+    CHECK(d.reason.action == static_cast<uint64_t>(Sam243Act::Cast));
+    CHECK(d.reason.factor_count == 2u);
+    CHECK(d.reason.factors[0].name == kSam243VoterMid);
+    CHECK(d.reason.factors[1].name == kSam243VoterSupport);
+    CHECK(d.reason.factors[0].weight > 0.0f);
+    CHECK(d.reason.factors[1].weight > 0.0f);
+    CHECK(d.reason.factors[0].contribution > 0.0f);
+    CHECK(d.reason.factors[1].contribution > 0.0f);
+    CHECK(d.reason.option_count >= 1u);
+    char line[768]{};
+    const uint32_t n = FormatReason(d.reason, line, sizeof(line));
+    CHECK(n > 0u);
+    CHECK(std::strstr(line, "factors=2") != nullptr);
+    CHECK(std::strstr(line, "f0:10=") != nullptr);
+    CHECK(std::strstr(line, "f1:11=") != nullptr);
+    CHECK(std::strstr(line, "action=2") != nullptr);
+    plugin.OnUnload();
+  }
+
+  std::printf("[Suite SAM-243] PASSED\n");
+  return true;
+}
+
 bool RunSuiteSam236() {
   std::printf("[Suite SAM-236] patch-day: disabled-verb table vs X-table...\n");
   using dota::abi::FindPatchDisabledReason;
@@ -47224,6 +47633,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam240();
   ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteSam239(host);
+  ok = ok && RunSuiteSam243(host);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam217(host, api);
