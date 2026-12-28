@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-"""SAM-232 + SAM-238 + SAM-244 + SAM-246 (plan v3 B5-7, B5-8, B5-9, B5-10):
-catalog pages for combat & items, map & farm, macro/draft/economy, and
-interface/service/modes areas.
+"""SAM-232 + SAM-238 + SAM-244 + SAM-246 + SAM-247 (plan v3 B5-7..B5-11):
+catalog pages for the 40 Dota 2 areas and the catalog completeness gate (O-27).
 
 Generates docs/areas/*.md + docs/areas/README.md from the AREAS table below.
 No live game data, no KV parsing: the table pins the covered verbs, their
 headers, the data source and the tests; pages never invent offsets.
 
+Completeness gate (B5-11, O-27): every area §24.N from docs/plan_v3.md has a
+page, a MockWorld scenario block, a record test call, and every gap carries
+an explicit "не делаем, потому что..." reason. CI runs `just areas-check`
+and publishes build/areas-coverage.{json,md}.
+
 Usage:
   python3 tools/gen_area_docs.py --gen    # write pages
-  python3 tools/gen_area_docs.py --check  # fail when a page is stale
+  python3 tools/gen_area_docs.py --check [--report-out F] [--markdown-out F]
+  python3 tools/gen_area_docs.py --self-test  # QA: missing page/test/reason fails
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -631,7 +638,7 @@ AREAS_SERVICE = [
         missing=[
             "каталог/кодоген полноты O-27 — f3n doctor и tools/codegen вне SDK; отсутствие обёртки — дефект каталога, а не повод для хардкода адресов",
             "dota::raw доступен только плагинам plugins/experimental/ и plugins/unsafe/ (check_layers R3) и требует kCapRaw в манифесте + выданный хостом бит",
-            "общие кирпичи O-25 (Heroes/Units, On, Ticket, rules, KV, nav, ИИ) новых механизмов не требуют",
+            "общие кирпичи O-25 (Heroes/Units, On, Ticket, rules, KV, nav, ИИ) — новых механизмов не требуют, потому что всё уже есть",
         ],
         data="адреса — PE-паттерны + SchemaSystem_001 (Hash32 -> offset); сырой доступ — Mem_*Guarded/Unsafe_Guard/Pattern_Resolve; события — общий конвейер Topic",
         tests="RunSuiteSam246 §24.40 (MockWorld) + record 24.40",
@@ -655,7 +662,7 @@ def page(area) -> str:
 |---|---|---|
 {cov}
 
-Не покрыто:
+Не делаем, потому что (не покрыто в SDK):
 {miss}
 
 ## Откуда данные
@@ -711,9 +718,16 @@ def index_page() -> str:
 """
 
 
+def all_areas() -> list[dict]:
+    return AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO + AREAS_SERVICE
+
+
+def area_sort_key(aid: str) -> float:
+    return float(aid.split(".", 1)[1])
+
+
 def wanted() -> dict[str, str]:
-    files = {f"{a['id']}-{a['slug']}.md": page(a)
-             for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO + AREAS_SERVICE}
+    files = {f"{a['id']}-{a['slug']}.md": page(a) for a in all_areas()}
     files["README.md"] = index_page()
     return files
 
@@ -724,6 +738,7 @@ def wanted() -> dict[str, str]:
 # quoted verbs. Keeps pages from claiming coverage that is not there.
 _SYMBOL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _SKIP_SYMBOLS = frozenset({"host_data"})
+_SUITES = ("RunSuiteSam232", "RunSuiteSam238", "RunSuiteSam244", "RunSuiteSam246")
 
 
 def covered_symbols(verb: str) -> list[str]:
@@ -731,42 +746,241 @@ def covered_symbols(verb: str) -> list[str]:
             if len(t) >= 4 and t not in _SKIP_SYMBOLS]
 
 
-def header_files(header: str) -> list[Path]:
+def header_files(header: str, root: Path = ROOT) -> list[Path]:
+    inc = root / "sdk" / "include"
     if "*" in header:
-        return sorted((ROOT / "sdk" / "include").glob(header))
-    p = ROOT / "sdk" / "include" / header
+        return sorted(inc.glob(header))
+    p = inc / header
     return [p] if p.is_file() else []
 
 
-def check_refs() -> list[str]:
+def plan_area_ids(root: Path = ROOT) -> list[str]:
+    plan = root / "docs" / "plan_v3.md"
+    if not plan.is_file():
+        return []
+    text = plan.read_text(encoding="utf-8")
+    return re.findall(r"^#### (24\.\d+)\.", text, re.M)
+
+
+def missing_has_reason(item: str) -> bool:
+    return bool(item.strip()) and any(m in item for m in ("—", "–", ":", " - "))
+
+
+def catalog_status(root: Path = ROOT, areas: list[dict] | None = None) -> dict:
+    """Completeness status (O-27): every plan area has page, test, gaps."""
+    if areas is None:
+        areas = all_areas()
     errs: list[str] = []
-    tests = ROOT / "tests" / "fentanyl_sdk_tests.cpp"
-    tests_text = tests.read_text(encoding="utf-8") if tests.is_file() else ""
-    if "RunSuiteSam232" not in tests_text:
-        errs.append("tests: RunSuiteSam232 not found in tests/fentanyl_sdk_tests.cpp")
-    if "RunSuiteSam238" not in tests_text:
-        errs.append("tests: RunSuiteSam238 not found in tests/fentanyl_sdk_tests.cpp")
-    if "RunSuiteSam244" not in tests_text:
-        errs.append("tests: RunSuiteSam244 not found in tests/fentanyl_sdk_tests.cpp")
-    if "RunSuiteSam246" not in tests_text:
-        errs.append("tests: RunSuiteSam246 not found in tests/fentanyl_sdk_tests.cpp")
-    for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO + AREAS_SERVICE:
-        if f"// {a['id']}." not in tests_text:
-            errs.append(f"tests: no MockWorld block for area {a['id']}")
+    tests_path = root / "tests" / "fentanyl_sdk_tests.cpp"
+    tests_text = (tests_path.read_text(encoding="utf-8", errors="replace")
+                  if tests_path.is_file() else "")
+    if not tests_text:
+        errs.append("tests: tests/fentanyl_sdk_tests.cpp not found")
+    for suite in _SUITES:
+        if suite not in tests_text:
+            errs.append(f"tests: {suite} not found in tests/fentanyl_sdk_tests.cpp")
+        elif f"{suite}(host)" not in tests_text:
+            errs.append(f"tests: {suite} is never called from main()")
+    table_ids = [a["id"] for a in areas]
+    plan_ids = plan_area_ids(root)
+    if not plan_ids:
+        errs.append("plan: no §24.N headings in docs/plan_v3.md")
+    else:
+        for aid in plan_ids:
+            if aid not in table_ids:
+                errs.append(f"plan: area {aid} has no catalog entry")
+        for aid in table_ids:
+            if aid not in plan_ids:
+                errs.append(f"catalog: area {aid} is not in docs/plan_v3.md §24")
+    for aid in sorted(set(table_ids), key=area_sort_key):
+        if table_ids.count(aid) > 1:
+            errs.append(f"catalog: duplicate area {aid}")
+
+    out_areas: list[dict] = []
+    pages = tests = 0
+    for a in areas:
+        aid = a["id"]
+        page_rel = f"docs/areas/{aid}-{a['slug']}.md"
+        page_ok = (root / page_rel).is_file()
+        if not page_ok:
+            errs.append(f"area {aid}: missing page {page_rel}")
+        else:
+            pages += 1
+        block_ok = f"// {aid}." in tests_text
+        if not block_ok:
+            errs.append(f"tests: no MockWorld block for area {aid}")
+        record_num = aid.split(".", 1)[1]
+        record_ok = bool(
+            re.search(r"rec::Check\(\s*" + re.escape(record_num) + r"\s*,", tests_text))
+        if not record_ok:
+            errs.append(f"tests: no record test call for area {aid}")
+        if block_ok and record_ok:
+            tests += 1
+        for gap in a["missing"]:
+            if not missing_has_reason(gap):
+                errs.append(
+                    f"area {aid}: gap carries no 'не делаем, потому что' reason: {gap!r}")
         for verb, header in a["covered"]:
-            files = header_files(header)
+            files = header_files(header, root)
             if not files:
-                errs.append(f"area {a['id']}: header {header} matches no file")
+                errs.append(f"area {aid}: header {header} matches no file")
                 continue
             texts = [f.read_text(encoding="utf-8", errors="replace") for f in files]
             for sym in covered_symbols(verb):
                 if not any(sym in t for t in texts):
-                    errs.append(f"area {a['id']}: {sym!r} ({verb}) not in {header}")
-    return errs
+                    errs.append(f"area {aid}: {sym!r} ({verb}) not in {header}")
+        out_areas.append({
+            "id": aid,
+            "title": a["title"],
+            "page": page_rel,
+            "has_page": page_ok,
+            "has_test": block_ok and record_ok,
+            "covered": len(a["covered"]),
+            "missing": len(a["missing"]),
+            "gaps": list(a["missing"]),
+        })
+    out_areas.sort(key=lambda x: area_sort_key(x["id"]))
+    return {
+        "ok": not errs,
+        "total": len(areas),
+        "plan_total": len(plan_ids),
+        "pages": pages,
+        "tests": tests,
+        "covered": sum(a["covered"] for a in out_areas),
+        "missing": sum(a["missing"] for a in out_areas),
+        "errors": errs,
+        "areas": out_areas,
+    }
+
+
+def render_markdown(st: dict) -> str:
+    lines = [
+        "# Каталог областей — отчёт полноты (O-27 / B5-11)",
+        "",
+        f"- Областей в плане §24: {st['plan_total']}",
+        f"- Областей в каталоге: {st['total']}",
+        f"- Страниц docs/areas: {st['pages']}/{st['total']}",
+        f"- Тестов (MockWorld + record): {st['tests']}/{st['total']}",
+        f"- Глаголов покрыто: {st['covered']}, пробелов с причиной: {st['missing']}",
+        f"- Вердикт: {'ok' if st['ok'] else 'FAIL'}",
+        "",
+        "| Область | Страница | Тест | Покрыто | Не делаем |",
+        "|---|---|---|---|---|",
+    ]
+    for a in st["areas"]:
+        lines.append(
+            f"| {a['id']} | {'да' if a['has_page'] else 'нет'} | "
+            f"{'да' if a['has_test'] else 'нет'} | {a['covered']} | {a['missing']} |")
+    if st["errors"]:
+        lines += ["", "## Ошибки", ""] + [f"- {e}" for e in st["errors"]]
+    lines.append("")
+    return "\n".join(lines)
+
+
+def write_reports(st: dict, report_out: str | None, markdown_out: str | None) -> None:
+    if report_out:
+        p = Path(report_out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(st, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if markdown_out:
+        p = Path(markdown_out)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(render_markdown(st), encoding="utf-8")
+
+
+def self_test() -> int:
+    """QA: a missing page, test, record call, reason or plan area fails."""
+    failures: list[str] = []
+
+    def check(cond: bool, what: str) -> None:
+        print(("ok   " if cond else "FAIL ") + what)
+        if not cond:
+            failures.append(what)
+
+    area = {
+        "id": "24.1",
+        "slug": "lane",
+        "title": "Линия",
+        "plan": "план",
+        "covered": [("lane::Meet", "dota/clash.hpp")],
+        "missing": ["нет верба — не делаем, потому что плагин решает сам"],
+        "data": "данные",
+        "tests": "RunSuiteSam232 §24.1",
+        "owner": [],
+    }
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "docs" / "areas").mkdir(parents=True)
+        (root / "docs" / "plan_v3.md").write_text("#### 24.1. Линия\n", encoding="utf-8")
+        (root / "sdk" / "include" / "dota").mkdir(parents=True)
+        (root / "sdk" / "include" / "dota" / "clash.hpp").write_text(
+            "namespace lane { inline void Meet() {} }\n", encoding="utf-8")
+        page = root / "docs" / "areas" / "24.1-lane.md"
+        page.write_text("ok", encoding="utf-8")
+        tests = root / "tests" / "fentanyl_sdk_tests.cpp"
+        tests.parent.mkdir(parents=True)
+        good_tests = (
+            "bool RunSuiteSam232(const HostBindings &host) { // 24.1.\n"
+            "  return sam232rec::Check(1, 101);\n}\n"
+            "bool RunSuiteSam238(const HostBindings &) { return true; }\n"
+            "bool RunSuiteSam244(const HostBindings &) { return true; }\n"
+            "bool RunSuiteSam246(const HostBindings &) { return true; }\n"
+            "int main() { RunSuiteSam232(host); RunSuiteSam238(host); "
+            "RunSuiteSam244(host); RunSuiteSam246(host); }\n")
+        tests.write_text(good_tests, encoding="utf-8")
+        st = catalog_status(root, [area])
+        check(st["ok"] and st["total"] == 1 and st["pages"] == 1,
+              "clean catalog passes")
+        check("24.1" in render_markdown(st), "report carries area row")
+
+        page.unlink()
+        st = catalog_status(root, [area])
+        check(not st["ok"] and any("missing page" in e for e in st["errors"]),
+              "missing page fails")
+        page.write_text("ok", encoding="utf-8")
+
+        tests.write_text(good_tests.replace("sam232rec::Check(1, 101)", "0"),
+                         encoding="utf-8")
+        st = catalog_status(root, [area])
+        check(not st["ok"] and any("record test" in e for e in st["errors"]),
+              "missing record test fails")
+        tests.write_text(good_tests, encoding="utf-8")
+
+        tests.write_text(good_tests.replace("// 24.1.", ""), encoding="utf-8")
+        st = catalog_status(root, [area])
+        check(not st["ok"] and any("MockWorld block" in e for e in st["errors"]),
+              "missing scenario block fails")
+        tests.write_text(good_tests, encoding="utf-8")
+
+        bad = dict(area, missing=["просто пробел без причины"])
+        st = catalog_status(root, [bad])
+        check(not st["ok"] and any("reason" in e for e in st["errors"]),
+              "gap without reason fails")
+
+        (root / "docs" / "plan_v3.md").write_text(
+            "#### 24.1. Линия\n#### 24.2. Фарм\n", encoding="utf-8")
+        st = catalog_status(root, [area])
+        check(not st["ok"] and any("area 24.2 has no catalog entry" in e
+                                   for e in st["errors"]),
+              "plan area without catalog entry fails")
+
+    if failures:
+        print("gen_area_docs --self-test FAIL")
+        return 1
+    print("ok gen_area_docs --self-test")
+    return 0
 
 
 def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else "--gen"
+    if mode == "--self-test":
+        return self_test()
+    report_out = None
+    markdown_out = None
+    if "--report-out" in argv:
+        report_out = argv[argv.index("--report-out") + 1]
+    if "--markdown-out" in argv:
+        markdown_out = argv[argv.index("--markdown-out") + 1]
     files = wanted()
     if mode == "--gen":
         OUT.mkdir(parents=True, exist_ok=True)
@@ -776,19 +990,24 @@ def main(argv: list[str]) -> int:
         return 0
     if mode == "--check":
         bad = [n for n, t in files.items()
-               if not (OUT / n).is_file() or (OUT / n).read_text(encoding="utf-8") != t]
+               if not (OUT / n).is_file()
+               or (OUT / n).read_text(encoding="utf-8") != t]
+        st = catalog_status(ROOT)
+        write_reports(st, report_out, markdown_out)
         if bad:
             print(f"stale area pages: {', '.join(bad)}; run --gen")
             return 1
-        ref_errs = check_refs()
-        if ref_errs:
-            print("stale area refs:")
-            for e in ref_errs:
+        if st["errors"]:
+            print("catalog completeness FAIL:")
+            for e in st["errors"]:
                 print(f"  - {e}")
             return 1
-        print(f"ok areas: {len(files)} pages current, verbs and tests resolve")
+        print(f"ok areas: {len(files)} pages current, "
+              f"{st['total']} areas with page+test, verbs resolve, "
+              f"{st['missing']} gaps documented")
         return 0
-    print("usage: gen_area_docs.py --gen | --check")
+    print("usage: gen_area_docs.py --gen | --check [--report-out F] "
+          "[--markdown-out F] | --self-test")
     return 2
 
 

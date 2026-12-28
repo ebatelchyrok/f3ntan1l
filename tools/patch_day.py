@@ -39,6 +39,7 @@ REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "ir"))
 import ir as member_ir  # noqa: E402
+import gen_area_docs  # noqa: E402
 
 FIXTURES = HERE / "check" / "fixtures" / "patch_day"
 GEN_HEADER = (REPO / "sdk" / "include" / "dota" / "detail" /
@@ -137,9 +138,57 @@ def disabled_verbs(breaking: list, suspicious: list,
     return [hit[v] for v in sorted(hit)]
 
 
+def catalog_areas(diff: dict, breaking: list, suspicious: list, safe: list,
+                  disabled: list[dict]) -> tuple[dict, list[str]]:
+    """B5-11/O-27: every catalog area test is present and reruns on new IR.
+
+    Affected areas are matched by class/field/verb tokens against the area
+    tables (plan/data/covered). All 40 area suites run in `just test`; the
+    manifest names them so owners can rerun the full set on the new IR.
+    """
+    st = gen_area_docs.catalog_status()
+    tokens: set[str] = set()
+    for display, field, _detail in breaking + suspicious + safe:
+        tokens.add(bare(display))
+        tokens.add(field)
+    for e in disabled:
+        tokens.add(e["verb"])
+    affected: list[str] = []
+    for area in gen_area_docs.all_areas():
+        blob = " ".join(
+            [area["title"], area["plan"], area["data"], area["tests"]]
+            + [f"{v} {h}" for v, h in area["covered"]]
+            + area["missing"])
+        if any(t and len(t) >= 4 and t in blob for t in tokens):
+            affected.append(area["id"])
+    if disabled and "24.37" not in affected:
+        affected.append("24.37")  # owns patch::VerbDisabled
+    affected.sort(key=gen_area_docs.area_sort_key)
+    return st, affected
+
+
+def areas_manifest(st: dict, affected: list[str], old_build: str,
+                   new_build: str) -> dict:
+    return {
+        "old_build": old_build,
+        "new_build": new_build,
+        "ok": st["ok"],
+        "total": st["total"],
+        "pages": st["pages"],
+        "tests": st["tests"],
+        "missing_gaps": st["missing"],
+        "errors": st["errors"],
+        "all_rerun": [a["id"] for a in st["areas"]],
+        "affected": affected,
+        "command": "just test (RunSuiteSam232/238/244/246)",
+    }
+
+
 def render_report(old_name: str, new_name: str, breaking: list,
                   suspicious: list, safe: list, disabled: list[dict],
-                  renames: list[tuple[str, str, str]]) -> str:
+                  renames: list[tuple[str, str, str]],
+                  areas_st: dict | None = None,
+                  affected: list[str] | None = None) -> str:
     lines = ["# patch-day: %s -> %s" % (old_name, new_name), ""]
     lines.append("## Что сломалось (breaking: поле/класс пропали)")
     if breaking:
@@ -182,6 +231,22 @@ def render_report(old_name: str, new_name: str, breaking: list,
     if not renames and not breaking and not suspicious:
         lines.append("- нечего переписывать")
     lines.append("")
+    if areas_st is not None:
+        lines.append("## Тесты областей на новом IR (B5-11, O-27)")
+        lines.append(
+            "- областей: %d, страниц: %d, тестов MockWorld+record: %d, "
+            "пробелов с причиной: %d"
+            % (areas_st["total"], areas_st["pages"], areas_st["tests"],
+               areas_st["missing"]))
+        lines.append("- прогон на новом IR: все %d областей — `just test` "
+                     "(RunSuiteSam232/238/244/246); манифест: "
+                     "build/patch-day-areas.json" % areas_st["total"])
+        lines.append("- затронутые области: %s"
+                     % (", ".join(affected) if affected else "нет совпадений"))
+        if areas_st["errors"]:
+            lines.append("- ОШИБКИ полноты каталога:")
+            lines += ["  - %s" % e for e in areas_st["errors"]]
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -268,8 +333,9 @@ def cmd_diff(args: argparse.Namespace) -> int:
         new_build = new_build if new_build != "unpinned" else pin
     disabled = disabled_verbs(breaking, suspicious, old_build, new_build)
     renames = rename_guesses(old, new)
+    areas_st, affected = catalog_areas(diff, breaking, suspicious, safe, disabled)
     report = render_report(args.old, args.new, breaking, suspicious, safe,
-                           disabled, renames)
+                           disabled, renames, areas_st, affected)
     if not args.json:
         print(report, end="")
     enabled = sorted(set(VERB_SCHEMA_DEPS) - {e["verb"] for e in disabled})
@@ -292,6 +358,15 @@ def cmd_diff(args: argparse.Namespace) -> int:
         Path(args.disable_header_out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.disable_header_out).write_text(
             render_header(disabled, old_build, new_build), encoding="utf-8")
+    if getattr(args, "areas_out", None):
+        Path(args.areas_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.areas_out).write_text(json.dumps(
+            areas_manifest(areas_st, affected, old_build, new_build),
+            ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not areas_st["ok"]:
+        print("patch-day FAIL: catalog areas incomplete (see report)",
+              file=sys.stderr)
+        return 1
     return 0
 
 
@@ -326,6 +401,14 @@ def cmd_check(args: argparse.Namespace) -> int:
     if not m or m.group(1) != read_pin():
         failures.append("stale pin (header %r, want %r: rerun f3n patch-day)"
                         % (m.group(1) if m else "? ", read_pin()))
+    areas_st = gen_area_docs.catalog_status()
+    for e in areas_st["errors"]:
+        failures.append("catalog: %s" % e)
+    if getattr(args, "areas_out", None):
+        Path(args.areas_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.areas_out).write_text(json.dumps(
+            areas_manifest(areas_st, [], read_pin(), read_pin()),
+            ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if failures:
         if getattr(args, "json", False):
             print(json.dumps({"ok": False, "pin": read_pin(),
@@ -408,6 +491,17 @@ def self_test() -> int:
     expect("for (const auto &d : kPatchDisabledVerbs)" not in empty,
            "empty header has no range-for", failures)
 
+    # B5-11/O-27: every catalog area test runs on the new IR; manifest names all.
+    areas_st, affected = catalog_areas({}, breaking, suspicious, safe, disabled)
+    expect(areas_st["ok"] and areas_st["total"] == 40,
+           "catalog completeness: 40 areas with page+test", failures)
+    expect(len(areas_manifest(areas_st, affected, "old", "new")["all_rerun"]) == 40,
+           "area manifest lists all 40 rerun areas", failures)
+    area_report = render_report("old", "new", breaking, suspicious, safe,
+                                disabled, renames, areas_st, affected)
+    expect("Тесты областей на новом IR" in area_report,
+           "report names the area test section", failures)
+
     if failures:
         print("patch-day --self-test FAIL:")
         for f in failures:
@@ -429,6 +523,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report-out", default=None)
     ap.add_argument("--verbs-out", default=None)
     ap.add_argument("--disable-header-out", default=None)
+    ap.add_argument("--areas-out", default=None,
+                    help="catalog area test manifest (B5-11)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
