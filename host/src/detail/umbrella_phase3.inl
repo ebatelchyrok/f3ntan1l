@@ -102,6 +102,23 @@ float Trackers_GetRecentDamage(dota::Handle target, float window_sec, dota::Hand
     return sum;
 }
 
+bool Trackers_GetLastDamage(dota::Handle target, dota::DamageEventAbi* out_event) {
+    if (!out_event || !target.IsValid()) return false;
+    std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
+    for (auto it = host::g_Runtime.damage_history.rbegin();
+         it != host::g_Runtime.damage_history.rend(); ++it) {
+        if (it->target != target) continue;
+        out_event->attacker = it->source;
+        out_event->victim = it->target;
+        out_event->inflictor = it->ability;
+        out_event->damage = it->damage;
+        out_event->damage_bits = it->damage_bits;
+        out_event->game_time = it->game_time;
+        return true;
+    }
+    return false;
+}
+
 bool Trackers_GetUnitAnimation(dota::Handle unit, dota::UnitAnimationStateAbi* out_state) {
     if (!out_state || !unit.IsValid()) return false;
     std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);

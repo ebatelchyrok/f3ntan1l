@@ -2430,6 +2430,23 @@ struct EntityHurtEventAbi {
   float game_time = 0.0f;
 };
 
+// SAM-31: attributed damage event from the `entity_hurt` game event.
+// attacker/victim/inflictor are resolved from entindex_attacker /
+// entindex_killed / entindex_inflictor; an absent or stale index stays an
+// empty Handle (world damage has no attacker, plain attacks no inflictor).
+struct DamageEventAbi {
+  Handle attacker{};
+  Handle victim{};
+  Handle inflictor{};
+  float damage = 0.0f;
+  uint32_t damage_bits = 0; // entity_hurt damagebits bitmask
+  float game_time = 0.0f;
+};
+
+static_assert(std::is_trivially_copyable_v<DamageEventAbi>);
+static_assert(sizeof(DamageEventAbi) == 40);
+static_assert(alignof(DamageEventAbi) == 8);
+
 struct EntityKilledEventAbi {
   Handle source{};
   Handle target{};

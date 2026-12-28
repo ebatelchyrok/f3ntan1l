@@ -34,6 +34,7 @@ static_assert(kLayoutOk<EntityKind, 1, 1>, "ABI: dota::EntityKind");
 // Структуры, которые хост отдаёт плагину по указателю.
 static_assert(kLayoutOk<HeroInfo, 120, 8>, "ABI: dota::HeroInfo");
 static_assert(kLayoutOk<AbilityVData, 72, 8>, "ABI: dota::AbilityVData");
+static_assert(kLayoutOk<DamageEventAbi, 40, 8>, "ABI: dota::DamageEventAbi");
 
 // Двухсловные view, передаваемые по значению.
 static_assert(kLayoutOk<std::string_view, 16, 8>, "ABI: std::string_view");

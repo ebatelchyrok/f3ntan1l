@@ -81,7 +81,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/menu_and_callbacks.hpp` | 95 | 4 |
 | `sdk/include/dota/middleware.hpp` | 35 | 35 |
 | `sdk/include/dota/mind.hpp` | 59 | 59 |
-| `sdk/include/dota/monitors.hpp` | 27 | 2 |
+| `sdk/include/dota/monitors.hpp` | 28 | 3 |
 | `sdk/include/dota/nav.hpp` | 51 | 51 |
 | `sdk/include/dota/nav_anim.hpp` | 13 | 0 |
 | `sdk/include/dota/nav_async.hpp` | 7 | 7 |
@@ -238,4 +238,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6226 functions, 2364 documented.
+Total: 6227 functions, 2365 documented.

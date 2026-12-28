@@ -425,6 +425,23 @@ inline fn::Vec<TrackedParticleAbi, 128> FindByNameHashStream(Hash32 name_hash) n
 - **Source:** —
 - **Since:** —
 
+## `dota::trackers::LastDamage`
+
+```cpp
+inline fn::Option<DamageEventAbi> LastDamage(CEntity target) noexcept {
+```
+
+- **What:** последнее атрибутированное событие урона по цели (attacker, inflictor, damage, damagebits из entity_hurt).
+- **Low-level:** Trackers_GetLastDamage, один верб на вызов.
+- **Cost:** один верб; хост линейно просматривает историю урона (<= 512 записей) под мьютексом.
+- **Thread:** игровой поток.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** —
+- **Price:** один верб; хост линейно просматривает историю урона (<= 512 записей) под мьютексом.
+- **Source:** —
+- **Since:** —
+
 ## `dota::trackers::UnitAnimation`
 
 ```cpp

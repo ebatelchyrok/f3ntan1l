@@ -26458,7 +26458,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // Q-30) = 601.
   // SAM-217: +1 Appendix [Group:Inspector] верб (Inspector_PublishTaskStack,
   // 601) = 602.
-  CHECK(kApiVerbCount == 602u);
+  // SAM-31: +1 Appendix [Group:Umbrella] верб (Trackers_GetLastDamage,
+  // 602) = 603.
+  CHECK(kApiVerbCount == 603u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");
@@ -47904,6 +47906,168 @@ bool RunSuiteSam217(const HostBindings &host,
   return true;
 }
 
+// SAM-31: damage attribution on MockWorld — entity_hurt posted through
+// Events_PostGameEx resolves entindex_attacker/entindex_inflictor into
+// handles, feeds the attributed damage history (Trackers_GetLastDamage +
+// OnEntityHurt) and keeps absent/stale indices empty instead of fabricating
+// attribution.
+bool RunSuiteSam31(const HostBindings &host,
+                   const dota::detail::CoreApiTable *api) {
+  using namespace dota;
+  std::printf("[Suite SAM-31] damage attribution (entity_hurt)...\n");
+  host.MockReset();
+  const float t = 310.0f;
+  host.MockSetTime(t, t - 30.0f,
+                   static_cast<int32_t>(Enum::GameState::GameInProgress), true);
+
+  HeroInfo atk_info{};
+  atk_info.kind = EntityKind::Hero;
+  atk_info.team = Enum::TeamNum::Radiant;
+  atk_info.is_alive = true;
+  const uint64_t attacker_raw = host.MockSpawnUnit(
+      &atk_info, "npc_dota_hero_lina", "C_DOTA_BaseNPC_Hero", true);
+  HeroInfo vic_info = atk_info;
+  vic_info.team = Enum::TeamNum::Dire;
+  const uint64_t victim_raw = host.MockSpawnUnit(
+      &vic_info, "npc_dota_hero_axe", "C_DOTA_BaseNPC_Hero", false);
+  CHECK(attacker_raw != 0 && victim_raw != 0);
+  ActionInfo ability_info{};
+  ability_info.slot = 0;
+  ability_info.level = 1;
+  ability_info.is_learned = true;
+  ability_info.is_ready = true;
+  const uint64_t inflictor_raw = host.MockAddAction(
+      attacker_raw, &ability_info, "lina_laguna_blade", 0, 0);
+  CHECK(inflictor_raw != 0);
+  const Handle attacker{attacker_raw};
+  const Handle victim{victim_raw};
+  const Handle inflictor{inflictor_raw};
+
+  struct HurtRx {
+    uint32_t count = 0;
+    EntityHurtEventAbi last{};
+  } rx{};
+  const uint64_t sub = api->Hook_Subscribe(
+      Topic::OnEntityHurt,
+      [](void *ctx, const void *payload, size_t sz) -> Enum::Flow {
+        auto *r = static_cast<HurtRx *>(ctx);
+        if (payload && sz >= sizeof(EntityHurtEventAbi)) {
+          r->last = *static_cast<const EntityHurtEventAbi *>(payload);
+          ++r->count;
+        }
+        return Enum::Flow::Continue;
+      },
+      &rx, 0);
+  CHECK(sub != 0);
+
+  auto post_entity_hurt = [&](const Handle &atk, const Handle &vic,
+                              const Handle &inf, bool with_attacker,
+                              bool with_inflictor, bool with_damage,
+                              float dmg, int64_t bits) {
+    GameEventExAbi ev{};
+    ev.name = static_cast<Hash32>(events::GameEventId::EntityHurt);
+    ev.entity = atk;
+    uint8_t n = 0;
+    auto put_long = [&](events::GameEventKey key, int64_t value) {
+      ev.values[n].key_hash = static_cast<uint32_t>(key);
+      ev.values[n].type =
+          static_cast<uint8_t>(events::GameEventKeyType::Long);
+      ev.values[n].i = value;
+      ++n;
+    };
+    put_long(events::GameEventKey::EntindexKilled,
+             static_cast<int64_t>(vic.Index()));
+    if (with_attacker)
+      put_long(events::GameEventKey::EntindexAttacker,
+               static_cast<int64_t>(atk.Index()));
+    if (with_inflictor)
+      put_long(events::GameEventKey::EntindexInflictor,
+               static_cast<int64_t>(inf.Index()));
+    if (with_damage) {
+      ev.values[n].key_hash =
+          static_cast<uint32_t>(events::GameEventKey::Damage);
+      ev.values[n].type =
+          static_cast<uint8_t>(events::GameEventKeyType::Float);
+      ev.values[n].f = dmg;
+      ++n;
+    }
+    put_long(events::GameEventKey::Damagebits, bits);
+    ev.value_count = n;
+    api->Events_PostGameEx(&ev);
+  };
+
+  // 1. Attributed hit via entity_hurt: ABI event + table record carry
+  // attacker/inflictor/damagebits resolved from the entindex keys.
+  post_entity_hurt(attacker, victim, inflictor, true, true, true, 175.5f, 2);
+  CHECK(rx.count == 1);
+  CHECK(rx.last.source == attacker);
+  CHECK(rx.last.target == victim);
+  CHECK(rx.last.ability == inflictor);
+  CHECK_NEAR(rx.last.damage, 175.5f, 1e-4f);
+  CHECK_NEAR(rx.last.game_time, t, 1e-3f);
+
+  DamageEventAbi got{};
+  CHECK(api->Trackers_GetLastDamage(victim, &got));
+  CHECK(got.attacker == attacker);
+  CHECK(got.victim == victim);
+  CHECK(got.inflictor == inflictor);
+  CHECK_NEAR(got.damage, 175.5f, 1e-4f);
+  CHECK(got.damage_bits == 2u);
+  CHECK_NEAR(got.game_time, t, 1e-3f);
+  const auto opt = trackers::LastDamage(CEntity{victim});
+  CHECK(opt.HasValue());
+  if (opt.HasValue()) {
+    CHECK(opt->attacker == attacker);
+    CHECK(opt->inflictor == inflictor);
+    CHECK(opt->damage_bits == 2u);
+  }
+  CHECK_NEAR(trackers::RecentDamage(CEntity{victim}, Duration{2.0f},
+                                    CEntity{attacker}),
+             175.5f, 1e-3f);
+
+  // 2. World damage (no attacker/inflictor keys): empty handles, not a
+  // fabricated attacker; latest record wins.
+  post_entity_hurt(Handle{}, victim, Handle{}, false, false, true, 25.0f, 0);
+  CHECK(rx.count == 2);
+  CHECK(!rx.last.source.IsValid());
+  CHECK(!rx.last.ability.IsValid());
+  CHECK(rx.last.target == victim);
+  CHECK(api->Trackers_GetLastDamage(victim, &got));
+  CHECK(!got.attacker.IsValid());
+  CHECK(!got.inflictor.IsValid());
+  CHECK_NEAR(got.damage, 25.0f, 1e-4f);
+  CHECK(got.damage_bits == 0u);
+
+  // 3. Stale victim index and malformed event (no damage key): dropped,
+  // prior record untouched, no event published.
+  post_entity_hurt(attacker, Handle{0x7FFEULL}, Handle{}, true, false, true,
+                   999.0f, 0);
+  post_entity_hurt(attacker, victim, inflictor, true, true, false, 50.0f, 4);
+  CHECK(rx.count == 2);
+  CHECK(api->Trackers_GetLastDamage(victim, &got));
+  CHECK_NEAR(got.damage, 25.0f, 1e-4f);
+
+  // 4. Validation: null out / invalid target; unknown target false.
+  CHECK(!api->Trackers_GetLastDamage(victim, nullptr));
+  CHECK(!api->Trackers_GetLastDamage(Handle{}, &got));
+  CHECK(!api->Trackers_GetLastDamage(Handle{0x7FFDULL}, &got));
+
+  // 5. Existing Hook_Publish(OnEntityHurt) path still records attribution
+  // (damage_bits stays 0: the legacy Abi has no bits field).
+  EntityHurtEventAbi direct{attacker, victim, inflictor, 10.0f, t};
+  api->Hook_Publish(Topic::OnEntityHurt, &direct, sizeof(direct));
+  CHECK(rx.count == 3);
+  CHECK(api->Trackers_GetLastDamage(victim, &got));
+  CHECK(got.attacker == attacker);
+  CHECK(got.inflictor == inflictor);
+  CHECK_NEAR(got.damage, 10.0f, 1e-4f);
+  CHECK(got.damage_bits == 0u);
+
+  api->Hook_Unsubscribe(sub);
+  std::printf("[Suite SAM-31] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -48129,6 +48293,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteSam239(host);
   ok = ok && RunSuiteSam243(host);
+  ok = ok && RunSuiteSam31(host, api);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
   ok = ok && RunSuiteSam217(host, api);

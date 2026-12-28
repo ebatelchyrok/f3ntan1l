@@ -1447,6 +1447,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::timers::Timers::Next` | `sdk/include/dota/timers.hpp` | обратный отсчёт до события матча по тегу (руна, ночь, Рошан, ...). |
 | `dota::trackers::FindByNameHashInto` | `sdk/include/dota/monitors.hpp` | все активные частицы с данным хешем имени в caller-буфер. |
 | `dota::trackers::FindByNameHashStream` | `sdk/include/dota/monitors.hpp` | все активные частицы с данным хешем имени (value-вариант). |
+| `dota::trackers::LastDamage` | `sdk/include/dota/monitors.hpp` | последнее атрибутированное событие урона по цели (attacker, |
 | `dota::traits::AcceptsPointTarget` | `sdk/include/dota/ability_traits.hpp` | true when the behavior flags accept a point target. |
 | `dota::traits::AcceptsUnitTarget` | `sdk/include/dota/ability_traits.hpp` | true when the behavior flags accept a unit target. |
 | `dota::traits::DamageTypeOf` | `sdk/include/dota/ability_traits.hpp` | damage type of an ability; unknown ids read as zero (no damage). |

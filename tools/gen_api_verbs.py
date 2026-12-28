@@ -303,7 +303,9 @@ def self_test() -> int:
     # Q-30) = 601.
     # SAM-217: +1 Appendix [Group:Inspector] верб (Inspector_PublishTaskStack,
     # 601) = 602.
-    check(len(rows) == 602, "count", f"{len(rows)}")
+    # SAM-31: +1 Appendix [Group:Umbrella] верб (Trackers_GetLastDamage,
+    # 602) = 603.
+    check(len(rows) == 603, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"
