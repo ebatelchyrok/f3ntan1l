@@ -131,6 +131,7 @@
 #include "../plugins/sam126_lion_combo.cpp"
 #include "../plugins/sam212_mixed_styles.cpp"
 #include "../plugins/sam243_full_ai.cpp"
+#include "../plugins/b2_probe.cpp"
 #undef DOTA_SCRIPT
 
 // SAM-111: трейс-кольцо пула — header-only, зависит только от std/WinAPI.
@@ -16354,6 +16355,22 @@ bool RunSuite38(const HostBindings &host,
   CHECK(got[0].target_pos.y == dest.y);
   // Drained queue stays empty: no dupes, no phantom orders.
   CHECK(host.MockPopOrders(got, 4) == 0);
+
+  // B2Probe itself: OnOrderIntercept is published synchronously inside MoveTo,
+  // so the probe must arm its pending gate before the call to see it.
+  {
+    B2Probe probe;
+    detail::AutoWireCallbacks(&probe);
+    probe.FireOnce();
+    CHECK(probe.InterceptSeen());
+    OrderEvent ogot[4]{};
+    CHECK(host.MockPopOrders(ogot, 4) == 1);
+    CHECK(ogot[0].order == Enum::UnitOrder::MoveToPosition);
+    CHECK(ogot[0].issuer == me.Id());
+    CHECK(ogot[0].target_pos.x == dest.x);
+    CHECK(ogot[0].target_pos.y == dest.y);
+    detail::CleanupPluginHooks();
+  }
 
   host.MockReset();
   std::printf("[Suite 38] PASSED\n");
