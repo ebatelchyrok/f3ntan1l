@@ -46650,6 +46650,17 @@ uint64_t ReplayOther(uint64_t situation, void *) noexcept {
     return 0u;
   }
 }
+uint64_t ReplayExpected(uint64_t situation, void *) noexcept {
+  switch (situation) {
+  case 1:
+  case 2:
+    return 2u;
+  case 3:
+    return 3u;
+  default:
+    return 0u;
+  }
+}
 } // namespace sam243
 
 bool RunSuiteSam243(const HostBindings &host) {
@@ -46902,7 +46913,7 @@ bool RunSuiteSam243(const HostBindings &host) {
     ReplayLog empty_log{};
     CHECK(ReplayReproducible(empty_log, nullptr, nullptr, &mism));
     CHECK(mism == 0u);
-    const AbReport ab = CompareAb(log, &sam243::ReplaySame, nullptr,
+    const AbReport ab = CompareAb(log, &sam243::ReplayExpected, nullptr,
                                   &sam243::ReplayOther, nullptr);
     CHECK(ab.used == 3u && ab.expected_known == 2u);
     CHECK(ab.a_correct == 2u && ab.b_correct == 2u);
@@ -46914,7 +46925,7 @@ bool RunSuiteSam243(const HostBindings &host) {
         return s == 2u ? 2u : 0u;
       }
     };
-    const AbReport ab2 = CompareAb(log, &sam243::ReplaySame, nullptr,
+    const AbReport ab2 = CompareAb(log, &sam243::ReplayExpected, nullptr,
                                    &Ctx::Dec, nullptr);
     CHECK(ab2.a_correct == 2u && ab2.b_correct == 1u);
     CHECK(ab2.a_only == 1u && ab2.b_only == 0u && !ab2.b_better);
