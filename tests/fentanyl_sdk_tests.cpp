@@ -40078,7 +40078,9 @@ bool RunSuiteSam246(const HostBindings &host) {
     Render::CenteredNotification("sam246 notify", 1.0f);
     ui::Text("sam246");
     ui::TextColored(Color{255u, 255u, 255u, 255u}, "sam246");
+    const bool old_streamer = ui::StreamerEnabled();
     const bool old_debug = ui::LayerHidden(ui::Layer::Debug);
+    ui::SetStreamerEnabled(true);
     ui::SetLayerHidden(ui::Layer::Debug, true);
     CHECK(ui::LayerHidden(ui::Layer::Debug));
     int drew = 0;
@@ -40088,6 +40090,7 @@ bool RunSuiteSam246(const HostBindings &host) {
     ui::LayerScope(ui::Layer::Debug, [&]() noexcept { ++drew; });
     CHECK(drew == 1);
     ui::SetLayerHidden(ui::Layer::Debug, old_debug);
+    ui::SetStreamerEnabled(old_streamer);
     CHECK(sam246rec::Check(31, 231));
   }
 
