@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""SAM-232 + SAM-238 + SAM-244 (plan v3 B5-7, B5-8, B5-9): catalog pages for
-combat & items, map & farm, and macro/draft/economy areas.
+"""SAM-232 + SAM-238 + SAM-244 + SAM-246 (plan v3 B5-7, B5-8, B5-9, B5-10):
+catalog pages for combat & items, map & farm, macro/draft/economy, and
+interface/service/modes areas.
 
 Generates docs/areas/*.md + docs/areas/README.md from the AREAS table below.
 No live game data, no KV parsing: the table pins the covered verbs, their
@@ -333,6 +334,312 @@ AREAS_MACRO = [
 ]
 
 
+AREAS_SERVICE = [
+    dict(
+        id="24.29",
+        slug="camera-ui",
+        title="Камера и интерфейс",
+        plan="положение камеры, выделение, открытые панели; проекция мировых координат на экран; камера двигается только как реакция на действие пользователя.",
+        covered=[
+            ("Camera::State/Position/Angles/Distance/Fov", "dota/engine_io.hpp"),
+            ("Panorama::Visible/Bounds/Find/HudPanel", "dota/engine_io.hpp"),
+            ("Players::Local().SelectedUnitsInto", "dota/player_economy.hpp"),
+            ("Project::ToScreen", "dota/spaces.hpp"),
+            ("view::OnScreen", "dota/service_play.hpp"),
+        ],
+        missing=[
+            "`ev::SelectionChanged` — события нет: выделение читается опросом Players::Local().SelectedUnitsInto",
+            "движение камеры — только по действию пользователя; Camera::SetDistance в живой игре требует Elevated и всё равно даёт NoteLiveDrop (fail-closed), обёртка не добавлена",
+            "доводка камеры к событию по клавише — плагин читает Camera::Position/Angles и Input::WasKeyPressed, готового верба нет",
+        ],
+        data="камера — Camera_GetState; панели — Panorama_IsPanelVisible/Panorama_PanelRect/Panorama_Find; выделение — Player_GetSelectedUnits; экран — Render_WorldToScreen/Render_ScreenSize",
+        tests="RunSuiteSam246 §24.29 (MockWorld) + record 24.29",
+        owner=[
+            "видимость панелей в живой игре (интерфейс движка) — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.30",
+        slug="settings-profiles",
+        title="Настройки и профили",
+        plan="профили игрока, настройки плагинов, профили под героя; активный профиль; типизированные настройки с проверкой и миграцией.",
+        covered=[
+            (
+                "settings::Registry ActiveProfileName/ProfileCount/SetActiveProfile/SetActiveHero",
+                "dota/settings_registry.hpp",
+            ),
+            (
+                "settings::Registry StoreProfile/SubscribeChanges/ChangeGuard",
+                "dota/settings_registry.hpp",
+            ),
+            ("fn::settings::Setting/RenamedFrom", "fn/settings.hpp"),
+        ],
+        missing=[
+            "`ev::ProfileChanged` — глобального события нет: смена профиля/полей — Registry::SubscribeChanges (ChangeGuard — RAII-отписка)",
+            "профили под героя: слот называет сам приёмник (hero:<число>, SetActiveHero/For); автосмена при пике — вызов SetActiveHero из обработчика драфта плагина",
+            "типизированные настройки с проверкой и миграцией — fn::settings::Setting + RenamedFrom",
+        ],
+        data="профили и настройки — стековый реестр settings_registry.hpp (schema reflect, JSON settings.json, RenamedFrom); вербы хоста — только io/меню",
+        tests="RunSuiteSam246 §24.30 (MockWorld) + record 24.30",
+        owner=[
+            "миграция реального settings.json пользователя — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.31",
+        slug="notifications",
+        title="Уведомления и оверлеи",
+        plan="очередь уведомлений, приоритеты; что показано сейчас; отрисовка по kCapDraw; общий лимит частоты; одна лента вместо десяти окон.",
+        covered=[
+            ("notify::Feed/Push/Current/Prune", "dota/service_play.hpp"),
+            ("notify::Toast/Countdown/World", "dota/service_play.hpp"),
+            ("Render::CenteredNotification", "dota/services.hpp"),
+            ("ui::Text/TextColored", "dota/ui_overlay.hpp"),
+            ("ui::LayerHidden/LayerScope", "dota/ui_canvas.hpp"),
+        ],
+        missing=[
+            "`fn::notify` из плана размещён как `dota::notify` в dota/service_play.hpp: fn-слою запрещено включать dota-типы (check_layers R1 — Vector/Duration), поведение то же",
+            "события — свои: лента опрашивается notify::Current, подписок нет",
+            "отрисовка — по kCapDraw через Render/ui (очередь хранит только данные и приоритеты)",
+        ],
+        data="очередь и лимит частоты — стековые Note[kFeedCap] без вербов; отрисовка — Render_*/ui::*",
+        tests="RunSuiteSam246 §24.31 (MockWorld) + record 24.31",
+        owner=["вид ленты в живой игре (раскладка оверлея) — живая игра [owner-check]"],
+    ),
+    dict(
+        id="24.32",
+        slug="pings-chat",
+        title="Пинги и чат",
+        plan="пинги союзников и сообщения чата; последний пинг по зоне; пинг или сообщение только по действию пользователя и с ограничением частоты; шаблоны сообщений.",
+        covered=[
+            ("feed::RecentChat/ChatLineEvent", "dota/engine_io.hpp"),
+            ("Topic::OnChat", "dota/menu_and_callbacks.hpp"),
+            ("chat::RateGate/Allow/Reset", "dota/service_play.hpp"),
+            ("Chat::PrintClient", "dota/engine_io.hpp"),
+            ("MiniMap::IsCursorOnMinimap", "dota/engine_io.hpp"),
+        ],
+        missing=[
+            "`Chat::Say` и `MiniMap::Ping` отправляют данные другим игрокам (в живой игре отправка чата и вовсе UNVERIFIED/NoteLiveDrop) — новых обёрток нет по правилу безопасности задачи; вызов только из обработчика действия пользователя после chat::Allow",
+            "`ev::PingReceived`/`ev::ChatMessage` — таких событий нет; входящий чат — Topics::OnChat (ChatLineEvent) + feed::RecentChat",
+            "последний пинг по зоне — лента пингов не ведётся (пинг-события нет); историю пиков и зон ведёт плагин",
+            "шаблоны сообщений — подстановка через fn::StrBuf на стороне плагина, готового шаблонизатора нет",
+        ],
+        data="чат — Events_CopyChat/OnChat; пинг — MiniMap_Ping только как явное действие пользователя; частота — chat::RateGate (стековый массив)",
+        tests="RunSuiteSam246 §24.32 (MockWorld) + record 24.32",
+        owner=[
+            "входящие пинги союзников в живой игре (события/канал) — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.33",
+        slug="replays-stats",
+        title="Реплеи и статистика",
+        plan="записанные матчи и статистика игрока; запросы по времени и событию; перемотка, разметка, сравнение; те же правила на записи.",
+        covered=[
+            (
+                "FlightRecorder Decision/RecordEvent/RecordOrder/OpenChain/RecentEntriesInto",
+                "dota/reliability.hpp",
+            ),
+            ("FlightRecorder Plot/ChainInto", "dota/reliability.hpp"),
+            ("RecRef", "dota/reliability.hpp"),
+            ("CPlayer Kills/Deaths/Assists/LastHits", "dota/player_economy.hpp"),
+            ("CPlayer TotalGold/NetWorth", "dota/player_economy.hpp"),
+            ("Watchdog::LastElapsedUs", "dota/reliability.hpp"),
+        ],
+        missing=[
+            "перемотка/разметка/сравнение записей — host-side fentanyl::replay (host/include/replay.hpp: ReplayPlayer/SeekToTick/StepForward/StepBack/CompareOutputs/DiffRuns) не доступен плагину: SDK-вербов на это нет; проверка кодека — record-тест 24.33",
+            "события из записи как из живой игры — при проигрывании хост публикует те же топики; отдельного replay-API у плагина нет",
+            "ИИ-сверка решений на записях — на стороне плагина поверх FlightRecorder/ChainInto",
+        ],
+        data="рекордер — Recorder_Log/Recorder_GetRecent/Recorder_DumpToFile; статистика — Player_GetEconomy/Team_GetStats; запись матча — host/include/replay.hpp (codec, только хост)",
+        tests="RunSuiteSam246 §24.33 (MockWorld) + record 24.33",
+        owner=[
+            "воспроизведение записи в плагине (API хоста) — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.34",
+        slug="modes",
+        title="Режимы и custom games",
+        plan="текущий режим, правила режима, свои сущности custom game по схеме; поддерживается ли фича в режиме; манифест объявляет поддерживаемые режимы.",
+        covered=[
+            ("GameRules::Mode", "dota/query.hpp"),
+            ("GameMode", "dota/types.hpp"),
+            ("modes::Supports", "dota/service_play.hpp"),
+            ("coff::ModeAllowsOrders/ValidateManifestModes", "dota/coff_caps.hpp"),
+            (
+                "fn::kModeAny/kModeMatch/kModeDemo/kModeSpectate/kModeTest",
+                "fn/manifest.hpp",
+            ),
+            ("Topic::OnModeChanged/ModeChangedPayload", "dota/menu_and_callbacks.hpp"),
+        ],
+        missing=[
+            "`ev::GameModeChanged` — события нет; смена режима хоста — Topic::OnModeChanged (ModeChangedPayload), смена игровой моды — опрос GameRules::Mode()",
+            "custom games: свои сущности читаются тем же SchemaSystem_001/типизированными обёртками; отдельного реестра custom game в SDK нет",
+            "автоотключение вне поддерживаемых режимов делает хост (DotaPluginModes → Suspended); плагин дублирует проверку modes::Supports для мягкого выхода",
+        ],
+        data="режим хоста — fn::kMode*/ModeChangedPayload; игровая мода — GameRules_GetGameMode; режимы манифеста — DotaPluginModes",
+        tests="RunSuiteSam246 §24.34 (MockWorld) + record 24.34",
+        owner=[
+            "реальные GameMode custom games в живой игре — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.35",
+        slug="training",
+        title="Тренировка и песочница",
+        plan="состояние демо-режима и сценарии; те же запросы, что в игре; MockWorld и сцены (U); проверка правил на сценах.",
+        covered=[
+            ("squad::Scenario", "dota/squad.hpp"),
+            ("GameRules::Mode", "dota/query.hpp"),
+            ("fn::kModeDemo/kModeTest", "fn/manifest.hpp"),
+            ("Topic::OnGameStateChange", "dota/menu_and_callbacks.hpp"),
+        ],
+        missing=[
+            "MockWorld — только тесты/хост (FentanylMock* в host), плагину недоступен; сценарии-тесты живут в tests/fentanyl_sdk_tests.cpp",
+            "состояние демо-режима — GameRules::Mode() == Enum::GameMode::Demo и режим хоста fn::kModeDemo; отдельного верба «песочница» нет",
+            "тренажёр уклонений с повтором сценария — плагин на squad::Scenario + обычный тик",
+        ],
+        data="режим — GameRules_GetGameMode/OnModeChanged; сценарии — squad::Scenario; тестовая сцена — MockWorld (host)",
+        tests="RunSuiteSam246 §24.35 (MockWorld) + record 24.35",
+        owner=["поведение демо-режима в живой игре — живая игра [owner-check]"],
+    ),
+    dict(
+        id="24.36",
+        slug="net-latency",
+        title="Сеть и задержка",
+        plan="пинг, потери, задержка приказа (g.Net().OrderLatency() — Estimate с доверием); поправка таймингов на задержку; предупреждение о высокой задержке для точных фич.",
+        covered=[
+            (
+                "NetRef OrderLatency/OrderLatencyFor/Ping/Loss/TickRate/InterpWindow",
+                "dota/net.hpp",
+            ),
+            ("net::WithLatency/HighLatency", "dota/service_play.hpp"),
+            ("GetChannelStats", "dota/net.hpp"),
+            ("fn::Estimate", "fn/estimate.hpp"),
+            ("GameRules::GetPing", "dota/query.hpp"),
+        ],
+        missing=[
+            "`ev::NetQualityChanged` — события нет: качество опрашивается через net::Ping/Loss/OrderLatency (Estimate с доверием); порог предупреждения передаёт вызывающая сторона",
+            "живой GameRules::GetPing() (в моке константа 0.03) — мгновенный замер без доверия, в канон net::Ping() не входит; без сигнала хоста доверие 0",
+            "индикатор качества сети с влиянием на точность — плагин рисует по Estimate; отдельного UI-верба нет",
+        ],
+        data="статистика канала — Net_GetChannelStats (latency/loss/time_connected/valid); оценки и поправка — net::*",
+        tests="RunSuiteSam246 §24.36 (MockWorld) + record 24.36",
+        owner=[
+            "реальные latency/loss живого канала (сейчас Net_GetChannelStats live возвращает invalid) — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.37",
+        slug="patches",
+        title="Патчи и версии",
+        plan="версия игры, версия дампа, совместимость плагинов; затронут ли плагин патчем; f3n patch-day (O-23); плагины с проваленной проверкой помечаются.",
+        covered=[
+            (
+                "patch::VerbDisabled/PluginAffected/BuildChanged",
+                "dota/service_play.hpp",
+            ),
+            (
+                "FindPatchDisabledReason/kPatchDisabledOldBuild/kPatchDisabledNewBuild",
+                "dota/detail/patch_disabled_gen.hpp",
+            ),
+            (
+                "kPatchDisabledVerbs/kPatchDisabledVerbCount",
+                "dota/detail/patch_disabled_gen.hpp",
+            ),
+        ],
+        missing=[
+            "`ev::GamePatched` — события нет: хост применяет таблицу отключённых вербов при загрузке; плагин проверяет patch::PluginAffected/VerbDisabled",
+            "`f3n patch-day` — CLI/хост-инструмент (tools/patch_day.py, just patch-day), в SDK не входит",
+            "шлюз выпуска V: пометка плагина с проваленной проверкой — хост-часть; SDK даёт только таблицу отключённых вербов",
+        ],
+        data="таблица отключённых вербов — patch_disabled_gen.hpp (генератор tools/patch_day.py по IR-диффу); сборки — kPatchDisabledOldBuild/NewBuild",
+        tests="RunSuiteSam246 §24.37 (MockWorld) + record 24.37",
+        owner=[
+            "совместимость с реальным патчем игры (IR-дифф) — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.38",
+        slug="accessibility",
+        title="Доступность",
+        plan="настройки доступности: цветовые схемы для дальтонизма, крупный текст, контраст каждого оверлея, звуковые подсказки таймера.",
+        covered=[
+            ("access::AccessSettings/ClampFontScale/FontSizePx", "dota/access.hpp"),
+            ("access::ContrastRatio/MeetsContrast/EnsureContrast", "dota/access.hpp"),
+            ("access::RemapForColorBlind/ColorBlind", "dota/access.hpp"),
+            ("access::AdvanceFocus", "dota/access.hpp"),
+            ("access::HintTimerKey/HintFocusKey/HintText", "dota/access.hpp"),
+            ("locale::Resolve", "dota/locale.hpp"),
+        ],
+        missing=[
+            "звуковой сигнал вместо визуального таймера — верба воспроизведения звука в SDK нет; таймер озвучивается подсказкой a11y.hint.timer через HintTimerKey/HintText (читалка хоста), сам звук — на стороне хоста/UI",
+            "каждый оверлей проходит проверку контраста — правило плагина: MeetsContrast/EnsureContrast перед отрисовкой по kCapDraw; хост-гейта нет",
+        ],
+        data="настройки — AccessSettings; цвета/контраст — WCAG-расчёт в access.hpp; подсказки — locale/*.json (a11y.*) через locale::Resolve",
+        tests="RunSuiteSam246 §24.38 (MockWorld) + record 24.38",
+        owner=[
+            "озвучивание подсказок читалкой в живой игре — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.39",
+        slug="safety",
+        title="Безопасность пользователя и честная игра",
+        plan="Observe — плагины только читают и рисуют; аварийный выключатель приказов; приоритет Override у пользователя; обход античита вне границ проекта.",
+        covered=[
+            (
+                "user::ControlMode/KillSwitch/EngageGlobal/ReleaseGlobal",
+                "dota/user_panel.hpp",
+            ),
+            (
+                "user::HaltPlugin/UnhaltPlugin/IsBlocked/ControlModeOf",
+                "dota/user_panel.hpp",
+            ),
+            ("user::NoteObserve/IsObserved", "dota/user_panel.hpp"),
+            ("Ticket::NoteObserveOnly/IsObserveOnly", "dota/ticket.hpp"),
+            ("OrderTier::Override", "dota/order_pipeline.hpp"),
+            ("orders::IsUnderManualOverride", "dota/orders.hpp"),
+            ("safety::CanIssueOrders", "dota/service_play.hpp"),
+        ],
+        missing=[
+            "обход античита не входит и не планируется: чтение состояния и типизированные приказы — граница SDK",
+            "приоритет Override пользователя обеспечивает конвейер (UserGuard, orders::IsUnderManualOverride, OrderTier::Override); новых вербов нет",
+            "отдельного события «нажат аварийный выключатель» нет — флаги KillSwitch читаются на тике; NoteUserGuard/UserGuardVerdict — через order_pipeline",
+        ],
+        data="режимы/выключатели — user::KillSwitch + Ticket::NoteObserveOnly; приказы — OrderTier::Override/UserGuard; гейт — safety::CanIssueOrders",
+        tests="RunSuiteSam246 §24.39 (MockWorld) + record 24.39",
+        owner=[
+            "поведение аварийного выключателя в живой игре (клавиша хоста) — живая игра [owner-check]"
+        ],
+    ),
+    dict(
+        id="24.40",
+        slug="other",
+        title="Всё остальное",
+        plan="любая механика вне списка — типизированный доступ через дамп и кодоген (D), события через общий конвейер (A), сырой доступ dota::raw по kCapRaw; пробелы каталога — в отчёт O-27.",
+        covered=[
+            ("raw::Available/Table", "dota/raw.hpp"),
+            ("raw::Read/Write/Peek/Poke/Follow", "dota/raw.hpp"),
+            ("raw::CallAt/VCall/VSlot", "dota/raw.hpp"),
+            ("raw::FindPattern", "dota/raw.hpp"),
+            ("raw::ledger::Count/At", "dota/raw.hpp"),
+            ("coff::kCapRaw", "dota/coff_caps.hpp"),
+            ("Topic::OnGameEventEx", "dota/menu_and_callbacks.hpp"),
+        ],
+        missing=[
+            "каталог/кодоген полноты O-27 — f3n doctor и tools/codegen вне SDK; отсутствие обёртки — дефект каталога, а не повод для хардкода адресов",
+            "dota::raw доступен только плагинам plugins/experimental/ и plugins/unsafe/ (check_layers R3) и требует kCapRaw в манифесте + выданный хостом бит",
+            "общие кирпичи O-25 (Heroes/Units, On, Ticket, rules, KV, nav, ИИ) новых механизмов не требуют",
+        ],
+        data="адреса — PE-паттерны + SchemaSystem_001 (Hash32 -> offset); сырой доступ — Mem_*Guarded/Unsafe_Guard/Pattern_Resolve; события — общий конвейер Topic",
+        tests="RunSuiteSam246 §24.40 (MockWorld) + record 24.40",
+        owner=["полнота каталога по реальному дампу (O-27) — живая игра [owner-check]"],
+    ),
+]
+
+
 def page(area) -> str:
     cov = "\n".join(f"| {v} | есть | `{h}` |" for v, h in area["covered"])
     cov = cov or "| — | нет | — |"
@@ -373,7 +680,7 @@ def index_page() -> str:
         return "\n".join(
             f"| {a['id']} | [{a['title']}]({a['id']}-{a['slug']}.md) | {len(a['covered'])} / {len(a['missing'])} |"
             for a in areas)
-    return f"""# Каталог областей (B5-7, B5-8, B5-9)
+    return f"""# Каталог областей (B5-7, B5-8, B5-9, B5-10)
 
 Области `docs/plan_v3.md` §24.
 Страницы сгенерированы `python3 tools/gen_area_docs.py --gen`, руками не править.
@@ -395,12 +702,18 @@ def index_page() -> str:
 | Область | Страница | Покрыто / нет |
 |---|---|---|
 {rows(AREAS_MACRO)}
+
+## Интерфейс, сервис, режимы (B5-10): §24.29–24.40
+
+| Область | Страница | Покрыто / нет |
+|---|---|---|
+{rows(AREAS_SERVICE)}
 """
 
 
 def wanted() -> dict[str, str]:
     files = {f"{a['id']}-{a['slug']}.md": page(a)
-             for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO}
+             for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO + AREAS_SERVICE}
     files["README.md"] = index_page()
     return files
 
@@ -435,7 +748,9 @@ def check_refs() -> list[str]:
         errs.append("tests: RunSuiteSam238 not found in tests/fentanyl_sdk_tests.cpp")
     if "RunSuiteSam244" not in tests_text:
         errs.append("tests: RunSuiteSam244 not found in tests/fentanyl_sdk_tests.cpp")
-    for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO:
+    if "RunSuiteSam246" not in tests_text:
+        errs.append("tests: RunSuiteSam246 not found in tests/fentanyl_sdk_tests.cpp")
+    for a in AREAS_COMBAT + AREAS_MAPFARM + AREAS_MACRO + AREAS_SERVICE:
         if f"// {a['id']}." not in tests_text:
             errs.append(f"tests: no MockWorld block for area {a['id']}")
         for verb, header in a["covered"]:

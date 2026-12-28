@@ -114,6 +114,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/scoped_subs.hpp` | 14 | 0 |
 | `sdk/include/dota/scopes.hpp` | 94 | 94 |
 | `sdk/include/dota/script.hpp` | 9 | 0 |
+| `sdk/include/dota/service_play.hpp` | 16 | 16 |
 | `sdk/include/dota/services.hpp` | 130 | 32 |
 | `sdk/include/dota/settings_registry.hpp` | 52 | 52 |
 | `sdk/include/dota/shapes.hpp` | 16 | 0 |
@@ -237,4 +238,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6210 functions, 2348 documented.
+Total: 6226 functions, 2364 documented.
