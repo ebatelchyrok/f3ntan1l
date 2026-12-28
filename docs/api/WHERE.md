@@ -555,6 +555,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::belief::RespawnBelief::ObserveDeath` | `sdk/include/dota/belief.hpp` | записать видимую смерть (момент + длительность возрождения). |
 | `dota::belief::RespawnBelief::Predict` | `sdk/include/dota/belief.hpp` | предсказать остаток возрождения (I-30): остаток > 0 — мёртв |
 | `dota::belief::UnknownTimer` | `sdk/include/dota/belief.hpp` | неизвестный таймер одной строкой (нет наблюдений). |
+| `dota::chat::Allow` | `sdk/include/dota/service_play.hpp` | можно ли снова пинговать/писать ключ key в момент now_s: не чаще |
+| `dota::chat::Reset` | `sdk/include/dota/service_play.hpp` | очистить ограничитель (новая игра, реплей, возврат в меню). |
 | `dota::clones::IncomingFactor` | `sdk/include/dota/battlefield.hpp` | множитель входящего урона юнита (иллюзии получают больше). |
 | `dota::clones::KindOf` | `sdk/include/dota/battlefield.hpp` | кто перед нами по данным игры: герой, иллюзия, призванный, клон. |
 | `dota::clones::OutgoingFactor` | `sdk/include/dota/battlefield.hpp` | множитель исходящего урона юнита (иллюзии бьют слабее). |
@@ -913,6 +915,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::mind::Solver::TraceTotal` | `sdk/include/dota/mind.hpp` | всего записей за жизнь узла (кольцо хранит последние). |
 | `dota::mind::Solver::VarCount` | `sdk/include/dota/mind.hpp` | число переменных. |
 | `dota::mind::When` | `sdk/include/dota/mind.hpp` | построить условие (факт должен быть/не быть истинным). |
+| `dota::modes::Supports` | `sdk/include/dota/service_play.hpp` | поддерживает ли плагин режим хоста (K-15, §24.34): kModeAny — любой |
 | `dota::motion::Hash` | `sdk/include/dota/voigame.hpp` | provenance-метка прогноза трека (кинематика + намерения). |
 | `dota::motion::MotionTrack::Clear` | `sdk/include/dota/voigame.hpp` | сбросить трек (юнит сменился/нерелевантен). |
 | `dota::motion::MotionTrack::Last` | `sdk/include/dota/voigame.hpp` | последний замер (пусто — нулевой TrackSample). |
@@ -979,6 +982,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::nav::SolveWithEdges` | `sdk/include/dota/nav.hpp` | cheapest route over walk + ready ability edges (O-16 graph edges). |
 | `dota::nav::SolveWithEdgesAsync` | `sdk/include/dota/nav_async.hpp` | walk + ability-edges route as an inline Task<Path> coroutine (O-16). |
 | `dota::nav::SolveWithEdgesSender` | `sdk/include/dota/nav_async.hpp` | walk + ability-edges route as a worker-bound sender (O-16). |
+| `dota::net::HighLatency` | `sdk/include/dota/service_play.hpp` | предупреждать ли о высокой задержке для точной фичи (§24.36): |
 | `dota::net::InterpWindow` | `sdk/include/dota/net.hpp` | окно интерполяции клиента как Estimate (O-22/§24.36): живых |
 | `dota::net::Loss` | `sdk/include/dota/net.hpp` | доля потерь канала как Estimate [0, 1] (O-22/§24.36): то же окно |
 | `dota::net::NetRef::InterpWindow` | `sdk/include/dota/net.hpp` | окно интерполяции клиента как Estimate (делегат |
@@ -993,6 +997,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::net::OrderLatencyFor` | `sdk/include/dota/net.hpp` | по-видовая оценка задержки Sent→Acked (M-03): медиана подтверждений |
 | `dota::net::Ping` | `sdk/include/dota/net.hpp` | пинг канала как Estimate (O-22/§24.36): сырое время сети из |
 | `dota::net::TickRate` | `sdk/include/dota/net.hpp` | тикрейт сервера как Estimate (Гц, O-22): номинал движка |
+| `dota::net::WithLatency` | `sdk/include/dota/service_play.hpp` | тайминг с поправкой на задержку приказа (O-22/§24.36): base + |
+| `dota::notify::Countdown` | `sdk/include/dota/service_play.hpp` | обратный отсчёт до события: живёт remaining секунд, помнит остаток в |
+| `dota::notify::Current` | `sdk/include/dota/service_play.hpp` | что показано сейчас — элемент с наибольшим priority среди неистёкших; |
+| `dota::notify::Prune` | `sdk/include/dota/service_play.hpp` | убрать истёкшие уведомления (has_expiry и expires_s <= now_s). |
+| `dota::notify::Push` | `sdk/include/dota/service_play.hpp` | поставить уведомление в ленту с учётом общего лимита частоты и |
+| `dota::notify::Toast` | `sdk/include/dota/service_play.hpp` | всплывающее уведомление на show_for секунд (§24.31); show_for <= 0 — |
+| `dota::notify::World` | `sdk/include/dota/service_play.hpp` | подпись у мировой точки на show_for секунд; show_for <= 0 — отказ. |
 | `dota::opt::HillClimb2D` | `sdk/include/dota/voigame.hpp` | жадный подъём в прямоугольнике: шаг по 4-соседям, застой — |
 | `dota::opt::float` | `sdk/include/dota/voigame.hpp` | целевая функция автора: (x, y) -> оценка (выше — лучше). |
 | `dota::order_pipe::ApplyExpectedAck` | `sdk/include/dota/order_pipeline.hpp` | поставить ордеру ожидаемое время подтверждения (M-03) из оценки |
@@ -1065,6 +1076,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a hero id (invalid view when the hero is unknown). |
 | `dota::pack::For` | `sdk/include/dota/hero_pack.hpp` | Returns the static data pack for a typed hero (heroes::Lion etc.), same rows as For(HeroId). |
 | `dota::pack::HeroPack::valid` | `sdk/include/dota/hero_pack.hpp` | Reports whether the pack holds a known hero (spec row present). |
+| `dota::patch::BuildChanged` | `sdk/include/dota/service_play.hpp` | сменилась ли сборка между старым и новым дампом (kPatchDisabledOldBuild |
+| `dota::patch::PluginAffected` | `sdk/include/dota/service_play.hpp` | затронут ли плагин патчем (§24.37): хотя бы один из его вербов |
+| `dota::patch::VerbDisabled` | `sdk/include/dota/service_play.hpp` | сломан ли верб текущим патчем (таблица отключённых вербов |
 | `dota::pomdp::BayesUpdate` | `sdk/include/dota/voigame.hpp` | точный байесовский шаг убеждения: b'(s') пропорционально |
 | `dota::pomdp::Belief::Normalize` | `sdk/include/dota/voigame.hpp` | нормировать в сумму 1 (пустая/нулевая масса — равномерное). |
 | `dota::pomdp::Belief::Sample` | `sdk/include/dota/voigame.hpp` | сэмпл скрытого состояния по убеждению (ISMCTS-ветви, I-12). |
@@ -1199,6 +1213,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::rules::ParseRulesJson` | `sdk/include/dota/order_rules.hpp` | разобрать JSON правил в массив вызывающего (данные, не код: cond — |
 | `dota::rules::PolicyLinkStep` | `sdk/include/dota/order_rules.hpp` | мост стадии Policy для звена плагина (M-02): прогнать правила через |
 | `dota::runes::Next` | `sdk/include/dota/map_farm.hpp` | ближайшая руна (in == 0 — видна) или ближайший таймер спавна. |
+| `dota::safety::CanIssueOrders` | `sdk/include/dota/service_play.hpp` | можно ли плагину сейчас отправлять приказы (§24.39): выключатель |
 | `dota::settings::Describe` | `sdk/include/dota/settings_registry.hpp` | текст вида ошибки разбора для журнала. |
 | `dota::settings::Registry::ActiveProfileName` | `sdk/include/dota/settings_registry.hpp` | имя активного профиля ("" = база без профиля). |
 | `dota::settings::Registry::AllSettingsMask` | `sdk/include/dota/settings_registry.hpp` | битовая маска всех полей-настроек (для снимков профилей). |
@@ -1556,6 +1571,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::values::FindRow` | `sdk/include/dota/ability_values.hpp` | find the generated specials row for an item and special key. |
 | `dota::values::Resolve` | `sdk/include/dota/ability_values.hpp` | resolve a specials row at a level with upgrade gains applied. |
 | `dota::values::SampleRun` | `sdk/include/dota/ability_values.hpp` | sample one upgrade run at a 1-based level, clamped to the last entry. |
+| `dota::view::OnScreen` | `sdk/include/dota/service_play.hpp` | видно ли место на экране (§24.29): проекция в экранные координаты и |
 | `dota::vision::CoveredByWard` | `sdk/include/dota/battlefield.hpp` | покрывает ли вард точку своим радиусом (2D, синтетическая карта). |
 | `dota::vision::ObservedAt` | `sdk/include/dota/battlefield.hpp` | видна ли точка команде: герои (обзор + линия) или свой observer-вард. |
 | `dota::vision::SegmentBlockedByTree` | `sdk/include/dota/battlefield.hpp` | пересекает ли отрезок взгляда круг дерева (2D, синтетическая карта). |
