@@ -19,4 +19,5 @@ none
 ## Commits
 
 - 6316fb48e7af 2026-12-29 [SAM-32] Fix P0: projectile store — декодировать linear-store layout
+- 214f9db3582d 2026-12-29 [SAM-153] Epic: [План v3] Волна 4 — удобство для авторов и пользователей
 - 439b908131e4 2026-12-28 [SAM-32] Fix P0: projectile store — декодировать linear-store layout
