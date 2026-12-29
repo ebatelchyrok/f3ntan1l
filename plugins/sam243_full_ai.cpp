@@ -10,8 +10,10 @@
 //     калибровке на похожих ситуациях (I-31); нет голосов — берётся выбор
 //     основного мозга;
 //   - структурированная причина (I-27): все факторы/голоса, margin и
-//     «почему не X»; в OnUpdate уходит строкой в журнал Log::Info, в OnDraw
-//     рисуется поверх игры, поля доступны инспектору без разбора текста.
+//     «почему не X»; в OnUpdate уходит строкой в журнал Log::Info и следом
+//     решения через g.Rec().Decision в своей цепочке (ордер той же цепочки),
+//     в OnDraw рисуется поверх игры, поля доступны инспектору без разбора
+//     текста.
 // Мир читается только легальными запросами; приказы — только через
 // decide::Flush в конце тика. Новых вербов и ABI не вводит.
 
@@ -245,6 +247,24 @@ public:
     return out;
   }
 
+  // Записать решение в рекордер (A-19, I-27, Z-02 волна 6): причина строкой
+  // в лог и след решения через g.Rec().Decision в своей цепочке. Ордер той
+  // же цепочки пишет OnUpdate. Возвращает chain_id (0 — записывать нечего).
+  FlightRecorder::ChainId RecordDecision(CHero me, const Sam243Decision &d) {
+    if (!d.reason.has)
+      return 0;
+    char line[768]{};
+    const uint32_t n = ai::FormatReason(d.reason, line, sizeof(line));
+    if (n > 0u)
+      Log::Info(std::string_view(line, n));
+    if (const auto here = me.Pos()) {
+      const auto chain = g.Rec().OpenChain<"sam243.decide">(me);
+      g.Rec().Decision<"sam243.decide">(me, here.Value(), 0, 100, chain);
+      return chain;
+    }
+    return 0;
+  }
+
   void OnUpdate() {
     if (!script::Playing())
       return;
@@ -255,14 +275,7 @@ public:
       return;
     const Sam243Decision d = Evaluate(me, GameRules::GetGameTime());
     last_ = d;
-    if (d.reason.has) {
-      char line[768]{};
-      const uint32_t n = ai::FormatReason(d.reason, line, sizeof(line));
-      if (n > 0u)
-        Log::Info(std::string_view(line, n));
-      if (const auto here = me.Pos())
-        FlightRecorder::RecordDecision("sam243.decide", me, here.Value());
-    }
+    const FlightRecorder::ChainId chain = RecordDecision(me, d);
     if (!d.has)
       return;
 
@@ -286,10 +299,15 @@ public:
     if (o.kind == decide::Order::Kind::None)
       return;
     current_ = static_cast<uint64_t>(d.action);
-    if (orders.Push(o))
+    if (orders.Push(o)) {
       decide::Flush(orders, [&](const decide::Order &ord) noexcept {
         EmitOrder(ord, me);
       });
+      if (chain != 0) {
+        if (const auto here = me.Pos())
+          g.Rec().Order("sam243.order", me, here.Value(), chain);
+      }
+    }
   }
 
   void OnDraw() {
