@@ -303,7 +303,7 @@ runtime symptom.
 |---|---|---|---|---|---|
 | 1 | 7 probe signatures + displacements (`+0x9A0`, `+0x9A8`, `shl 6`, prologues) | `worker/src/probe_patterns.hpp`, `patterns.json:probe_entries` | E1, E2 | **high** — exact instruction encodings, register allocation, immediates | `check_probe_patterns.py` (live) |
 | 2 | entity semantic cluster (chunk `+0x10`, stride `0x70`, handle `+0x10`, masks `0x3F`/`0x1FF`/`0x7FFF`) | `patterns.json` (`Entity*Disp`), `worker/src/gameplay_abi.hpp` | E2, E3 | **high** — 4-instruction cluster, but semantic anchor | `check_entity_patterns.py` (live) + runtime handle self-check |
-| 3 | RIP global patterns (`dwEntityList`, `dwViewRender`/`dwViewMatrix`, `dwGameRules`, `dwPrediction`, `dwBuildNumber`, `dwNetworkGameClient`, window size) | `patterns.json:entries` → `_patterns.hpp` / `_globals.hpp` | E3 (only `dwGameEntitySystem` is also probed live) | **high** — no live gate today, header↔json only | **none** preflight (see §6) |
+| 3 | RIP global patterns (`dwEntityList`, `dwViewRender`/`dwViewMatrix`, `dwGameRules`, `dwPrediction`, `dwBuildNumber`, `dwNetworkGameClient`, window size) | `patterns.json:entries` → `_patterns.hpp` / `_globals.hpp` | E3 (only `dwGameEntitySystem` is also probed live) | **high** — exact pattern bytes | `check_probe_patterns.py` (live unique match) + worker `rip_globals` probe; `just fenv-schema-self-test` runs both |
 | 4 | `SchemaSystem_001` / `FlattenedSerializersVersion001` strings | `worker_entry.cpp:62`, `netprops_collector.hpp:70` | E5 | medium — versioned, bumps are explicit | `CreateInterface` returns null → worker fails closed |
 | 5 | schema struct layouts (class `0x70`, field `0x18`, enum `0x50`, type scope `0x3640`) | `worker/src/schema_abi.hpp` | contract `docs/ida_contracts/schema_abi*.md` (prior build) | medium — unversioned internals | per-field sanity in walker; dump counters |
 | 6 | schema vtable slots 13 / 2 / 3 | `worker/src/schema_abi.hpp:225-229` | contract `schema_abi.md`; slots stable under `_001` | low–medium | wrong slot → null/implausible result, dump collapses |
@@ -331,10 +331,10 @@ be validated by that call's result.
 | `SchemaClassInfoData_t` size `0x70` | read it from the binding-size calculator result instead of hardcoding | same reason |
 | fixed `"SchemaSystem_001"` literal | probe an ordered candidate list (`_001`, `_002`, …) and log which bound | turns a silent version bump into a logged, explicit binding |
 | `kEntityClassVtableSlot = 0` | keep 0, but assert `identity+0x08` class pointer == `vt[0](instance)` and record a counter on mismatch (today: silent empty name) | makes slot drift visible in the dump instead of only in IR gaps |
-| global RIP patterns | add a live "exactly one match" gate for every `patterns.json:entries` row (same shape as the probe gate) | closes the "no live gate" hole in row #3 |
+| global RIP patterns | **done**: live "exactly one match" gate for every Dota-relevant `patterns.json:entries` row + worker `rip_globals` probe | closes the "no live gate" hole in row #3 |
 
 None of these changes are part of this runbook commit; they are the ranked
-follow-up list, with the gate hole (#3) first.
+follow-up list, with the gate hole (#3) closed.
 
 ---
 

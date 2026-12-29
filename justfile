@@ -418,11 +418,18 @@ ir-layout ir="source2-dump/fenv-schema/build/fenv-ir.json" out="build/ir-layout"
 
 # Самопроверка утилиты: schemasystem.dll + localize.dll, детерминизм JSON, отсутствие загрузки DLL.
 # just fenv-schema-self-test [--bin-dir <dir>] [--verbose]
+# Сюда же вшит live-гейт сигнатур (паттерны RIP-глобалов + probe-якоря).
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 fenv-schema-self-test *args="":
     $exe = 'source2-dump/fenv-schema/build/bin/Release/fenv-schema.exe'
     if (-not (Test-Path $exe)) { Write-Error "нет $exe (сначала just fenv-schema-build)"; exit 1 }
     & $exe self-test {{args}}
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $walker = Join-Path (Split-Path $exe) 'fenv-walker-self-test.exe'
+    if (-not (Test-Path $walker)) { Write-Error "нет $walker (сначала just fenv-schema-build)"; exit 1 }
+    & $walker
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py
     exit $LASTEXITCODE
 
 # Живой дамп: manual-map fenv-schema-worker.dll в клиент Dota 2, ожидание

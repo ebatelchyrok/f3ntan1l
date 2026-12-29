@@ -2343,6 +2343,46 @@ int main(int argc, char **argv) {
                   "anchor in an unloaded module is skipped");
   }
 
+  // ---- RIP-relative globals probe (live gate, fail closed) ----------------
+  {
+    using fenv::worker::LoadedModule;
+    using fenv::worker::ProbeRipGlobals;
+
+    FakeImage image(0x400);
+    const std::uint8_t entity_list[] = {0x48, 0x89, 0x0D, 0x11, 0x22, 0x33,
+                                        0x44, 0xE9, 0x55, 0x66, 0x77, 0x88,
+                                        0xCC};
+    const std::uint8_t view_render[] = {0x48, 0x89, 0x05, 0x11, 0x22, 0x33,
+                                        0x44, 0x48, 0x8B, 0xC8, 0x48, 0x85,
+                                        0xC0};
+    const std::uint8_t game_rules[] = {0x48, 0x89, 0x1D, 0x11, 0x22, 0x33,
+                                       0x44, 0xFF, 0x15, 0x55, 0x66, 0x77,
+                                       0x88, 0x84, 0xC0};
+    std::memcpy(image.data() + 0x80, entity_list, sizeof(entity_list));
+    std::memcpy(image.data() + 0x100, view_render, sizeof(view_render));
+    std::memcpy(image.data() + 0x180, game_rules, sizeof(game_rules));
+    const LoadedModule module{"client.dll", "client.dll", image.base(),
+                              image.size()};
+    const std::vector<LoadedModule> modules{module};
+
+    fenv::ProbeIR probe = ProbeRipGlobals(modules);
+    checker.Check(probe.status == fenv::ProbeStatus::Ok &&
+                      probe.resolved == 3 && probe.anchors.size() == 3,
+                  "three RIP globals resolve uniquely in the live gate",
+                  std::to_string(probe.resolved));
+
+    // Stale global: one changed signature byte blocks the probe instead of
+    // silently keeping the old slot.
+    image.SetU8(0x80, 0x49);
+    probe = ProbeRipGlobals(modules);
+    checker.Check(probe.status == fenv::ProbeStatus::Blocked &&
+                      probe.reason == "rip-globals-pattern-drift" &&
+                      probe.resolved == 2 && probe.skipped == 1,
+                  "stale RIP global blocks the live gate",
+                  probe.reason + " resolved=" +
+                      std::to_string(probe.resolved));
+  }
+
   // ---- embedded FileDescriptorProto capture -----------------------------
   {
     using fenv::worker::CaptureWireDescriptors;
