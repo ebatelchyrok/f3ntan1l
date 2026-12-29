@@ -3,9 +3,11 @@
 // SAM-206: хост-реализация вербов dota::raw (kCapRaw). Это тонкий мост
 // между host_impl::* (C++20, schema_bridge_unsafe.cpp) и host/unsafe/
 // unsafe_ops.cpp (C++23: safetyhook и libhat требуют std::expected).
+// VMT-хуки реализует PolyHook (VTableSwapHook), inline-детуры — safetyhook.
 //
 // Заголовок самодостаточен: <cstdint>, <string_view> и POD из raw_abi.hpp,
-// без типов safetyhook/libhat — иначе C++20-единицы хоста потащили бы C++23.
+// без типов safetyhook/libhat/PolyHook — иначе C++20-единицы хоста потащили
+// бы C++23/STL вендоров.
 // Только хост; в COFF-плагины не подключается.
 
 #include "dota/raw_abi.hpp"

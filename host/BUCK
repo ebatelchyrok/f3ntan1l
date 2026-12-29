@@ -33,6 +33,8 @@ cxx_library(
 # (std::expected), хост собирается как /std:c++20 — поэтому реализация живёт
 # в отдельной статической библиотеке /std:c++latest; наружу — только POD
 # (host/include/unsafe_ops.hpp). Host-only: в COFF-плагины не линкуется.
+# SAM-44: PolyHook — реальный потребитель здесь: VmtHook_Install/Remove
+# (VTableSwapHook); detour остаётся за safetyhook.
 cxx_library(
     name = "host_unsafe",
     srcs = ["unsafe/unsafe_ops.cpp"],
@@ -54,6 +56,7 @@ cxx_library(
     ],
     deps = [
         "//sdk:fentanyl_sdk",
+        "//third_party/PolyHook_2_0:polyhook2",
         "//third_party/libhat:libhat",
         "//third_party/safetyhook:safetyhook",
     ],
@@ -113,9 +116,8 @@ cxx_library(
         "//sdk:fentanyl_sdk",
         "//third_party/internal-sdk:headers",
         "//third_party/imgui:imgui",
-        # Host-only detour/JIT support. Never add to COFF plugin targets; see
-        # third_party/PolyHook_2_0/README.fentanyl.md.
-        "//third_party/PolyHook_2_0:polyhook2",
+        # Host-only hooking support lives in :host_unsafe; never add it to
+        # COFF plugin targets (see third_party/PolyHook_2_0/README.fentanyl.md).
     ],
     visibility = ["PUBLIC"],
 )

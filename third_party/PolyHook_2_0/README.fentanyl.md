@@ -4,18 +4,23 @@
 - **Commit:** `49a95d4566d47342b122303cf73585cf22653b0a` (2026-06-29, tip of `master`; upstream has no tags)
 - **License:** MIT - see `LICENSE` (Copyright (c) 2018 Stephen Eckels)
 - **Buck target:** `//third_party/PolyHook_2_0:polyhook2` (static library)
-- **Smoke test:** `//tests:polyhook_smoke_test` (`just polyhook-smoke`)
+- **Consumer:** `//host:host_unsafe` -> `host/unsafe/unsafe_ops.cpp` (`InstallVmtHook`, `PLH::VTableSwapHook`)
+- **Smoke tests:** `//tests:polyhook_smoke_test`, `//tests:polyhook_iat_smoke` (`just hooks-smoke`)
 
 Provenance for every vendored revision, including the transitive
 dependencies, is in `UPSTREAM_COMMIT`.
 
 ## Why it is vendored
 
-PolyHook is used by the host to install in-process detours (inline `jmp`
-patches with a trampoline) on engine code that is resolved at runtime via PE
-patterns. The vendored copies replace the upstream `git submodule` set so the
-build never depends on global installs (vcpkg/conan/system Zydis), network
-access, or submodule state.
+PolyHook is the VMT/IAT hook provider of the host. The real consumer is
+`//host:host_unsafe` (`host/unsafe/unsafe_ops.cpp`): `InstallVmtHook` uses
+`PLH::VTableSwapHook` for the `VmtHook_Install`/`VmtHook_Remove` raw verbs
+(`dota::raw::VmtHook`), including the RTTI-prefix handling and fault
+checking around PolyHook's vtable scan. Detours (inline `jmp` with a
+trampoline) deliberately stay with safetyhook (`//third_party/safetyhook`);
+PolyHook's detour path is not used. The vendored copies replace the upstream
+`git submodule` set so the build never depends on global installs
+(vcpkg/conan/system Zydis), network access, or submodule state.
 
 ## Vendored tree
 
@@ -90,8 +95,8 @@ with a CRT, STL containers, `<format>`, `<filesystem>`, RTTI and `throw`, so
 they must never appear in the `deps` of a COFF (`.obj`) plugin target - that
 would fail the `CoffLoader` purity audit (external-symbol whitelist, no
 `__CxxFrameHandler4` unwind tables). Only Direct-DLL host targets
-(`//host:fentanyl_host`) and host test binaries may depend on
-`//third_party/PolyHook_2_0:*`.
+(`//host:fentanyl_host`, via `//host:host_unsafe`) and host test binaries may
+depend on `//third_party/PolyHook_2_0:*`.
 
 Nothing in this directory is on the SDK ABI surface: `sdk/include/` must not
 include PolyHook headers, and the polyhook types must not leak through
@@ -100,14 +105,16 @@ include PolyHook headers, and the polyhook types must not leak through
 ## Smoke test
 
 `//tests:polyhook_smoke_test` (sources `tests/polyhook_smoke_test.cpp`,
-`tests/polyhook_smoke_target.cpp`) installs an `x64Detour` on a function that
-is defined in the test binary itself, verifies the redirected return value,
-verifies that the callback can call the original through the trampoline,
-unhooks, verifies restoration, and repeats the cycle once. It never touches
-Dota 2 or any other process and uses no hardcoded RVA.
+`tests/hook_smoke_target.cpp`) installs `PLH::VTableSwapHook` on a local
+polymorphic object, verifies redirection, forwarding through the saved
+original slot, and restoration by `unHook()`. `//tests:polyhook_iat_smoke`
+does the same for `PLH::IatHook` on the test executable's own IAT slot
+(`GetTickCount64`). Neither touches Dota 2 or any other process and neither
+uses a hardcoded RVA. The host VMT consumer path (`VmtHook_Install`) is
+covered by Suite RAW in `//tests:fentanyl_sdk_tests`.
 
 ```powershell
-just polyhook-smoke    # buck build + run
+just hooks-smoke      # all hook smoke binaries incl. PolyHook VMT/IAT
 ```
 
 ## Update procedure
@@ -121,8 +128,9 @@ git ls-remote https://github.com/stevemk14ebr/PolyHook_2_0 master
 # 2. download codeload zips for the five commits, e.g.
 #    https://codeload.github.com/stevemk14ebr/PolyHook_2_0/zip/<sha>  (and so on)
 # 3. replace the file sets listed under "Vendored tree" above (keep the same
-#    pruning), rebuild //third_party/PolyHook_2_0:polyhook2 and
-#    //tests:polyhook_smoke_test, run the smoke test.
+#    pruning), rebuild //third_party/PolyHook_2_0:polyhook2,
+#    //host:fentanyl_host and //tests:polyhook_smoke_test /
+#    //tests:polyhook_iat_smoke, run the smoke tests.
 ```
 
 Then update `UPSTREAM_COMMIT`, and the commit/version lines at the top of

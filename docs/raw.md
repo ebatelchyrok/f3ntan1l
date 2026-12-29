@@ -13,7 +13,7 @@
 | U-01 | `Mem_ReadGuarded`, `Mem_WriteGuarded` | `Peek<T>`, `Read`, `Poke`, `Write`, `Follow` | чтение/запись под SEH, проверка страниц, лимит 16 МиБ; запись не патчит код/RO-страницы |
 | U-02 | `Unsafe_Guard` | `VCall<R(Args...)>`, `CallAt<R(Args...)>`, `VSlot` | вызов функции/виртуального метода: типизированный thunk плагина внутри SEH-острова хоста |
 | U-03 | `Pattern_Resolve` | `FindPattern`, `ResolveRel32` | libhat хоста, exactly-once, кэш, «нашлось N раз» |
-| U-04 | `Detour_*`, `VmtHook_*` | `Detour<Sig>`, `VmtHook<Sig>` | safetyhook хоста, RAII, трамплин до оригинала |
+| U-04 | `Detour_*`, `VmtHook_*` | `Detour<Sig>`, `VmtHook<Sig>` | detour — safetyhook, VMT — PolyHook, RAII, трамплин до оригинала |
 | U-05 | (`Schema_ResolveRawPtr`) | `RawOf(Handle)`, `HandleOf(Addr)` | хэндл ↔ сырой адрес; `Follow` идёт по цепочкам указателей |
 | U-06 | `Module_Info` | `ModuleInfo`, `ModuleView::Section` | база, размер и секции модуля |
 | U-07 | — | `<dota/raw.hpp>` | единая точка входа; `raw::ledger` читает реестр причин |
@@ -57,7 +57,7 @@
 
 +11 вербов в конец `DOTA_SDK_API_TABLE` (549 → 560), `kCurrentApiVersion` 0x001A → 0x001B, pin `0xd7cb709f`.
 Реализация хоста: `host/unsafe/unsafe_ops.cpp` собирается отдельной статической библиотекой `//host:host_unsafe`
-с `/std:c++latest` (safetyhook и libhat требуют `std::expected`); в `//host:fentanyl_host` (C++20) попадают только POD.
+с `/std:c++latest` (safetyhook и libhat требуют `std::expected`; VMT-хуки — PolyHook `VTableSwapHook`); в `//host:fentanyl_host` (C++20) попадают только POD.
 
 ## Проверка
 
