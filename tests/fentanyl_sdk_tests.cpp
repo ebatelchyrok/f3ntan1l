@@ -14871,6 +14871,15 @@ struct BatchCounter {
   int batches = 0;
 };
 
+struct EntityProbe {
+  void OnKill(const dota::ev::Killed &k) {
+    last = k.Entity();
+    ++n;
+  }
+  Handle last{};
+  int n = 0;
+};
+
 struct CastCounter {
   // Const handler: exercises the const member-function deduction.
   void OnCast(const dota::ev::AbilityCast &) const { ++n; }
@@ -15005,6 +15014,27 @@ bool RunSuiteSam200(const HostBindings &host,
   sam200_detail::PostKills(api, Handle{s.hero}, 1);
   CHECK(dw.Poll(cursor) == 1);
   CHECK(c_where.n == 1);
+
+  // ---- 3b. Coalesce: latest event per entity, one call per entity. ----
+  sam200_detail::EntityProbe c_coal;
+  dota::On<dota::ev::Killed, &sam200_detail::EntityProbe::OnKill> on_coal{};
+  auto b_coal = on_coal.Bind(&c_coal).Coalesce();
+  dota::Dispatcher dc;
+  CHECK(dc.Build(b_coal.Erase()));
+  const Handle ent_a{s.hero};
+  const Handle ent_b{s.enemy_hero};
+  sam200_detail::PostKills(api, ent_a, 1);
+  sam200_detail::PostKills(api, ent_b, 1);
+  sam200_detail::PostKills(api, ent_a, 1);
+  CHECK(dc.Poll(cursor) == 2);
+  CHECK(c_coal.n == 2);
+  CHECK(c_coal.last == ent_a);
+  CHECK(dc.Drops(0) == 0);
+  // One entity repeated in a batch collapses to a single call.
+  sam200_detail::PostKills(api, ent_b, 3);
+  CHECK(dc.Poll(cursor) == 1);
+  CHECK(c_coal.n == 3);
+  CHECK(c_coal.last == ent_b);
 
   // ---- 4. Enemy/Ally routing against the local hero. ----
   sam200_detail::KillCounter c_enemy, c_ally;

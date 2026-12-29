@@ -232,6 +232,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::On::AnySide` | `sdk/include/dota/on.hpp` | drop the Enemy/Ally filter (the default). |
 | `dota::On::Batch` | `sdk/include/dota/on.hpp` | Batch delivery for this subscription (one call with the whole Poll |
 | `dota::On::Bind` | `sdk/include/dota/on.hpp` | bind the handler instance (no subscription happens yet; the |
+| `dota::On::Coalesce` | `sdk/include/dota/on.hpp` | coalesce the Poll batch per entity (the latest match per entity |
 | `dota::On::Enemy` | `sdk/include/dota/on.hpp` | keep only events on units hostile to the local hero (no local hero |
 | `dota::On::Erase` | `sdk/include/dota/on.hpp` | erase to an untyped table row (borrows the bound On's predicate |
 | `dota::On::Latest` | `sdk/include/dota/on.hpp` | Latest delivery for this subscription (last match per Poll). |
