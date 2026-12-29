@@ -860,47 +860,15 @@ codegen-inputs-check:
     Write-Host ("ok codegen inputs registry: {0} flags, all sourced" -f $binary.Count) -ForegroundColor Green
     exit 0
 
-# VScript API coverage (SAM-50). Every p*-disposition.tsv row marked `facade`
-# must resolve to an implemented symbol: `path::..::Symbol` rows must define
-# Symbol (callable) in that sdk header; `path:line` rows must mention the row
-# name near the pinned line. Offline and deterministic: compares the committed
-# sweep/disposition review against the committed headers. just vscript-coverage-check
-[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+# VScript API coverage (SAM-50). Automatic consumer of source2-dump/vscript-api:
+# sweep/buckets agree on build + names, every p*-disposition.tsv row names a
+# sweep function, every `facade` row resolves to an implemented symbol in the
+# committed SDK headers, and the sweep data's SourceRevision is checked against
+# source2-dump/EXPECTED_REVISION (mismatch = loud WARN, re-dump on patch-day).
+# Offline and deterministic (stdlib python). just vscript-coverage-check
 vscript-coverage-check:
-    $ErrorActionPreference = 'Stop'
-    $rows = @()
-    foreach ($f in @('p1_disposition','p2_disposition','p3_disposition','p4_disposition','p5_disposition')) {
-        $rows += Import-Csv -Delimiter "`t" -Path "source2-dump/vscript-api/$f.tsv"
-    }
-    $fac = @($rows | Where-Object { $_.disposition -eq 'facade' })
-    $missing = @()
-    foreach ($r in $fac) {
-        $t = $r.target
-        if ($t -match '^(\S+\.hpp):(\d+)\s*(.*)$') {
-            $file = 'sdk/include/' + $Matches[1]
-            $ln = [int]$Matches[2]
-            if (-not (Test-Path $file)) { $missing += @($r.name + ' [missing file ' + $file + ']'); continue }
-            $ctx = Get-Content $file | Select-Object -Skip ([Math]::Max(0, $ln - 16)) -First 31
-            if (-not ($ctx -match ('\b' + [regex]::Escape($r.name) + '\b'))) { $missing += @($r.name + ' [not found near ' + $file + ':' + $ln + ']') }
-            continue
-        }
-        $head = ($t -split '[\s(]')[0]
-        $di = $head.IndexOf('::')
-        if ($di -lt 0) { $missing += @($r.name + ' [unparsable target]'); continue }
-        $file = 'sdk/include/' + $head.Substring(0, $di)
-        $sym = $head.Substring($head.LastIndexOf('::') + 2)
-        if ([string]::IsNullOrEmpty($sym)) { $missing += @($r.name + ' [empty symbol]'); continue }
-        if (-not (Test-Path $file)) { $missing += @($r.name + ' [missing file ' + $file + ']'); continue }
-        $pat = '\b' + [regex]::Escape($sym) + '\s*\('
-        $hit = Select-String -Path $file -Pattern $pat | Select-Object -First 1
-        if (-not $hit) { $missing += @($r.name + ' [no ' + $sym + '(...) in ' + $file + ']') }
-    }
-    if ($missing.Count -gt 0) {
-        Write-Error ("vscript-coverage-check FAIL: {0} facade rows without implementation: {1}" -f $missing.Count, (($missing | Select-Object -First 10) -join '; '))
-        exit 1
-    }
-    Write-Host ("ok vscript coverage: {0} facade rows implemented" -f $fac.Count) -ForegroundColor Green
-    exit 0
+    python3 tools/check/vscript_coverage.py --self-test
+    python3 tools/check/vscript_coverage.py
 
 # fn:: granularity budgets (SAM-39/SAM-61, SDK-DESIGN-RU.md ch. 5.3): tier
 # source totals must not grow, and every tiered header may only include the

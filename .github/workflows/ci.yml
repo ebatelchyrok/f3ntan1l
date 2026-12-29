@@ -276,6 +276,12 @@ jobs:
             build/areas-coverage.json
             build/areas-coverage.md
           retention-days: 14
+      # SAM-50: VScript API dump (source2-dump/vscript-api) has an automatic
+      # consumer: sweep/buckets agreement, disposition rows vs committed SDK
+      # headers, and sweep SourceRevision vs EXPECTED_REVISION (stale = WARN).
+      - name: vscript API coverage gate
+        if: ${{ !cancelled() }}
+        run: just vscript-coverage-check
       # SAM-165: конвейер дампера/кодогена: кэш, детерминизм, fail-closed.
       # Stdlib-only self-test, секунды, без cue/игры.
       - name: codegen pipeline self-test

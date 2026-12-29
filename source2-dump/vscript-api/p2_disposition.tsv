@@ -37,7 +37,7 @@ GetNumCouriersForTeam	facade	dota/core_objects.hpp::CPlayerResource::GetNumCouri
 GetNumItemsPurchased	held	server-only m_iNumItemsPurchased; no client host reader
 GetPartyID	held	no party-ID field in pinned client/server PlayerResource structs
 GetPlayer	mapped	dota/core_objects.hpp::CPlayerResource::Player / dota/player_economy.hpp::Players::ById
-GetPlayerCount	facade	dota/core_objects.hpp::CPlayerResource::GetPlayerCount (core_objects.hpp:465; identity-inclusive summary)
+GetPlayerCount	mapped	dota/core_objects.hpp::CPlayerResource::PlayerCount (core_objects.hpp:904; identity-inclusive summary)
 GetPlayerCountForTeam	facade	dota/core_objects.hpp::CPlayerResource::GetPlayerCountForTeam (core_objects.hpp:481)
 GetPlayerLoadedCompletely	held	server-only m_bPlayerLoadedCompletely; no client host reader
 GetPlayerName	facade	dota/player_economy.hpp::CPlayer::PlayerName (player_economy.hpp:85; host-interned name)
@@ -53,7 +53,7 @@ GetSteamAccountID	mapped	dota/player_economy.hpp::CPlayer::Info().xuid (low 32 b
 GetSteamID	mapped	dota/player_economy.hpp::CPlayer::Info().xuid
 GetStuns	facade	dota/player_economy.hpp::CPlayer::Stuns (player_economy.hpp:216; Duration)
 GetTeamKills	mapped	dota/match_objects.hpp::human::Team::HeroKills
-GetTeamPlayerCount	facade	dota/core_objects.hpp::CPlayerResource::GetTeamPlayerCount (core_objects.hpp:469)
+GetTeamPlayerCount	mapped	dota/core_objects.hpp::CPlayerResource::GetPlayerCountForTeam (core_objects.hpp:995)
 GetTimeOfLastConsumablePurchase	held	server-only m_flTimeOfLastConsumablePurchase; no client host reader
 GetTimeOfLastDeath	held	server-only m_flTimeOfLastDeath; no client host reader
 GetTimeOfLastItemPurchase	held	server-only m_flTimeOfLastItemPurchase; no client host reader
