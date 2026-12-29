@@ -19,6 +19,7 @@
   python3 tools/f3n.py doctor [--pkg <пакет.f3p>] [--store <каталог>]
   python3 tools/f3n.py ps --input <снимок.json>
   python3 tools/f3n.py debug <снимок.json>... | --self-test
+  python3 tools/f3n.py replay golden <файл.fdrp> <эталон> | --self-test
   python3 tools/f3n.py docs --check
   python3 tools/f3n.py watch --src <obj> --dest <obj> [--once] [--run CMD --cycle-out FILE]
 
@@ -59,6 +60,7 @@ import f3n_explain  # noqa: E402
 import f3n_keys  # noqa: E402
 import f3n_debug  # noqa: E402
 import f3n_ps  # noqa: E402
+import f3n_replay  # noqa: E402
 import f3n_watch  # noqa: E402
 import f3p  # noqa: E402
 import gen_area_docs  # noqa: E402
@@ -5171,6 +5173,15 @@ def self_test() -> int:
     check("debug-self-test", main(["debug", "--self-test"]) == 0)
     check("debug-no-files-is-usage", main(["debug", "--json"]) == 1)
 
+    # replay subcommand (SAM-214, epic SAM-153): one CLI reaches the
+    # match-recording golden test after f3n new/build/test.
+    check("replay-self-test", main(["replay", "--self-test"]) == 0)
+    check("replay-golden",
+          main(["replay", "golden",
+                str(REPO / "tests" / "data" / "replay_golden_min.fdrp"),
+                str(REPO / "tests" / "data" / "replay_golden_min.expected")]) == 0)
+    check("replay-no-args-is-usage", main(["replay"]) == 2)
+
     # patch-day (SAM-236): needs args or --check, diffs the fixtures.
     old_ir = str(REPO / "tools" / "check" / "fixtures" / "patch_day" /
                  "old.json")
@@ -5306,6 +5317,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--self-test", dest="debug_self_test", action="store_true",
                    help="run f3n_debug self-tests")
 
+    p = sub.add_parser("replay", help="match recordings without the game (U-04)")
+    p.add_argument("replay_args", nargs="*")
+
     p = sub.add_parser("docs", help="doc examples as tests (U-13)")
     _add_json(p)
     p.add_argument("--check", action="store_true",
@@ -5338,6 +5352,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    # f3n_replay owns its full argument grammar (subcommands + flags, e.g.
+    # `replay --self-test`, `replay show FILE --tick N`); delegate before
+    # argparse so its options are not consumed by the top-level parser.
+    if argv[:1] == ["replay"]:
+        return f3n_replay.main(argv[1:])
     ap = build_parser()
     args = ap.parse_args(argv)
     if args.self_test:
@@ -5377,6 +5398,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_ps(args)
     if args.cmd == "debug":
         return cmd_debug(args)
+    if args.cmd == "replay":
+        return f3n_replay.main(args.replay_args)
     if args.cmd == "docs":
         return cmd_docs(args)
     if args.cmd == "watch":
