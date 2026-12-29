@@ -25,6 +25,8 @@ codegenInputs: [
     {flag: "--canonical-kinds", note: "specialKindTables export", source: "cue"},
     {flag: "--modifier-states", note: "modifierStates export (K4 modifier semantics)", source: "cue"},
     {flag: "--ability-modifiers", note: "abilityModifiers export (K4 ability pins)", source: "cue"},
+    {flag: "--semantic-methods", note: "semanticMethods export (K6 curated accessors)", source: "cue"},
+    {flag: "--special-key-renames", note: "specialKeyRenames export (K6 exact SpecialKey ties)", source: "cue"},
     {flag: "--ability-classes", note: "canonicalAbilityClasses export (class pins)", source: "cue"},
     {flag: "--class-tables", note: "classTables export", source: "cue"},
     {flag: "--orders", note: "canonicalOrders export", source: "cue"},

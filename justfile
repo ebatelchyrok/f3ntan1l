@@ -576,8 +576,9 @@ compile-fail:
 
 
 # Полная проверка: гигиена SDK, сборка, COFF, тесты.
-# (Python-гейты бейзлайнов/раскладки удалены вместе с Python-слоем;
-# детерминизм кодогена покрывает just codegen-rs-check.)
+# CUE — источник правды курируемых таблиц кодогена (SAM-49): cue-check,
+# реестр входов codegen-rs и gen-check (CUE <-> committed header) обязательны
+# здесь; расхождение CUE и заголовка = красный.
 [script("pwsh", "-NoLogo", "-NoProfile", "-File")]
 verify:
     $ErrorActionPreference = 'Stop'
@@ -592,6 +593,12 @@ verify:
     just reflect-tie-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just compile-fail
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just cue-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just codegen-inputs-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just gen-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-pipeline-check
     exit $LASTEXITCODE

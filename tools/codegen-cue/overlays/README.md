@@ -22,7 +22,7 @@ routing: {
 Rules:
 
 - ADDITIVE ONLY. A patch that renames or removes an engine class must FAIL
-  the fail-closed verifier (`just gen-routing`) instead of being papered
+  the fail-closed gate (`just gen-check`) instead of being papered
   over here; fix the base and re-verify against census + fresh dump.
 - Every overlay file must pass `cue vet` together with the base package.
 - `7004.cue` below pins the currently-verified build with a zero delta: it

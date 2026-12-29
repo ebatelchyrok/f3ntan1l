@@ -104,8 +104,14 @@ gameIR: #GameIR & {
 		items:             canonicalItems
 		buffs:             canonicalBuffs
 		specialKeys:       canonicalSpecialKeys
-		specialKindTables: specialKindTables
-		routing:           routing
-		manifests:         manifests
+		specialKindTables: _specialKindTables
+		routing:           _routing
+		manifests:         _manifests
 	}
 }
+
+// Package-level aliases: inside `tables` a field of the same name as the
+// package-level value would shadow it and become a self-reference.
+_routing:           routing
+_manifests:         manifests
+_specialKindTables: specialKindTables
