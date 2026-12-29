@@ -449,6 +449,28 @@ inline float RecentDamage(CEntity target, Duration window = Duration{2.0f},
                                                  attacker.Id());
 }
 
+// What: последнее атрибутированное событие урона по цели (attacker,
+// inflictor, damage, damagebits из entity_hurt).
+// Low-level: Trackers_GetLastDamage, один верб на вызов.
+// Cost: один верб; хост линейно просматривает историю урона (<= 512 записей)
+// под мьютексом.
+// Thread: игровой поток.
+// Unit: —
+// Thread level: Game
+// Phase: —
+// Price: один верб; хост линейно просматривает историю урона (<= 512 записей) под мьютексом.
+// Source: —
+// Since: —
+inline fn::Option<DamageEventAbi> LastDamage(CEntity target) noexcept {
+  if (!target.IsValid() || !detail::g_Api ||
+      !detail::g_Api->Trackers_GetLastDamage)
+    return {};
+  DamageEventAbi ev{};
+  if (detail::g_Api->Trackers_GetLastDamage(target.Id(), &ev))
+    return ev;
+  return {};
+}
+
 // Unit: —
 // Thread level: —
 // Phase: —

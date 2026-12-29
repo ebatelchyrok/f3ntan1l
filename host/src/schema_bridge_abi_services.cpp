@@ -1607,18 +1607,8 @@ dota::Enum::Flow Hook_Publish(dota::TopicId topic, const void *payload,
   if (topic == dota::Hash64Str("OnEntityHurt") && payload &&
       size >= sizeof(dota::EntityHurtEventAbi)) {
     const auto *ev = static_cast<const dota::EntityHurtEventAbi *>(payload);
-    std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
-    host::g_Runtime.damage_history.push_back(host::DamageHistoryEntry{
-        ev->source,
-        ev->target,
-        ev->ability,
-        ev->damage,
-        ev->game_time > 0.0f ? ev->game_time : host::g_Runtime.game_time,
-    });
-    if (host::g_Runtime.damage_history.size() > 512) {
-      host::g_Runtime.damage_history.erase(
-          host::g_Runtime.damage_history.begin());
-    }
+    host::RecordDamageHistory(ev->source, ev->target, ev->ability, ev->damage,
+                              ev->game_time, 0);
   } else if (topic == dota::Hash64Str("OnUnitAnimation") && payload &&
              size >= sizeof(dota::UnitAnimationStateAbi)) {
     const auto *st = static_cast<const dota::UnitAnimationStateAbi *>(payload);

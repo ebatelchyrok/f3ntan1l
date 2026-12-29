@@ -1146,7 +1146,16 @@ enum class GlobalKind : std::uint8_t;
    * Physical end of the table (append-only): base indices stay stable.      \
    * Game: Task::Step runs on the game tick; cap None (debug metadata). */   \
   X(void, Inspector_PublishTaskStack,                                          \
-    (uint64_t task_key, const fn::AsyncFrame *frame)) DOTA_VERB(Game, None, Normal)
+    (uint64_t task_key, const fn::AsyncFrame *frame)) DOTA_VERB(Game, None, Normal) \
+                                                                              \
+  /* Appendix [Group:Umbrella] SAM-31: attributed damage event for a victim  \
+   * from the schema-verified entity_hurt keys (entindex_attacker /          \
+   * entindex_inflictor / damage / damagebits). Physical end of the table    \
+   * (append-only): base indices stay stable. Game: reads the game-tick      \
+   * damage history; cap None (read-only observation, same as                \
+   * Trackers_GetRecentDamage). */                                           \
+  X(bool, Trackers_GetLastDamage,                                              \
+    (dota::Handle target, dota::DamageEventAbi *out_event)) DOTA_VERB(Game, None, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1202,7 +1211,7 @@ enum class GlobalKind : std::uint8_t;
   G(Projectiles, 30, 0, 0)                                                     \
   G(Input, 30, 0, 0)                                                           \
   G(Runtime, 30, 2, 0)                                                         \
-  G(Umbrella, 30, 0, 0)                                                        \
+  G(Umbrella, 30, 1, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
   G(Jobs, 30, 4, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
