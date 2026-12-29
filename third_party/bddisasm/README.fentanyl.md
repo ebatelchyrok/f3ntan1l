@@ -17,3 +17,18 @@ and `:bdshemu` (emulator).
 Decode/emulation backend for kananlib (`//third_party/kananlib`),
 which the fenv-schema dumper uses for binary analysis. Host-only:
 never add to COFF (.obj) plugin targets.
+
+## Consumers
+
+- `//source2-dump/fenv-schema:fenv_x86` (and the shipped `fenv-schema`
+  target): the offline `fenv-schema disasm --module <dll> --rva <rva>
+  [--count N] [--emulate N]` command calls `NdDecodeEx`/`NdToText` for
+  instruction decoding/formatting and `ShemuEmulate` for bounded offline
+  emulation (external memory access aborts). The CMake `fenv-schema` target
+  compiles the same vendored C sources; the injected worker DLL does not.
+- `//tests:fenv_disasm_smoke_test` (`just fenv-disasm-smoke`) proves the
+  decode/emulate/abort paths without a game or PE fixture; it runs in
+  `just test`.
+- `//third_party/kananlib` still consumes both libraries through
+  `exported_deps` (and `fenv_kananlib` in CMake), so the worker self-test
+  keeps its transitive coverage.

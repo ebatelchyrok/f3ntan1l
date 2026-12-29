@@ -433,6 +433,21 @@ fenv-schema-dump *args="":
     & $exe dump {{args}}
     exit $LASTEXITCODE
 
+# Офлайн-дизасм/эмуляция инструкций из DLL (bddisasm + bdshemu) для сверки
+# probe/IDA-контрактов: адреса — RVA модуля; DLL не загружается.
+# just fenv-schema-disasm --module schemasystem.dll --rva 0x1234 [--count 12] [--emulate 8]
+[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+fenv-schema-disasm *args="":
+    $exe = 'source2-dump/fenv-schema/build/bin/Release/fenv-schema.exe'
+    if (-not (Test-Path $exe)) { Write-Error "нет $exe (сначала just fenv-schema-build)"; exit 1 }
+    & $exe disasm {{args}}
+    exit $LASTEXITCODE
+
+# Smoke-тест потребителя bddisasm/bdshemu (офлайн, без игры и PE-фикстуры).
+# just fenv-disasm-smoke
+fenv-disasm-smoke:
+    @pwsh -NoLogo -NoProfile -File tools/dev.ps1 buck run //tests:fenv_disasm_smoke_test
+
 
 # Собрать и прогнать headless-тесты SDK.
 # SAM-214: записи матчей без игры (план v3 В4-2) — info/verify/show/diff/prune/run.
@@ -488,6 +503,7 @@ test:
         '//plugins:sam68_ward_tri_obj',
         '//tests:sam178_provider_obj',
         '//tests:sam178_consumer_obj',
+        '//tests:fenv_disasm_smoke_test',
         '//plugins:sam98_industrial_typed_obj'
     )
     $lines = & $buck build @targets --show-output
@@ -522,6 +538,9 @@ test:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     & (Output '//tests:test_timer_wheel')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    & (Output '//tests:fenv_disasm_smoke_test')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     # SAM-175: package round-trip: pack(test_obj) -> verify -> unpack -> LoadPluginEx -> tick/draw -> unload.

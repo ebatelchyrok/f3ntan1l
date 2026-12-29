@@ -110,6 +110,30 @@ std::string SectionName(const IMAGE_SECTION_HEADER &header) {
 
 } // namespace
 
+bool MapRvaToFileSpan(const PeExports &pe, std::uint32_t rva, PeRvaSpan &out) {
+  out = PeRvaSpan{};
+  for (const PeSection &section : pe.sections) {
+    if (rva < section.virtual_address)
+      continue;
+    const std::uint64_t delta = rva - section.virtual_address;
+    if (delta >= section.raw_size)
+      continue;
+    const std::uint64_t offset =
+        static_cast<std::uint64_t>(section.raw_offset) + delta;
+    if (offset >= pe.file_size)
+      return false;
+    std::uint64_t size = static_cast<std::uint64_t>(section.raw_size) - delta;
+    if (size > pe.file_size - offset)
+      size = pe.file_size - offset;
+    if (size == 0)
+      return false;
+    out.offset = offset;
+    out.size = size;
+    return true;
+  }
+  return false;
+}
+
 bool LoadFile(const std::filesystem::path &path, std::vector<std::byte> &out,
               std::string &error) {
   out.clear();
