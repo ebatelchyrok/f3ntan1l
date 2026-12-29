@@ -5,6 +5,7 @@
 - [Кулинарная книга](cookbook.md) — готовые рецепты: ластхит, комбо, эвейд, руны, варды, покупки, UI, события.
 - [Базовые игровые объекты](core-objects.md) — `CGameRules`, `CPlayerResource`, `CPlayerController`, `CInventory` и data-driven `dota::fields` script-surface.
 - [Как устроено ядро после волны 0](wave0_core.md) — загрузчик, X-таблица, исполнитель, кольцо снимков, шлюз (1 страница, SAM-167).
+- [Как устроен мир Dota 2 после волны 5](wave5_world.md) — граф мира, навигация и Eta, Source 2, каталог 40 областей §24 и гейт полноты (1 страница, SAM-154).
 - [Как устроен интеллект после волны 6](wave6_intelligence.md) — ветви мира, доска знаний, поиск, бэктест плана на записях и объяснение через `g.Rec().Decision` (1 страница, SAM-155).
 - [Оптимизация сборки](build-optimization.md) — области `just build*`, sccache, Ninja-путь для кодогена, sparse-профиль.
 - `script.hpp` — краткая карта API (внутри `sdk/include/dota/script.hpp`).
