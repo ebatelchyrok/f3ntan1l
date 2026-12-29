@@ -126,9 +126,11 @@ its own (Lua mentioned, unused). Adopted mapping:
   (Zeex/subhook, C89, ~2 files, DISCONTINUED upstream): it brings nothing
   safetyhook lacks, and subhook's remove/call/reinstall trampoline idiom is
   racy. Deliberately NOT vendored; `//third_party/safetyhook` covers it.
-- **VMT/IAT hooks → PolyHook**, proven by `//tests:polyhook_smoke_test`
-  (VTableSwap) and `//tests:polyhook_iat_smoke` (own-IAT slot swap). The old
-  PolyHook detour smoke test was retired so detours stay unused.
+- **VMT/IAT hooks → PolyHook**: VMT — реальный потребитель
+  `host/unsafe/unsafe_ops.cpp` (`InstallVmtHook` → `PLH::VTableSwapHook`,
+  верб `VmtHook_*`), smoke — `//tests:polyhook_smoke_test` (VTableSwap) и
+  `//tests:polyhook_iat_smoke` (own-IAT slot swap). The old PolyHook detour
+  smoke test was retired so detours stay unused (safetyhook owns them).
 - **HardHooks pattern replicated 1:1** in `tests/hard_hooks.hpp` +
   `//tests:hardhooks_smoke_test`: libhat pattern → exactly-once address →
   safetyhook install/toggle/RAII, with a real trampoline call instead of

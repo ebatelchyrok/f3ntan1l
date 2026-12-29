@@ -1,8 +1,10 @@
 // SAM-206: реализация вербов dota::raw (kCapRaw), только хост.
 //
 // Собирается как отдельная библиотека с /std:c++latest (safetyhook и libhat
-// требуют std::expected), см. host/BUCK :host_unsafe. Типы safetyhook/libhat
-// не выходят за пределы этого файла (host/include/unsafe_ops.hpp).
+// требуют std::expected), см. host/BUCK :host_unsafe. Типы safetyhook/libhat/
+// PolyHook не выходят за пределы этого файла (host/include/unsafe_ops.hpp).
+// Разделение обязанностей: safetyhook — inline-детуры, PolyHook — VMT-хуки
+// (VmtHook_Install/Remove).
 //
 // Инварианты:
 //  * любая ошибка — это UnsafeFault, не краш и не исключение (noexcept);
@@ -16,15 +18,14 @@
 
 #include <libhat/scanner.hpp>
 #include <libhat/signature.hpp>
+#include <polyhook2/Virtuals/VTableSwapHook.hpp>
 #include <safetyhook/inline_hook.hpp>
-#include <safetyhook/vmt_hook.hpp>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -403,14 +404,46 @@ struct HookEntry {
   uint64_t owner = 0;
   bool is_vmt = false;
   safetyhook::InlineHook inline_hook;
-  std::optional<safetyhook::VmtHook> vmt;
-  safetyhook::VmHook vm_hook;
+  // vmt_orig объявлена раньше vmt: VTableSwapHook::~VTableSwapHook читает
+  // карту оригиналов при unHook().
+  PLH::VFuncMap vmt_orig;
+  std::unique_ptr<PLH::VTableSwapHook> vmt;
 };
 std::mutex g_hook_mtx;
 std::unordered_map<uint64_t, std::unique_ptr<HookEntry>> g_hooks;
 uint64_t g_next_hook_id = 1;
 
-constexpr uint32_t kMaxVmtSlot = 4096;
+// PolyHook считает vfunc-слоты до первого невалидного указателя и не
+// поддерживает > 500 слотов (countVFuncs). Слоты за этим пределом отдаём как
+// HookFailed до вызова PolyHook (иначе его assert/чтение за границей vtable).
+constexpr uint32_t kMaxVmtSlot = 501;
+constexpr uint32_t kPolyHookVmtScanLimit = 501;
+
+// Зеркало PLH::VTableSwapHook::countVFuncs() под SEH: иначе кривая vtable
+// роняет процесс (AV/assert) вместо UnsafeFault. Возвращает число слотов
+// (0..501); mem_ok=false и bad_addr при недоступной памяти/странице.
+uint32_t CountVmtSlots(uint64_t vtable, uint64_t *bad_addr, bool *mem_ok) noexcept {
+  *mem_ok = true;
+  for (uint32_t i = 0; i <= kPolyHookVmtScanLimit; ++i) {
+    const uint64_t addr = vtable + static_cast<uint64_t>(i) * sizeof(void *);
+    if (!RangeOk(addr, sizeof(void *), IsReadableProt, bad_addr)) {
+      *mem_ok = false;
+      return 0;
+    }
+    uint64_t entry = 0;
+    SehInfo info;
+    if (!CopyIsland(&entry, reinterpret_cast<const void *>(addr), sizeof(entry),
+                    &info)) {
+      *bad_addr = info.addr;
+      *mem_ok = false;
+      return 0;
+    }
+    if (!PLH::IsValidPtr(reinterpret_cast<void *>(entry)) ||
+        i == kPolyHookVmtScanLimit)
+      return i;
+  }
+  return kPolyHookVmtScanLimit;
+}
 
 bool ValidScanSig(const hat::signature &sig) noexcept {
   // Хотя бы один конкретный байт: сплошная маска не якорь.
@@ -681,23 +714,43 @@ uint64_t InstallVmtHook(uint64_t owner, uint64_t object, uint32_t slot,
                  sizeof(void *), IsReadableProt, &bad)) {
       SetFault(fault, UnsafeFaultKind::Access, vtable ? bad : object);
     } else {
-      auto created = safetyhook::VmtHook::create(reinterpret_cast<void *>(object));
-      if (!created) {
+      uint64_t bad_slot = 0;
+      bool mem_ok = true;
+      const uint32_t vmt_count = CountVmtSlots(vtable, &bad_slot, &mem_ok);
+      if (!mem_ok) {
+        SetFault(fault, UnsafeFaultKind::Access, bad_slot);
+      } else if (vmt_count == 0 || slot >= vmt_count) {
         SetFault(fault, UnsafeFaultKind::HookFailed, object);
       } else {
         auto entry = std::make_unique<HookEntry>();
         entry->owner = owner;
         entry->is_vmt = true;
-        entry->vmt.emplace(std::move(*created));
-        auto hm = entry->vmt->hook_method(slot, destination);
-        if (!hm) {
+        PLH::VFuncMap redirect;
+        redirect[static_cast<uint16_t>(slot)] =
+            reinterpret_cast<uint64_t>(destination);
+        // RTTI-префикс (MSVC: 1 указатель перед vtable[0]) копируем, только
+        // если он читаем; иначе vtable без префикса (VTableRTTIMode::None).
+        uint64_t prefix_bad = 0;
+        const bool has_prefix =
+            vtable > sizeof(void *) &&
+            RangeOk(vtable - sizeof(void *), sizeof(void *), IsReadableProt,
+                    &prefix_bad);
+        entry->vmt = std::make_unique<PLH::VTableSwapHook>(
+            static_cast<uint64_t>(object), redirect, &entry->vmt_orig,
+            has_prefix ? PLH::VTableRTTIMode::Default
+                       : PLH::VTableRTTIMode::None);
+        if (!entry->vmt->hook()) {
           SetFault(fault, UnsafeFaultKind::HookFailed, object);
         } else {
-          entry->vm_hook = std::move(*hm);
-          *out_original = entry->vm_hook.original<void *>();
-          std::lock_guard<std::mutex> lock(g_hook_mtx);
-          id = g_next_hook_id++;
-          g_hooks.emplace(id, std::move(entry));
+          auto it = entry->vmt_orig.find(static_cast<uint16_t>(slot));
+          if (it == entry->vmt_orig.end()) {
+            SetFault(fault, UnsafeFaultKind::HookFailed, object);
+          } else {
+            *out_original = reinterpret_cast<void *>(it->second);
+            std::lock_guard<std::mutex> lock(g_hook_mtx);
+            id = g_next_hook_id++;
+            g_hooks.emplace(id, std::move(entry));
+          }
         }
       }
     }
@@ -716,7 +769,8 @@ bool RemoveHook(uint64_t id) noexcept {
     entry = std::move(it->second);
     g_hooks.erase(it);
   }
-  // Деструктор снимает патч (вне мьютекса: safetyhook замораживает потоки).
+  // Деструктор снимает патч (вне мьютекса: safetyhook замораживает потоки,
+  // PolyHook возвращает защиту страницы объекта через MemoryProtector).
   entry.reset();
   return true;
 }

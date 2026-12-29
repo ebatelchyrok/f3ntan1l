@@ -7,7 +7,7 @@ Smoke-тест SAM-52: важна структура, а не глубина.
 
 | Каталог | Назначение (одна строка) |
 |---|---|
-| `host/` | `fentanyl_host.dll`: COFF-загрузчик (`src/coff_loader.cpp`), manual-map (`src/manual_map.cpp`), мост к движку (`include/engine_bridge.hpp`, `include/generated/`) — линкуется с `//sdk`, `internal-sdk`, `imgui`, `PolyHook_2_0`. |
+| `host/` | `fentanyl_host.dll`: COFF-загрузчик (`src/coff_loader.cpp`), manual-map (`src/manual_map.cpp`), мост к движку (`include/engine_bridge.hpp`, `include/generated/`) — линкуется с `//sdk`, `internal-sdk`, `imgui`; `host_unsafe` — `safetyhook`, `PolyHook_2_0`, `libhat`. |
 | `plugins/` | Плагины-скрипты (`.cpp`: `safe_auto_farmer`, `tinker_brain`, `tinker_typed_controller`, `industrial_showcase`, `starter_script`, `first_script`, `hud_augmenter`, `clean_mod_example`); каждый собирается и как DLL, и как COFF `.obj` через `dota_plugin`. |
 | `sdk/` | Публичный API (`fentanyl_sdk`): `include/dota/*` — доменная модель (`dota::`), `include/fn/*` — микро-STL без CRT (`fn::`), `include/nx` — алиасы совместимости, `include/dota/generated/*` — сгенерированные заголовки кодогена. |
 | `source2-dump/` | Входные данные кодогена и дампов Source 2: `fenv-schema/` (свой дампер схемы/IR), `vscript-api/` (TSV-покрытие API), `patterns.json` (сигнатуры без RVA), `EXPECTED_REVISION`. |

@@ -6,7 +6,7 @@
 
 // SAM-206: вербы dota::raw (capability kCapRaw). Здесь только владелец
 // (module_id плагина через ResolveCallerCoffEnv) и учёт хуков; сама работа —
-// в host/unsafe/unsafe_ops.cpp (C++23: safetyhook, libhat). Доступ уже
+// в host/unsafe/unsafe_ops.cpp (C++23: safetyhook, PolyHook, libhat). Доступ уже
 // отфильтрован BuildModuleApiCopy: без kCapRaw (и без объявления в манифесте
 // DotaPluginCaps) указатели на эти вербы в таблице модуля равны nullptr.
 
