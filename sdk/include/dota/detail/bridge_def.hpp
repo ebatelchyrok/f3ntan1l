@@ -994,7 +994,7 @@ enum class GlobalKind : std::uint8_t;
    * его в реестр причин (Unsafe_LedgerAt) и в лог; ошибка возвращается как    \
    * UnsafeFault, а не как падение. Вызов функции/виртуального метода идёт     \
    * через Unsafe_Guard (SEH-остров хоста + типизированный thunk плагина).     \
-   * Detour/VmtHook — safetyhook в хосте, снятие обязательно (RAII + sweep). \
+   * Detour — safetyhook в хосте, VmtHook — PolyHook; снятие обязательно. \
    * SAM-189 worker rule: Raw (game thread + kCapRaw); the read-only ledger \
    * observers are Any.                                                        \
    * Только append. */                                                         \

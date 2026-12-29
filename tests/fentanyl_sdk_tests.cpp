@@ -26063,7 +26063,7 @@ bool RunSuite127Sam127(const HostBindings &host,
 // ==================== SUITE RAW (SAM-206, dota::raw / kCapRaw) ====================
 // Вербы сырого доступа хоста через <dota/raw.hpp>: чтение/запись под SEH,
 // вызов и виртуальный вызов под SEH, сигнатуры (libhat), модуль, Detour и
-// VmtHook (safetyhook), реестр причин и манифест kCapRaw в COFF-загрузчике.
+// VmtHook (PolyHook), реестр причин и манифест kCapRaw в COFF-загрузчике.
 namespace raw_suite {
 
 alignas(16) const unsigned char kAnchor[16] = {
@@ -26241,6 +26241,10 @@ bool RunSuiteRaw(const HostBindings &host,
     g_vmt_hook.Remove();
     auto plain = VCall<int(int)>(why<"suite: vcall restored">, Addr{&obj}, 0u, 5);
     CHECK(plain.IsOk() && plain.Value() == 105);
+    // Слот за границей vtable — Err(HookFailed), а не падение в PolyHook.
+    auto oob = VmtHook<int(int)>::Install(why<"suite: vmt hook oob">, Addr{&obj},
+                                          1u, &HookVirtual);
+    CHECK(oob.IsErr() && oob.Error().kind == FaultKind::HookFailed);
   }
 
   // 6. Реестр причин: кто, что и зачем (то, что видит инспектор).
