@@ -195,7 +195,7 @@ python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py
 | Probe | Anchor | Status |
 |---|---|---|
 | `order_queue` | `OrderQueueCount` / `OrderQueueEntries` / `OrderQueueAppend` (client) | layout (+2464 count, +2472 entries, stride 64) proven at runtime; the queue owner `a1` has no verified resolver -> **Blocked**, nothing read |
-| `projectile_store` | `ProjectileSpawnCore` (client) | spawn core exists; store layout is UNRESOLVED -> **Blocked** |
+| `projectile_store` | `ProjectileSpawnCore` (client) | spawn core exists and pins linear-store `+0x2038`; linear element identity/origin/velocity decoded, reader ready; manager root + scalar/tracking layout unresolved -> **Blocked** |
 | `nav_mesh_instance` | `NavMeshGetGroundHeight` / `NavMeshGetNearestNav` (server) | both copies resolve; the `CNavMesh*` instance is UNRESOLVED -> **Blocked** |
 | `team_state` | `GameEntitySystem` + schema base walk | entity walk + `C_Team` score/name read; counts only (values are volatile) |
 | `world_tree_state` | same + `m_bWorldTreeState` | two samples diffed; only the sampled word count is serialized |
@@ -203,7 +203,12 @@ python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py
 
 `ReadOrderQueue` is the ready reader for the E1/E2 resolver: it validates the
 owner, the count (0..64), the entry pointer and the entry byte range, and never
-interprets the 64-byte entry layout. `m_bWorldTreeState` is resolved through the
+interprets the 64-byte entry layout. `ReadProjectileStore` is the ready reader
+for an identity-validated `C_DOTA_ProjectileManager`: it walks all 1024 slots of
+both stores (`NULL` is a hole, not the end), decodes linear element
+handle/origin/velocity/source with plausibility checks, counts unreadable
+slots, and never dereferences tracking elements
+(`docs/dota_internals/projectile_store_layout.md`). `m_bWorldTreeState` is resolved through the
 schema base walk and then *validated* against the independently verified layout
 (instance offset 1624, 2048 bytes); a mismatch blocks the slice instead of
 reading a plausible-but-wrong bitmap.

@@ -73,11 +73,12 @@ inline constexpr ProbePattern kProbePatterns[kProbePatternCount] = {
     {"OrderQueueAppend", "client.dll",
      "41 FF 8E ?? ?? ?? ?? 49 8D 8E A0 09 00 00 48 8D 54 24 70 E8", 3, 4,
      0x9A0},
-    // projectile spawn core prologue (`sub_181BED250`)
+    // projectile spawn core prologue (`sub_181BED250`) and its
+    // `lea rax,[rcx+0x2038]` -> linear store `m_hProjectiles[1024]` at +8248
     {"ProjectileSpawnCore", "client.dll",
      "40 55 56 57 41 55 41 56 48 8D AC 24 00 FE FF FF 48 81 EC 00 03 00 00 "
-     "45 33 ED 48 8D 81 38 20 00",
-     -1, 0, 0},
+     "45 33 ED 48 8D 81 38 20 00 00",
+     29, 4, 0x2038},
     // CNavMesh::GetGroundHeight prologue (server-side navlib copy)
     {"NavMeshGetGroundHeight", "server.dll",
      "48 8B C4 48 89 58 08 48 89 70 10 48 89 78 18 55 41 54 41 55 41 56 41 "

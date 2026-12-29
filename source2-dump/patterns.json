@@ -188,9 +188,11 @@
     {
       "name": "ProjectileSpawnCore",
       "module": "client.dll",
-      "pattern": "40 55 56 57 41 55 41 56 48 8D AC 24 00 FE FF FF 48 81 EC 00 03 00 00 45 33 ED 48 8D 81 38 20 00",
-      "disp_offset": -1,
-      "source": "docs/ida_contracts/gameplay_core_full.md 2.3 (sub_181BED250 prologue; store layout UNRESOLVED)"
+      "pattern": "40 55 56 57 41 55 41 56 48 8D AC 24 00 FE FF FF 48 81 EC 00 03 00 00 45 33 ED 48 8D 81 38 20 00 00",
+      "disp_offset": 29,
+      "disp_width": 4,
+      "expect": 8248,
+      "source": "docs/ida_contracts/gameplay_core_full.md 2.3 + docs/dota_internals/projectile_store_layout.md (sub_181BED250 prologue; lea rax,[rcx+0x2038] pins the linear store; manager/layout semantics still E6)"
     },
     {
       "name": "NavMeshGetGroundHeight",
