@@ -47543,6 +47543,165 @@ bool RunSuiteSam243(const HostBindings &host) {
   return true;
 }
 
+// SAM-155 [План v3 Z-02 волна 6]: приёмка волны — бэктест плана на записи
+// матча (запись -> окна ReplayLog -> метрики/воспроизводимость/A-B) и
+// объяснение каждого решения через g.Rec().Decision.
+namespace sam155 {
+
+constexpr uint32_t kA = 1u << 0;
+constexpr uint32_t kB = 1u << 1;
+constexpr uint32_t kC = 1u << 2;
+constexpr uint32_t kD = 1u << 3;
+constexpr uint32_t kBridge = 1u << 4;
+
+struct PlanBacktest {
+  dota::utility::GoapDomain dom{};
+  uint64_t ticks[4]{};
+  uint32_t states[4]{};
+  uint32_t count = 0u;
+
+  uint64_t FirstStep(uint64_t tick) const noexcept {
+    for (uint32_t i = 0u; i < count; ++i) {
+      if (ticks[i] != tick)
+        continue;
+      const dota::utility::GoapPlan plan =
+          dota::utility::PlanGoap(states[i], kC, kC, dom,
+                                  dota::utility::GoapCfg{});
+      return plan.nsteps > 0u ? plan.steps[0] : 0u;
+    }
+    return 0u;
+  }
+};
+
+uint64_t PlannedAction(uint64_t situation, void *ctx) noexcept {
+  return ctx != nullptr
+             ? static_cast<const PlanBacktest *>(ctx)->FirstStep(situation)
+             : 0u;
+}
+
+uint64_t BlindAction(uint64_t, void *) noexcept { return 0u; }
+
+} // namespace sam155
+
+bool RunSuiteSam155(const HostBindings &host) {
+  using namespace dota;
+  using namespace dota::ai;
+  std::printf(
+      "[Suite SAM-155] wave 6 acceptance: plan backtest + g.Rec().Decision...\n");
+
+  // 1. Бэктест плана на записи матча: запись (FDRP §11-12) несёт действия
+  // плана ордерами; состояния до шага восстанавливаются в ситуации окна,
+  // GOAP-план повторяется по записи, метрики и A/B считаются по окнам.
+  {
+    using namespace fentanyl::replay;
+    sam155::PlanBacktest bt{};
+    bt.dom = sam239::MakeRoute();
+    ReplayTick t10 = suite_sam214::MakeTick(10, 0);
+    ReplayTick t11 = suite_sam214::MakeTick(11, 0);
+    ReplayTick t12 = suite_sam214::MakeTick(12, 0);
+    t10.orders[0].order = 1; // A -> B
+    t11.orders[0].order = 2; // B -> C
+    t12.orders[0].order = 3; // мост рухнул: A -> D
+    SortReplayTick(t10);
+    SortReplayTick(t11);
+    SortReplayTick(t12);
+    const std::vector<ReplayTick> ticks{t10, t11, t12};
+    const std::vector<uint8_t> bytes = EncodeFile("sam155_plan", ticks);
+    ReplayFile file{};
+    std::string err;
+    CHECK(DecodeFile(bytes, file, err));
+    CHECK(err.empty() && file.ticks.size() == 3u);
+    // Состояние мира из записи (демо-сценарий матча): тик 10 — A+Bridge,
+    // тик 11 — B+Bridge, тик 12 — A без моста.
+    bt.ticks[0] = 10;
+    bt.states[0] = sam155::kA | sam155::kBridge;
+    bt.ticks[1] = 11;
+    bt.states[1] = sam155::kB | sam155::kBridge;
+    bt.ticks[2] = 12;
+    bt.states[2] = sam155::kA;
+    bt.count = 3u;
+    ReplayLog log{};
+    for (const ReplayTick &t : file.ticks) {
+      CHECK(!t.orders.empty());
+      ReplayWindow w{};
+      w.situation = t.tick_no;
+      w.chosen = bt.FirstStep(t.tick_no);
+      w.expected = t.orders[0].order;
+      w.confidence = 0.8f;
+      w.outcome = w.chosen == w.expected;
+      w.safe_claim = true;
+      w.used = true;
+      CHECK(log.Add(w));
+    }
+    const ReplayReport r = EvaluateReplay(log);
+    CHECK(r.windows == 3u && r.used == 3u && r.unused == 0u);
+    CHECK(r.expected_known == 3u && r.correct == 3u);
+    CHECK_NEAR(r.accuracy, 1.0f, 1e-6f);
+    CHECK_NEAR(r.brier, 0.04f, 1e-5f);
+    CHECK(r.safe_deaths == 0u);
+    uint32_t mism = 99u;
+    CHECK(ReplayReproducible(log, &sam155::PlannedAction, &bt, &mism));
+    CHECK(mism == 0u);
+    // Вторая версия плана (слепая) проигрывает на тех же окнах записи.
+    const AbReport ab = CompareAb(log, &sam155::PlannedAction, &bt,
+                                  &sam155::BlindAction, nullptr);
+    CHECK(ab.used == 3u && ab.expected_known == 3u);
+    CHECK(ab.a_correct == 3u && ab.b_correct == 0u);
+    CHECK(ab.a_only == 3u && ab.b_only == 0u && !ab.b_better);
+    ShadowState shadow{};
+    for (const ReplayTick &t : file.ticks)
+      CHECK(!ShadowStep(shadow, bt.FirstStep(t.tick_no), t.orders[0].order));
+    CHECK(shadow.compared == 3u && shadow.divergences == 0u);
+  }
+
+  // 2. Каждое решение объясняется через g.Rec().Decision (I-27, Z-02):
+  // эталонный плагин пишет причину строкой и след решения в рекордер в
+  // своей цепочке; ордер той же цепочки замыкает «решение -> ордер».
+  {
+    TestHeroEntitySet s = PopulateOmniMockWorld(host, 300.0f);
+    const CHero me(Handle{s.hero});
+    CHECK(me && me.IsAlive());
+    Sam243FullAi plugin{};
+    CHECK(plugin.OnLoad());
+    const Sam243Decision d = plugin.Evaluate(me, 300.0f);
+    CHECK(d.has && d.reason.has);
+    CHECK(d.reason.kind == ReasonKind::Ensemble);
+    char line[768]{};
+    const uint32_t n = FormatReason(d.reason, line, sizeof(line));
+    CHECK(n > 0u);
+    CHECK(std::strstr(line, "factors=2") != nullptr);
+    CHECK(std::strstr(line, "f0:10=") != nullptr);
+    CHECK(std::strstr(line, "f1:11=") != nullptr);
+    CHECK(std::strstr(line, "options=") != nullptr);
+    CHECK(std::strstr(line, "action=2") != nullptr);
+    const FlightRecorder::ChainId chain = plugin.RecordDecision(me, d);
+    CHECK(chain != 0);
+    static FlightRecordEntry found[64]{};
+    size_t cnt = FlightRecorder::ChainInto(
+        chain, std::span<FlightRecordEntry>(found, 64));
+    CHECK(cnt == 1u);
+    CHECK(found[0].category ==
+          static_cast<uint8_t>(FlightRecorder::Category::Decision));
+    CHECK(found[0].tag_hash == Hash("sam243.decide"));
+    CHECK(found[0].actor == me.Id());
+    CHECK(found[0].chain_id == chain);
+    if (const auto here = me.Pos())
+      dota::g.Rec().Order("sam243.order", me, here.Value(), chain, 100);
+    cnt = FlightRecorder::ChainInto(chain,
+                                    std::span<FlightRecordEntry>(found, 64));
+    CHECK(cnt == 2u);
+    CHECK(found[1].category ==
+          static_cast<uint8_t>(FlightRecorder::Category::Cast));
+    // Нет причины — нет записи (решение без объяснения не фиксируется).
+    Sam243Decision empty{};
+    CHECK(plugin.RecordDecision(me, empty) == 0);
+    plugin.OnUnload();
+  }
+
+  std::printf("[Suite SAM-155] PASSED\n");
+  return true;
+}
+
 bool RunSuiteSam236() {
   std::printf("[Suite SAM-236] patch-day: disabled-verb table vs X-table...\n");
   using dota::abi::FindPatchDisabledReason;
@@ -48311,6 +48470,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteSam239(host);
   ok = ok && RunSuiteSam243(host);
+  ok = ok && RunSuiteSam155(host);
   ok = ok && RunSuiteSam31(host, api);
   ok = ok && RunSuiteQ197(host, api);
   ok = ok && RunSuiteSam199(host, api);
