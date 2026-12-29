@@ -255,6 +255,23 @@ constexpr On<Ev, Handler, policy::Batch, Pred> Batch() const noexcept {
 - **Source:** —
 - **Since:** —
 
+## `dota::On::Coalesce`
+
+```cpp
+constexpr On<Ev, Handler, policy::Coalesced, Pred> Coalesce() const noexcept {
+```
+
+- **What:** coalesce the Poll batch per entity (the latest match per entity wins; one handler call per distinct entity, in order of its last match).
+- **Low-level:** swaps the policy tag; keeps predicate, side, priority.
+- **Cost:** O(n^2) entity compare over the batch matches in Poll.
+- **Thread:** build thread (usually OnLoad).
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** O(n^2) entity compare over the batch matches in Poll.
+- **Source:** —
+- **Since:** —
+
 ## `dota::On::Merge`
 
 ```cpp
