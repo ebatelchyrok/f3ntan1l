@@ -1,0 +1,19 @@
+# source2-dump/vscript-api/BUCK
+#
+# Vendored VScript API dump (per-build sweeps + buckets + p1..p5 disposition
+# review). Host/dev tooling input only, never linked into the SDK, host or
+# plugins. The real consumer is the automatic gate
+# `just vscript-coverage-check` (tools/check/vscript_coverage.py), which
+# resolves every facade disposition row against //sdk headers and checks the
+# sweep SourceRevision against source2-dump/EXPECTED_REVISION.
+filegroup(
+    name = "vscript_api",
+    srcs = glob([
+        "*.tsv",
+        "*.json",
+        "EXPECTED_REVISION",
+        "README.fentanyl.md",
+        "BUCK",
+    ]),
+    visibility = ["PUBLIC"],
+)
