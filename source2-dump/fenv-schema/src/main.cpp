@@ -5,6 +5,8 @@
  *   scan       IR for every *.dll in the game bin directory (default)
  *   self-test  end-to-end checks against schemasystem.dll / localize.dll
  *   locate     print the auto-detected bin directory
+ *   disasm     offline x64 decode/emulate at a module RVA
+ *   dump       manual-map the live worker into the game client
  *
  * The tool only reads DLL files as bytes. It never calls LoadLibrary, never
  * maps an image and never executes game code - the self-test asserts that
@@ -24,8 +26,10 @@
 #include "ir_json.hpp"
 #include "module_probe.hpp"
 #include "pe_exports.hpp"
+#include "x86_decode.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -39,6 +43,7 @@ namespace {
 // (100 ms polls), so the value is capped before any multiplication to keep the
 // poll count inside a signed 32-bit range and to bound the CLI's wall clock.
 constexpr int kMaxWaitSeconds = 24 * 60 * 60;
+constexpr int kMaxDisasmInstructions = 4096;
 
 struct Options {
   std::string command = "scan";
@@ -49,6 +54,12 @@ struct Options {
   bool no_strings = false;
   bool quiet = false;
   bool verbose = false;
+
+  // disasm (offline bddisasm/bdshemu)
+  bool has_rva = false;
+  std::uint32_t rva = 0;
+  int count = 10;
+  int emulate = 0;
 
   // dump (manual-map live worker)
   std::filesystem::path worker_path;
@@ -75,6 +86,20 @@ std::string Utf8FromWide(const std::wstring &text) {
   return out;
 }
 
+std::wstring WideFromUtf8(const std::string &text) {
+  if (text.empty())
+    return {};
+  const int needed = ::MultiByteToWideChar(CP_UTF8, 0, text.data(),
+                                           static_cast<int>(text.size()),
+                                           nullptr, 0);
+  if (needed <= 0)
+    return {};
+  std::wstring out(static_cast<std::size_t>(needed), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                        out.data(), needed);
+  return out;
+}
+
 std::string Utf8FromPath(const std::filesystem::path &path) {
   return Utf8FromWide(path.wstring());
 }
@@ -95,6 +120,9 @@ void PrintUsage() {
       "<file>]\n"
       "                         [--dry-run] [--self-test] [--self-inject] "
       "[--unmap] [--verbose]\n"
+      "  fenv-schema disasm     --module <name.dll> --rva <hex|dec>\n"
+      "                         [--count <n>] [--emulate <n>] "
+      "[--bin-dir <dir>]\n"
       "  fenv-schema --version | --help\n"
       "\n"
       "scan reads every *.dll in the game bin directory and emits "
@@ -108,6 +136,12 @@ void PrintUsage() {
       "self-test parses schemasystem.dll and localize.dll, checks the "
       "discovered\n"
       "exports/interfaces and proves byte-identical output across two scans.\n"
+      "\n"
+      "disasm decodes x64 instructions at a module RVA from the file bytes "
+      "(bddisasm)\n"
+      "and optionally emulates them offline (bdshemu). It never loads the DLL; "
+      "the\n"
+      "formatter gets module-relative RVAs, matching the IDA contracts.\n"
       "\n"
       "dump manual-maps fenv-schema-worker.dll into the running Dota 2 "
       "client,\n"
@@ -158,7 +192,7 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
   for (std::size_t i = 1; i < argv.size(); ++i) {
     const std::wstring &arg = argv[i];
     if (arg == L"scan" || arg == L"self-test" || arg == L"locate" ||
-        arg == L"dump") {
+        arg == L"dump" || arg == L"disasm") {
       options.command = Utf8FromWide(arg);
       continue;
     }
@@ -179,7 +213,8 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
     }
     if (arg == L"--bin-dir" || arg == L"--out" || arg == L"--module" ||
         arg == L"--worker" || arg == L"--process" || arg == L"--timeout" ||
-        arg == L"--wait") {
+        arg == L"--wait" || arg == L"--rva" || arg == L"--count" ||
+        arg == L"--emulate") {
       if (i + 1 >= argv.size()) {
         error = "missing value for " + Utf8FromWide(arg);
         return false;
@@ -195,6 +230,30 @@ bool ParseArgs(const std::vector<std::wstring> &argv, Options &options,
         options.worker_path = std::filesystem::path(value);
       } else if (arg == L"--process") {
         options.process_name = value;
+      } else if (arg == L"--rva") {
+        wchar_t *end = nullptr;
+        const unsigned long long parsed = std::wcstoull(value.c_str(), &end, 0);
+        if (value.empty() || end == value.c_str() || *end != L'\0' ||
+            parsed > 0xFFFFFFFFull) {
+          error = "invalid value for --rva (expected 0x... or decimal RVA)";
+          return false;
+        }
+        options.has_rva = true;
+        options.rva = static_cast<std::uint32_t>(parsed);
+      } else if (arg == L"--count" || arg == L"--emulate") {
+        int parsed = 0;
+        if (!ParseInt(value, parsed) || parsed < 1 ||
+            parsed > kMaxDisasmInstructions) {
+          error = "invalid integer for " + Utf8FromWide(arg) +
+                  " (expected 1.." + std::to_string(kMaxDisasmInstructions) +
+                  ")";
+          return false;
+        }
+        if (arg == L"--count") {
+          options.count = parsed;
+        } else {
+          options.emulate = parsed;
+        }
       } else {
         int parsed = 0;
         if (!ParseInt(value, parsed) || parsed < 0 ||
@@ -395,6 +454,92 @@ int RunScan(const Options &options) {
       std::fprintf(stderr, "fenv-schema: wrote %s (%d bytes)\n",
                    Utf8FromPath(options.out_path).c_str(),
                    static_cast<int>(json.size()));
+    }
+  }
+  return 0;
+}
+
+// Offline disassembly/emulation of one function window (bddisasm + bdshemu).
+// Reads the DLL as bytes only; never loads it or touches game memory.
+int RunDisasm(const Options &options) {
+  if (options.modules.size() != 1) {
+    std::fprintf(
+        stderr,
+        "fenv-schema: disasm requires exactly one --module <name.dll>\n");
+    return 2;
+  }
+  if (!options.has_rva) {
+    std::fprintf(stderr, "fenv-schema: disasm requires --rva <hex|dec>\n");
+    return 2;
+  }
+  const std::filesystem::path bin_dir = ResolveBinDir(options);
+  if (bin_dir.empty()) {
+    std::fprintf(stderr,
+                 "fenv-schema: could not locate the Dota 2 bin directory.\n"
+                 "Pass --bin-dir <dir> or set FENTANYL_DOTA2_BIN_DIR.\n");
+    return 1;
+  }
+  const std::filesystem::path module_path =
+      bin_dir / WideFromUtf8(options.modules.front());
+  std::vector<std::byte> image;
+  std::string error;
+  if (!fenv::LoadFile(module_path, image, error)) {
+    std::fprintf(stderr, "fenv-schema: %s: %s\n",
+                 Utf8FromPath(module_path).c_str(), error.c_str());
+    return 1;
+  }
+  fenv::PeExports pe;
+  if (!fenv::ParsePeExports(image, options.modules.front(), pe, error)) {
+    std::fprintf(stderr, "fenv-schema: %s: %s\n",
+                 Utf8FromPath(module_path).c_str(), error.c_str());
+    return 1;
+  }
+  if (pe.arch != fenv::PeArch::X64) {
+    std::fprintf(stderr, "fenv-schema: %s is not PE32+ (x64)\n",
+                 options.modules.front().c_str());
+    return 1;
+  }
+  fenv::PeRvaSpan span;
+  if (!fenv::MapRvaToFileSpan(pe, options.rva, span)) {
+    std::fprintf(stderr,
+                 "fenv-schema: RVA 0x%X is not backed by file bytes in %s\n",
+                 options.rva, options.modules.front().c_str());
+    return 1;
+  }
+
+  const int want = std::max(options.count, options.emulate);
+  std::size_t window = static_cast<std::size_t>(std::min<std::uint64_t>(
+      span.size, static_cast<std::uint64_t>(want) * 15u + 16u));
+  if (window > 64u * 1024u)
+    window = 64u * 1024u;
+  const std::uint8_t *code = reinterpret_cast<const std::uint8_t *>(
+      image.data() + static_cast<std::size_t>(span.offset));
+
+  std::vector<fenv::DecodedInstruction> instructions;
+  if (!fenv::DecodeInstructions(code, window, options.rva,
+                                static_cast<std::size_t>(options.count),
+                                instructions, error)) {
+    std::fprintf(stderr, "fenv-schema: disasm at 0x%X: %s\n", options.rva,
+                 error.c_str());
+    return 1;
+  }
+  for (const fenv::DecodedInstruction &ins : instructions) {
+    std::printf("0x%08llX  %-32s  %s\n",
+                static_cast<unsigned long long>(ins.rva), ins.bytes.c_str(),
+                ins.text.c_str());
+  }
+  if (options.emulate > 0) {
+    const fenv::EmulationResult em = fenv::EmulateInstructions(
+        code, window, options.rva, static_cast<std::uint32_t>(options.emulate));
+    std::printf("emulation: status=%s(0x%X) ok=%d instructions=%u "
+                "rax=0x%llX rip=0x%llX\n",
+                em.status_name.c_str(), em.status, em.ok ? 1 : 0,
+                em.instructions, static_cast<unsigned long long>(em.rax),
+                static_cast<unsigned long long>(em.rip));
+    if (!em.ok) {
+      if (!em.error.empty())
+        std::fprintf(stderr, "fenv-schema: %s\n", em.error.c_str());
+      return 1;
     }
   }
   return 0;
@@ -1115,6 +1260,8 @@ int main() {
     exit_code = RunScan(options);
   } else if (options.command == "dump") {
     exit_code = RunDump(options);
+  } else if (options.command == "disasm") {
+    exit_code = RunDisasm(options);
   } else {
     std::fprintf(stderr, "fenv-schema: unknown command '%s'\n\n",
                  options.command.c_str());

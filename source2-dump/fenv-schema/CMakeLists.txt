@@ -22,6 +22,11 @@ endif()
 # default static runtime.
 option(FENV_SCHEMA_ASAN "Build with AddressSanitizer (verification only)" OFF)
 
+# bddisasm/bdshemu (vendored at third_party/bddisasm): offline disasm/emulation
+# for the `disasm` command. Compiled straight into the host tool; never into
+# the injected worker DLL (see the fenv_kananlib comment below).
+set(BDDISASM_DIR "${CMAKE_SOURCE_DIR}/../../third_party/bddisasm")
+
 add_executable(fenv-schema
     src/main.cpp
     src/pe_exports.cpp
@@ -29,6 +34,12 @@ add_executable(fenv-schema
     src/ir_json.cpp
     src/game_locate.cpp
     src/injector.cpp
+    src/x86_decode.cpp
+    ${BDDISASM_DIR}/bddisasm/bddisasm.c
+    ${BDDISASM_DIR}/bddisasm/bdformat.c
+    ${BDDISASM_DIR}/bddisasm/bdhelpers.c
+    ${BDDISASM_DIR}/bddisasm/crt.c
+    ${BDDISASM_DIR}/bdshemu/bdshemu.c
 )
 
 # The injector resolves fenv-schema-worker.dll from --worker, then
@@ -41,6 +52,14 @@ add_dependencies(fenv-schema fenv-schema-worker)
 target_include_directories(fenv-schema PRIVATE
     ${CMAKE_SOURCE_DIR}/include   # fenv/ir.hpp
     ${CMAKE_SOURCE_DIR}/src       # internal headers
+    ${BDDISASM_DIR}/inc
+    ${BDDISASM_DIR}/bddisasm
+    ${BDDISASM_DIR}/bdshemu
+)
+# Mirrors upstream bddisasm CMake: use the CRT memset/vsnprintf shims.
+target_compile_definitions(fenv-schema PRIVATE
+    BDDISASM_HAS_VSNPRINTF
+    BDDISASM_HAS_MEMSET
 )
 
 if(MSVC)
@@ -171,7 +190,6 @@ fenv_apply_msvc_defaults(fenv-schema-worker)
 # would bloat the injected DLL, and no shipped probe needs kananlib yet.
 # When a probe does, link it there too (same source list).
 set(KANANLIB_DIR "${CMAKE_SOURCE_DIR}/../../third_party/kananlib")
-set(BDDISASM_DIR "${CMAKE_SOURCE_DIR}/../../third_party/bddisasm")
 set(SPDLOG_DIR "${CMAKE_SOURCE_DIR}/../../third_party/spdlog")
 add_library(fenv_kananlib STATIC
     ${KANANLIB_DIR}/src/Address.cpp

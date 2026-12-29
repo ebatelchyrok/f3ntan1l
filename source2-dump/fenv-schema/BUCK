@@ -8,10 +8,45 @@
 # The worker DLL (fenv-schema-worker, SEH/.pdata dependent) stays
 # CMake-built and is resolved at runtime via --worker / $FENV_SCHEMA_WORKER.
 
+# Offline x64 decode/emulation helper (bddisasm + bdshemu), shared by the
+# `disasm` command and //tests:fenv_disasm_smoke_test.
+cxx_library(
+    name = "fenv_x86",
+    srcs = ["src/x86_decode.cpp"],
+    headers = ["src/x86_decode.hpp"],
+    exported_headers = {
+        "x86_decode.hpp": "src/x86_decode.hpp",
+    },
+    header_namespace = "",
+    preferred_linkage = "static",
+    compiler_flags = [
+        "/std:c++20",
+        "/W4",
+        "/permissive-",
+        "/utf-8",
+        "/O2",
+        "/Z7",
+        "/EHs-c-",
+        "/GR-",
+        "/external:W0",
+    ],
+    preprocessor_flags = [
+        "-D_ITERATOR_DEBUG_LEVEL=0",
+    ],
+    deps = [
+        "//third_party/bddisasm:bddisasm",
+        "//third_party/bddisasm:bdshemu",
+    ],
+    visibility = ["PUBLIC"],
+)
+
 cxx_binary(
     name = "fenv-schema",
-    srcs = glob(["src/*.cpp"]),
+    srcs = glob(["src/*.cpp"], exclude = ["src/x86_decode.cpp"]),
     headers = glob(["include/**/*.hpp"]),
+    deps = [
+        ":fenv_x86",
+    ],
     include_directories = [
         "include",
     ],
@@ -22,10 +57,10 @@ cxx_binary(
         "/utf-8",
         "/O2",
         "/Z7",
-        # No exception unwinding, no RTTI, static CRT: matches CMakeLists.txt.
+        # No exception unwinding, no RTTI. Buck default /MD matches the
+        # vendored bddisasm targets; CMake keeps its static CRT.
         "/EHs-c-",
         "/GR-",
-        "/MT",
         "/external:W0",
     ],
     preprocessor_flags = [
