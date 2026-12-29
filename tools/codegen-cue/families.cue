@@ -2,8 +2,9 @@ package codegen
 
 // Base routing data: dump-verified engine class names, keyed by the C++
 // identifier suffix (kScan<Var> / kPin<Var>). Transcribed 1:1 from
-// tools/codegen/entity_families.json; tools/gen_entity_routing.py stays the
-// fail-closed verifier (census + fresh dump) for every name here.
+// tools/codegen/entity_families.json. The producer is `just gen` (codegen-rs,
+// CUE export -> committed entity_scan_families.gen.hpp); `just gen-check`
+// fails on CUE <-> header drift.
 //
 // Patch deltas go into overlay files (see overlays/), never by editing a
 // hash: this file carries names only, hashes are always recomputed.

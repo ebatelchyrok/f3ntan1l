@@ -4,7 +4,7 @@
 #   changes     (ubuntu, секунды)  что поменялось; только docs/*.md -> тяжёлое пропускается
 #   checks      (ubuntu, ~2 мин)   codegen-rs fmt+test, текстовые гейты сгенерированных заголовков
 #   build-test  (windows, MSVC)    ОДНА сборка дерева buck2, на её выходах — всё остальное:
-#                                  just verify (гигиена, ABI-пин, бюджет fn, //..., аудит COFF .obj, тесты SDK)
+#                                  just verify (гигиена, ABI-пин, бюджет fn, CUE/codegen-гейты, //..., аудит COFF .obj, тесты SDK)
 #                                  -> just test (тесты SDK со всеми эталонными плагинами)
 #                                  -> just fuzz-short -> just hooks-smoke -> just stress-pool (дымовой) -> just bench-sdk --quick (артефакт) -> just gen-check
 # push в dev/master — тот же контур + артефакт dist (host DLL, плагины DLL/.obj, заголовки SDK).
@@ -404,6 +404,31 @@ jobs:
           buck2 --version; sccache --version; python --version
           (& cl.exe 2>&1 | Select-Object -First 1)
 
+      # cue-check/codegen-inputs-check/gen-check in just verify need cue; the
+      # module proxy verifies the pinned version against the Go checksum
+      # database. go install must fail the step on
+      # error (a trailing Add-Content used to mask its exit code and leave
+      # gen-check without cue); transient proxy stream errors are retried,
+      # late attempts fall back to GOPROXY=direct (version stays pinned,
+      # checksum DB verification still applies).
+      - name: Install cue (pinned)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path (go env GOPATH) 'bin'
+          $ok = $false
+          for ($i = 1; $i -le 5; $i++) {
+            if ($i -ge 3) { $env:GOPROXY = 'direct' }
+            & go install cuelang.org/go/cmd/cue@v0.18.0
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "cue install attempt $i failed, retrying..."
+            Start-Sleep -Seconds ($i * 15)
+          }
+          if (-not $ok) { Write-Error 'cue install failed after 5 attempts'; exit 1 }
+          & (Join-Path $bin 'cue.exe') version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content $env:GITHUB_PATH $bin
+
       # Гигиена SDK, ABI-пин, полная сборка //..., аудит всех COFF .obj, тесты SDK,
       # бюджет fn::, свежесть reflect Tie. Здесь собирается всё дерево.
       - name: just verify
@@ -472,30 +497,6 @@ jobs:
             ${{ runner.temp }}/bench-result.json
             ${{ runner.temp }}/perf_gate.md
           retention-days: 14
-
-      # gen-check needs cue; the module proxy verifies the pinned version
-      # against the Go checksum database. go install must fail the step on
-      # error (a trailing Add-Content used to mask its exit code and leave
-      # gen-check without cue); transient proxy stream errors are retried,
-      # late attempts fall back to GOPROXY=direct (version stays pinned,
-      # checksum DB verification still applies).
-      - name: Install cue (pinned)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $bin = Join-Path (go env GOPATH) 'bin'
-          $ok = $false
-          for ($i = 1; $i -le 5; $i++) {
-            if ($i -ge 3) { $env:GOPROXY = 'direct' }
-            & go install cuelang.org/go/cmd/cue@v0.18.0
-            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
-            Write-Host "cue install attempt $i failed, retrying..."
-            Start-Sleep -Seconds ($i * 15)
-          }
-          if (-not $ok) { Write-Error 'cue install failed after 5 attempts'; exit 1 }
-          & (Join-Path $bin 'cue.exe') version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Add-Content $env:GITHUB_PATH $bin
 
       - name: Generated headers match the generator
         run: just gen-check
