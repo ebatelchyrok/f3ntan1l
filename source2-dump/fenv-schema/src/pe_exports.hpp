@@ -52,6 +52,15 @@ struct PeExports {
   std::vector<PeExportSymbol> exports;
 };
 
+// Raw file bytes starting at `rva` through the end of its section, clamped to
+// the file buffer. False when the RVA is not backed by file bytes.
+struct PeRvaSpan {
+  std::uint64_t offset = 0;
+  std::uint64_t size = 0;
+};
+
+bool MapRvaToFileSpan(const PeExports &pe, std::uint32_t rva, PeRvaSpan &out);
+
 // Reads the whole file into `out`. Returns false with `error` on I/O failure.
 bool LoadFile(const std::filesystem::path &path, std::vector<std::byte> &out,
               std::string &error);

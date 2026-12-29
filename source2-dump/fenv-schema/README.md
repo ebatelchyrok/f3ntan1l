@@ -41,6 +41,8 @@ just fenv-schema-self-test             # checks + determinism proof
 just fenv-schema-self-test --verbose
 just fenv-schema-dump                  # live IR from the running Dota 2 client
 just fenv-schema-dump --dry-run        # path/PE validation, nothing injected
+just fenv-schema-disasm --module schemasystem.dll --rva 0x1234 --count 12
+                                        # offline x64 decode/emulate at a module RVA
 ```
 
 Direct CLI:
@@ -50,6 +52,8 @@ fenv-schema scan       [--bin-dir <dir>] [--module <name.dll>]... [--out <file>]
                        [--compact] [--no-strings] [--quiet] [--verbose]
 fenv-schema self-test  [--bin-dir <dir>] [--out <file>] [--verbose]
 fenv-schema locate
+fenv-schema disasm     --module <name.dll> --rva <hex|dec> [--count <n>]
+                       [--emulate <n>] [--bin-dir <dir>]
 fenv-schema dump       [--process <exe>] [--worker <dll>] [--timeout <sec>]
                        [--wait <sec>] [--out <file>] [--dry-run] [--self-test]
                        [--self-inject] [--unmap] [--quiet] [--verbose]
