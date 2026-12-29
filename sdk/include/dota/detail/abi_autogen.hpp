@@ -143,7 +143,10 @@ namespace dota::detail {
 // SAM-217 (U-03/R-16): +Inspector_PublishTaskStack Appendix [Group:Inspector]
 // (30.1): task async stack reaches the host Tasks window/snapshot -> revision
 // 0x000F -> 0x0010 (602 verbs).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0010u;
+// SAM-31: +Trackers_GetLastDamage Appendix [Group:Umbrella] (30.1): attributed
+// damage event (attacker/inflictor/damagebits) from entity_hurt -> revision
+// 0x0010 -> 0x0011 (603 verbs).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0011u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -230,12 +233,14 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // именно поэтому слово версии и пин бампятся, legacy-плагины той же мажоры
 // отсекаются пином) -> 0x8FAB09BF при 601 (тот же метод: воспроизводит
 // 0x768DEC4A на 602 вербах до изменения).
-inline constexpr uint32_t kPinnedApiPin = 0x6FAC6FA8u;
-inline constexpr uint32_t kPinnedApiCount = 602u;
-static_assert(kApiPin == 0x6FAC6FA8u,
+// SAM-31: +Trackers_GetLastDamage (603 verbs) -> 0x07C27144 (same method:
+// reproduces 0x6FAC6FA8 on 602 verbs before the change).
+inline constexpr uint32_t kPinnedApiPin = 0x07C27144u;
+inline constexpr uint32_t kPinnedApiCount = 603u;
+static_assert(kApiPin == 0x07C27144u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 602u,
+static_assert(kApiCount == 603u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

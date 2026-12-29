@@ -103,6 +103,7 @@ struct DamageHistoryEntry {
   dota::Handle ability{};
   float damage = 0.0f;
   float game_time = 0.0f;
+  uint32_t damage_bits = 0; // SAM-31: entity_hurt damagebits
 };
 
 struct UnitLeaseEntry {
@@ -6392,6 +6393,9 @@ bool Trackers_GetParticleByIndex(
 float Trackers_GetRecentDamage(
     dota::Handle target, float window_sec,
     dota::Handle attacker_filter); // host/src/detail/umbrella_phase3.inl:89
+bool Trackers_GetLastDamage(
+    dota::Handle target,
+    dota::DamageEventAbi *out_event); // host/src/detail/umbrella_phase3.inl:105
 bool Trackers_GetUnitAnimation(
     dota::Handle unit,
     dota::UnitAnimationStateAbi
@@ -6651,4 +6655,9 @@ void TimerCancelForModule(uint64_t module_id) noexcept;
 void KernelTimersPump(uint32_t tick_count) noexcept;
 void IoFlushAll() noexcept;
 void IoShutdown() noexcept;
+// SAM-31: bounded damage history (cap 512) shared by Hook_Publish and the
+// entity_hurt game-event translator. Zero game_time uses runtime game time.
+void RecordDamageHistory(dota::Handle attacker, dota::Handle victim,
+                         dota::Handle inflictor, float damage,
+                         float game_time, uint32_t damage_bits);
 } // namespace host

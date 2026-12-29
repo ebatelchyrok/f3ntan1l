@@ -767,6 +767,18 @@ void FeedPushGame(dota::Hash32 name, dota::Handle entity, int32_t n, float f) {
   g_EventBus.Publish(dota::Hash64Str("OnGameEvent"), &ev, sizeof(ev));
 }
 
+void RecordDamageHistory(dota::Handle attacker, dota::Handle victim,
+                         dota::Handle inflictor, float damage,
+                         float game_time, uint32_t damage_bits) {
+  std::lock_guard<std::recursive_mutex> rlock(g_Runtime.mtx);
+  const float gt = game_time > 0.0f ? game_time : g_Runtime.game_time;
+  g_Runtime.damage_history.push_back(DamageHistoryEntry{
+      attacker, victim, inflictor, damage, gt, damage_bits});
+  if (g_Runtime.damage_history.size() > 512) {
+    g_Runtime.damage_history.erase(g_Runtime.damage_history.begin());
+  }
+}
+
 void FeedPushGameEx(const dota::GameEventExAbi &in) {
   using dota::game_events::GameEventKeyType;
   dota::GameEventExAbi ev = in;
@@ -799,6 +811,70 @@ void FeedPushGameEx(const dota::GameEventExAbi &in) {
   }
   FeedPushGame(ev.name, ev.entity, n, f);
   g_EventBus.Publish(dota::Hash64Str("OnGameEventEx"), &ev, sizeof(ev));
+
+  // SAM-31: attribute damage from the schema-verified entity_hurt keys
+  // (entindex_killed/attacker/inflictor, damage, damagebits). Missing or
+  // stale indices stay empty handles (world damage has no attacker, plain
+  // attacks no inflictor); events without a resolvable victim + damage key
+  // are dropped instead of fabricating attribution.
+  if (ev.name == static_cast<dota::Hash32>(
+                     dota::game_events::GameEventId::EntityHurt)) {
+    using dota::game_events::GameEventKey;
+    int64_t victim_idx = -1;
+    int64_t attacker_idx = -1;
+    int64_t inflictor_idx = -1;
+    int64_t damage_bits = 0;
+    float damage = 0.0f;
+    bool has_damage = false;
+    for (uint8_t k = 0; k < ev.value_count; ++k) {
+      const dota::GameEventValueAbi &v = ev.values[k];
+      if (v.type == static_cast<uint8_t>(GameEventKeyType::Float)) {
+        if (v.key_hash == static_cast<uint32_t>(GameEventKey::Damage)) {
+          damage = v.f;
+          has_damage = true;
+        }
+        continue;
+      }
+      if (v.key_hash == static_cast<uint32_t>(GameEventKey::EntindexKilled))
+        victim_idx = v.i;
+      else if (v.key_hash ==
+               static_cast<uint32_t>(GameEventKey::EntindexAttacker))
+        attacker_idx = v.i;
+      else if (v.key_hash ==
+               static_cast<uint32_t>(GameEventKey::EntindexInflictor))
+        inflictor_idx = v.i;
+      else if (v.key_hash == static_cast<uint32_t>(GameEventKey::Damagebits))
+        damage_bits = v.i;
+    }
+    const dota::Handle victim =
+        victim_idx >= 0
+            ? host_impl::Entity_FromIndex(static_cast<int32_t>(victim_idx))
+            : dota::Handle{};
+    if (victim.IsValid() && has_damage) {
+      const dota::Handle attacker =
+          attacker_idx >= 0
+              ? host_impl::Entity_FromIndex(static_cast<int32_t>(attacker_idx))
+              : dota::Handle{};
+      const dota::Handle inflictor =
+          inflictor_idx >= 0
+              ? host_impl::Entity_FromIndex(static_cast<int32_t>(inflictor_idx))
+              : dota::Handle{};
+      float game_time = 0.0f;
+      {
+        std::lock_guard<std::recursive_mutex> rlock(g_Runtime.mtx);
+        game_time = g_Runtime.game_time;
+      }
+      RecordDamageHistory(attacker, victim, inflictor, damage, game_time,
+                          static_cast<uint32_t>(damage_bits));
+      dota::EntityHurtEventAbi hurt{};
+      hurt.source = attacker;
+      hurt.target = victim;
+      hurt.ability = inflictor;
+      hurt.damage = damage;
+      hurt.game_time = game_time;
+      g_EventBus.Publish(dota::Hash64Str("OnEntityHurt"), &hurt, sizeof(hurt));
+    }
+  }
 }
 
 void FeedPushGesture(dota::Handle unit, int32_t activity, float rate) {
