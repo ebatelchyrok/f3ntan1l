@@ -164,7 +164,7 @@ struct Spawned : events::payload::NpcSpawned::View {
 } // namespace ev
 
 // Delivery policy selected per subscription (plan_v3 R-17).
-enum class PolicyKind : uint8_t { All, Latest, Up, Merge, Batch };
+enum class PolicyKind : uint8_t { All, Latest, Up, Merge, Batch, Coalesce };
 
 // Routing side for Enemy()/Ally() (relative to dota::World::LocalHero();
 // without a local hero, Enemy/Ally match nothing).
@@ -187,6 +187,8 @@ template <typename F> struct Merged {
   using Fold = F;
   F fold;
 };
+// One event per entity per Poll batch (latest match wins), design M5.
+struct Coalesced {};
 } // namespace policy
 
 namespace detail {
@@ -275,6 +277,10 @@ template <> struct PolicyOf<policy::Batch> {
 };
 template <typename F> struct PolicyOf<policy::Merged<F>> {
   static constexpr PolicyKind kKind = PolicyKind::Merge;
+  static constexpr size_t kUpCap = 0;
+};
+template <> struct PolicyOf<policy::Coalesced> {
+  static constexpr PolicyKind kKind = PolicyKind::Coalesce;
   static constexpr size_t kUpCap = 0;
 };
 
@@ -597,6 +603,21 @@ public:
     return {pred_, priority_, side_, self_, {}};
   }
 
+  // What: coalesce the Poll batch per entity (the latest match per entity
+  // wins; one handler call per distinct entity, in order of its last match).
+  // Low-level: swaps the policy tag; keeps predicate, side, priority.
+  // Cost: O(n^2) entity compare over the batch matches in Poll.
+  // Thread: build thread (usually OnLoad).
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: O(n^2) entity compare over the batch matches in Poll.
+  // Source: —
+  // Since: —
+  constexpr On<Ev, Handler, policy::Coalesced, Pred> Coalesce() const noexcept {
+    return {pred_, priority_, side_, self_, {}};
+  }
+
   // What: Merge delivery for this subscription (fold the Poll batch with
   // fold(acc, next) from the first match; one handler call with the result).
   // Low-level: stores the fold in the descriptor; Poll folds left to right.
@@ -763,6 +784,30 @@ public:
                          events::GameEventView(&buf[idx[k]]), slots);
         sub.invoke_ev(sub.self, slots);
         ++calls;
+        break;
+      }
+      case PolicyKind::Coalesce: {
+        // Latest match per entity, delivered in order of that last match.
+        uint8_t picked[kGameEventExRingCap]{};
+        size_t picked_n = 0;
+        for (size_t k = matched; k > 0; --k) {
+          const uint8_t slot = idx[k - 1];
+          const Handle ent = events::GameEventView(&buf[slot]).Entity();
+          bool seen = false;
+          for (size_t j = 0; j < picked_n; ++j) {
+            if (events::GameEventView(&buf[picked[j]]).Entity() == ent) {
+              seen = true;
+              break;
+            }
+          }
+          if (!seen)
+            picked[picked_n++] = slot;
+        }
+        for (size_t k = picked_n; k > 0; --k) {
+          sub.invoke(sub.self,
+                     events::GameEventView(&buf[picked[k - 1]]));
+          ++calls;
+        }
         break;
       }
       case PolicyKind::Batch: {
