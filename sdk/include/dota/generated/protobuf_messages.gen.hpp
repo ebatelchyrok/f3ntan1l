@@ -1,6 +1,6 @@
 #pragma once
 
-// Сгенерировано: just gen (IR 1404ec5be0bb671a, Dota build 11300839). Не править.
+// Сгенерировано: just gen (IR ba3f308bd1d0eedf, Dota build 11300839). Не править.
 // Per-message GC structs over netmsg::GcMessage (SAM-62 section 2.3): one
 // struct per rostered GameIR message, Send() through the L0 Net_RequestGC
 // verb. Roster: tools/codegen-cue/gc_messages.cue (message + id-enum

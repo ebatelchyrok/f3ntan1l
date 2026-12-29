@@ -1,4 +1,4 @@
-// Сгенерировано: just gen (IR 1404ec5be0bb671a, Dota build 11300839). Не править.
+// Сгенерировано: just gen (IR ba3f308bd1d0eedf, Dota build 11300839). Не править.
 // Source: script manifest (CUE export of tools/codegen-cue + overlays); validated by cue vet.
 // One struct per script: drop-in replacement for hand-written dx::Toggle /
 // dx::Slider members. Member order is alphabetical (same rule as every
