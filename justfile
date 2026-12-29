@@ -132,6 +132,8 @@ reload name dest="":
 # VMT + IAT hooks; hardhooks_smoke_test proves McDota's HardHooks pattern
 # (libhat pattern -> address -> safetyhook install/toggle/RAII) on the
 # adopted stack. Runs all four smoke binaries; every one must print PASS.
+# Host consumer of PolyHook VMT: //host:host_unsafe (VmtHook_*), covered by
+# Suite RAW in //tests:fentanyl_sdk_tests (just test).
 # SAM-111: бенчмарк-харнесс пула — таблица в консоль + bench/pool_baseline.json.
 # Полный прогон (~1-2 мин): just bench-pool; дымовой: just bench-pool --quick.
 # JSON проверяется парсингом обратно (невалидный файл = красный рецепт).
