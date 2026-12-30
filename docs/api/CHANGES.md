@@ -18,4 +18,5 @@ none
 
 ## Commits
 
+- 78aa8dd2490f 2026-12-30 [SAM-36] SDK: work-stealing пул и Jobs ABI 5 → 13 verb'ов
 - 4f5bec3d804e 2026-12-30 [SAM-36] SDK: work-stealing пул и Jobs ABI 5 → 13 verb'ов
