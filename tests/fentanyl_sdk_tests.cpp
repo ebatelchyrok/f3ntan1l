@@ -19445,6 +19445,69 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     CHECK(sdt < 10 * static_cast<uint64_t>(kRounds));
   }
 
+  // 12b. Гейт-тест детерминизма (SAM-36): тот же ordered reduce/collect
+  // rayon-слоя на 1 и 6 реальных воркерах пула совпадает бит-в-бит.
+  {
+    uint32_t saved_workers = 6;
+    {
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      if (pi.worker_count != 0)
+        saved_workers = pi.worker_count;
+    }
+    constexpr size_t kCount = 100000;
+    std::vector<float> data(kCount);
+    for (size_t i = 0; i < kCount; ++i) {
+      // Крупные и мелкие разряды вперемешку: неупорядоченная сумма float
+      // разошлась бы по битам при разном расписании, ordered — нет.
+      const float base = static_cast<float>((i * 2654435761u) % 1000);
+      data[i] = (i % 3 == 0) ? base * 1e6f + 0.125f : base * 0.5f - 0.25f;
+    }
+    const std::span<const float> view{data.data(), data.size()};
+    struct Result {
+      float reduce_par = 0.0f;
+      float reduce_pq = 0.0f;
+      uint32_t first_bits = 0;
+      uint32_t last_bits = 0;
+      size_t collected = 0;
+    };
+    bool setup_ok = true;
+    auto run = [&](uint32_t workers) -> Result {
+      host.JobsRestartPool();
+      if (!host.JobsSetWorkerCountForTest(workers))
+        setup_ok = false;
+      dota::JobsPoolInfo pi{};
+      api->Jobs_PoolInfo(&pi);
+      if (pi.worker_count != workers)
+        setup_ok = false;
+      Result r{};
+      r.reduce_par = fn::par::par_reduce(
+          view, 0.0f, [](float a, float b) noexcept { return a + b; }, 64);
+      r.reduce_pq = dota::ParQuery<float>(view)
+                        .batch(64)
+                        .reduce(0.0f, [](const float& v) noexcept { return v; },
+                                [](float a, float b) noexcept { return a + b; });
+      auto collected = dota::ParQuery<float>(view).batch(64).collect();
+      r.collected = collected.Size();
+      if (collected.Size() > 0) {
+        std::memcpy(&r.first_bits, &collected[0], sizeof(uint32_t));
+        std::memcpy(&r.last_bits, &collected[collected.Size() - 1],
+                    sizeof(uint32_t));
+      }
+      return r;
+    };
+    const Result one = run(1);
+    const Result six = run(6);
+    CHECK(setup_ok);
+    CHECK(one.collected == kCount && six.collected == kCount);
+    CHECK(one.first_bits == six.first_bits && one.last_bits == six.last_bits);
+    CHECK(std::memcmp(&one.reduce_par, &six.reduce_par, sizeof(float)) == 0);
+    CHECK(std::memcmp(&one.reduce_pq, &six.reduce_pq, sizeof(float)) == 0);
+    host.JobsRestartPool();
+    CHECK(host.JobsSetWorkerCountForTest(saved_workers));
+    std::printf("[Suite 57] determinism 1 vs 6 workers: bit-identical\n");
+  }
+
   // 13. Capability-фильтр: без kCapJobs все Jobs-указатели занулены.
   {
     host.UnloadAll();
