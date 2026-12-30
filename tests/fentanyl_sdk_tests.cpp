@@ -19471,12 +19471,15 @@ bool RunSuite57_JobsV2(const HostBindings &host,
       uint32_t last_bits = 0;
       size_t collected = 0;
     };
-    auto run = [&](uint32_t workers) {
+    bool setup_ok = true;
+    auto run = [&](uint32_t workers) -> Result {
       host.JobsRestartPool();
-      CHECK(host.JobsSetWorkerCountForTest(workers));
+      if (!host.JobsSetWorkerCountForTest(workers))
+        setup_ok = false;
       dota::JobsPoolInfo pi{};
       api->Jobs_PoolInfo(&pi);
-      CHECK(pi.worker_count == workers);
+      if (pi.worker_count != workers)
+        setup_ok = false;
       Result r{};
       r.reduce_par = fn::par::par_reduce(
           view, 0.0f, [](float a, float b) noexcept { return a + b; }, 64);
@@ -19495,6 +19498,7 @@ bool RunSuite57_JobsV2(const HostBindings &host,
     };
     const Result one = run(1);
     const Result six = run(6);
+    CHECK(setup_ok);
     CHECK(one.collected == kCount && six.collected == kCount);
     CHECK(one.first_bits == six.first_bits && one.last_bits == six.last_bits);
     CHECK(std::memcmp(&one.reduce_par, &six.reduce_par, sizeof(float)) == 0);
