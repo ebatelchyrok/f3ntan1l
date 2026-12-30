@@ -35,11 +35,18 @@ is only partly decoded (one element: speed@+8, vec3@+12, u16 handles@+18, second
 element did not match). Needs a controlled lobby re-read with a projectile in
 flight. No consumer on raw offsets meanwhile.
 
-### P0-4. RIP globals have no live gate
+### P0-4. RIP globals have no live gate — CLOSED
 `check_patterns.py` proves headers match `patterns.json`, but only the entity
 cluster and worker probes are scanned live. Stale `dwEntityList`/`dwViewRender`/
 `dwGameRules` passes preflight and fails at runtime. Extend a live single-match
 scan to the RIP set (like `check_entity_patterns.py`).
+
+Closed with the surviving toolchain: `check_probe_patterns.py` scans every
+Dota-relevant `patterns.json#entries` row (the three RIP globals included) for
+an exact unique match and has an offline negative self-test;
+`fenv-schema-worker` runs the same three signatures as the `rip_globals` probe
+when injected and blocks on drift; `just fenv-schema-self-test` runs the live
+scan gate (the worker probe is covered there by a synthetic walker self-test).
 
 ## P1 — unlocks a script family each
 

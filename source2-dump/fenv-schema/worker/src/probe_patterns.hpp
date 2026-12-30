@@ -98,6 +98,32 @@ inline const ProbePattern &PatternFor(ProbePatternId id) {
   return kProbePatterns[static_cast<std::size_t>(id)];
 }
 
+// RIP-relative globals from `patterns.json` `entries`. The live probe only
+// proves each signature matches exactly once; the RIP target is build-relative,
+// so no displacement is pinned here.
+enum class RipGlobalPatternId : std::size_t {
+  dwEntityList = 0,
+  dwViewRender,
+  dwGameRules,
+  Count
+};
+
+inline constexpr std::size_t kRipGlobalPatternCount =
+    static_cast<std::size_t>(RipGlobalPatternId::Count);
+
+inline constexpr ProbePattern kRipGlobalPatterns[kRipGlobalPatternCount] = {
+    {"dwEntityList", "client.dll",
+     "48 89 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC", -1, 0, 0},
+    {"dwViewRender", "client.dll",
+     "48 89 05 ?? ?? ?? ?? 48 8B C8 48 85 C0", -1, 0, 0},
+    {"dwGameRules", "client.dll",
+     "48 89 1D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 84 C0", -1, 0, 0},
+};
+
+inline const ProbePattern &RipGlobalPatternFor(RipGlobalPatternId id) {
+  return kRipGlobalPatterns[static_cast<std::size_t>(id)];
+}
+
 } // namespace fenv::worker
 
 #endif // FENV_WORKER_PROBE_PATTERNS_HPP

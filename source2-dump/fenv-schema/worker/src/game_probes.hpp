@@ -23,6 +23,9 @@
  *                      serialized, so the IR stays deterministic).
  *   world_tree_state   `m_bWorldTreeState` is sampled twice and diffed; only
  *                      the sampled word count reaches the IR.
+ *   rip_globals        `dwEntityList` / `dwViewRender` / `dwGameRules` each
+ *                      resolve to exactly one live signature match; a stale
+ *                      signature blocks the probe instead of passing silently.
  */
 #pragma once
 #ifndef FENV_WORKER_GAME_PROBES_HPP
@@ -112,6 +115,7 @@ struct GameProbeOutput {
 void RunGameProbes(const GameProbeContext &context, GameProbeOutput &out);
 
 // Individual probes, exposed for the synthetic self-test.
+fenv::ProbeIR ProbeRipGlobals(const std::vector<LoadedModule> &modules);
 fenv::ProbeIR ProbeOrderQueue(const std::vector<LoadedModule> &modules);
 fenv::ProbeIR ProbeProjectileStore(const std::vector<LoadedModule> &modules);
 fenv::ProbeIR ProbeNavMesh(const std::vector<LoadedModule> &modules);

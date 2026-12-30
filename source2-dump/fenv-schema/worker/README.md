@@ -190,10 +190,25 @@ uniquely at the documented anchors:
 
 ```powershell
 python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py
+python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py --self-test
 ```
+
+The same script now scans every Dota-relevant `patterns.json#entries` row
+live, including the RIP globals (`dwEntityList`, `dwViewRender`, `dwGameRules`)
+and the entity displacement cluster: each must match exactly once in the
+installed module, and a `disp` entry must carry its expected displacement.
+`--self-test` proves the gate offline on synthetic PE images (positive,
+stale-signature, ambiguous-match and install-layout cases). `just
+fenv-schema-self-test` runs the host self-test, `fenv-walker-self-test` and this
+live gate, forwarding `--bin-dir` to the gate. The gate resolves module paths
+like `fenv-schema`: `--bin-dir` (or `FENTANYL_DOTA2_BIN_DIR`) names the
+`game/bin/win64` directory (`schemasystem.dll`, `engine2.dll`), `client.dll` and
+`server.dll` come from `game/dota/bin/win64`; without either it falls back to
+the Steam registry plus `libraryfolders.vdf`.
 
 | Probe | Anchor | Status |
 |---|---|---|
+| `rip_globals` | `dwEntityList` / `dwViewRender` / `dwGameRules` (client) | each signature must match exactly once; any miss reports `blocked` / `rip-globals-pattern-drift` (fail closed) |
 | `order_queue` | `OrderQueueCount` / `OrderQueueEntries` / `OrderQueueAppend` (client) | layout (+2464 count, +2472 entries, stride 64) proven at runtime; the queue owner `a1` has no verified resolver -> **Blocked**, nothing read |
 | `projectile_store` | `ProjectileSpawnCore` (client) | spawn core exists; store layout is UNRESOLVED -> **Blocked** |
 | `nav_mesh_instance` | `NavMeshGetGroundHeight` / `NavMeshGetNearestNav` (server) | both copies resolve; the `CNavMesh*` instance is UNRESOLVED -> **Blocked** |

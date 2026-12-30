@@ -88,6 +88,44 @@ bool ReadFieldI32(std::uintptr_t address, std::uint32_t size,
 } // namespace
 
 // ---------------------------------------------------------------------------
+// RIP-relative globals
+// ---------------------------------------------------------------------------
+
+fenv::ProbeIR ProbeRipGlobals(const std::vector<LoadedModule> &modules) {
+  fenv::ProbeIR probe =
+      MakeProbe("rip_globals", fenv::ProbeStatus::Blocked,
+                "rip-globals-pattern-drift");
+  const ProbePattern &first =
+      RipGlobalPatternFor(RipGlobalPatternId::dwEntityList);
+  const LoadedModule *client = ModuleFor(modules, first);
+  if (client == nullptr) {
+    probe.status = fenv::ProbeStatus::Skip;
+    probe.reason = "client-dll-absent";
+    return probe;
+  }
+  probe.module = client->name;
+  for (std::size_t i = 0; i < kRipGlobalPatternCount; ++i) {
+    const ProbePattern &pattern = kRipGlobalPatterns[i];
+    const PatternScanResult scan = ScanPattern(modules, pattern);
+    if (scan.matches == 1 && scan.reason != nullptr &&
+        std::strcmp(scan.reason, "ok") == 0) {
+      if (const LoadedModule *module = ModuleFor(modules, pattern))
+        AddAnchor(probe, *module, pattern, scan);
+    }
+  }
+  probe.resolved = static_cast<std::uint32_t>(probe.anchors.size());
+  probe.observed = probe.resolved;
+  if (probe.resolved == static_cast<std::uint32_t>(kRipGlobalPatternCount)) {
+    probe.status = fenv::ProbeStatus::Ok;
+    probe.reason.clear();
+  } else {
+    probe.skipped = static_cast<std::uint32_t>(kRipGlobalPatternCount) -
+                    probe.resolved;
+  }
+  return probe;
+}
+
+// ---------------------------------------------------------------------------
 // Order queue
 // ---------------------------------------------------------------------------
 
@@ -562,6 +600,7 @@ void RunGameProbes(const GameProbeContext &context, GameProbeOutput &out) {
   if (context.modules == nullptr)
     return;
   const std::vector<LoadedModule> &modules = *context.modules;
+  out.probes.push_back(ProbeRipGlobals(modules));
   out.probes.push_back(ProbeOrderQueue(modules));
   out.probes.push_back(ProbeProjectileStore(modules));
   out.probes.push_back(ProbeNavMesh(modules));
