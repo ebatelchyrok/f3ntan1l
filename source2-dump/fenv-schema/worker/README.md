@@ -198,8 +198,13 @@ live, including the RIP globals (`dwEntityList`, `dwViewRender`, `dwGameRules`)
 and the entity displacement cluster: each must match exactly once in the
 installed module, and a `disp` entry must carry its expected displacement.
 `--self-test` proves the gate offline on synthetic PE images (positive,
-stale-signature and ambiguous-match cases). `just fenv-schema-self-test` runs
-the host self-test, `fenv-walker-self-test` and this live gate.
+stale-signature, ambiguous-match and install-layout cases). `just
+fenv-schema-self-test` runs the host self-test, `fenv-walker-self-test` and this
+live gate, forwarding `--bin-dir` to the gate. The gate resolves module paths
+like `fenv-schema`: `--bin-dir` (or `FENTANYL_DOTA2_BIN_DIR`) names the
+`game/bin/win64` directory (`schemasystem.dll`, `engine2.dll`), `client.dll` and
+`server.dll` come from `game/dota/bin/win64`; without either it falls back to
+the Steam registry plus `libraryfolders.vdf`.
 
 | Probe | Anchor | Status |
 |---|---|---|

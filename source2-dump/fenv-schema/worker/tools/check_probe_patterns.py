@@ -31,8 +31,16 @@ global must stay disabled until the signature is refreshed.
 CLI:
   python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py \
       [--patterns <patterns.json>] [--header <probe_patterns.hpp>] \
-      [--client-dll <path>] [--server-dll <path>] [--engine2-dll <path>]
+      [--bin-dir <dir>] [--client-dll <path>] [--server-dll <path>] \
+      [--engine2-dll <path>]
   python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py --self-test
+
+Install layout contract (same as fenv-schema and the retired
+tools/lib/fentanyl_paths.py): ``<dota>`` is the ``dota 2 beta`` directory.
+``engine2.dll`` lives in ``<dota>/game/bin/win64`` (the directory
+``FENTANYL_DOTA2_BIN_DIR`` and fenv-schema's ``--bin-dir`` name);
+``client.dll``/``server.dll`` live in ``<dota>/game/dota/bin/win64``.
+``--bin-dir`` accepts either of the two bin dirs or the Dota root itself.
 """
 
 from __future__ import annotations
@@ -58,39 +66,120 @@ DEFAULT_HEADER = (
 RIP_GLOBAL_NAMES = ("dwEntityList", "dwViewRender", "dwGameRules")
 
 
-def _default_game_bin() -> Path | None:
-    raw = os.environ.get("FENTANYL_DOTA2_BIN_DIR") or os.environ.get("FENTANYL_BIN_DIR")
-    if raw:
-        return Path(raw)
-    steal = os.environ.get("FENTANYL_STEAM_DOTA_DIR")
-    if steal:
-        return Path(steal) / "game" / "dota" / "bin" / "win64"
+def _env_path(name: str) -> Path | None:
+    raw = os.environ.get(name)
+    if not raw:
+        return None
+    path = Path(raw).expanduser()
+    return path if path.exists() else None
+
+
+def _steam_roots_from_registry() -> list[Path]:
+    roots: list[Path] = []
+    try:
+        import winreg
+    except ImportError:
+        return roots
+    for hive, subkey, value_name in (
+        (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+        (
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Wow6432Node\Valve\Steam",
+            "InstallPath",
+        ),
+    ):
+        try:
+            with winreg.OpenKey(hive, subkey) as key:
+                value, _ = winreg.QueryValueEx(key, value_name)
+        except OSError:
+            continue
+        if value:
+            roots.append(Path(value))
+    return roots
+
+
+def _libraries_from_vdf(steam_root: Path) -> list[Path]:
+    libs: list[Path] = [steam_root]
+    vdf = steam_root / "steamapps" / "libraryfolders.vdf"
+    try:
+        text = vdf.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return libs
+    for match in re.finditer(r'"path"\s+"([^"]+)"', text):
+        libs.append(Path(match.group(1).replace("\\\\", "\\")))
+    for match in re.finditer(r'"(\d+)"\s+"([^"]+)"', text):
+        candidate = Path(match.group(2).replace("\\\\", "\\"))
+        if candidate.is_dir() and candidate not in libs:
+            libs.append(candidate)
+    return libs
+
+
+def _install_root(candidate: Path) -> Path | None:
+    """Maps a Dota root or either bin dir to the ``dota 2 beta`` root."""
+    p = Path(candidate)
+    for root in (p, *p.parents):
+        if (root / "game" / "dota" / "steam.inf").is_file():
+            return root
+    # Layout fallback when steam.inf is absent (same shape as the install):
+    # <root>/game/bin/win64 or <root>/game/dota/bin/win64.
+    if p.name.lower() == "win64" and p.parent.name.lower() == "bin":
+        parents = p.parents
+        if len(parents) > 2 and parents[1].name.lower() == "game":
+            return parents[2]  # <root>/game/bin/win64
+        if (
+            len(parents) > 3
+            and parents[1].name.lower() == "dota"
+            and parents[2].name.lower() == "game"
+        ):
+            return parents[3]  # <root>/game/dota/bin/win64
     return None
 
 
-def _default_dll(env_name: str, filename: str) -> Path | None:
+def resolve_dota_dirs(
+    bin_dir: Path | None = None,
+) -> tuple[Path | None, Path | None]:
+    """Resolves (engine bin dir, dota game bin dir) for the installed game.
+
+    Precedence: explicit ``bin_dir`` (--bin-dir), then
+    FENTANYL_STEAM_DOTA_DIR, then FENTANYL_DOTA2_BIN_DIR / FENTANYL_BIN_DIR
+    (canonical value: ``<dota>/game/bin/win64``), then the Windows Steam
+    registry plus ``steamapps/libraryfolders.vdf``.
+    """
+    root: Path | None = None
+    if bin_dir is not None:
+        root = _install_root(bin_dir)
+        if root is None:
+            return None, None
+    if root is None:
+        for name in ("FENTANYL_STEAM_DOTA_DIR", "FENTANYL_DOTA2_BIN_DIR", "FENTANYL_BIN_DIR"):
+            env_dir = _env_path(name)
+            if env_dir is not None:
+                root = _install_root(env_dir)
+                if root is not None:
+                    break
+    if root is None:
+        for steam_root in _steam_roots_from_registry():
+            for library in _libraries_from_vdf(steam_root):
+                candidate = library / "steamapps" / "common" / "dota 2 beta"
+                if (candidate / "game" / "dota" / "steam.inf").is_file():
+                    root = candidate
+                    break
+            if root is not None:
+                break
+    if root is None:
+        return None, None
+    return root / "game" / "bin" / "win64", root / "game" / "dota" / "bin" / "win64"
+
+
+def _pick_dll(explicit: Path | None, env_name: str, derived: Path | None) -> Path | None:
+    if explicit is not None:
+        return explicit
     raw = os.environ.get(env_name)
     if raw:
         return Path(raw)
-    return GAME_BIN / filename if GAME_BIN is not None else None
+    return derived
 
-
-def _default_engine2_dll() -> Path | None:
-    raw = os.environ.get("FENTANYL_ENGINE2_DLL")
-    if raw:
-        return Path(raw)
-    if GAME_BIN is not None:
-        candidates = [GAME_BIN / "engine2.dll"]
-        if len(GAME_BIN.parents) >= 3:
-            candidates.append(GAME_BIN.parents[2] / "bin" / "win64" / "engine2.dll")
-        for candidate in candidates:
-            if candidate.is_file():
-                return candidate
-        return candidates[0]
-    return None
-
-
-GAME_BIN = _default_game_bin()
 
 # name -> (module, documented anchor RVA). Fixtures copied from the contracts
 # named in patterns.json `probe_entries[].source`.
@@ -492,6 +581,101 @@ def run_self_test(patterns_path: Path) -> int:
             "; ".join(dup_failures),
         )
 
+    # disp entry: expected displacement passes, a different one fails.
+    disp_body = bytes.fromhex("8B 05 78 56 34 12 48 8B C8")
+    disp_spec = [
+        {
+            "name": "SyntheticDisp",
+            "module": "client.dll",
+            "pattern": "8B 05 ?? ?? ?? ?? 48 ?? ??",
+            "mode": "disp",
+            "disp_offset": 2,
+            "expect": 0x12345678,
+        }
+    ]
+    disp_payload = bytearray(0x1000)
+    for index, name in enumerate(RIP_GLOBAL_NAMES):
+        body = concrete[name]
+        off = 0x100 + index * 0x100
+        disp_payload[off : off + len(body)] = body
+    disp_payload[0x600 : 0x600 + len(disp_body)] = disp_body
+    with tempfile.TemporaryDirectory(prefix="fenv-disp-gate-") as tmp:
+        disp_pe = Path(tmp) / "client.dll"
+        disp_pe.write_bytes(build_synthetic_pe(bytes(disp_payload)))
+        disp_failures, disp_lines = validate_global_entries(
+            image_specs + disp_spec, {"client.dll": PeImage(disp_pe)}
+        )
+        check(
+            not disp_failures
+            and any("SyntheticDisp" in line and "disp[2]=0x12345678" in line for line in disp_lines),
+            "disp entry passes when displacement matches expect",
+            "; ".join(disp_failures) or "; ".join(disp_lines),
+        )
+        bad_spec = [dict(disp_spec[0], expect=0x12345679)]
+        bad_failures, _ = validate_global_entries(
+            image_specs + bad_spec, {"client.dll": PeImage(disp_pe)}
+        )
+        check(
+            any("displacement" in line for line in bad_failures),
+            "disp entry fails when displacement differs from expect",
+            "; ".join(bad_failures),
+        )
+
+    with tempfile.TemporaryDirectory(prefix="fenv-dirs-") as tmp:
+        root = Path(tmp) / "dota 2 beta"
+        engine_bin = root / "game" / "bin" / "win64"
+        game_bin = root / "game" / "dota" / "bin" / "win64"
+        engine_bin.mkdir(parents=True)
+        game_bin.mkdir(parents=True)
+        (root / "game" / "dota" / "steam.inf").write_text("ClientVersion=1\n")
+        for path in (
+            engine_bin / "schemasystem.dll",
+            engine_bin / "engine2.dll",
+            game_bin / "client.dll",
+            game_bin / "server.dll",
+        ):
+            path.write_bytes(b"")
+        for label, candidate in (
+            ("root", root),
+            ("game/bin/win64", engine_bin),
+            ("game/dota/bin/win64", game_bin),
+        ):
+            got_engine, got_game = resolve_dota_dirs(candidate)
+            check(
+                got_engine == engine_bin and got_game == game_bin,
+                f"--bin-dir {label} resolves engine and dota bin dirs",
+                f"engine={got_engine} game={got_game}",
+            )
+        # Layout fallback without steam.inf.
+        (root / "game" / "dota" / "steam.inf").unlink()
+        got_engine, got_game = resolve_dota_dirs(engine_bin)
+        check(
+            got_engine == engine_bin and got_game == game_bin,
+            "bin dir resolves without steam.inf",
+            f"engine={got_engine} game={got_game}",
+        )
+        # Canonical env value is <dota>/game/bin/win64; client/server must come
+        # from <dota>/game/dota/bin/win64.
+        saved = {k: os.environ.get(k) for k in (
+            "FENTANYL_STEAM_DOTA_DIR", "FENTANYL_DOTA2_BIN_DIR", "FENTANYL_BIN_DIR"
+        )}
+        try:
+            for key in saved:
+                os.environ.pop(key, None)
+            os.environ["FENTANYL_DOTA2_BIN_DIR"] = str(engine_bin)
+            got_engine, got_game = resolve_dota_dirs()
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        check(
+            got_engine == engine_bin and got_game == game_bin,
+            "FENTANYL_DOTA2_BIN_DIR=game/bin/win64 maps DLLs to both dirs",
+            f"engine={got_engine} game={got_game}",
+        )
+
     if failures:
         print(f"self-test FAILED: {len(failures)} of {checks} checks", file=sys.stderr)
         return 1
@@ -505,16 +689,14 @@ def main() -> int:
     parser.add_argument("--header", type=Path, default=DEFAULT_HEADER)
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument(
-        "--client-dll",
+        "--bin-dir",
         type=Path,
-        default=_default_dll("FENTANYL_CLIENT_DLL", "client.dll"),
+        default=None,
+        help="Dota bin dir (game/bin/win64 or game/dota/bin/win64) or Dota root",
     )
-    parser.add_argument(
-        "--server-dll",
-        type=Path,
-        default=_default_dll("FENTANYL_SERVER_DLL", "server.dll"),
-    )
-    parser.add_argument("--engine2-dll", type=Path, default=_default_engine2_dll())
+    parser.add_argument("--client-dll", type=Path, default=None)
+    parser.add_argument("--server-dll", type=Path, default=None)
+    parser.add_argument("--engine2-dll", type=Path, default=None)
     args = parser.parse_args()
 
     if args.self_test:
@@ -548,23 +730,40 @@ def main() -> int:
     except ValueError as exc:
         failures.append(f"cannot parse embedded signature tables: {exc}")
 
+    engine_bin, game_bin = resolve_dota_dirs(args.bin_dir)
+    client_dll = _pick_dll(
+        args.client_dll, "FENTANYL_CLIENT_DLL", game_bin / "client.dll" if game_bin else None
+    )
+    server_dll = _pick_dll(
+        args.server_dll, "FENTANYL_SERVER_DLL", game_bin / "server.dll" if game_bin else None
+    )
+    engine2_dll = _pick_dll(
+        args.engine2_dll, "FENTANYL_ENGINE2_DLL", engine_bin / "engine2.dll" if engine_bin else None
+    )
     images: dict[str, PeImage] = {}
     for module, path in (
-        ("client.dll", args.client_dll),
-        ("server.dll", args.server_dll),
-        ("engine2.dll", args.engine2_dll),
+        ("client.dll", client_dll),
+        ("server.dll", server_dll),
+        ("engine2.dll", engine2_dll),
     ):
         if path is not None and path.is_file():
             images[module] = PeImage(path)
             digest = hashlib.sha256(images[module].data).hexdigest()
             print(f"{module}: {path} size={path.stat().st_size} sha256={digest}")
+        elif path is None:
+            failures.append(
+                f"{module} not found: Dota 2 install not located "
+                "(pass --bin-dir <dota>/game/bin/win64, set "
+                "FENTANYL_DOTA2_BIN_DIR or FENTANYL_STEAM_DOTA_DIR, or pass "
+                f"--{module.removesuffix('.dll')}-dll / FENTANYL_*_DLL)"
+            )
         else:
             failures.append(
                 f"{module} not found: {path} "
-                "(set --client-dll/--server-dll/--engine2-dll, "
+                "(set --bin-dir, --client-dll/--server-dll/--engine2-dll, "
                 "FENTANYL_CLIENT_DLL/ FENTANYL_SERVER_DLL/ "
                 "FENTANYL_ENGINE2_DLL, FENTANYL_STEAM_DOTA_DIR or "
-                "FENTANYL_DOTA2_BIN_DIR)"
+                "FENTANYL_DOTA2_BIN_DIR=<dota>/game/bin/win64)"
             )
 
     global_failures, global_lines = validate_global_entries(global_entries, images)

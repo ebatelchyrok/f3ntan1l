@@ -429,7 +429,34 @@ fenv-schema-self-test *args="":
     if (-not (Test-Path $walker)) { Write-Error "нет $walker (сначала just fenv-schema-build)"; exit 1 }
     & $walker
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    python source2-dump/fenv-schema/worker/tools/check_probe_patterns.py
+    # --bin-dir from the recipe args reaches the live signature gate too.
+    $gate = 'source2-dump/fenv-schema/worker/tools/check_probe_patterns.py'
+    $binDir = $null
+    $argv = @($args)
+    for ($i = 0; $i -lt $argv.Count; $i++) {
+        if ($argv[$i] -eq '--bin-dir' -and $i + 1 -lt $argv.Count) {
+            $binDir = $argv[$i + 1]
+        } elseif ($argv[$i] -like '--bin-dir=*') {
+            $binDir = $argv[$i].Substring('--bin-dir='.Length)
+        }
+    }
+    if (-not $binDir) {
+        $rawArgs = @'
+    {{args}}
+    '@
+        $m = [regex]::Match($rawArgs, '--bin-dir(?:\s+|=)(?:"([^"]+)"|''([^'']+)''|(\S+))')
+        if ($m.Success) {
+            $binDir = ($m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value |
+                Where-Object { $_ } | Select-Object -First 1)
+        }
+    }
+    & python $gate --self-test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($binDir) {
+        & python $gate --bin-dir $binDir
+    } else {
+        & python $gate
+    }
     exit $LASTEXITCODE
 
 # Живой дамп: manual-map fenv-schema-worker.dll в клиент Dota 2, ожидание
