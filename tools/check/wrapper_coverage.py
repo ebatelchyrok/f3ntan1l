@@ -98,10 +98,16 @@ def cue_strings(root: Path, rel: str, key: str) -> list[str]:
     if not path.is_file():
         return []
     text = path.read_text(encoding="utf-8")
-    m = re.search(rf"\b{re.escape(key)}\s*:\s*\[([^\]]*)\]", text, re.S)
-    if not m:
+    # The schema declaration (`excludedAbilities: [...string]`) comes first in
+    # the CUE file; only the concrete assignment lists actual exclusions.
+    bodies = [
+        m.group(1)
+        for m in re.finditer(rf"\b{re.escape(key)}\s*:\s*\[([^\]]*)\]", text, re.S)
+        if "..." not in m.group(1)
+    ]
+    if not bodies:
         return []
-    return re.findall(r'"([^"]+)"', m.group(1))
+    return re.findall(r'"([^"]+)"', bodies[-1])
 
 
 def cue_pins(root: Path) -> dict[str, str]:
@@ -215,9 +221,10 @@ def check_tree(root: Path, report_rel: Path | None = None) -> tuple[list[str], s
         heroes = wrapper_classes(zf, "Heroes")
         entity_classes = {sub: wrapper_classes(zf, sub) for sub in ENTITY_DIRS}
 
-        if not abilities or not items:
+        if not abilities or not items or not heroes:
             errors.append(
-                f"non-vacuous: parsed abilities={len(abilities)} items={len(items)} from {ZIP}"
+                f"non-vacuous: parsed abilities={len(abilities)} items={len(items)} "
+                f"heroes={len(heroes)} from {ZIP}"
             )
 
         gen_ab = {norm(c) for c in generated_classes(root, ("abilities", "heroes"))}
@@ -349,7 +356,20 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _fixture(root: Path, *, ability: str = "alpha_skill", pin: bool = False) -> None:
+def _cue_list(names: tuple[str, ...]) -> str:
+    return "[" + ", ".join(f'"{n}"' for n in names) + "]"
+
+
+def _fixture(
+    root: Path,
+    *,
+    ability: str = "alpha_skill",
+    pin: bool = False,
+    item: str = "item_beta",
+    hero: str = "CDOTA_Unit_Hero_Gamma",
+    excluded_abilities: tuple[str, ...] = (),
+    excluded_items: tuple[str, ...] = (),
+) -> None:
     _write(
         root / CUE / "canonical_abilities.cue",
         "canonicalAbilityClasses: [...#X] & [\n"
@@ -358,7 +378,15 @@ def _fixture(root: Path, *, ability: str = "alpha_skill", pin: bool = False) -> 
     )
     _write(
         root / CUE / "canonical_wrapper.cue",
-        "wrapperCoverage: { excludedAbilities: [] excludedItems: [] }\n",
+        "package codegen\n\n"
+        "wrapperCoverage: {\n"
+        "    excludedAbilities: [...string]\n"
+        "    excludedItems: [...string]\n"
+        "}\n\n"
+        "wrapperCoverage: {\n"
+        f"    excludedAbilities: {_cue_list(excluded_abilities)}\n"
+        f"    excludedItems: {_cue_list(excluded_items)}\n"
+        "}\n",
     )
     _write(root / GEN / "abilities/a.gen.hpp", "class AlphaSkill { };\n")
     _write(root / GEN / "heroes/g.gen.hpp", "class Gamma : public HeroOf { };\n")
@@ -383,14 +411,16 @@ def _fixture(root: Path, *, ability: str = "alpha_skill", pin: bool = False) -> 
             f"wrapper-master/wrapper/Objects/Abilities/X/{ability}.ts",
             f'@WrapperClass("{ability}")\nexport class X {{ }}\n',
         )
-        zf.writestr(
-            "wrapper-master/wrapper/Objects/Items/item_beta.ts",
-            '@WrapperClass("item_beta")\nexport class item_beta { }\n',
-        )
-        zf.writestr(
-            "wrapper-master/wrapper/Objects/Heroes/npc_dota_hero_gamma.ts",
-            '@WrapperClass("CDOTA_Unit_Hero_Gamma")\nexport class G { }\n',
-        )
+        if item:
+            zf.writestr(
+                "wrapper-master/wrapper/Objects/Items/i.ts",
+                f'@WrapperClass("{item}")\nexport class I {{ }}\n',
+            )
+        if hero:
+            zf.writestr(
+                "wrapper-master/wrapper/Objects/Heroes/h.ts",
+                f'@WrapperClass("{hero}")\nexport class H {{ }}\n',
+            )
         zf.writestr(
             "wrapper-master/wrapper/Objects/Units/u.ts",
             '@WrapperClass("npc_dota_unit_one")\nexport class U { }\n',
@@ -410,12 +440,32 @@ def self_test() -> int:
         ("clean", {}, False),
         ("missing ability", {"ability": "other_skill"}, True),
         ("pinned ability", {"ability": "other_skill", "pin": True}, False),
+        (
+            "excluded ability",
+            {"ability": "other_skill", "excluded_abilities": ("other_skill",)},
+            False,
+        ),
+        ("missing item", {"item": "item_other"}, True),
+        (
+            "excluded item",
+            {"item": "item_other", "excluded_items": ("item_other",)},
+            False,
+        ),
+        ("missing hero", {"hero": "CDOTA_Unit_Hero_Other"}, True),
+        ("empty heroes", {"hero": None}, True),
+        ("broken zip", {}, True),
+        ("empty zip", {}, True),
     ]
     with tempfile.TemporaryDirectory(prefix="wrapper_gate_") as td:
         base = Path(td)
         for i, (name, kw, want_err) in enumerate(cases):
             root = base / str(i)
             _fixture(root, **kw)
+            if name == "broken zip":
+                (root / ZIP).write_bytes(b"not a zip")
+            elif name == "empty zip":
+                with zipfile.ZipFile(root / ZIP, "w"):
+                    pass
             errs, report = check_tree(root, REPORT)
             if bool(errs) != want_err:
                 print(
@@ -423,6 +473,8 @@ def self_test() -> int:
                     file=sys.stderr,
                 )
                 return 1
+            if name in ("broken zip", "empty zip"):
+                continue
             if not report or "MissingMethod" not in report or "Nope" not in report:
                 print(
                     f"wrapper_coverage self-test FAILED: {name}: report lacks gaps",
@@ -436,7 +488,8 @@ def self_test() -> int:
                 )
                 return 1
     print(
-        "wrapper_coverage self-test ok: clean passes, missing ability fails, pin resolves"
+        "wrapper_coverage self-test ok: clean passes, missing ability/item/hero fail, "
+        "pin and exclusions resolve, broken/empty snapshot fails"
     )
     return 0
 
