@@ -18,4 +18,5 @@ none
 
 ## Commits
 
+- 4a7c0b3b6ade 2026-12-30 [SAM-51] Вендор: wrapper-master.zip (Octarine) — использовать как источник паритета и кодогена
 - 84cf9be436dd 2026-12-30 [SAM-51] Вендор: wrapper-master.zip (Octarine) — использовать как источник паритета и кодогена
