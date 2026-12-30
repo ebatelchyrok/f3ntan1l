@@ -632,6 +632,8 @@ verify:
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just codegen-inputs-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    just wrapper-coverage-check
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-check
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     just gen-pipeline-check
@@ -836,51 +838,16 @@ gen-config-verify name="easy":
     Write-Host "ok {{name}} config matches committed header" -ForegroundColor Green
     exit 0
 
-# Wrapper ability-facade coverage (SAM-51). Every @WrapperClass ability in
-# third_party/wrapper-master.zip must resolve to a generated facade in
-# sdk/include/dota/generated/{abilities,heroes}/*.gen.hpp — directly by
-# normalized class name, or through canonicalAbilityClasses pins (norm ->
-# cls, e.g. tinkermarchofthemachines -> TinkerMarch). Anything else must be
-# listed in tools/codegen-cue/canonical_wrapper.cue
-# (wrapperCoverage.excludedAbilities) with a reason. Offline and
-# deterministic: compares the committed wrapper snapshot against the
-# committed headers. just wrapper-coverage-check
-[script("pwsh", "-NoLogo", "-NoProfile", "-File")]
+# Wrapper (Octarine) parity consumer (SAM-51): tools/check/wrapper_coverage.py.
+# Offline stdlib python over the committed snapshot third_party/wrapper-master.zip:
+# every @WrapperClass ability/item/hero must resolve to a generated facade
+# (canonicalAbilityClasses pins and canonical_wrapper.cue exclusions allowed),
+# and build/wrapper-parity.md lists entity-class and method gaps against
+# bridge_def + umbrella_parity headers. Also in just verify and CI.
+# just wrapper-coverage-check
 wrapper-coverage-check:
-    $ErrorActionPreference = 'Stop'
-    if (-not (Get-Command cue -ErrorAction SilentlyContinue)) { Write-Error "нет cue (go install cuelang.org/go/cmd/cue@latest)"; exit 1 }
-    $zip = 'third_party/wrapper-master.zip'
-    if (-not (Test-Path $zip)) { Write-Error "нет $zip"; exit 1 }
-    $exJson = Join-Path $env:TEMP 'wrapper-coverage-exclusions.json'
-    cue export ./tools/codegen-cue -e wrapperCoverage --out json -f -o $exJson
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $excluded = @((Get-Content $exJson -Raw | ConvertFrom-Json).excludedAbilities)
-    $pinsJson = Join-Path $env:TEMP 'wrapper-coverage-pins.json'
-    cue export ./tools/codegen-cue -e canonicalAbilityClasses --out json -f -o $pinsJson
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $pinmap = @{}
-    foreach ($p in (Get-Content $pinsJson -Raw | ConvertFrom-Json)) { $pinmap[$p.norm] = ($p.cls.ToLower() -replace '[^a-z0-9]', '') }
-    $tmp = Join-Path $env:TEMP 'wrapper-coverage'
-    $wroot = Join-Path $tmp 'w'
-    if (Test-Path $wroot) { Remove-Item $wroot -Recurse -Force }
-    Expand-Archive -Path $zip -DestinationPath $wroot -Force
-    $norm = { param($s) ($s.ToLower() -replace '[^a-z0-9]', '') }
-    $wrapper = Get-ChildItem (Join-Path $wroot 'wrapper-master/wrapper/Objects/Abilities') -Filter '*.ts' -Recurse | Where-Object { $_.Name -ne 'index.ts' -and $_.FullName -notmatch '\\Base\\' } | ForEach-Object { $m = Select-String -Path $_.FullName -Pattern '@WrapperClass\("([^"]+)"\)' | Select-Object -First 1; if ($m) { &$norm $m.Matches.Groups[1].Value } } | Sort-Object -Unique
-    $generated = Select-String -Path 'sdk/include/dota/generated/abilities/*.gen.hpp','sdk/include/dota/generated/heroes/*.gen.hpp' -Pattern '^class (\w+)' | ForEach-Object { &$norm $_.Matches.Groups[1].Value } | Sort-Object -Unique
-    $uncovered = @($wrapper | Where-Object {
-        $w = $_
-        if ($w -in $generated) { return $false }
-        if ($w -in $excluded) { return $false }
-        if ($pinmap.ContainsKey($w) -and ($pinmap[$w] -in $generated)) { return $false }
-        return $true
-    })
-    Remove-Item $wroot -Recurse -Force -ErrorAction SilentlyContinue
-    if ($uncovered.Count -gt 0) {
-        Write-Error ("wrapper-coverage-check FAIL: {0} wrapper abilities without generated facade: {1}" -f $uncovered.Count, ($uncovered -join ', '))
-        exit 1
-    }
-    Write-Host ("ok wrapper coverage: {0} wrapper abilities, all have generated facades ({1} excluded)" -f $wrapper.Count, $excluded.Count) -ForegroundColor Green
-    exit 0
+    python3 tools/check/wrapper_coverage.py --self-test
+    python3 tools/check/wrapper_coverage.py
 
 # Codegen input registry (SAM-49). Every codegen-rs CLI input must be listed
 # in tools/codegen-cue/canonical_inputs.cue with its single allowed source

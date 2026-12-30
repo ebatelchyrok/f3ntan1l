@@ -282,6 +282,19 @@ jobs:
       - name: vscript API coverage gate
         if: ${{ !cancelled() }}
         run: just vscript-coverage-check
+      # SAM-51: wrapper-master.zip (Octarine) has an automatic parity consumer:
+      # abilities/items/heroes vs generated headers + gap report against
+      # bridge_def/umbrella_parity.
+      - name: wrapper (Octarine) parity gate
+        if: ${{ !cancelled() }}
+        run: just wrapper-coverage-check
+      - name: Upload wrapper parity report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wrapper-parity-${{ github.run_id }}-${{ github.sha }}
+          path: build/wrapper-parity.md
+          retention-days: 14
       # SAM-165: конвейер дампера/кодогена: кэш, детерминизм, fail-closed.
       # Stdlib-only self-test, секунды, без cue/игры.
       - name: codegen pipeline self-test
