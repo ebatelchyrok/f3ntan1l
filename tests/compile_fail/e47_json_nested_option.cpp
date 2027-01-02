@@ -4,7 +4,7 @@
 // EXPECT: [SAM186-E03]
 #include "fn/json.hpp"
 #include "fn/option.hpp"
-#include "fn/str.hpp"
+#include "fn/detail/json_writer.hpp"
 #include "fn/strbuf.hpp"
 
 #include <cstdint>

@@ -44,7 +44,7 @@ CRT-free COFF `.obj` из одного исходника. Состав по т�
 | `fn/ring_buffer.hpp` | кольцо (только trivial-типы) | `RingBuffer<T,Cap>`, `CopyTo` |
 | `fn/bitset.hpp` | битовый набор | `FixedBitset<N>` |
 | `fn/strbuf.hpp` | строки без CRT | `StrBuf<N>`, `Format`, `FormatFloat`, `Truncated()` |
-| `fn/str.hpp` | вью-операции над текстом | `Trim/Split/Join`, `ParseInt/Float`, `JsonWriter` |
+| `fn/str.hpp` | вью-операции над текстом | `Trim/Split/Join`, `ParseInt/Float` (`JsonWriter` — не публичный, `fn/detail/json_writer.hpp`) |
 | `fn/algo.hpp` | алгоритмы над span | `Sort/StableSort`, `Clamp/Lerp/Min/Max`, `find/count/reverse/rotate` |
 | `fn/algo.hpp` (SAM-184) | жадные конвейеры поверх span | `Filter/Map/Take/Skip`, `MinBy/MaxBy/SumBy`, `PartialSort/Rotate/GroupBy`, `Fold` |
 | `fn/rand.hpp` | детерминированный ГСЧ | `Pcg32`, `Range/Shuffle/NextFloat`, `Fork` |

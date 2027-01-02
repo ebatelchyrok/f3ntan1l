@@ -78,9 +78,12 @@ follow-up, требующий прогона сборки.
   потребители — тесты и тестовый плагин (`TargetAdvice`); перенос внутрь exec
   до появления потребителя в сендерах сломает их вслепую. Перенос — когда exec
   реально потребует Variant.
-- `str.hpp` не ужа́т: `Split/Join/JsonWriter` живут здесь, хотя §5.2 выводит
-  их в хост/`detail`. Причина: единственный потребитель — тесты; переносу нужен
-  несуществующий test→host include-край. Вывод — вместе с ним.
+- `str.hpp` не ужа́т: `Split/Join` живут здесь, хотя §5.2 выводит их в
+  хост/`detail`. Причина: переносу нужен несуществующий test→host include-край.
+  `JsonWriter` из публичного `str.hpp` уже вынесен — он в
+  `fn/detail/json_writer.hpp` (detail/, вне публичного API: не в `dota/omni.hpp`
+  и не в `fn_reference.md`; его включают только внутренние сериализаторы
+  `json/kv/bt/chart/bench/estimate` и тесты).
 - `fn/core_stl.hpp` и `nx/core_stl.hpp` — удалены полностью (файлы стёрты,
   как `fn/ext.hpp`); compat-зонтика больше нет. Все `dota/`-потребители
   (`snapshot.hpp`, `phase.hpp`, `entities.hpp`, `async.hpp`, `combat.hpp`,

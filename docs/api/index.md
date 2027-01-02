@@ -222,7 +222,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/speculate.hpp` | 10 | 0 |
 | `sdk/include/fn/stats.hpp` | 34 | 34 |
 | `sdk/include/fn/stop_token.hpp` | 5 | 0 |
-| `sdk/include/fn/str.hpp` | 47 | 4 |
+| `sdk/include/fn/str.hpp` | 26 | 1 |
 | `sdk/include/fn/strbuf.hpp` | 26 | 0 |
 | `sdk/include/fn/sync.hpp` | 17 | 1 |
 | `sdk/include/fn/sync_send.hpp` | 29 | 6 |
@@ -238,4 +238,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6228 functions, 2366 documented.
+Total: 6207 functions, 2363 documented.

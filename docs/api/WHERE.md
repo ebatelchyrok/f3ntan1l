@@ -1779,9 +1779,6 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Intersects` | `sdk/include/fn/geom.hpp` | пересечение земных кругов (строго 2D). |
 | `fn::Intersects` | `sdk/include/fn/geom.hpp` | пересечение осевых ящиков (границы включительно). |
 | `fn::IsTerminal` | `sdk/include/fn/bricks.hpp` | терминален ли статус (дальше не поменяется без сброса). |
-| `fn::JsonWriter::Overflowed` | `sdk/include/fn/str.hpp` | было ли отсечение слишком глубокого поддерева (см. класс). |
-| `fn::JsonWriter::beginComposite` | `sdk/include/fn/str.hpp` | открыть контейнер или null-заглушку за лимитом глубины. |
-| `fn::JsonWriter::endComposite` | `sdk/include/fn/str.hpp` | закрыть контейнер (за лимитом — проглотить до баланса). |
 | `fn::Log` | `sdk/include/fn/math.hpp` | natural log; Log(0) is -inf, negatives and NaN give quiet NaN. |
 | `fn::ManifestEditionMatch` | `sdk/include/fn/manifest.hpp` | экспорт DotaPluginEdition обязан повторять kManifest.edition. |
 | `fn::ManifestErrorName` | `sdk/include/fn/manifest.hpp` | текст кода проверки манифеста для ошибок и журнала. |
