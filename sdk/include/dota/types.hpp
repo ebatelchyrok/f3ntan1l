@@ -2379,6 +2379,16 @@ struct SoundEventAbi {
   uint32_t guid = 0;
 };
 
+// SAM-34 (P1-1): minimap ping event for the read-side feed. Local emits
+// (MiniMap_Ping) and host/mock injections fill the same ring; live incoming
+// ally capture has no verified engine dispatcher yet.
+struct PingEventAbi {
+  Handle source{};
+  Vec3 pos{};
+  Enum::PingType type = Enum::PingType::Normal;
+  float game_time = 0.0f;
+};
+
 struct GameStateChangeAbi {
   Enum::GameState old_state = Enum::GameState::Init;
   Enum::GameState new_state = Enum::GameState::Init;

@@ -703,6 +703,8 @@ FeedRing<dota::GameEventExAbi, dota::kGameEventExRingCap> g_FeedGameEx;
 FeedRing<dota::GestureEvent> g_FeedGesture;
 FeedRing<dota::Handle> g_FeedSpawned;
 FeedRing<dota::Handle> g_FeedDying;
+FeedRing<dota::PingEventAbi> g_FeedPing;
+FeedRing<dota::SoundEventAbi> g_FeedSound;
 
 void FillFixed(char *dst, size_t cap, std::string_view src) {
   if (!dst || cap == 0)
@@ -725,6 +727,8 @@ void FeedReset() {
   g_FeedGesture = {};
   g_FeedSpawned = {};
   g_FeedDying = {};
+  g_FeedPing = {};
+  g_FeedSound = {};
 }
 
 void FeedPushChat(dota::Hash32 channel, dota::Handle sender,
@@ -900,6 +904,27 @@ void FeedNoteDying(dota::Handle unit) {
     g_FeedDying.Push(unit);
   }
   g_EventBus.Publish(dota::Hash64Str("OnNpcDying"), &unit, sizeof(unit));
+}
+
+void FeedPushPing(const dota::PingEventAbi &in) {
+  dota::PingEventAbi ev = in;
+  if (ev.game_time <= 0.0f) {
+    std::lock_guard<std::recursive_mutex> rlock(g_Runtime.mtx);
+    ev.game_time = g_Runtime.game_time;
+  }
+  {
+    std::lock_guard<std::mutex> lock(g_FeedMtx);
+    g_FeedPing.Push(ev);
+  }
+  g_EventBus.Publish(dota::Hash64Str("OnPing"), &ev, sizeof(ev));
+}
+
+void FeedPushSound(const dota::SoundEventAbi &ev) {
+  {
+    std::lock_guard<std::mutex> lock(g_FeedMtx);
+    g_FeedSound.Push(ev);
+  }
+  g_EventBus.Publish(dota::Hash64Str("OnGameSound"), &ev, sizeof(ev));
 }
 
 

@@ -70,6 +70,7 @@ void MockReset() {
                                           0.0f};
     g_Omni.active_tps.clear();
     g_Omni.neutral_camps.clear();
+    g_Omni.next_sound_guid = 1;
   }
 
   g_Runtime.emitted_entities.clear();

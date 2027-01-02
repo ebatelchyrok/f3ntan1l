@@ -1292,6 +1292,57 @@ inline size_t RecentDying(Handle *out, size_t max_count) noexcept {
 - **Source:** —
 - **Since:** —
 
+## `dota::feed::Ping`
+
+```cpp
+inline void Ping(Handle source, Vec3 pos, Enum::PingType type = Enum::PingType::Normal, float game_time = 0.0f) noexcept {
+```
+
+- **What:** публикует пинг в кольцо RecentPings и топик OnPing (инъекция хоста/мока; живой перехват входящих пингов союзников не подтверждён).
+- **Low-level:** Events_PostPing, один верб на вызов.
+- **Cost:** один верб; мьютекс кольца и публикация в EventBus.
+- **Thread:** игровой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** игровой поток, любая фаза тика.
+- **Price:** один верб; мьютекс кольца и публикация в EventBus.
+- **Source:** —
+- **Since:** —
+
+## `dota::feed::RecentPings`
+
+```cpp
+inline size_t RecentPings(PingEventAbi *out, size_t max_count) noexcept {
+```
+
+- **What:** последние пинги из кольца (старые первыми; локальные MiniMap_Ping и инъекции Events_PostPing).
+- **Low-level:** Events_CopyPings, один верб на вызов.
+- **Cost:** один верб; копия под мьютексом кольца.
+- **Thread:** игровой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** игровой поток, любая фаза тика.
+- **Price:** один верб; копия под мьютексом кольца.
+- **Source:** —
+- **Since:** —
+
+## `dota::feed::RecentSounds`
+
+```cpp
+inline size_t RecentSounds(SoundEventAbi *out, size_t max_count) noexcept {
+```
+
+- **What:** последние наблюдаемые звуки из кольца (старые первыми; Sound_Play и OnGameSound-публикации).
+- **Low-level:** Events_CopySounds, один верб на вызов.
+- **Cost:** один верб; копия под мьютексом кольца.
+- **Thread:** игровой поток, любая фаза тика.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** игровой поток, любая фаза тика.
+- **Price:** один верб; копия под мьютексом кольца.
+- **Source:** —
+- **Since:** —
+
 ## `dota::Trace::GroundHeight`
 
 ```cpp
@@ -1782,6 +1833,23 @@ inline Rect GetPanelRect(Enum::PanelId id) noexcept {
 - **Thread level:** —
 - **Phase:** —
 - **Price:** —
+- **Source:** —
+- **Since:** —
+
+## `dota::Sound::Play`
+
+```cpp
+inline uint32_t Play(Hash32 sound_hash, Vector pos, float volume = 1.0f, CEntity source = CEntity()) noexcept {
+```
+
+- **What:** проиграть звук по кодоген-ID и записать событие в ленту/топик OnGameSound; живой вызов движка не подтверждён (вне mock — NoteLiveDrop).
+- **Low-level:** Sound_Play, один верб на вызов.
+- **Cost:** один верб; мьютекс GUID, чтение game_time, кольцо и публикация.
+- **Thread:** игровой поток, фаза отрисовки/действия пользователя.
+- **Unit:** —
+- **Thread level:** Game
+- **Phase:** игровой поток, фаза отрисовки/действия пользователя.
+- **Price:** один верб; мьютекс GUID, чтение game_time, кольцо и публикация.
 - **Source:** —
 - **Since:** —
 

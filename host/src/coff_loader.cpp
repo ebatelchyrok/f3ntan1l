@@ -1018,6 +1018,7 @@ void BuildModuleApiCopy(CoffEnvironment &env) noexcept {
     api->Gui_MinimapToWorld = nullptr;
     api->Gui_WorldToMinimap = nullptr;
     api->MiniMap_Ping = nullptr;
+    api->Sound_Play = nullptr;
     api->MiniMap_DrawCircle = nullptr;
     api->MiniMap_DrawHeroIcon = nullptr;
     api->MiniMap_IsCursorOnMinimap = nullptr;

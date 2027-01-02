@@ -1155,7 +1155,22 @@ enum class GlobalKind : std::uint8_t;
    * damage history; cap None (read-only observation, same as                \
    * Trackers_GetRecentDamage). */                                           \
   X(bool, Trackers_GetLastDamage,                                              \
-    (dota::Handle target, dota::DamageEventAbi *out_event)) DOTA_VERB(Game, None, Normal)
+    (dota::Handle target, dota::DamageEventAbi *out_event)) DOTA_VERB(Game, None, Normal) \
+                                                                              \
+  /* Appendix [Group:Umbrella] SAM-34 (P1-1/P1-2/P1-5): read-side rings     \
+   * for pings and sounds plus Sound_Play emit. Append-only tail. Events    \
+   * are Game-level mutex-guarded rings; Sound_Play is client-side (Draw)   \
+   * and gated by kCapDraw like MiniMap_Ping. */                            \
+  X(void, Events_PostPing,                                                    \
+    (dota::Handle source, dota::Vec3 pos, dota::Enum::PingType type,          \
+     float game_time)) DOTA_VERB(Game, None, Normal)                          \
+  X(size_t, Events_CopyPings,                                                 \
+    (dota::PingEventAbi * out, size_t max_count)) DOTA_VERB(Game, None, Normal) \
+  X(size_t, Events_CopySounds,                                                \
+    (dota::SoundEventAbi * out, size_t max_count)) DOTA_VERB(Game, None, Normal) \
+  X(uint32_t, Sound_Play,                                                     \
+    (dota::Hash32 sound_hash, dota::Vec3 pos, float volume,                   \
+     dota::Handle source)) DOTA_VERB(Draw, kCapDraw, Normal)
 
 // SAM-164 (plan_v3 K-05): per-verb metadata. `DOTA_VERB(level, cap, cost)`
 // trails an X row and is a no-op for every ABI consumer (pin, CoreApiTable,
@@ -1211,7 +1226,7 @@ enum class GlobalKind : std::uint8_t;
   G(Projectiles, 30, 0, 0)                                                     \
   G(Input, 30, 0, 0)                                                           \
   G(Runtime, 30, 2, 0)                                                         \
-  G(Umbrella, 30, 1, 0)                                                        \
+  G(Umbrella, 30, 2, 0)                                                        \
   G(Gates, 30, 0, 0)                                                           \
   G(Jobs, 30, 4, 0)                                                            \
   G(Reload, 30, 0, 0)                                                          \
