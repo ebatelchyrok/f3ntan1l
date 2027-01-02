@@ -16,7 +16,7 @@
 
 #include "fn/option.hpp"
 #include "fn/rand.hpp"
-#include "fn/str.hpp"
+#include "fn/detail/json_writer.hpp"
 #include "fn/units.hpp"
 
 #include <compare>

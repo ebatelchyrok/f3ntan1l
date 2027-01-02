@@ -30,11 +30,14 @@ def tier_list(name: str) -> list[str]:
     m = re.search(r"\$" + name + r"\s*=\s*@\(([^)]*)\)", text)
     if not m:
         raise SystemExit(f"fn_tier_size: tier list ${name} not found in justfile")
-    return re.findall(r"'([A-Za-z0-9_]+)'", m.group(1))
+    return re.findall(r"'([A-Za-z0-9_/]+)'", m.group(1))
 
 
 def measure() -> dict:
-    sizes = {p.stem: p.stat().st_size for p in FN_DIR.glob("*.hpp")}
+    sizes = {
+        p.relative_to(FN_DIR).with_suffix("").as_posix(): p.stat().st_size
+        for p in FN_DIR.rglob("*.hpp")
+    }
     t0lean = tier_list("t0lean")
     t1 = tier_list("t1")
     missing = [h for h in t0lean + t1 if h not in sizes]
@@ -65,8 +68,10 @@ def main(argv: list[str]) -> int:
         print(f"ok fn tiers: T0lean={got['t0_lean']} T1={got['t1']} all={got['all']}")
         return 0
     Path(args.json).write_text(json.dumps(got, indent=2) + "\n", encoding="utf-8")
-    print(f"fn_tier_size: wrote {args.json} "
-          f"(T0lean={got['t0_lean']} T1={got['t1']} all={got['all']})")
+    print(
+        f"fn_tier_size: wrote {args.json} "
+        f"(T0lean={got['t0_lean']} T1={got['t1']} all={got['all']})"
+    )
     return 0
 
 

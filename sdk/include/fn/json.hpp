@@ -17,6 +17,7 @@
 #include "fn/reflect.hpp"
 #include "fn/result.hpp"
 #include "fn/str.hpp"
+#include "fn/detail/json_writer.hpp"
 #include "fn/strbuf.hpp"
 
 #include <bit>

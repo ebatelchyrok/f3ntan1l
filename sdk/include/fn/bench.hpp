@@ -9,7 +9,7 @@
 // выкинет замер и медиана будет 0: это честный 0, а не пропуск.
 
 #include "fn/crt.hpp"
-#include "fn/str.hpp"
+#include "fn/detail/json_writer.hpp"
 #include "fn/strbuf.hpp"
 
 #include <concepts>

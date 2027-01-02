@@ -11,6 +11,7 @@
 // через kCapFiles снаружи.
 
 #include "fn/json.hpp"
+#include "fn/detail/json_writer.hpp"
 #include "fn/strbuf.hpp"
 
 #include <cstddef>

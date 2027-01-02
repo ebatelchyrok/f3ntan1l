@@ -25,7 +25,7 @@
 #include "fn/inplace_vec.hpp"
 #include "fn/reflect.hpp"
 #include "fn/ser.hpp"
-#include "fn/str.hpp"
+#include "fn/detail/json_writer.hpp"
 #include "fn/strbuf.hpp"
 #include "fn/type_hash.hpp"
 

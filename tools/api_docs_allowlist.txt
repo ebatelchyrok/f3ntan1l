@@ -3074,17 +3074,6 @@ sdk/include/fn/str.hpp:fn::EndsWith
 sdk/include/fn/str.hpp:fn::ErrorTraits::EmptyOption
 sdk/include/fn/str.hpp:fn::ErrorTraits::OutOfMemory
 sdk/include/fn/str.hpp:fn::Join
-sdk/include/fn/str.hpp:fn::JsonWriter::appendQuoted
-sdk/include/fn/str.hpp:fn::JsonWriter::beginArray
-sdk/include/fn/str.hpp:fn::JsonWriter::beginObject
-sdk/include/fn/str.hpp:fn::JsonWriter::endArray
-sdk/include/fn/str.hpp:fn::JsonWriter::endObject
-sdk/include/fn/str.hpp:fn::JsonWriter::key
-sdk/include/fn/str.hpp:fn::JsonWriter::null
-sdk/include/fn/str.hpp:fn::JsonWriter::preValue
-sdk/include/fn/str.hpp:fn::JsonWriter::raw
-sdk/include/fn/str.hpp:fn::JsonWriter::reset
-sdk/include/fn/str.hpp:fn::JsonWriter::value
 sdk/include/fn/str.hpp:fn::ParseDouble
 sdk/include/fn/str.hpp:fn::ParseFloat
 sdk/include/fn/str.hpp:fn::ParseFloatRawOk
