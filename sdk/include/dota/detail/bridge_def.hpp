@@ -1157,10 +1157,18 @@ enum class GlobalKind : std::uint8_t;
   X(bool, Trackers_GetLastDamage,                                              \
     (dota::Handle target, dota::DamageEventAbi *out_event)) DOTA_VERB(Game, None, Normal) \
                                                                               \
-  /* Appendix [Group:Umbrella] SAM-34 (P1-5): Sound_Play emit. Append-only  \
-   * tail. Sound_Play is client-side (Draw) and gated by kCapDraw like       \
-   * MiniMap_Ping. Read-side ping/sound rings were NOT added: no verified    \
-   * live producer/hook contract (docs/post-patch-runbook.md). */            \
+  /* Appendix [Group:Umbrella] SAM-34 (P1-1/P1-2/P1-5): local mock/emit     \
+   * feed rings for pings and sounds plus Sound_Play emit. Append-only      \
+   * tail. Live incoming ping/sound capture has no verified dispatcher      \
+   * (docs/post-patch-runbook.md); PostPing is an injection and requires    \
+   * kCapIntercept. Sound_Play is client-side (Draw, kCapDraw). */          \
+  X(void, Events_PostPing,                                                    \
+    (dota::Handle source, dota::Vec3 pos, dota::Enum::PingType type,          \
+     float game_time)) DOTA_VERB(Game, kCapIntercept, Normal)                \
+  X(size_t, Events_CopyPings,                                                 \
+    (dota::PingEventAbi * out, size_t max_count)) DOTA_VERB(Game, None, Normal) \
+  X(size_t, Events_CopySounds,                                                \
+    (dota::SoundEventAbi * out, size_t max_count)) DOTA_VERB(Game, None, Normal) \
   X(uint32_t, Sound_Play,                                                     \
     (dota::Hash32 sound_hash, dota::Vec3 pos, float volume,                   \
      dota::Handle source)) DOTA_VERB(Draw, kCapDraw, Normal)

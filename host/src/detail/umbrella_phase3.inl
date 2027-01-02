@@ -1070,15 +1070,19 @@ void Render_CenteredNotification(std::string_view text, float duration) {
 }
 
 void MiniMap_Ping(dota::Vec3 world_pos, dota::Enum::PingType type) {
-    // Emit-only by design: minimap pings/draws are recorded as overlay-owned
-    // render telemetry; no engine minimap call exists on a verified contract,
-    // so there is no live path to gate here. Incoming ally pings stay a
-    // read-side (OBSERVE) gap, not a MANIPULATION write.
+    // Local emit: overlay-owned render telemetry plus the read-side ping
+    // ring/topic. Live incoming ally ping capture has no verified engine
+    // dispatcher yet (see docs/post-patch-runbook.md), so the ring is fed by
+    // local emits and Events_PostPing only.
     host::RenderCommandRecord rec{};
     rec.kind = 20;
     rec.w1 = world_pos;
     rec.f1 = static_cast<float>(static_cast<int32_t>(type));
     host::g_RenderTelemetry.Record(rec);
+    dota::PingEventAbi pe{};
+    pe.pos = world_pos;
+    pe.type = type;
+    host::FeedPushPing(pe);
 }
 
 uint32_t Sound_Play(dota::Hash32 sound_hash, dota::Vec3 pos, float volume,
@@ -1096,11 +1100,12 @@ uint32_t Sound_Play(dota::Hash32 sound_hash, dota::Vec3 pos, float volume,
         std::lock_guard<std::recursive_mutex> rlock(host::g_Runtime.mtx);
         ev.game_time = host::g_Runtime.game_time;
     }
-    host::FeedPushSound(ev);
-    // Local topic publish stays ungated (observer/mock compat); the live
-    // engine playback call is UNVERIFIED, so count it as a live-drop outside
-    // mock.
-    if (!host::g_Mock.enabled) {
+    // The live engine playback call is UNVERIFIED. In mock the local
+    // feed/topic records the request; outside mock no sound plays, so do not
+    // publish a synthetic OnGameSound and count a live-drop instead.
+    if (host::g_Mock.enabled) {
+        host::FeedPushSound(ev);
+    } else {
         NoteLiveDrop(host::g_Omni.drop_sound_play, "Sound_Play",
                      static_cast<uint32_t>(dota::Hash("Sound_Play")), source,
                      pos);

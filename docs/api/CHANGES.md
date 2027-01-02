@@ -10,6 +10,9 @@ none
 
 ## Added
 
+- Events_CopyPings
+- Events_CopySounds
+- Events_PostPing
 - Sound_Play
 
 ## Removed

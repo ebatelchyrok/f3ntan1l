@@ -1645,6 +1645,8 @@ extern FeedRing<dota::GameEventExAbi, dota::kGameEventExRingCap> g_FeedGameEx;
 extern FeedRing<dota::GestureEvent> g_FeedGesture;
 extern FeedRing<dota::Handle> g_FeedSpawned;
 extern FeedRing<dota::Handle> g_FeedDying;
+extern FeedRing<dota::PingEventAbi> g_FeedPing;
+extern FeedRing<dota::SoundEventAbi> g_FeedSound;
 extern std::mutex g_PanelMtx;
 extern std::unordered_map<uint64_t, PanelNode> g_Panels;
 extern std::unordered_map<dota::Hash32, uint64_t> g_PanelByName;
@@ -1800,6 +1802,7 @@ void FeedPushGameEx(const dota::GameEventExAbi &in);                   // L3230
 void FeedPushGesture(dota::Handle unit, int32_t activity, float rate); // L3264
 void FeedNoteSpawn(dota::Handle unit);                                 // L3273
 void FeedNoteDying(dota::Handle unit);                                 // L3281
+void FeedPushPing(const dota::PingEventAbi &ev);
 void FeedPushSound(const dota::SoundEventAbi &ev);
 uint64_t PanelEnsure(dota::Hash32 name, uint64_t parent);              // L3305
 void PanelSeedHud();                                                   // L3323
@@ -6024,6 +6027,10 @@ size_t Events_CopyGameExSince(dota::GameEventExAbi *out, size_t max_count,
 size_t Events_CopyGesture(dota::GestureEvent *out, size_t max_count);   // L9491
 size_t Events_CopySpawned(dota::Handle *out, size_t max_count);         // L9496
 size_t Events_CopyDying(dota::Handle *out, size_t max_count);           // L9501
+void Events_PostPing(dota::Handle source, dota::Vec3 pos,
+                     dota::Enum::PingType type, float game_time);
+size_t Events_CopyPings(dota::PingEventAbi *out, size_t max_count);
+size_t Events_CopySounds(dota::SoundEventAbi *out, size_t max_count);
 // SAM-124: fused SoA-фильтр снапшота (AVX2/SSE2 по cpuid, иначе SSE2 SDK).
 size_t Snapshot_FilterUnits(const dota::SoAEntityView *view,
                             const dota::FilterSpec *spec, uint32_t *out_rows,

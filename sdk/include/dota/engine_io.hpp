@@ -940,6 +940,58 @@ inline size_t RecentDying(Handle *out, size_t max_count) noexcept {
   return detail::g_Api->Events_CopyDying(out, max_count);
 }
 
+// What: публикует пинг в кольцо RecentPings и топик OnPing (инъекция
+// хоста/мока; живой перехват входящих пингов союзников не подтверждён).
+// Low-level: Events_PostPing, один верб на вызов.
+// Cost: один верб; мьютекс кольца и публикация в EventBus.
+// Thread: игровой поток, любая фаза тика.
+// Unit: —
+// Thread level: Game
+// Phase: игровой поток, любая фаза тика.
+// Price: один верб; мьютекс кольца и публикация в EventBus.
+// Source: —
+// Since: —
+inline void Ping(Handle source, Vec3 pos,
+                 Enum::PingType type = Enum::PingType::Normal,
+                 float game_time = 0.0f) noexcept {
+  if (detail::g_Api && detail::g_Api->Events_PostPing)
+    detail::g_Api->Events_PostPing(source, pos, type, game_time);
+}
+
+// What: последние пинги из кольца (старые первыми; локальные MiniMap_Ping
+// и инъекции Events_PostPing).
+// Low-level: Events_CopyPings, один верб на вызов.
+// Cost: один верб; копия под мьютексом кольца.
+// Thread: игровой поток, любая фаза тика.
+// Unit: —
+// Thread level: Game
+// Phase: игровой поток, любая фаза тика.
+// Price: один верб; копия под мьютексом кольца.
+// Source: —
+// Since: —
+inline size_t RecentPings(PingEventAbi *out, size_t max_count) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Events_CopyPings)
+    return 0;
+  return detail::g_Api->Events_CopyPings(out, max_count);
+}
+
+// What: последние звуки локального кольца (старые первыми; в mock —
+// Sound_Play; живого наблюдаемого источника OnGameSound нет).
+// Low-level: Events_CopySounds, один верб на вызов.
+// Cost: один верб; копия под мьютексом кольца.
+// Thread: игровой поток, любая фаза тика.
+// Unit: —
+// Thread level: Game
+// Phase: игровой поток, любая фаза тика.
+// Price: один верб; копия под мьютексом кольца.
+// Source: —
+// Since: —
+inline size_t RecentSounds(SoundEventAbi *out, size_t max_count) noexcept {
+  if (!detail::g_Api || !detail::g_Api->Events_CopySounds)
+    return 0;
+  return detail::g_Api->Events_CopySounds(out, max_count);
+}
+
 } // namespace feed
 
 namespace Trace {
@@ -1561,15 +1613,15 @@ inline Rect GetPanelRect(Enum::PanelId id) noexcept {
 
 namespace Sound {
 
-// What: проиграть звук по кодоген-ID и опубликовать событие в топик
-// OnGameSound; живой вызов движка не подтверждён (вне mock — NoteLiveDrop).
+// What: проиграть звук по кодоген-ID; в mock публикует событие в ленту/топик
+// OnGameSound, вне mock живой вызов движка не подтверждён (NoteLiveDrop).
 // Low-level: Sound_Play, один верб на вызов.
-// Cost: один верб; мьютекс GUID, чтение game_time и публикация.
+// Cost: один верб; мьютекс GUID, чтение game_time, публикация в mock.
 // Thread: поток отрисовки, фаза отрисовки/действия пользователя.
 // Unit: —
 // Thread level: Draw
 // Phase: поток отрисовки, фаза отрисовки/действия пользователя.
-// Price: один верб; мьютекс GUID, чтение game_time и публикация.
+// Price: один верб; мьютекс GUID, чтение game_time, публикация в mock.
 // Source: —
 // Since: —
 inline uint32_t Play(Hash32 sound_hash, Vector pos, float volume = 1.0f,
