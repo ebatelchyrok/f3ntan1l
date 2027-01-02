@@ -21,5 +21,6 @@ none
 
 ## Commits
 
+- 0b341a44db5b 2027-01-02 [SAM-34] Fix P1: read-поверхности и enum-only ордера
 - 8602c85358d3 2027-01-02 [SAM-34] Fix P1: read-поверхности и enum-only ордера
 - b12462610cff 2027-01-02 [SAM-34] Fix P1: read-поверхности и enum-only ордера
