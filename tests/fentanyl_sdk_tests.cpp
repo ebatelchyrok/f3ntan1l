@@ -48527,12 +48527,12 @@ bool RunSuiteSam40() {
     }
     CHECK(saw100 && saw200 && saw400 && !saw300);
 
-    const Handle near = grid.Nearest({120.0f, 120.0f, 0.0f});
-    CHECK(near.raw == 400u);
-    const Handle near_skip = grid.Nearest({120.0f, 120.0f, 0.0f}, Handle{400});
-    CHECK(near_skip.raw == 100u);
-    const Handle far = grid.Nearest({10000.0f, 10000.0f, 0.0f});
-    CHECK(far.raw == 300u);
+    const Handle nearest = grid.Nearest({120.0f, 120.0f, 0.0f});
+    CHECK(nearest.raw == 400u);
+    const Handle nearest_skip = grid.Nearest({120.0f, 120.0f, 0.0f}, Handle{400});
+    CHECK(nearest_skip.raw == 100u);
+    const Handle farthest = grid.Nearest({10000.0f, 10000.0f, 0.0f});
+    CHECK(farthest.raw == 300u);
   }
 
   // AC-4: statistics and probabilities.
