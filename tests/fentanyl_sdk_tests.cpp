@@ -48362,7 +48362,7 @@ bool RunSuiteSam40() {
     CHECK(Intersects(s, Circle{{5.0f, 0.0f}, 1.0f}));
 
     const Vec2 sq[4] = {{0.0f, 0.0f}, {10.0f, 0.0f}, {10.0f, 10.0f}, {0.0f, 10.0f}};
-    const Polygon poly{sq};
+    const dota::math::Polygon poly{sq};
     CHECK(PointInPolygon({5.0f, 5.0f}, poly));
     CHECK(PointInPolygon({10.0f, 5.0f}, poly)); // boundary inclusive
     CHECK(!PointInPolygon({15.0f, 5.0f}, poly));
@@ -48393,7 +48393,7 @@ bool RunSuiteSam40() {
                .HasValue());
 
     Vec2 ring[8]{};
-    const Polygon ring_poly =
+    const dota::math::Polygon ring_poly =
         CircleAsPolygon(Circle{{0.0f, 0.0f}, 5.0f}, 8, ring);
     CHECK(ring_poly.pts.size() == 8);
     CHECK(Contains(ring_poly, {0.0f, 0.0f}));
@@ -48514,7 +48514,7 @@ bool RunSuiteSam40() {
     CHECK(grid.IsBuilt());
 
     const Vec2 sq[4] = {{0.0f, 0.0f}, {400.0f, 0.0f}, {400.0f, 400.0f}, {0.0f, 400.0f}};
-    const Polygon poly{sq};
+    const dota::math::Polygon poly{sq};
     Handle out[4]{};
     const size_t n = grid.InPolygon(poly, {out, 4});
     CHECK(n == 3u);
