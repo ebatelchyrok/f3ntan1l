@@ -408,6 +408,23 @@ size_t CountInRadius(Vec3 center, float radius) const noexcept {
 - **Source:** —
 - **Since:** —
 
+## `dota::SpatialGrid::InPolygon`
+
+```cpp
+size_t InPolygon(const math::Polygon& poly, std::span<Handle> out) const noexcept {
+```
+
+- **What:** collect valid handles whose 2D position lies inside the polygon.
+- **Low-level:** polygon AABB -> cell range -> math::Contains per row.
+- **Cost:** O(cells in AABB); no allocation, no locks.
+- **Thread:** any; read-only over the built grid.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(cells in AABB); no allocation, no locks.
+- **Source:** —
+- **Since:** —
+
 ## `dota::SpatialGrid::ForEachRowInRadius`
 
 ```cpp

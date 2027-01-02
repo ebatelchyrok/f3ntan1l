@@ -1,7 +1,7 @@
 {
   "t0_lean": 113311,
   "t1": 357611,
-  "all": 1707214,
+  "all": 1726388,
   "files": {
     "algo": 34777,
     "bench": 9095,
@@ -46,7 +46,7 @@
     "lru_cache": 11041,
     "manifest": 29830,
     "match": 4978,
-    "math": 12376,
+    "math": 14494,
     "mem": 12577,
     "mem_class": 18385,
     "mem_class_id": 1263,
@@ -77,7 +77,7 @@
     "span": 12890,
     "span2d": 4101,
     "speculate": 17080,
-    "stats": 40025,
+    "stats": 57081,
     "stop_token": 3120,
     "str": 37273,
     "strbuf": 16265,

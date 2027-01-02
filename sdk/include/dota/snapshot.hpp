@@ -13,6 +13,7 @@
 
 #include "dota/column_ids.hpp"
 #include "dota/detail/abi_autogen.hpp"
+#include "dota/shapes.hpp"
 #include "dota/types.hpp"
 #include "fn/crt.hpp"
 #include "fn/exec_sched.hpp"
@@ -721,6 +722,143 @@ public:
             }
         }
         return total;
+    }
+
+    // Хэндлы строк внутри 2D-полигона (граница включена), в порядке обхода
+    // ячеек грида. Вырожденный полигон/непостроенный грид — 0.
+    // What: collect valid handles whose 2D position lies inside the polygon.
+    // Low-level: polygon AABB -> cell range -> math::Contains per row.
+    // Cost: O(cells in AABB); no allocation, no locks.
+    // Thread: any; read-only over the built grid.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — O(cells in AABB); no allocation, no locks.
+    // Source: —
+    // Since: —
+    size_t InPolygon(const math::Polygon& poly,
+                     std::span<Handle> out) const noexcept {
+        if (!built_ || poly.pts.size() < 3 || out.empty())
+            return 0;
+        AssertSnapshotReadable("SpatialGrid: worker read without a snapshot");
+        float minx = poly.pts[0].x, maxx = minx;
+        float miny = poly.pts[0].y, maxy = miny;
+        for (size_t i = 1; i < poly.pts.size(); ++i) {
+            const Vec2& p = poly.pts[i];
+            if (p.x < minx) minx = p.x;
+            if (p.x > maxx) maxx = p.x;
+            if (p.y < miny) miny = p.y;
+            if (p.y > maxy) maxy = p.y;
+        }
+        const uint32_t cx0 = CellX(minx), cx1 = CellX(maxx);
+        const uint32_t cy0 = CellY(miny), cy1 = CellY(maxy);
+        size_t written = 0;
+        for (uint32_t cy = cy0; cy <= cy1 && written < out.size(); ++cy) {
+            for (uint32_t cx = cx0; cx <= cx1 && written < out.size(); ++cx) {
+                const size_t cell = static_cast<size_t>(cy) * bounds_.nx + cx;
+                if (cell >= bounds_.cells)
+                    continue;
+                for (uint32_t row = heads_[cell]; row != kEmpty && written < out.size();
+                     row = next_[row]) {
+                    if (row >= cols_.count)
+                        break;
+                    const Handle h = cols_.handles ? cols_.handles[row] : Handle{};
+                    if (!h.IsValid())
+                        continue;
+                    const Vec3& p = cols_.positions[row];
+                    if (math::Contains(poly, Vec2{p.x, p.y}))
+                        out[written++] = h;
+                }
+            }
+        }
+        return written;
+    }
+
+    // Ближайший валидный хэндл без ограничения радиуса; {} на пустом гриде.
+    // Детерминирован: равные дистанции решает меньший индекс строки.
+    // What: nearest valid handle to a point, expanding cell rings.
+    // Low-level: ring scan of cells with a distance lower-bound stop.
+    // Cost: O(cells until nearest ring); no allocation, no locks.
+    // Thread: any; read-only over the built grid.
+    // Unit: —
+    // Thread level: Any
+    // Phase: —
+    // Price: Cheap — stops at the nearest ring; no allocation.
+    // Source: —
+    // Since: —
+    Handle Nearest(Vec3 center, Handle ignore = {}) const noexcept {
+        if (!built_ || cols_.count == 0 || bounds_.nx == 0 || bounds_.ny == 0)
+            return {};
+        AssertSnapshotReadable("SpatialGrid: worker read without a snapshot");
+        const int nx = static_cast<int>(bounds_.nx);
+        const int ny = static_cast<int>(bounds_.ny);
+        const int c0x = static_cast<int>(CellX(center.x));
+        const int c0y = static_cast<int>(CellY(center.y));
+        const int maxk = nx > ny ? nx : ny;
+        bool found = false;
+        float best_d2 = 0.0f;
+        uint32_t best_row = 0;
+        Handle best{};
+        for (int k = 0; k < maxk; ++k) {
+            const int xlo = c0x - k > 0 ? c0x - k : 0;
+            const int xhi = c0x + k < nx - 1 ? c0x + k : nx - 1;
+            const int ylo = c0y - k > 0 ? c0y - k : 0;
+            const int yhi = c0y + k < ny - 1 ? c0y + k : ny - 1;
+            for (int cy = ylo; cy <= yhi; ++cy) {
+                for (int cx = xlo; cx <= xhi; ++cx) {
+                    if (k > 0 && cx != xlo && cx != xhi && cy != ylo && cy != yhi)
+                        continue;
+                    const size_t cell = static_cast<size_t>(cy) * bounds_.nx +
+                                        static_cast<size_t>(cx);
+                    for (uint32_t row = heads_[cell]; row != kEmpty;
+                         row = next_[row]) {
+                        if (row >= cols_.count)
+                            break;
+                        const Handle h =
+                            cols_.handles ? cols_.handles[row] : Handle{};
+                        if (!h.IsValid() || h == ignore)
+                            continue;
+                        const Vec3& p = cols_.positions[row];
+                        const float dx = p.x - center.x, dy = p.y - center.y;
+                        const float d2 = dx * dx + dy * dy;
+                        if (!found || d2 < best_d2 ||
+                            (d2 == best_d2 && row < best_row)) {
+                            found = true;
+                            best_d2 = d2;
+                            best_row = row;
+                            best = h;
+                        }
+                    }
+                }
+            }
+            if (found) {
+                // Нижняя граница расстояния до ещё не просмотренных ячеек.
+                float edge2 = 0.0f;
+                bool has_edge = false;
+                const auto take = [&edge2, &has_edge](float d) noexcept {
+                    if (!(d > 0.0f))
+                        return;
+                    if (!has_edge || d * d < edge2)
+                        edge2 = d * d;
+                    has_edge = true;
+                };
+                if (xlo > 0)
+                    take(center.x - (bounds_.min_x +
+                                     static_cast<float>(xlo) * kCell));
+                if (xhi < nx - 1)
+                    take((bounds_.min_x + static_cast<float>(xhi + 1) * kCell) -
+                         center.x);
+                if (ylo > 0)
+                    take(center.y - (bounds_.min_y +
+                                     static_cast<float>(ylo) * kCell));
+                if (yhi < ny - 1)
+                    take((bounds_.min_y + static_cast<float>(yhi + 1) * kCell) -
+                         center.y);
+                if (!has_edge || best_d2 < edge2)
+                    break;
+            }
+        }
+        return best;
     }
 
 private:

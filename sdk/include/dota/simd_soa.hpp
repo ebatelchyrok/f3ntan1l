@@ -450,3 +450,92 @@ inline Handle ClosestInRadius2D(
 }
 
 } // namespace dota::simd
+
+namespace dota::math::batch {
+
+// §7.6: пакетные SoA-операции для тяжёлых просчётов; SIMD-интринсики
+// остаются здесь, плагин работает через эти примитивы.
+// What: вызвать emit(row) для каждой строки в радиусе (SSE2 по колонкам).
+// Low-level: fn::f32x4 masked squared-distance loop + scalar tail.
+// Cost: O(count); no allocation, no locks.
+// Thread: any; read-only over caller columns.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(count); no allocation, no locks.
+// Source: —
+// Since: —
+template <typename EmitFn>
+size_t ForEachInRadius(const SoAEntityView& cols, Vec3 center, float radius,
+                       EmitFn&& emit) noexcept {
+    if (cols.count == 0 || !cols.positions || !(radius >= 0.0f) ||
+        !(center.x == center.x) || !(center.y == center.y))
+        return 0;
+    const fn::f32x4 cx = fn::f32x4::splat(center.x);
+    const fn::f32x4 cy = fn::f32x4::splat(center.y);
+    const fn::f32x4 r2 = fn::f32x4::splat(radius * radius);
+    size_t emitted = 0;
+    size_t i = 0;
+    for (; i + 4u <= cols.count; i += 4u) {
+        const Vec3* p = cols.positions + i;
+        const fn::f32x4 px = fn::f32x4::pack(p[0].x, p[1].x, p[2].x, p[3].x);
+        const fn::f32x4 py = fn::f32x4::pack(p[0].y, p[1].y, p[2].y, p[3].y);
+        const fn::f32x4 dx = px - cx;
+        const fn::f32x4 dy = py - cy;
+        const int mask = (dx * dx + dy * dy).cmple(r2).movemask();
+        if (mask != 0) {
+            for (size_t k = 0; k < 4u; ++k) {
+                if ((mask & (1 << k)) != 0) {
+                    ++emitted;
+                    if (!emit(i + k))
+                        return emitted;
+                }
+            }
+        }
+    }
+    for (; i < cols.count; ++i) {
+        const float dx = cols.positions[i].x - center.x;
+        const float dy = cols.positions[i].y - center.y;
+        if (dx * dx + dy * dy <= radius * radius) {
+            ++emitted;
+            if (!emit(i))
+                return emitted;
+        }
+    }
+    return emitted;
+}
+
+// What: percent = health / max_health * 100 per row into out (clamped 0 if
+// max_health <= 0); SSE2 vectorized, scalar tail.
+// Low-level: fn::f32x4 division + mask for non-positive denominator.
+// Cost: O(n); no allocation, no locks.
+// Thread: any; read-only columns + caller buffer.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(n); no allocation, no locks.
+// Source: —
+// Since: —
+inline size_t HealthPercent(const SoAEntityView& cols,
+                            std::span<float> out) noexcept {
+    if (cols.count == 0 || !cols.healths || !cols.max_healths || out.empty())
+        return 0;
+    const size_t n = cols.count < out.size() ? cols.count : out.size();
+    const fn::f32x4 hundred = fn::f32x4::splat(100.0f);
+    const fn::f32x4 zero = fn::f32x4::splat(0.0f);
+    size_t i = 0;
+    for (; i + 4u <= n; i += 4u) {
+        const fn::f32x4 hp = fn::f32x4::load(cols.healths + i);
+        const fn::f32x4 mx = fn::f32x4::load(cols.max_healths + i);
+        const fn::f32x4 bad = mx.cmple(zero);
+        const fn::f32x4 ratio = bad.andnot((hp / mx) * hundred);
+        ratio.store(out.data() + i);
+    }
+    for (; i < n; ++i) {
+        const float mx = cols.max_healths[i];
+        out[i] = mx > 0.0f ? (cols.healths[i] / mx) * 100.0f : 0.0f;
+    }
+    return n;
+}
+
+} // namespace dota::math::batch

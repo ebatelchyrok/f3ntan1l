@@ -1462,7 +1462,11 @@ fn-budget-check:
     # codegen lines, plan v3 U-03; T0 lean 113311 / T1 357611 both sides
     # exact, tier/dota edges unchanged); docs/fn_tiers.json regenerated -
     # carries the same fact; re-pinned to fact.
-    $allmax = 1707214
+    # SAM-40 (math §7): all 1726388 = 1707214 + 19174 (fn/math.hpp: SmoothStep/
+    # EaseIn/EaseOut; fn/stats.hpp: Ema/WindowStats/DamageDistribution/
+    # BinomialPmf/BinomialAtLeast); T0 lean 113311 / T1 357611 unchanged;
+    # docs/fn_tiers.json regenerated - carries the same fact; re-pinned to fact.
+    $allmax = 1726388
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
     $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')

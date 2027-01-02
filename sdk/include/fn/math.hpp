@@ -255,6 +255,70 @@ constexpr float AngleLerp(float a, float b, float t) noexcept {
   return a + WrapPi(b - a) * t;
 }
 
+// What: smoothstep on [0, 1] (Hermite 3t^2 - 2t^3), clamped outside.
+// Low-level: two multiplies and a subtract, no <cmath>.
+// Cost: no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation, no locks; register/stack only.
+// Source: —
+// Since: —
+constexpr float SmoothStep(float x) noexcept {
+  const float t = x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x);
+  return t * t * (3.0f - 2.0f * t);
+}
+
+// What: maps x from [edge0, edge1] to smoothstep [0, 1].
+// Low-level: clamped (x-edge0)/(edge1-edge0) + SmoothStep; equal edges give a
+// step (0 below edge0, 1 at/above), NaN propagates.
+// Cost: no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation, no locks; register/stack only.
+// Source: —
+// Since: —
+constexpr float SmoothStep(float edge0, float edge1, float x) noexcept {
+  if (!(x == x) || !(edge0 == edge0) || !(edge1 == edge1))
+    return detail_math::QuietNaN();
+  if (edge0 == edge1)
+    return x < edge0 ? 0.0f : 1.0f;
+  return SmoothStep((x - edge0) / (edge1 - edge0));
+}
+
+// What: ease-in curve t^2 on clamped t in [0, 1].
+// Low-level: clamp + multiply, no <cmath>.
+// Cost: no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation, no locks; register/stack only.
+// Source: —
+// Since: —
+constexpr float EaseIn(float t) noexcept {
+  t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+  return t * t;
+}
+
+// What: ease-out curve 1 - (1 - t)^2 on clamped t in [0, 1].
+// Low-level: clamp + two arithmetic ops, no <cmath>.
+// Cost: no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — no allocation, no locks; register/stack only.
+// Source: —
+// Since: —
+constexpr float EaseOut(float t) noexcept {
+  t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+  return t * (2.0f - t);
+}
+
 // What: e^x, overflow to +inf, underflow flushes to +0, NaN propagates.
 // Low-level: range reduction x = k*ln2 + r + degree-6 Taylor, 2^k via bits.
 // Cost: no allocation, no locks; register/stack only.

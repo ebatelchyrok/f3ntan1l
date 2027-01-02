@@ -578,5 +578,345 @@ constexpr Interval Wilson() const noexcept {
 - **Source:** —
 - **Since:** —
 
+## `fn::stats::Ema::Value`
+
+```cpp
+constexpr float Value() const noexcept { return value; }
+```
+
+- **What:** current smoothed value (0 before the first sample).
+- **Low-level:** field read, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::Ema::Count`
+
+```cpp
+constexpr uint64_t Count() const noexcept { return count; }
+```
+
+- **What:** number of samples seen; 0 means Value() is unset.
+- **Low-level:** field read, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::Ema::Reset`
+
+```cpp
+constexpr void Reset() noexcept {
+```
+
+- **What:** forget history; next Push starts fresh.
+- **Low-level:** zero counters, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any (owner synchronizes); constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Push`
+
+```cpp
+constexpr void Push(float x) noexcept {
+```
+
+- **What:** push a sample, evicting the oldest once the window is full.
+- **Low-level:** ring write plus sum/sum_sq maintenance.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any (owner synchronizes); constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Count`
+
+```cpp
+constexpr size_t Count() const noexcept { return size; }
+```
+
+- **What:** number of samples currently in the window.
+- **Low-level:** field read, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Mean`
+
+```cpp
+constexpr Option<float> Mean() const noexcept {
+```
+
+- **What:** mean of the window (None when empty).
+- **Low-level:** sum / size, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Var`
+
+```cpp
+constexpr Option<float> Var() const noexcept {
+```
+
+- **What:** sample variance of the window (None for fewer than two samples).
+- **Low-level:** (sum_sq - sum^2/n)/(n-1), clamped at zero.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Min`
+
+```cpp
+constexpr Option<float> Min() const noexcept {
+```
+
+- **What:** minimum sample in the window (None when empty).
+- **Low-level:** linear scan of at most N buffers, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Max`
+
+```cpp
+constexpr Option<float> Max() const noexcept {
+```
+
+- **What:** maximum sample in the window (None when empty).
+- **Low-level:** linear scan of at most N buffers, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::WindowStats::Reset`
+
+```cpp
+constexpr void Reset() noexcept {
+```
+
+- **What:** drop all samples.
+- **Low-level:** zero counters, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any (owner synchronizes); constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::FromOutcomes`
+
+```cpp
+static constexpr DamageDistribution FromOutcomes(std::span<const DamageOutcome> outcomes) noexcept {
+```
+
+- **What:** build a normalized distribution from explicit outcomes.
+- **Low-level:** copy up to 16 finite non-zero probabilities and divide by sum.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::Roll`
+
+```cpp
+static constexpr DamageDistribution Roll(float base, float crit_chance, float crit_multiplier = 2.0f, float block = 0.0f, float evasion_chance = 0.0f) noexcept {
+```
+
+- **What:** model one hit with crit, flat block and evasion modifiers.
+- **Low-level:** four outcomes (evade, normal, crit, each after flat block).
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::Size`
+
+```cpp
+constexpr size_t Size() const noexcept { return n_; }
+```
+
+- **What:** number of stored outcomes.
+- **Low-level:** field read, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::Empty`
+
+```cpp
+constexpr bool Empty() const noexcept { return n_ == 0; }
+```
+
+- **What:** true when no valid outcome was stored.
+- **Low-level:** field read, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::Outcome`
+
+```cpp
+constexpr DamageOutcome Outcome(size_t i) const noexcept {
+```
+
+- **What:** read one stored outcome by index.
+- **Low-level:** field read, no allocation.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::Mean`
+
+```cpp
+constexpr Option<float> Mean() const noexcept {
+```
+
+- **What:** expected damage of the distribution (None when empty).
+- **Low-level:** weighted sum over at most 16 outcomes.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::Quantile`
+
+```cpp
+constexpr Option<float> Quantile(float q) const noexcept {
+```
+
+- **What:** value at cumulative probability q in [0, 1] (None when empty).
+- **Low-level:** insertion-sort local copy by damage + cumulative walk.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::DamageDistribution::ChanceToKill`
+
+```cpp
+constexpr float ChanceToKill(float health) const noexcept {
+```
+
+- **What:** probability that one roll kills a target with the given health.
+- **Low-level:** sum of probabilities with damage >= health.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::BinomialPmf`
+
+```cpp
+constexpr float BinomialPmf(uint32_t n, uint32_t k, float p) noexcept {
+```
+
+- **What:** probability mass of exactly k successes in n Bernoulli(p) trials.
+- **Low-level:** q^n seed + multiplicative binomial recurrence in double.
+- **Cost:** O(k); no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(k); no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::stats::BinomialAtLeast`
+
+```cpp
+constexpr float BinomialAtLeast(uint32_t n, uint32_t k, float p) noexcept {
+```
+
+- **What:** probability of at least k successes in n Bernoulli(p) trials.
+- **Low-level:** shorter tail sum (0..k-1 or k..n) by recurrence, symmetric split.
+- **Cost:** O(min(k, n-k)); no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — O(min(k, n-k)); no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
 ---
 *См. также: [справочник ошибок](../errors/README.md) · [как выбрать стиль](../choose-style.md) · [изменения](CHANGES.md). Сгенерировано `tools/api_docs.py --gen` из заголовков + `docs/api/ir_enrichment.json` (SAM-222).

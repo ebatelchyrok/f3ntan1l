@@ -964,6 +964,522 @@ struct BetaBinomial {
   }
 };
 
+// Экспоненциальное сглаживание одним числом: первый Push задаёт старт,
+// дальше value += alpha * (x - value). alpha зажимается в [0, 1].
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
+struct Ema {
+  float alpha = 0.1f;
+  float value = 0.0f;
+  uint64_t count = 0;
+
+  constexpr Ema() noexcept = default;
+  // What: construct with smoothing factor alpha.
+  // Low-level: clamp alpha to [0, 1], no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr explicit Ema(float alpha_) noexcept
+      : alpha(alpha_ < 0.0f ? 0.0f : (alpha_ > 1.0f ? 1.0f : alpha_)) {}
+
+  // What: bag one sample and return the updated average.
+  // Low-level: first sample starts value, later lerp by alpha.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any (owner synchronizes); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr float Push(float x) noexcept {
+    if (count == 0)
+      value = x;
+    else
+      value += alpha * (x - value);
+    ++count;
+    return value;
+  }
+  // What: current smoothed value (0 before the first sample).
+  // Low-level: field read, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr float Value() const noexcept { return value; }
+  // What: number of samples seen; 0 means Value() is unset.
+  // Low-level: field read, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr uint64_t Count() const noexcept { return count; }
+  // What: forget history; next Push starts fresh.
+  // Low-level: zero counters, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any (owner synchronizes); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr void Reset() noexcept {
+    value = 0.0f;
+    count = 0;
+  }
+};
+
+// Скользящее окно последних N значений: среднее/дисперсия/мин/макс без кучи.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
+template <size_t N>
+struct WindowStats {
+  static_assert(N > 0, "WindowStats needs a positive window");
+  float buf[N]{};
+  size_t head = 0;
+  size_t size = 0;
+  double sum = 0.0;
+  double sum_sq = 0.0;
+
+  constexpr WindowStats() noexcept = default;
+
+  // What: push a sample, evicting the oldest once the window is full.
+  // Low-level: ring write plus sum/sum_sq maintenance.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any (owner synchronizes); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr void Push(float x) noexcept {
+    if (size == N) {
+      const double old = static_cast<double>(buf[head]);
+      sum -= old;
+      sum_sq -= old * old;
+    } else {
+      ++size;
+    }
+    buf[head] = x;
+    const double v = static_cast<double>(x);
+    sum += v;
+    sum_sq += v * v;
+    head = (head + 1) % N;
+  }
+  // What: number of samples currently in the window.
+  // Low-level: field read, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr size_t Count() const noexcept { return size; }
+  // What: mean of the window (None when empty).
+  // Low-level: sum / size, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Option<float> Mean() const noexcept {
+    if (size == 0)
+      return Option<float>{};
+    return Option<float>{static_cast<float>(sum / static_cast<double>(size))};
+  }
+  // What: sample variance of the window (None for fewer than two samples).
+  // Low-level: (sum_sq - sum^2/n)/(n-1), clamped at zero.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Option<float> Var() const noexcept {
+    if (size < 2)
+      return Option<float>{};
+    const double n = static_cast<double>(size);
+    double v = (sum_sq - sum * sum / n) / (n - 1.0);
+    if (v < 0.0)
+      v = 0.0;
+    return Option<float>{static_cast<float>(v)};
+  }
+  // What: minimum sample in the window (None when empty).
+  // Low-level: linear scan of at most N buffers, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Option<float> Min() const noexcept {
+    if (size == 0)
+      return Option<float>{};
+    float mn = buf[0];
+    for (size_t i = 1; i < size; ++i)
+      if (buf[i] < mn)
+        mn = buf[i];
+    return Option<float>{mn};
+  }
+  // What: maximum sample in the window (None when empty).
+  // Low-level: linear scan of at most N buffers, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Option<float> Max() const noexcept {
+    if (size == 0)
+      return Option<float>{};
+    float mx = buf[0];
+    for (size_t i = 1; i < size; ++i)
+      if (buf[i] > mx)
+        mx = buf[i];
+    return Option<float>{mx};
+  }
+  // What: drop all samples.
+  // Low-level: zero counters, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any (owner synchronizes); constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr void Reset() noexcept {
+    head = 0;
+    size = 0;
+    sum = 0.0;
+    sum_sq = 0.0;
+  }
+};
+
+// Исход распределения урона: значение и его вероятность (доля суммы = 1).
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
+struct DamageOutcome {
+  float damage = 0.0f;
+  float probability = 0.0f;
+};
+
+// Дискретное распределение урона (крит/блок/уклонение, §7.5): до 16 исходов,
+// вероятности нормализуются в FromOutcomes; пустое распределение — None/0.
+// Unit: —
+// Thread level: —
+// Phase: —
+// Price: —
+// Source: —
+// Since: —
+class DamageDistribution {
+ public:
+  static constexpr size_t kMaxOutcomes = 16;
+
+  // What: build a normalized distribution from explicit outcomes.
+  // Low-level: copy up to 16 finite non-zero probabilities and divide by sum.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  static constexpr DamageDistribution
+  FromOutcomes(std::span<const DamageOutcome> outcomes) noexcept {
+    DamageDistribution d;
+    double total = 0.0;
+    const size_t n =
+        outcomes.size() < kMaxOutcomes ? outcomes.size() : kMaxOutcomes;
+    for (size_t i = 0; i < n; ++i) {
+      const float p = outcomes[i].probability;
+      const float v = outcomes[i].damage;
+      if (!(p > 0.0f) || !(p == p) || !(v == v))
+        continue;
+      d.out_[d.n_] = {v, p};
+      total += static_cast<double>(p);
+      ++d.n_;
+    }
+    if (d.n_ == 0 || !(total > 0.0))
+      return DamageDistribution{};
+    for (size_t i = 0; i < d.n_; ++i)
+      d.out_[i].probability =
+          static_cast<float>(static_cast<double>(d.out_[i].probability) / total);
+    return d;
+  }
+
+  // What: model one hit with crit, flat block and evasion modifiers.
+  // Low-level: four outcomes (evade, normal, crit, each after flat block).
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  static constexpr DamageDistribution
+  Roll(float base, float crit_chance, float crit_multiplier = 2.0f,
+       float block = 0.0f, float evasion_chance = 0.0f) noexcept {
+    DamageOutcome outs[4]{};
+    size_t n = 0;
+    const auto clamp01 = [](float x) noexcept {
+      return !(x == x) ? 0.0f : (x < 0.0f ? 0.0f : (x > 1.0f ? 1.0f : x));
+    };
+    const float pc = clamp01(crit_chance);
+    const float pe = clamp01(evasion_chance);
+    const float mult = crit_multiplier >= 1.0f ? crit_multiplier : 1.0f;
+    const float blk = block > 0.0f ? block : 0.0f;
+    const float b = base > 0.0f ? base : 0.0f;
+    const float hit = 1.0f - pe;
+    const auto after_block = [blk](float v) noexcept {
+      return v > blk ? v - blk : 0.0f;
+    };
+    if (pe > 0.0f)
+      outs[n++] = {0.0f, pe};
+    if (hit * (1.0f - pc) > 0.0f)
+      outs[n++] = {after_block(b), hit * (1.0f - pc)};
+    if (hit * pc > 0.0f)
+      outs[n++] = {after_block(b * mult), hit * pc};
+    return FromOutcomes(std::span<const DamageOutcome>(outs, n));
+  }
+
+  // What: number of stored outcomes.
+  // Low-level: field read, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr size_t Size() const noexcept { return n_; }
+  // What: true when no valid outcome was stored.
+  // Low-level: field read, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr bool Empty() const noexcept { return n_ == 0; }
+  // What: read one stored outcome by index.
+  // Low-level: field read, no allocation.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr DamageOutcome Outcome(size_t i) const noexcept {
+    return i < n_ ? out_[i] : DamageOutcome{};
+  }
+  // What: expected damage of the distribution (None when empty).
+  // Low-level: weighted sum over at most 16 outcomes.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Option<float> Mean() const noexcept {
+    if (n_ == 0)
+      return Option<float>{};
+    double m = 0.0;
+    for (size_t i = 0; i < n_; ++i)
+      m += static_cast<double>(out_[i].damage) *
+           static_cast<double>(out_[i].probability);
+    return Option<float>{static_cast<float>(m)};
+  }
+  // What: value at cumulative probability q in [0, 1] (None when empty).
+  // Low-level: insertion-sort local copy by damage + cumulative walk.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Option<float> Quantile(float q) const noexcept {
+    if (n_ == 0)
+      return Option<float>{};
+    if (!(q == q))
+      return Option<float>{};
+    q = q < 0.0f ? 0.0f : (q > 1.0f ? 1.0f : q);
+    float vals[kMaxOutcomes]{};
+    float probs[kMaxOutcomes]{};
+    for (size_t i = 0; i < n_; ++i) {
+      vals[i] = out_[i].damage;
+      probs[i] = out_[i].probability;
+    }
+    for (size_t i = 1; i < n_; ++i) {
+      const float v = vals[i];
+      const float p = probs[i];
+      size_t j = i;
+      while (j > 0 && vals[j - 1] > v) {
+        vals[j] = vals[j - 1];
+        probs[j] = probs[j - 1];
+        --j;
+      }
+      vals[j] = v;
+      probs[j] = p;
+    }
+    double cum = 0.0;
+    for (size_t i = 0; i < n_; ++i) {
+      cum += static_cast<double>(probs[i]);
+      if (cum + 1e-6 >= static_cast<double>(q))
+        return Option<float>{vals[i]};
+    }
+    return Option<float>{vals[n_ - 1]};
+  }
+  // What: probability that one roll kills a target with the given health.
+  // Low-level: sum of probabilities with damage >= health.
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; constant-evaluated.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr float ChanceToKill(float health) const noexcept {
+    if (n_ == 0)
+      return 0.0f;
+    double p = 0.0;
+    for (size_t i = 0; i < n_; ++i)
+      if (out_[i].damage >= health)
+        p += static_cast<double>(out_[i].probability);
+    return static_cast<float>(p > 1.0 ? 1.0 : p);
+  }
+
+ private:
+  DamageOutcome out_[kMaxOutcomes]{};
+  size_t n_ = 0;
+};
+
+// What: probability mass of exactly k successes in n Bernoulli(p) trials.
+// Low-level: q^n seed + multiplicative binomial recurrence in double.
+// Cost: O(k); no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(k); no allocation, no locks; register/stack only.
+// Source: —
+// Since: —
+constexpr float BinomialPmf(uint32_t n, uint32_t k, float p) noexcept {
+  if (k > n || !(p == p))
+    return 0.0f;
+  if (p <= 0.0f)
+    return k == 0 ? 1.0f : 0.0f;
+  if (p >= 1.0f)
+    return k == n ? 1.0f : 0.0f;
+  const float q = 1.0f - p;
+  const float qn = Exp(static_cast<float>(n) * Log(q));
+  double term = static_cast<double>(qn);
+  const double ratio = static_cast<double>(p) / static_cast<double>(q);
+  for (uint32_t i = 0; i < k; ++i)
+    term *= static_cast<double>(n - i) / static_cast<double>(i + 1) * ratio;
+  if (term < 0.0)
+    term = 0.0;
+  return static_cast<float>(term);
+}
+
+// What: probability of at least k successes in n Bernoulli(p) trials.
+// Low-level: shorter tail sum (0..k-1 or k..n) by recurrence, symmetric split.
+// Cost: O(min(k, n-k)); no allocation, no locks; register/stack only.
+// Thread: any; constant-evaluated.
+// Unit: —
+// Thread level: Any
+// Phase: —
+// Price: Cheap — O(min(k, n-k)); no allocation, no locks; register/stack only.
+// Source: —
+// Since: —
+constexpr float BinomialAtLeast(uint32_t n, uint32_t k, float p) noexcept {
+  if (!(p == p))
+    return 0.0f;
+  if (k == 0)
+    return 1.0f;
+  if (k > n)
+    return 0.0f;
+  if (p <= 0.0f)
+    return 0.0f;
+  if (p >= 1.0f)
+    return 1.0f;
+  const double ratio = static_cast<double>(p) / static_cast<double>(1.0f - p);
+  if (k <= n / 2) {
+    double term = static_cast<double>(
+        Exp(static_cast<float>(n) * Log(1.0f - p)));
+    double lower = term;
+    for (uint32_t i = 0; i + 1 < k; ++i) {
+      term *= static_cast<double>(n - i) / static_cast<double>(i + 1) * ratio;
+      lower += term;
+    }
+    double res = 1.0 - lower;
+    res = res < 0.0 ? 0.0 : (res > 1.0 ? 1.0 : res);
+    return static_cast<float>(res);
+  }
+  const double inv_ratio =
+      static_cast<double>(1.0f - p) / static_cast<double>(p);
+  double term = static_cast<double>(Exp(static_cast<float>(n) * Log(p)));
+  double upper = term;
+  for (uint32_t i = n; i > k; --i) {
+    term *= static_cast<double>(i) / static_cast<double>(n - i + 1) *
+            inv_ratio;
+    upper += term;
+  }
+  if (upper > 1.0)
+    upper = 1.0;
+  return static_cast<float>(upper);
+}
+
 namespace detail_stats_checks {
 static_assert(Uniform{0.0f, 10.0f}.Pdf(5.0f) == 0.1f);
 static_assert(Uniform{0.0f, 10.0f}.Cdf(5.0f) == 0.5f);
