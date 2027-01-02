@@ -1023,6 +1023,45 @@ static_assert(sizeof(Handle) == 8, "SDK Handle must stay 8 bytes");
 
 struct ViewMatrix {
   float m[4][4]{};
+
+  // What: clip-space x/y/z/w of a world point (row-vector view matrix).
+  // Low-level: four dot products with rows m[0..3].
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; pure math.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr Vec4 Transform(Vec3 p) const noexcept {
+    return {m[0][0] * p.x + m[0][1] * p.y + m[0][2] * p.z + m[0][3],
+            m[1][0] * p.x + m[1][1] * p.y + m[1][2] * p.z + m[1][3],
+            m[2][0] * p.x + m[2][1] * p.y + m[2][2] * p.z + m[2][3],
+            m[3][0] * p.x + m[3][1] * p.y + m[3][2] * p.z + m[3][3]};
+  }
+
+  // What: 2D screen projection in a screen of screen_size pixels.
+  // Low-level: same formula as host Render_WorldToScreen: w < 0.001 is
+  // invisible, nx = (W/2)(1 + x/w), ny = (H/2)(1 - y/w).
+  // Cost: no allocation, no locks; register/stack only.
+  // Thread: any; pure math.
+  // Unit: —
+  // Thread level: Any
+  // Phase: —
+  // Price: Cheap — no allocation, no locks; register/stack only.
+  // Source: —
+  // Since: —
+  constexpr ScreenPoint Project(Vec3 p, Vec2 screen_size) const noexcept {
+    const Vec4 c = Transform(p);
+    if (!(c.w >= 0.001f))
+      return {};
+    const float nx = (screen_size.x * 0.5f) * (1.0f + c.x / c.w);
+    const float ny = (screen_size.y * 0.5f) * (1.0f - c.y / c.w);
+    if (!(nx == nx) || !(ny == ny))
+      return {};
+    return {{nx, ny}, true};
+  }
 };
 
 namespace Enum {

@@ -1360,6 +1360,40 @@ static constexpr CHandle FromHandle(Handle h) noexcept {
 - **Source:** —
 - **Since:** —
 
+## `dota::ViewMatrix::Transform`
+
+```cpp
+constexpr Vec4 Transform(Vec3 p) const noexcept {
+```
+
+- **What:** clip-space x/y/z/w of a world point (row-vector view matrix).
+- **Low-level:** four dot products with rows m[0..3].
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure math.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `dota::ViewMatrix::Project`
+
+```cpp
+constexpr ScreenPoint Project(Vec3 p, Vec2 screen_size) const noexcept {
+```
+
+- **What:** 2D screen projection in a screen of screen_size pixels.
+- **Low-level:** same formula as host Render_WorldToScreen: w < 0.001 is invisible, nx = (W/2)(1 + x/w), ny = (H/2)(1 - y/w).
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; pure math.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
 ## `dota::Enum::ChatChannelName`
 
 ```cpp

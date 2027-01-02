@@ -119,6 +119,74 @@ constexpr float AngleLerp(float a, float b, float t) noexcept {
 - **Source:** —
 - **Since:** —
 
+## `fn::SmoothStep`
+
+```cpp
+constexpr float SmoothStep(float x) noexcept {
+```
+
+- **What:** smoothstep on [0, 1] (Hermite 3t^2 - 2t^3), clamped outside.
+- **Low-level:** two multiplies and a subtract, no <cmath>.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::SmoothStep`
+
+```cpp
+constexpr float SmoothStep(float edge0, float edge1, float x) noexcept {
+```
+
+- **What:** maps x from [edge0, edge1] to smoothstep [0, 1].
+- **Low-level:** clamped (x-edge0)/(edge1-edge0) + SmoothStep; equal edges give a step (0 below edge0, 1 at/above), NaN propagates.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::EaseIn`
+
+```cpp
+constexpr float EaseIn(float t) noexcept {
+```
+
+- **What:** ease-in curve t^2 on clamped t in [0, 1].
+- **Low-level:** clamp + multiply, no <cmath>.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
+## `fn::EaseOut`
+
+```cpp
+constexpr float EaseOut(float t) noexcept {
+```
+
+- **What:** ease-out curve 1 - (1 - t)^2 on clamped t in [0, 1].
+- **Low-level:** clamp + two arithmetic ops, no <cmath>.
+- **Cost:** no allocation, no locks; register/stack only.
+- **Thread:** any; constant-evaluated.
+- **Unit:** —
+- **Thread level:** Any
+- **Phase:** —
+- **Price:** Cheap — no allocation, no locks; register/stack only.
+- **Source:** —
+- **Since:** —
+
 ## `fn::Exp`
 
 ```cpp

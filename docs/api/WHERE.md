@@ -351,6 +351,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::SnapshotRelease` | `sdk/include/dota/snapshot.hpp` | SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид. |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | domain-вариант предиката слышимости (декодированное событие + позиция). |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции). |
+| `dota::SpatialGrid::InPolygon` | `sdk/include/dota/snapshot.hpp` | collect valid handles whose 2D position lies inside the polygon. |
 | `dota::Special::AtLevel` | `sdk/include/dota/special.hpp` | base table value at level `n` (`0` clamps to 1). |
 | `dota::Special::Base` | `sdk/include/dota/special.hpp` | base table value at the current ability level, no upgrades. |
 | `dota::Special::Data` | `sdk/include/dota/special.hpp` | сырой указатель на строку таблицы спешлов этого умения. |
@@ -458,6 +459,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::UpgradedAbility::UsesShard` | `sdk/include/dota/special.hpp` | whether this view applies the shard gain. |
 | `dota::Use` | `sdk/include/dota/ticket.hpp` | глагол применения предмета без цели (реализация). |
 | `dota::Use` | `sdk/include/dota/ticket.hpp` | глагол применения предмета в цель (реализация). |
+| `dota::ViewMatrix::Project` | `sdk/include/dota/types.hpp` | 2D screen projection in a screen of screen_size pixels. |
+| `dota::ViewMatrix::Transform` | `sdk/include/dota/types.hpp` | clip-space x/y/z/w of a world point (row-vector view matrix). |
 | `dota::WaitAck::Connect` | `sdk/include/dota/scopes.hpp` | связать ожидание с получателем (константный доступ). |
 | `dota::WaitAck::Connect` | `sdk/include/dota/scopes.hpp` | связать ожидание с получателем (план/домен — по типу значения). |
 | `dota::WaitExpr` | `sdk/include/dota/scopes.hpp` | вывод типа предиката WaitExpr (CTAD) для таймаута в секундах. |
@@ -821,6 +824,48 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::mapobj::NextWindowIn` | `sdk/include/dota/battlefield.hpp` | секунд до ближайшей границы окна с фазой (0 — граница сейчас). |
 | `dota::mapobj::SecondsIntoPeriod` | `sdk/include/dota/battlefield.hpp` | секунд с начала текущего периода (чистая математика окна). |
 | `dota::mapobj::WindowOpen` | `sdk/include/dota/battlefield.hpp` | открыто ли окно [phase, phase + width) сейчас (стак/пулл по фазе). |
+| `dota::math::AngleLerpDeg` | `sdk/include/dota/shapes.hpp` | shortest-path angle interpolation in degrees (wrap at ±180). |
+| `dota::math::CatmullRom` | `sdk/include/dota/shapes.hpp` | uniform Catmull-Rom point between p1 and p2 at t in [0, 1]. |
+| `dota::math::CatmullRomPath` | `sdk/include/dota/shapes.hpp` | Catmull-Rom sample along a polyline at u in [0, 1] (clamped). |
+| `dota::math::CircleAsPolygon` | `sdk/include/dota/shapes.hpp` | writes a segment approximation of a circle into the caller's buffer. |
+| `dota::math::Contains` | `sdk/include/dota/shapes.hpp` | point inside or on the box boundary (inclusive). |
+| `dota::math::Contains` | `sdk/include/dota/shapes.hpp` | point inside or on the polygon boundary; degenerate polygon is empty. |
+| `dota::math::DirectionFromQAngle` | `sdk/include/dota/shapes.hpp` | forward direction (+X) for a QAngle. |
+| `dota::math::DirectionFromQuaternion` | `sdk/include/dota/shapes.hpp` | forward direction (+X) of an orientation quaternion. |
+| `dota::math::DistanceToSegment` | `sdk/include/dota/shapes.hpp` | Euclidean distance from a point to a segment (squared internally). |
+| `dota::math::Hits` | `sdk/include/dota/shapes.hpp` | point is inside one of the skillshot shape alternatives. |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | box overlaps a polygon (edge crossing or one contains a vertex). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | circle and segment touch or overlap (radius > 0). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | circle overlaps an axis-aligned box. |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | circle touches or overlaps a polygon (inside or edge crossing). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | segment clips an axis-aligned box (slab test, inclusive). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | segment crosses or touches a polygon (endpoints or edges). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | skillshot shape overlaps a circle (cast hitbox test). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | symmetric overload of Intersects(AABB2, Circle). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | symmetric overload of Intersects(AABB2, Polygon). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | symmetric overload of Intersects(Circle, Polygon). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | symmetric overload of Intersects(Circle, Segment2). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | symmetric overload of Intersects(Segment2, AABB2). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | symmetric overload of Intersects(Segment2, Polygon). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | two boxes overlap (inclusive edges); invalid boxes are empty. |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | two polygons overlap (edge crossing or vertex containment). |
+| `dota::math::Intersects` | `sdk/include/dota/shapes.hpp` | two segments cross or touch (incl. collinear overlap). |
+| `dota::math::Mat4::Identity` | `sdk/include/dota/shapes.hpp` | identity matrix. |
+| `dota::math::Mat4::InverseAffine` | `sdk/include/dota/shapes.hpp` | inverse of an affine matrix (last row 0 0 0 1); None if singular. |
+| `dota::math::Mat4::TransformDirection` | `sdk/include/dota/shapes.hpp` | transform a direction (w = 0, translation ignored). |
+| `dota::math::Mat4::TransformPoint` | `sdk/include/dota/shapes.hpp` | transform a point (w = 1) and project back by w if non-zero else w=1. |
+| `dota::math::Mat4::Transposed` | `sdk/include/dota/shapes.hpp` | transpose. |
+| `dota::math::PointInPolygon` | `sdk/include/dota/shapes.hpp` | alias of Contains(polygon, point) for the §7.1 spelling. |
+| `dota::math::ProjectileIntercept` | `sdk/include/dota/shapes.hpp` | aim point where a projectile intercepts a linearly moving target. |
+| `dota::math::QAngleFromDirection` | `sdk/include/dota/shapes.hpp` | QAngle pointing along dir (zero vector -> identity angles). |
+| `dota::math::QAngleFromQuaternion` | `sdk/include/dota/shapes.hpp` | QAngle from a quaternion, CRT-free; gimbal-safe at ±90° pitch. |
+| `dota::math::QuaternionFromQAngle` | `sdk/include/dota/shapes.hpp` | quaternion from QAngle (Source order: roll, pitch, yaw), CRT-free. |
+| `dota::math::RayCircle` | `sdk/include/dota/shapes.hpp` | ray entry point into a circle (Option; miss or zero dir is None). |
+| `dota::math::TimeToFace` | `sdk/include/dota/shapes.hpp` | seconds to turn from one yaw to another at a given turn rate. |
+| `dota::math::Trajectory::Length` | `sdk/include/dota/shapes.hpp` | total polyline length (0 for empty/invalid). |
+| `dota::math::Trajectory::PositionAt` | `sdk/include/dota/shapes.hpp` | position at time t (clamped to path ends; {} when empty/invalid). |
+| `dota::math::batch::ForEachInRadius` | `sdk/include/dota/simd_soa.hpp` | вызвать emit(row) для каждой строки в радиусе (SSE2 по колонкам). |
+| `dota::math::batch::HealthPercent` | `sdk/include/dota/simd_soa.hpp` | percent = health / max_health * 100 per row into out (clamped 0 if |
 | `dota::micro::IsControlledBy` | `sdk/include/dota/fight_items.hpp` | подконтролен ли юнит владельцу (иллюзии/призывы, план §24.15). |
 | `dota::middle::CfgCtx::Fail` | `sdk/include/dota/middleware.hpp` | отказ цепочки по правам (M-12/M-13): звено без прав останавливает |
 | `dota::middle::CfgLink` | `sdk/include/dota/middleware.hpp` | звено M-16: версия старее текущей — пометить миграцией (данные |
@@ -1662,6 +1707,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::Distribution::Sample` | `sdk/include/fn/estimate.hpp` | случайная хранимая выборка (пусто -> None). |
 | `fn::Distribution::Size` | `sdk/include/fn/estimate.hpp` | число хранимых выборок (0..Cap). |
 | `fn::Done` | `sdk/include/fn/bricks.hpp` | реализация Node::Done (объявлен выше, узел уже полон). |
+| `fn::EaseIn` | `sdk/include/fn/math.hpp` | ease-in curve t^2 on clamped t in [0, 1]. |
+| `fn::EaseOut` | `sdk/include/fn/math.hpp` | ease-out curve 1 - (1 - t)^2 on clamped t in [0, 1]. |
 | `fn::EngineTime::FromSeconds` | `sdk/include/fn/clock.hpp` | точка из секунд движка (чтение Clock_GetEngineTime на стороне хоста). |
 | `fn::EnumMap::At` | `sdk/include/fn/enum_map.hpp` | checked const element access, empty Option on bad enumerators. |
 | `fn::EnumMap::At` | `sdk/include/fn/enum_map.hpp` | checked element access, empty Option on bad enumerators. |
@@ -1917,6 +1964,8 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::SlotMap::Get` | `sdk/include/fn/slot_map.hpp` | resolve a weak handle to a live object, empty when stale. |
 | `fn::SlotMap::Get` | `sdk/include/fn/slot_map.hpp` | resolve a weak handle without mutable access, empty when stale. |
 | `fn::SlotMap::Len` | `sdk/include/fn/slot_map.hpp` | live element count, fn spelling. |
+| `fn::SmoothStep` | `sdk/include/fn/math.hpp` | maps x from [edge0, edge1] to smoothstep [0, 1]. |
+| `fn::SmoothStep` | `sdk/include/fn/math.hpp` | smoothstep on [0, 1] (Hermite 3t^2 - 2t^3), clamped outside. |
 | `fn::Span2D::At` | `sdk/include/fn/span2d.hpp` | bounds-checked element pointer or null. |
 | `fn::Span2D::Contains` | `sdk/include/fn/span2d.hpp` | membership test. |
 | `fn::Span2D::Height` | `sdk/include/fn/span2d.hpp` | number of rows. |
@@ -2328,8 +2377,21 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::stats::Beta::Var` | `sdk/include/fn/stats.hpp` | дисперсия ab/((a+b)^2*(a+b+1)) (неположительные дают 0). |
 | `fn::stats::BetaBinomial::Mean` | `sdk/include/fn/stats.hpp` | апостериорное среднее alpha/(alpha+beta). |
 | `fn::stats::BetaBinomial::Wilson` | `sdk/include/fn/stats.hpp` | интервал Уилсона по наблюдаемым успехам/испытаниям (~95%; |
+| `fn::stats::BinomialAtLeast` | `sdk/include/fn/stats.hpp` | probability of at least k successes in n Bernoulli(p) trials. |
+| `fn::stats::BinomialPmf` | `sdk/include/fn/stats.hpp` | probability mass of exactly k successes in n Bernoulli(p) trials. |
 | `fn::stats::Categorical::Build` | `sdk/include/fn/stats.hpp` | сборка alias-таблиц Воуза (false: n == 0, n > 32, разные размеры, |
 | `fn::stats::Categorical::Sample` | `sdk/include/fn/stats.hpp` | класс за O(1): столбец от RangeN, бросок внутри столбца. |
+| `fn::stats::DamageDistribution::ChanceToKill` | `sdk/include/fn/stats.hpp` | probability that one roll kills a target with the given health. |
+| `fn::stats::DamageDistribution::Empty` | `sdk/include/fn/stats.hpp` | true when no valid outcome was stored. |
+| `fn::stats::DamageDistribution::FromOutcomes` | `sdk/include/fn/stats.hpp` | build a normalized distribution from explicit outcomes. |
+| `fn::stats::DamageDistribution::Mean` | `sdk/include/fn/stats.hpp` | expected damage of the distribution (None when empty). |
+| `fn::stats::DamageDistribution::Outcome` | `sdk/include/fn/stats.hpp` | read one stored outcome by index. |
+| `fn::stats::DamageDistribution::Quantile` | `sdk/include/fn/stats.hpp` | value at cumulative probability q in [0, 1] (None when empty). |
+| `fn::stats::DamageDistribution::Roll` | `sdk/include/fn/stats.hpp` | model one hit with crit, flat block and evasion modifiers. |
+| `fn::stats::DamageDistribution::Size` | `sdk/include/fn/stats.hpp` | number of stored outcomes. |
+| `fn::stats::Ema::Count` | `sdk/include/fn/stats.hpp` | number of samples seen; 0 means Value() is unset. |
+| `fn::stats::Ema::Reset` | `sdk/include/fn/stats.hpp` | forget history; next Push starts fresh. |
+| `fn::stats::Ema::Value` | `sdk/include/fn/stats.hpp` | current smoothed value (0 before the first sample). |
 | `fn::stats::Exponential::Cdf` | `sdk/include/fn/stats.hpp` | P(X <= x) = 1 - e^{-rate*x} (x < 0 даёт 0). |
 | `fn::stats::Exponential::Pdf` | `sdk/include/fn/stats.hpp` | плотность rate*e^{-rate*x} (x < 0 даёт 0, rate <= 0 даёт 0). |
 | `fn::stats::Gamma::Sample` | `sdk/include/fn/stats.hpp` | сэмпл (добор через Gamma(shape+1)*U^(1/shape) при shape < 1). |
@@ -2356,6 +2418,13 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `fn::stats::Uniform::Cdf` | `sdk/include/fn/stats.hpp` | P(X <= x): 0/линейный рост/1 (вырожденный интервал — ступенька). |
 | `fn::stats::Uniform::Pdf` | `sdk/include/fn/stats.hpp` | плотность (0 вне [lo, hi), вырожденный интервал даёт 0). |
 | `fn::stats::WilsonInterval` | `sdk/include/fn/stats.hpp` | интервал Уилсона для доли k/n (z = 1.96 ~ 95%; n == 0 даёт [0, 1]). |
+| `fn::stats::WindowStats::Count` | `sdk/include/fn/stats.hpp` | number of samples currently in the window. |
+| `fn::stats::WindowStats::Max` | `sdk/include/fn/stats.hpp` | maximum sample in the window (None when empty). |
+| `fn::stats::WindowStats::Mean` | `sdk/include/fn/stats.hpp` | mean of the window (None when empty). |
+| `fn::stats::WindowStats::Min` | `sdk/include/fn/stats.hpp` | minimum sample in the window (None when empty). |
+| `fn::stats::WindowStats::Push` | `sdk/include/fn/stats.hpp` | push a sample, evicting the oldest once the window is full. |
+| `fn::stats::WindowStats::Reset` | `sdk/include/fn/stats.hpp` | drop all samples. |
+| `fn::stats::WindowStats::Var` | `sdk/include/fn/stats.hpp` | sample variance of the window (None for fewer than two samples). |
 | `fn::timers::After` | `sdk/include/fn/timers.hpp` | поставить одно-shot срабатывание на тик (тип точки = часы Tick). |
 | `fn::timers::After` | `sdk/include/fn/timers.hpp` | поставить одно-shot срабатывание на точку движка. |
 | `fn::timers::After` | `sdk/include/fn/timers.hpp` | поставить одно-shot срабатывание на точку монотонных часов. |

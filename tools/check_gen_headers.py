@@ -631,7 +631,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Umbrella 30.1, abi_autogen.hpp revision 0x001E'0011 + pin, regenerated
 # api_verbs_gen.hpp snapshot, monitors.hpp LastDamage facade + doc block);
 # re-measured via this tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 12057888
+# SAM-40: 12057888 -> 12059396 (+1508 at 88 files, same closure:
+# dota/shapes.hpp geometry kit §7 + snapshot.hpp InPolygon/Nearest +
+# simd_soa.hpp batch helpers; no new headers enter the closure, file
+# count 88 unchanged, omni ratio steady at ~2.34x); re-measured via
+# this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 12059396
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

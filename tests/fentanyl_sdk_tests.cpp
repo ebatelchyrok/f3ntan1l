@@ -48342,6 +48342,271 @@ bool RunSuiteSam31(const HostBindings &host,
   return true;
 }
 
+// ==================== SUITE SAM-40 (math kit §7) ==========================
+bool RunSuiteSam40() {
+  std::printf("[Suite SAM-40] geometry / curves / matrix / grid / stats / batch...\n");
+  using namespace dota;
+  using namespace dota::math;
+
+  // AC-1: geometry kit.
+  {
+    const Segment2 s{{0.0f, 0.0f}, {10.0f, 0.0f}};
+    const Vec2 cp = ClosestPointOnSegment(s, {5.0f, 3.0f});
+    CHECK_NEAR(cp.x, 5.0f, 1e-5f);
+    CHECK_NEAR(cp.y, 0.0f, 1e-5f);
+    CHECK_NEAR(DistanceToSegment(s, {5.0f, 3.0f}), 3.0f, 1e-5f);
+    CHECK_NEAR(DistanceToSegment(s, {-4.0f, 3.0f}), 5.0f, 1e-5f);
+
+    CHECK(Intersects(Circle{{5.0f, 0.0f}, 1.0f}, s));
+    CHECK(!Intersects(Circle{{5.0f, 2.0f}, 1.0f}, s));
+    CHECK(Intersects(s, Circle{{5.0f, 0.0f}, 1.0f}));
+
+    const Vec2 sq[4] = {{0.0f, 0.0f}, {10.0f, 0.0f}, {10.0f, 10.0f}, {0.0f, 10.0f}};
+    const dota::math::Polygon poly{sq};
+    CHECK(PointInPolygon({5.0f, 5.0f}, poly));
+    CHECK(PointInPolygon({10.0f, 5.0f}, poly)); // boundary inclusive
+    CHECK(!PointInPolygon({15.0f, 5.0f}, poly));
+    CHECK(Intersects(Circle{{11.0f, 5.0f}, 2.0f}, poly));
+    CHECK(!Intersects(Circle{{20.0f, 20.0f}, 2.0f}, poly));
+    CHECK(Intersects(Segment2{{-5.0f, 5.0f}, {5.0f, 5.0f}}, poly));
+    CHECK(!Intersects(Segment2{{-5.0f, 5.0f}, {-1.0f, 5.0f}}, poly));
+    CHECK(!Intersects(Segment2{{-5.0f, 5.0f}, {-1.0f, 5.0f}},
+                      Segment2{{-5.0f, 10.0f}, {-1.0f, 10.0f}}));
+    CHECK(Intersects(Segment2{{-5.0f, 5.0f}, {15.0f, 5.0f}},
+                     Segment2{{5.0f, -5.0f}, {5.0f, 15.0f}}));
+
+    const AABB2 box{{0.0f, 0.0f}, {10.0f, 10.0f}};
+    CHECK(Contains(box, {10.0f, 10.0f}));
+    CHECK(!Contains(box, {10.5f, 5.0f}));
+    CHECK(Intersects(box, Circle{{11.0f, 5.0f}, 2.0f}));
+    CHECK(Intersects(box, AABB2{{9.0f, 9.0f}, {12.0f, 12.0f}}));
+    CHECK(Intersects(Segment2{{-5.0f, 5.0f}, {5.0f, 5.0f}}, box));
+    CHECK(!Intersects(Segment2{{-5.0f, 5.0f}, {-1.0f, 5.0f}}, box));
+
+    const Ray r{{0.0f, 0.0f}, {1.0f, 0.0f}};
+    const auto hit = RayCircle(r, Circle{{5.0f, 0.0f}, 2.0f});
+    CHECK(hit.HasValue());
+    if (hit.HasValue())
+      CHECK_NEAR(hit->x, 3.0f, 1e-5f);
+    CHECK(!RayCircle(Ray{{0.0f, 0.0f}, {-1.0f, 0.0f}},
+                     Circle{{5.0f, 0.0f}, 2.0f})
+               .HasValue());
+
+    Vec2 ring[8]{};
+    const dota::math::Polygon ring_poly =
+        CircleAsPolygon(Circle{{0.0f, 0.0f}, 5.0f}, 8, ring);
+    CHECK(ring_poly.pts.size() == 8);
+    CHECK(Contains(ring_poly, {0.0f, 0.0f}));
+    CHECK(!Contains(ring_poly, {10.0f, 10.0f}));
+
+    const auto ic = ProjectileIntercept({0.0f, 0.0f}, 10.0f, {10.0f, 0.0f},
+                                        {0.0f, 0.0f});
+    CHECK(ic.HasValue());
+    if (ic.HasValue()) {
+      CHECK_NEAR(ic->x, 10.0f, 1e-4f);
+      CHECK_NEAR(ic->y, 0.0f, 1e-4f);
+    }
+    CHECK(!ProjectileIntercept({0.0f, 0.0f}, 5.0f, {10.0f, 0.0f},
+                               {0.0f, 20.0f})
+               .HasValue());
+
+    const SkillshotShape shape = Circle{{0.0f, 0.0f}, 5.0f};
+    CHECK(Hits(shape, {3.0f, 0.0f}));
+    CHECK(!Hits(shape, {6.0f, 0.0f}));
+    CHECK(Intersects(shape, Circle{{6.0f, 0.0f}, 2.0f}));
+  }
+
+  // AC-2: curves, trajectory, matrix transforms, rotations.
+  {
+    CHECK_NEAR(fn::SmoothStep(0.5f), 0.5f, 1e-6f);
+    CHECK_NEAR(fn::SmoothStep(0.0f, 1.0f, 0.5f), 0.5f, 1e-6f);
+    CHECK_NEAR(fn::SmoothStep(1.0f, 1.0f, 2.0f), 1.0f, 1e-6f);
+    CHECK_NEAR(fn::EaseIn(0.5f), 0.25f, 1e-6f);
+    CHECK_NEAR(fn::EaseOut(0.5f), 0.75f, 1e-6f);
+    CHECK_NEAR(AngleLerpDeg(170.0f, -170.0f, 0.5f), 180.0f, 1e-3f);
+
+    const Vec2 mid = CatmullRom({0.0f, 0.0f}, {2.0f, 0.0f}, {4.0f, 0.0f},
+                                {6.0f, 0.0f}, 0.5f);
+    CHECK_NEAR(mid.x, 3.0f, 1e-4f);
+    CHECK_NEAR(mid.y, 0.0f, 1e-4f);
+    const Vec2 path[3] = {{0.0f, 0.0f}, {3.0f, 0.0f}, {3.0f, 4.0f}};
+    CHECK_NEAR(CatmullRomPath(path, 0.0f).x, 0.0f, 1e-4f);
+    CHECK_NEAR(CatmullRomPath(path, 1.0f).y, 4.0f, 1e-4f);
+
+    const Trajectory tr{path, 2.0f};
+    CHECK_NEAR(tr.Length(), 7.0f, 1e-4f);
+    const Vec2 at2 = tr.PositionAt(Seconds{2.0f});
+    CHECK_NEAR(at2.x, 3.0f, 1e-4f);
+    CHECK_NEAR(at2.y, 1.0f, 1e-4f);
+    const Vec2 end = tr.PositionAt(Seconds{100.0f});
+    CHECK_NEAR(end.x, 3.0f, 1e-4f);
+    CHECK_NEAR(end.y, 4.0f, 1e-4f);
+
+    const auto ttf = TimeToFace(170.0f, -170.0f, 90.0f);
+    CHECK(ttf.HasValue());
+    if (ttf.HasValue())
+      CHECK_NEAR(ttf->value(), 20.0f / 90.0f, 1e-4f);
+    CHECK(!TimeToFace(0.0f, 90.0f, 0.0f).HasValue());
+
+    Mat4 a = Mat4::Identity();
+    a.m[0][0] = 2.0f;
+    a.m[0][3] = 5.0f;
+    const Vec3 p = a.TransformPoint({1.0f, 2.0f, 3.0f});
+    CHECK_NEAR(p.x, 7.0f, 1e-5f);
+    CHECK_NEAR(p.y, 2.0f, 1e-5f);
+    CHECK_NEAR(p.z, 3.0f, 1e-5f);
+    const Vec3 d = a.TransformDirection({1.0f, 2.0f, 3.0f});
+    CHECK_NEAR(d.x, 2.0f, 1e-5f);
+    const auto inv = a.InverseAffine();
+    CHECK(inv.HasValue());
+    if (inv.HasValue()) {
+      const Vec3 back = inv->TransformPoint(p);
+      CHECK_NEAR(back.x, 1.0f, 1e-4f);
+      CHECK_NEAR(back.y, 2.0f, 1e-4f);
+      CHECK_NEAR(back.z, 3.0f, 1e-4f);
+    }
+    Mat4 singular = Mat4::Identity();
+    singular.m[1][1] = 0.0f;
+    CHECK(!singular.InverseAffine().HasValue());
+    CHECK((Mat4::Identity() * a).m[0][3] == 5.0f);
+
+    ViewMatrix vm{};
+    vm.m[0][0] = vm.m[1][1] = vm.m[2][2] = vm.m[3][3] = 1.0f;
+    const ScreenPoint sp = vm.Project({0.0f, 0.0f, 0.0f}, {1920.0f, 1080.0f});
+    CHECK(sp.visible);
+    CHECK_NEAR(sp.pos.x, 960.0f, 1e-3f);
+    CHECK_NEAR(sp.pos.y, 540.0f, 1e-3f);
+    ViewMatrix behind{};
+    behind.m[3][3] = -1.0f;
+    CHECK(!behind.Project({0.0f, 0.0f, 0.0f}, {1920.0f, 1080.0f}).visible);
+
+    const QAngle ang{30.0f, 60.0f, 0.0f};
+    const QAngle back_ang = QAngleFromQuaternion(QuaternionFromQAngle(ang));
+    CHECK_NEAR(back_ang.pitch, 30.0f, 1e-3f);
+    CHECK_NEAR(back_ang.yaw, 60.0f, 1e-3f);
+    CHECK_NEAR(back_ang.roll, 0.0f, 1e-3f);
+    const Vec3 fwd = DirectionFromQAngle({0.0f, 0.0f, 0.0f});
+    CHECK_NEAR(fwd.x, 1.0f, 1e-5f);
+    const Vec3 dy = DirectionFromQAngle({0.0f, 90.0f, 0.0f});
+    CHECK_NEAR(dy.x, 0.0f, 1e-4f);
+    CHECK_NEAR(dy.y, 1.0f, 1e-4f);
+    const QAngle from_dir = QAngleFromDirection({0.0f, 1.0f, 0.0f});
+    CHECK_NEAR(from_dir.yaw, 90.0f, 1e-3f);
+  }
+
+  // AC-3: SpatialGrid public API (in_polygon, nearest).
+  {
+    const Vec3 pos[4] = {{100.0f, 100.0f, 0.0f},
+                         {300.0f, 300.0f, 0.0f},
+                         {800.0f, 800.0f, 0.0f},
+                         {130.0f, 110.0f, 0.0f}};
+    const Handle hs[4] = {{100}, {200}, {300}, {400}};
+    SoAEntityView cols{};
+    cols.positions = pos;
+    cols.handles = hs;
+    cols.count = 4;
+    SpatialGrid grid;
+    const auto b = SpatialGrid::Measure(cols);
+    CHECK(b.cells <= 64u);
+    uint32_t heads[64]{};
+    uint32_t next[4]{};
+    CHECK(grid.Build(cols, {heads, 64}, {next, 4}));
+    CHECK(grid.IsBuilt());
+
+    const Vec2 sq[4] = {{0.0f, 0.0f}, {400.0f, 0.0f}, {400.0f, 400.0f}, {0.0f, 400.0f}};
+    const dota::math::Polygon poly{sq};
+    Handle out[4]{};
+    const size_t n = grid.InPolygon(poly, {out, 4});
+    CHECK(n == 3u);
+    bool saw100 = false, saw200 = false, saw400 = false, saw300 = false;
+    for (size_t i = 0; i < n; ++i) {
+      if (out[i].raw == 100u) saw100 = true;
+      if (out[i].raw == 200u) saw200 = true;
+      if (out[i].raw == 400u) saw400 = true;
+      if (out[i].raw == 300u) saw300 = true;
+    }
+    CHECK(saw100 && saw200 && saw400 && !saw300);
+
+    const Handle nearest = grid.Nearest({120.0f, 120.0f, 0.0f});
+    CHECK(nearest.raw == 400u);
+    const Handle nearest_skip = grid.Nearest({120.0f, 120.0f, 0.0f}, Handle{400});
+    CHECK(nearest_skip.raw == 100u);
+    const Handle farthest = grid.Nearest({10000.0f, 10000.0f, 0.0f});
+    CHECK(farthest.raw == 300u);
+  }
+
+  // AC-4: statistics and probabilities.
+  {
+    namespace st = fn::stats;
+    st::Ema ema(0.5f);
+    CHECK_NEAR(ema.Push(10.0f), 10.0f, 1e-6f);
+    CHECK_NEAR(ema.Push(20.0f), 15.0f, 1e-6f);
+    CHECK(ema.Count() == 2u);
+
+    st::WindowStats<3> win;
+    win.Push(1.0f);
+    win.Push(2.0f);
+    win.Push(3.0f);
+    CHECK(win.Mean().HasValue());
+    if (win.Mean().HasValue())
+      CHECK_NEAR(*win.Mean(), 2.0f, 1e-5f);
+    if (win.Var().HasValue())
+      CHECK_NEAR(*win.Var(), 1.0f, 1e-5f);
+    win.Push(6.0f);
+    CHECK_NEAR(*win.Mean(), 11.0f / 3.0f, 1e-5f);
+    CHECK_NEAR(*win.Min(), 2.0f, 1e-5f);
+    CHECK_NEAR(*win.Max(), 6.0f, 1e-5f);
+
+    const auto dmg = st::DamageDistribution::Roll(100.0f, 0.5f, 2.0f, 10.0f, 0.0f);
+    CHECK(dmg.Size() == 2u);
+    CHECK_NEAR(*dmg.Mean(), 140.0f, 1e-4f);
+    CHECK_NEAR(*dmg.Quantile(0.4f), 90.0f, 1e-4f);
+    CHECK_NEAR(*dmg.Quantile(0.6f), 190.0f, 1e-4f);
+    CHECK_NEAR(dmg.ChanceToKill(150.0f), 0.5f, 1e-5f);
+    CHECK_NEAR(dmg.ChanceToKill(50.0f), 1.0f, 1e-5f);
+    CHECK_NEAR(dmg.ChanceToKill(200.0f), 0.0f, 1e-5f);
+    CHECK(st::DamageDistribution{}.Empty());
+    CHECK_NEAR(st::BinomialPmf(2, 1, 0.5f), 0.5f, 1e-5f);
+    CHECK_NEAR(st::BinomialAtLeast(10, 5, 0.5f), 0.623046875f, 1e-3f);
+  }
+
+  // AC-5: SoA/SIMD batch beyond radius-only helpers.
+  {
+    const Vec3 pos[4] = {{0.0f, 0.0f, 0.0f},
+                         {100.0f, 0.0f, 0.0f},
+                         {600.0f, 0.0f, 0.0f},
+                         {700.0f, 0.0f, 0.0f}};
+    const float hp[4] = {50.0f, 100.0f, 0.0f, 25.0f};
+    const float mx[4] = {100.0f, 100.0f, 0.0f, 50.0f};
+    SoAEntityView cols{};
+    cols.positions = pos;
+    cols.healths = hp;
+    cols.max_healths = mx;
+    cols.count = 4;
+
+    size_t seen = 0;
+    size_t sum = 0;
+    const size_t emitted = batch::ForEachInRadius(
+        cols, {0.0f, 0.0f, 0.0f}, 200.0f, [&](size_t row) noexcept {
+          ++seen;
+          sum += row;
+          return true;
+        });
+    CHECK(emitted == 2u && seen == 2u && sum == 1u);
+
+    float out_pct[4]{};
+    const size_t written = batch::HealthPercent(cols, {out_pct, 4});
+    CHECK(written == 4u);
+    CHECK_NEAR(out_pct[0], 50.0f, 1e-4f);
+    CHECK_NEAR(out_pct[1], 100.0f, 1e-4f);
+    CHECK_NEAR(out_pct[2], 0.0f, 1e-4f);
+    CHECK_NEAR(out_pct[3], 50.0f, 1e-4f);
+  }
+
+  std::printf("[Suite SAM-40] PASSED\n");
+  return true;
+}
+
 int main(int argc, char **argv) {
   // Unbuffered: a hang in CI must show the last suite that started.
   std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -48567,6 +48832,7 @@ int main(int argc, char **argv) {
   ok = ok && RunSuiteSam245();
   ok = ok && RunSuiteSam239(host);
   ok = ok && RunSuiteSam243(host);
+  ok = ok && RunSuiteSam40();
   ok = ok && RunSuiteSam155(host);
   ok = ok && RunSuiteSam31(host, api);
   ok = ok && RunSuiteQ197(host, api);

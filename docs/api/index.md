@@ -117,13 +117,13 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/service_play.hpp` | 16 | 16 |
 | `sdk/include/dota/services.hpp` | 130 | 32 |
 | `sdk/include/dota/settings_registry.hpp` | 52 | 52 |
-| `sdk/include/dota/shapes.hpp` | 16 | 0 |
+| `sdk/include/dota/shapes.hpp` | 58 | 40 |
 | `sdk/include/dota/sim.hpp` | 43 | 43 |
 | `sdk/include/dota/sim_accuracy.hpp` | 7 | 7 |
 | `sdk/include/dota/sim_inspect.hpp` | 3 | 3 |
 | `sdk/include/dota/sim_search.hpp` | 23 | 23 |
-| `sdk/include/dota/simd_soa.hpp` | 5 | 0 |
-| `sdk/include/dota/snapshot.hpp` | 28 | 7 |
+| `sdk/include/dota/simd_soa.hpp` | 7 | 2 |
+| `sdk/include/dota/snapshot.hpp` | 29 | 8 |
 | `sdk/include/dota/spaces.hpp` | 16 | 16 |
 | `sdk/include/dota/special.hpp` | 19 | 19 |
 | `sdk/include/dota/squad.hpp` | 20 | 20 |
@@ -139,7 +139,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/dota/timers.hpp` | 1 | 1 |
 | `sdk/include/dota/traits.hpp` | 18 | 0 |
 | `sdk/include/dota/tree_search.hpp` | 8 | 8 |
-| `sdk/include/dota/types.hpp` | 95 | 0 |
+| `sdk/include/dota/types.hpp` | 97 | 2 |
 | `sdk/include/dota/ui_canvas.hpp` | 48 | 48 |
 | `sdk/include/dota/ui_overlay.hpp` | 79 | 0 |
 | `sdk/include/dota/ui_types.hpp` | 2 | 0 |
@@ -192,7 +192,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/lru_cache.hpp` | 28 | 0 |
 | `sdk/include/fn/manifest.hpp` | 10 | 10 |
 | `sdk/include/fn/match.hpp` | 4 | 0 |
-| `sdk/include/fn/math.hpp` | 9 | 2 |
+| `sdk/include/fn/math.hpp` | 13 | 6 |
 | `sdk/include/fn/mem.hpp` | 19 | 0 |
 | `sdk/include/fn/mem_class.hpp` | 16 | 16 |
 | `sdk/include/fn/migrate.hpp` | 1 | 1 |
@@ -220,7 +220,7 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/span.hpp` | 39 | 7 |
 | `sdk/include/fn/span2d.hpp` | 6 | 6 |
 | `sdk/include/fn/speculate.hpp` | 10 | 0 |
-| `sdk/include/fn/stats.hpp` | 34 | 34 |
+| `sdk/include/fn/stats.hpp` | 54 | 54 |
 | `sdk/include/fn/stop_token.hpp` | 5 | 0 |
 | `sdk/include/fn/str.hpp` | 47 | 4 |
 | `sdk/include/fn/strbuf.hpp` | 26 | 0 |
@@ -238,4 +238,4 @@ Headers under `detail/` and `generated/` are out of scope
 | `sdk/include/fn/vec.hpp` | 62 | 18 |
 | `sdk/include/fn/views.hpp` | 20 | 0 |
 
-Total: 6228 functions, 2366 documented.
+Total: 6299 functions, 2435 documented.
