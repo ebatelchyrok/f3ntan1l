@@ -1070,19 +1070,15 @@ void Render_CenteredNotification(std::string_view text, float duration) {
 }
 
 void MiniMap_Ping(dota::Vec3 world_pos, dota::Enum::PingType type) {
-    // Local emit: overlay-owned render telemetry plus the read-side ping
-    // ring/topic. Live incoming ally ping capture has no verified engine
-    // dispatcher yet (see docs/post-patch-runbook.md), so the ring is fed by
-    // local emits and Events_PostPing only.
+    // Emit-only by design: minimap pings/draws are recorded as overlay-owned
+    // render telemetry; no engine minimap call exists on a verified contract,
+    // so there is no live path to gate here. Incoming ally pings stay a
+    // read-side (OBSERVE) gap, not a MANIPULATION write.
     host::RenderCommandRecord rec{};
     rec.kind = 20;
     rec.w1 = world_pos;
     rec.f1 = static_cast<float>(static_cast<int32_t>(type));
     host::g_RenderTelemetry.Record(rec);
-    dota::PingEventAbi pe{};
-    pe.pos = world_pos;
-    pe.type = type;
-    host::FeedPushPing(pe);
 }
 
 uint32_t Sound_Play(dota::Hash32 sound_hash, dota::Vec3 pos, float volume,
@@ -1101,8 +1097,9 @@ uint32_t Sound_Play(dota::Hash32 sound_hash, dota::Vec3 pos, float volume,
         ev.game_time = host::g_Runtime.game_time;
     }
     host::FeedPushSound(ev);
-    // Local feed/topic stays ungated (observer/mock compat); the live engine
-    // playback call is UNVERIFIED, so count it as a live-drop outside mock.
+    // Local topic publish stays ungated (observer/mock compat); the live
+    // engine playback call is UNVERIFIED, so count it as a live-drop outside
+    // mock.
     if (!host::g_Mock.enabled) {
         NoteLiveDrop(host::g_Omni.drop_sound_play, "Sound_Play",
                      static_cast<uint32_t>(dota::Hash("Sound_Play")), source,

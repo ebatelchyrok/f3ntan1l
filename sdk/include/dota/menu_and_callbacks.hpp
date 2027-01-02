@@ -639,13 +639,6 @@ inline constexpr TopicId OnChat = Hash64Str("OnChat");
 // Price: —
 // Source: —
 // Since: —
-inline constexpr TopicId OnPing = Hash64Str("OnPing");
-// Unit: —
-// Thread level: —
-// Phase: —
-// Price: —
-// Source: —
-// Since: —
 inline constexpr TopicId OnOverhead = Hash64Str("OnOverhead");
 // Unit: —
 // Thread level: —

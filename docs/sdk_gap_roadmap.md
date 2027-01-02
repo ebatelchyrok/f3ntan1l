@@ -73,8 +73,9 @@ builders and the `orders` enums. Verified 2026-12 against SAM-34.
 `PurchaseItem(item_id)` path. `BestNeutralFor` selects but cannot enchant/take.
 
 ### P1-5. Sound playback (emit)
-Observer side exists; no `Sound_Play` ABI. Blocks custom alerts/cooldown pings.
-Needs ABI row + permission tier + COFF cap decision.
+Observer side exists; `Sound_Play` ABI added (Draw, `kCapDraw`; local
+`OnGameSound` publish + `NoteLiveDrop` outside mock). Live engine playback
+call stays UNVERIFIED until a hook contract is proven.
 
 ### P1-6. Backdoor query
 Zero `Backdoor` surface in `sdk/include/dota`. Tower-dive math

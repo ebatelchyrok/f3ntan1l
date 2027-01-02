@@ -508,26 +508,6 @@ size_t Events_CopyDying(dota::Handle *out, size_t max_count) {
   return host::g_FeedDying.Copy(out, max_count);
 }
 
-void Events_PostPing(dota::Handle source, dota::Vec3 pos,
-                     dota::Enum::PingType type, float game_time) {
-  dota::PingEventAbi ev{};
-  ev.source = source;
-  ev.pos = pos;
-  ev.type = type;
-  ev.game_time = game_time;
-  host::FeedPushPing(ev);
-}
-
-size_t Events_CopyPings(dota::PingEventAbi *out, size_t max_count) {
-  std::lock_guard<std::mutex> lock(host::g_FeedMtx);
-  return host::g_FeedPing.Copy(out, max_count);
-}
-
-size_t Events_CopySounds(dota::SoundEventAbi *out, size_t max_count) {
-  std::lock_guard<std::mutex> lock(host::g_FeedMtx);
-  return host::g_FeedSound.Copy(out, max_count);
-}
-
 inline constexpr dota::detail::CoreApiTable kHostTable = {
     .version = dota::detail::kCurrentApiVersion,
     .pin = dota::detail::kApiPin,

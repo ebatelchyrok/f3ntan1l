@@ -4,8 +4,8 @@
 // sdk/include/dota/detail/bridge_def.hpp (X rows + [Group:]
 // banners + DOTA_VERB annotations). DO NOT EDIT BY HAND; run
 // `python tools/gen_api_verbs.py` and commit the diff. This
-// file is the descriptor snapshot: 607 verbs,
-// 432 annotated, the rest defaults
+// file is the descriptor snapshot: 604 verbs,
+// 429 annotated, the rest defaults
 // (level=Unmarked, cap=None, cost=Normal).
 
 #include "dota/detail/abi_autogen.hpp"
@@ -618,9 +618,6 @@ inline constexpr ApiVerbDesc kApiVerbs[] = {
     {"Exec_EnqueueIdle", "Jobs", ApiVerbLevel::Any, 0, 30, 4, ApiVerbCost::Normal},
     {"Inspector_PublishTaskStack", "Inspector", ApiVerbLevel::Game, 0, 30, 1, ApiVerbCost::Normal},
     {"Trackers_GetLastDamage", "Umbrella", ApiVerbLevel::Game, 0, 30, 2, ApiVerbCost::Normal},
-    {"Events_PostPing", "Umbrella", ApiVerbLevel::Game, 0, 30, 2, ApiVerbCost::Normal},
-    {"Events_CopyPings", "Umbrella", ApiVerbLevel::Game, 0, 30, 2, ApiVerbCost::Normal},
-    {"Events_CopySounds", "Umbrella", ApiVerbLevel::Game, 0, 30, 2, ApiVerbCost::Normal},
     {"Sound_Play", "Umbrella", ApiVerbLevel::Draw, dota::coff::kCapDraw, 30, 2, ApiVerbCost::Normal},
 };
 

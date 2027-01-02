@@ -631,13 +631,12 @@ HERO_ENTRY = "dota/heroes/lion.hpp"
 # Umbrella 30.1, abi_autogen.hpp revision 0x001E'0011 + pin, regenerated
 # api_verbs_gen.hpp snapshot, monitors.hpp LastDamage facade + doc block);
 # re-measured via this tool's output, re-pinned to fact.
-# SAM-34: 12057888 -> 12059845 (+1957 at 88 files, same closure: types.hpp
-# PingEventAbi + abi_layout assert, bridge_def.hpp 4 Appendix verbs +
+# SAM-34: 12057888 -> 12058815 (+927 at 88 files, same closure: abi_layout
+# SoundEventAbi assert, bridge_def.hpp 1 Appendix verb (Sound_Play) +
 # Umbrella 30.2, abi_autogen.hpp revision 0x001E'0012 + pin, regenerated
-# api_verbs_gen.hpp snapshot, engine_io.hpp feed::Ping/RecentPings/
-# RecentSounds/Sound::Play facades + doc blocks); re-measured via this
-# tool's output, re-pinned to fact.
-CLOSURE_BYTES_PIN = 12059845
+# api_verbs_gen.hpp snapshot, engine_io.hpp Sound::Play facade + doc block);
+# re-measured via this tool's output, re-pinned to fact.
+CLOSURE_BYTES_PIN = 12058815
 
 # R2: frozen families without per-wrapper asserts. Value = migration that
 # adds them (emitter port to codegen-rs); the gate fails if an entry goes

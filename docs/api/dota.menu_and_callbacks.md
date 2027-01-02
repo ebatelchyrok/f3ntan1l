@@ -632,23 +632,6 @@ inline constexpr TopicId OnChat = Hash64Str();
 ## `dota::Topic::Hash64Str`
 
 ```cpp
-inline constexpr TopicId OnPing = Hash64Str();
-```
-
-- **What:** TODO
-- **Low-level:** TODO
-- **Cost:** TODO
-- **Thread:** TODO
-- **Unit:** —
-- **Thread level:** —
-- **Phase:** —
-- **Price:** —
-- **Source:** —
-- **Since:** —
-
-## `dota::Topic::Hash64Str`
-
-```cpp
 inline constexpr TopicId OnOverhead = Hash64Str();
 ```
 
