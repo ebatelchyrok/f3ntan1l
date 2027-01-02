@@ -7583,23 +7583,73 @@ bool RunSuite8(const HostBindings &host,
   Chat::Roll(1, 100);
   Chat::Flip();
 
+  // SAM-34: read-side ping/sound rings + Sound_Play emit.
+  {
+    MiniMap::Ping({250.0f, -125.0f, 128.0f}, Enum::PingType::Danger);
+    PingEventAbi pings[8]{};
+    const size_t pn = feed::RecentPings(pings, 8);
+    CHECK(pn >= 1);
+    CHECK(pings[pn - 1].type == Enum::PingType::Danger);
+    CHECK_NEAR(pings[pn - 1].pos.x, 250.0f, 1e-3f);
+
+    feed::Ping(me.Id(), {100.0f, 200.0f, 128.0f}, Enum::PingType::OnMyWay,
+               123.0f);
+    const size_t pn2 = feed::RecentPings(pings, 8);
+    CHECK(pn2 >= 2);
+    CHECK(pings[pn2 - 1].source == me.Id());
+    CHECK(pings[pn2 - 1].type == Enum::PingType::OnMyWay);
+    CHECK_NEAR(pings[pn2 - 1].game_time, 123.0f, 1e-3f);
+
+    const uint32_t g1 =
+        Sound::Play(Hash("sam34_sound"), {10.0f, 20.0f, 30.0f}, 0.5f, me);
+    CHECK(g1 != 0);
+    const uint32_t g2 =
+        Sound::Play(Hash("sam34_sound2"), {1.0f, 2.0f, 3.0f});
+    CHECK(g2 > g1);
+    SoundEventAbi sounds[8]{};
+    const size_t sn = feed::RecentSounds(sounds, 8);
+    CHECK(sn >= 2);
+    CHECK(sounds[sn - 1].sound_hash == Hash("sam34_sound2"));
+    CHECK(sounds[sn - 2].guid == g1);
+  }
+
+  uint32_t ping_topic_hits = 0;
+  detail::SubscribeTrackedHook(
+      Topic::OnPing,
+      [](void *p, const void *, size_t) -> Enum::Flow {
+        ++*static_cast<uint32_t *>(p);
+        return Enum::Flow::Continue;
+      },
+      &ping_topic_hits, 0);
+
   struct Phase3Rx {
     uint32_t frames = 0;
     uint32_t hurts = 0;
     uint32_t keys = 0;
+    uint32_t sounds = 0;
     void OnFrame() { ++frames; }
     void OnEntityHurt(const EntityHurtEvent &) { ++hurts; }
     void OnKeyEvent(const KeyEvent &ev) {
       if (ev.key == Enum::KeyCode::Space && ev.event == Enum::KeyEvent::KeyDown)
         ++keys;
     }
+    void OnGameSound(const SoundEvent &) { ++sounds; }
   } rx{};
   detail::AutoWireCallbacks(&rx);
+
+  struct PingOnEventHandler {
+    uint32_t hits = 0;
+    void OnEvent(const PingEventAbi &) { ++hits; }
+  } ping_ev{};
+  dota::detail_plugin::WireOnEvents(&ping_ev, 0);
   api->Hook_Publish(Topic::OnFrame, nullptr, 0);
   api->Hook_Publish(Topic::OnEntityHurt, &hurt, sizeof(hurt));
   KeyEventAbi kev{Enum::KeyCode::Space, Enum::KeyEvent::KeyDown};
   api->Hook_Publish(Topic::OnKeyEvent, &kev, sizeof(kev));
+  feed::Ping(me.Id(), {1.0f, 2.0f, 128.0f});
+  Sound::Play(Hash("sam34_topic_sound"), {1.0f, 2.0f, 3.0f});
   CHECK(rx.frames == 1 && rx.hurts == 1 && rx.keys == 1);
+  CHECK(ping_topic_hits == 1 && ping_ev.hits == 1 && rx.sounds == 1);
   detail::CleanupPluginHooks();
 
   CHECK(api->Crt_GetQuotaUsedBytes() == 0);
@@ -26575,7 +26625,9 @@ bool RunSuiteSam164(const HostBindings &host,
   // 601) = 602.
   // SAM-31: +1 Appendix [Group:Umbrella] верб (Trackers_GetLastDamage,
   // 602) = 603.
-  CHECK(kApiVerbCount == 603u);
+  // SAM-34: +4 Appendix [Group:Umbrella] верба (Events_PostPing/
+  // Events_CopyPings/Events_CopySounds/Sound_Play, 603) = 607.
+  CHECK(kApiVerbCount == 607u);
   CHECK(kApiVerbCount == ::dota::detail::kApiCount);
   {
     const ApiVerbDesc *raw = FindVerbDesc("Mem_ReadGuarded");

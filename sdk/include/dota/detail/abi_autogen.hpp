@@ -146,7 +146,10 @@ namespace dota::detail {
 // SAM-31: +Trackers_GetLastDamage Appendix [Group:Umbrella] (30.1): attributed
 // damage event (attacker/inflictor/damagebits) from entity_hurt -> revision
 // 0x0010 -> 0x0011 (603 verbs).
-inline constexpr uint32_t kCurrentApiVersion = 0x001E'0011u;
+// SAM-34: +Events_PostPing/Events_CopyPings/Events_CopySounds/Sound_Play
+// Appendix [Group:Umbrella] (30.2): ping/sound read rings + sound emit ->
+// revision 0x0011 -> 0x0012 (607 verbs).
+inline constexpr uint32_t kCurrentApiVersion = 0x001E'0012u;
 
 // SAM-160 (plan_v3 V-02): the table version word stays the release major
 // marker; per-group evolution rides DOTA_ABI_GROUPS minors in bridge_def.hpp.
@@ -235,12 +238,15 @@ inline constexpr uint32_t kApiCount = static_cast<uint32_t>(
 // 0x768DEC4A на 602 вербах до изменения).
 // SAM-31: +Trackers_GetLastDamage (603 verbs) -> 0x07C27144 (same method:
 // reproduces 0x6FAC6FA8 on 602 verbs before the change).
-inline constexpr uint32_t kPinnedApiPin = 0x07C27144u;
-inline constexpr uint32_t kPinnedApiCount = 603u;
-static_assert(kApiPin == 0x07C27144u,
+// SAM-34: +Events_PostPing/Events_CopyPings/Events_CopySounds/Sound_Play
+// (607 verbs) -> 0x821BAB34 (same method: reproduces 0x07C27144 on 603 verbs
+// before the change).
+inline constexpr uint32_t kPinnedApiPin = 0x821BAB34u;
+inline constexpr uint32_t kPinnedApiCount = 607u;
+static_assert(kApiPin == 0x821BAB34u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiPin and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
-static_assert(kApiCount == 603u,
+static_assert(kApiCount == 607u,
               "DOTA_SDK_API_TABLE drifted: refresh kPinnedApiCount and bump "
               "kCurrentApiVersion (AGENTS.md p.4)");
 

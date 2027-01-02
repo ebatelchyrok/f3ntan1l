@@ -439,12 +439,15 @@ netprops contract still describes this binary at the interface level.
   `tools/import_schema.py --only netprops` prefer live `fenv-ir.json` whenever
   present. Do not refresh the legacy file with dezlock-dump.exe on new patches
   (it crashes); delete-or-replace it only via the fenv pipeline.
-- Incoming minimap pings have NO read side (`Events_CopyPings` does not
-  exist). Wire schema is known (`CDOTAUserMsg_LocationPing` /
+- Incoming minimap pings have NO verified live read path. The local
+  emit/mock ring (`Events_CopyPings` / `feed::RecentPings`, fed by
+  `MiniMap_Ping` and `Events_PostPing`) exists, but it does not capture ally
+  pings from the game. Wire schema is known (`CDOTAUserMsg_LocationPing` /
   `CDOTAMsg_LocationPing`, msg ids 477/481), but no live receive dispatcher
   or readable ping-state field is verified: `Net_InterceptPacket` only
   registers callbacks (no live producer), and the
   `CGameMessageDelegateHook<...>::Dispatch` + installer (`sub_181BF7880`)
   ABI, object ownership, threading and lifetime are unverified
-  (see `docs/ida_contracts/orders_projectiles_plan.md`). Do not add the ABI
-  row until the hook contract is proven by decompilation.
+  (see `docs/ida_contracts/orders_projectiles_plan.md`). Do not wire or
+  claim live incoming ping capture until the hook contract is proven by
+  decompilation.

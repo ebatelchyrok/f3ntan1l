@@ -51,12 +51,17 @@ scan gate (the worker probe is covered there by a synthetic walker self-test).
 ## P1 — unlocks a script family each
 
 ### P1-1. Incoming minimap pings (read)
-`MiniMap_Ping` is emit-only; no `CopyPings`/`GetPings`. Ally pings are the
-cheapest team-awareness signal and are invisible today. Add poll + event feed.
+Local emit/mock read surface added: `Events_CopyPings` + `feed::RecentPings`,
+`Topic::OnPing`, ring fed by `MiniMap_Ping` and `Events_PostPing`
+(`kCapIntercept`). Live incoming ally ping capture has no verified dispatcher
+(`docs/post-patch-runbook.md`), so the ring stays local until the hook
+contract is proven.
 
 ### P1-2. Sound query surface
-`OnGameSound` is push-only; no `RecentSounds`/`CopySounds`. Add poll for audio
-cues (smoke, rosh, teleports, item activations).
+`Events_CopySounds` + `feed::RecentSounds` added for the local ring (in mock
+fed by `Sound_Play`); live observed game sounds still have no host producer
+(`OnGameSound` remains push-only in live). Needs a verified audio-event hook
+for audio cues (smoke, rosh, teleports, item activations).
 
 ### P1-3. Ten order facades + smoke + neutral-stash-take — DONE
 `MoveToUnit`/`MoveToTarget`, `Taunt`, `CastRune`, `PingAbility`, `Continue`,
@@ -73,8 +78,9 @@ builders and the `orders` enums. Verified 2026-12 against SAM-34.
 `PurchaseItem(item_id)` path. `BestNeutralFor` selects but cannot enchant/take.
 
 ### P1-5. Sound playback (emit)
-Observer side exists; no `Sound_Play` ABI. Blocks custom alerts/cooldown pings.
-Needs ABI row + permission tier + COFF cap decision.
+`Sound_Play` ABI added (Draw, `kCapDraw`; mock publishes local
+`OnGameSound`/ring, outside mock `NoteLiveDrop`). Live engine playback call
+stays UNVERIFIED until a hook contract is proven.
 
 ### P1-6. Backdoor query
 Zero `Backdoor` surface in `sdk/include/dota`. Tower-dive math

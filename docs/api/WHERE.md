@@ -349,6 +349,7 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::SnapshotAcquire` | `sdk/include/dota/snapshot.hpp` | захват снапшота в начале тика (SAM-216: канон, spelling World::Snapshot удалён). |
 | `dota::SnapshotChangeReport::changed_fraction` | `sdk/include/dota/snapshot.hpp` | доля изменившихся ячеек [0,1]; 0 при пустом пересечении видов. |
 | `dota::SnapshotRelease` | `sdk/include/dota/snapshot.hpp` | SDK-точка Jobs_SnapshotRelease — снимает регистрацию, инвалидирует вид. |
+| `dota::Sound::Play` | `sdk/include/dota/engine_io.hpp` | проиграть звук по кодоген-ID; в mock публикует событие в ленту/топик |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | domain-вариант предиката слышимости (декодированное событие + позиция). |
 | `dota::SoundHeardNear` | `sdk/include/dota/menu_and_callbacks.hpp` | слышно ли наблюдаемое звуковое событие в радиусе (по 3D-дистанции). |
 | `dota::Special::AtLevel` | `sdk/include/dota/special.hpp` | base table value at level `n` (`0` clamps to 1). |
@@ -681,6 +682,9 @@ pages with signatures: `docs/api/<path-with-dots>.md` (e.g. `sdk/include/dota/un
 | `dota::ev::KilledHero::From` | `sdk/include/dota/on.hpp` | wrap the raw ring slot as this event (Valid checks the id). |
 | `dota::ev::NonPlayerBeginCast::From` | `sdk/include/dota/on.hpp` | wrap the raw ring slot as this event (Valid checks the id). |
 | `dota::ev::Spawned::From` | `sdk/include/dota/on.hpp` | wrap the raw ring slot as this event (Valid checks the id). |
+| `dota::feed::Ping` | `sdk/include/dota/engine_io.hpp` | публикует пинг в кольцо RecentPings и топик OnPing (инъекция |
+| `dota::feed::RecentPings` | `sdk/include/dota/engine_io.hpp` | последние пинги из кольца (старые первыми; локальные MiniMap_Ping |
+| `dota::feed::RecentSounds` | `sdk/include/dota/engine_io.hpp` | последние звуки локального кольца (старые первыми; в mock — |
 | `dota::fight::Threat` | `sdk/include/dota/fight_items.hpp` | угроза врага для выбора цели (больше — опаснее, план §24.11). |
 | `dota::fight::Value` | `sdk/include/dota/fight_items.hpp` | оценка убиваемости цели (меньше — легче убить, план §24.11). |
 | `dota::forms::ActorTable::Busy` | `sdk/include/dota/forms.hpp` | идёт ли обработка прямо сейчас (реентрантность запрещена). |

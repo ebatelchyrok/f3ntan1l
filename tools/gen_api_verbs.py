@@ -305,7 +305,9 @@ def self_test() -> int:
     # 601) = 602.
     # SAM-31: +1 Appendix [Group:Umbrella] верб (Trackers_GetLastDamage,
     # 602) = 603.
-    check(len(rows) == 603, "count", f"{len(rows)}")
+    # SAM-34: +4 Appendix [Group:Umbrella] verbs (Events_PostPing/
+    # Events_CopyPings/Events_CopySounds/Sound_Play, 603) = 607.
+    check(len(rows) == 607, "count", f"{len(rows)}")
     check("Mem_ReadGuarded" in by_name, "unsafe-present")
     r = by_name.get("Mem_ReadGuarded", ("", "", "", "", ""))
     check(r[1] == "Unsafe" and r[2] == "Raw" and r[3] == "kCapRaw"

@@ -367,7 +367,8 @@ constexpr bool HasAnyOnEvent =
     HasOnEvent<T, ChatLineEvent> || HasOnEvent<T, EntityHurtEventAbi> ||
     HasOnEvent<T, EntityKilledEventAbi> || HasOnEvent<T, KeyEventAbi> ||
     HasOnEvent<T, OverheadEvent> || HasOnEvent<T, TextInputEvent> ||
-    HasOnEvent<T, SoundEventAbi> || HasOnEvent<T, GameEventAbi> ||
+    HasOnEvent<T, PingEventAbi> || HasOnEvent<T, SoundEventAbi> ||
+    HasOnEvent<T, GameEventAbi> ||
     HasOnEvent<T, events::GameEventView> ||
     HasOnEvent<T, events::EntityHurt> || HasOnEvent<T, events::LastHit> ||
     HasOnEvent<T, events::DotaItemPurchased> ||
@@ -470,6 +471,17 @@ template <typename T> void WireOnEvents(T *inst, int32_t prio) noexcept {
           if (payload && sz >= sizeof(TextInputEvent))
             static_cast<T *>(p)->OnEvent(
                 *static_cast<const TextInputEvent *>(payload));
+          return Enum::Flow::Continue;
+        },
+        inst, prio);
+  }
+  if constexpr (HasOnEvent<T, PingEventAbi>) {
+    detail::SubscribeTrackedHook(
+        Topic::OnPing,
+        [](void *p, const void *payload, size_t sz) -> Enum::Flow {
+          if (payload && sz >= sizeof(PingEventAbi))
+            static_cast<T *>(p)->OnEvent(
+                *static_cast<const PingEventAbi *>(payload));
           return Enum::Flow::Continue;
         },
         inst, prio);
@@ -768,6 +780,7 @@ bool RegisterPlugin(const detail::CoreApiTable *api, PluginCallbacks *out_cb,
                 "  void OnEvent(const ChatLineEvent&)\n"
                 "  void OnEvent(const OverheadEvent&)\n"
                 "  void OnEvent(const TextInputEvent&)\n"
+                "  void OnEvent(const PingEventAbi&)\n"
                 "  void OnEvent(const SoundEventAbi&)\n"
                 "  void OnEvent(const GameEventAbi&)\n"
                 "  void OnEvent(const events::GameEventView&)\n"

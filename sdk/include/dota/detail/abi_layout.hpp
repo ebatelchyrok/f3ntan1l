@@ -35,6 +35,8 @@ static_assert(kLayoutOk<EntityKind, 1, 1>, "ABI: dota::EntityKind");
 static_assert(kLayoutOk<HeroInfo, 120, 8>, "ABI: dota::HeroInfo");
 static_assert(kLayoutOk<AbilityVData, 72, 8>, "ABI: dota::AbilityVData");
 static_assert(kLayoutOk<DamageEventAbi, 40, 8>, "ABI: dota::DamageEventAbi");
+static_assert(kLayoutOk<PingEventAbi, 32, 8>, "ABI: dota::PingEventAbi");
+static_assert(kLayoutOk<SoundEventAbi, 40, 8>, "ABI: dota::SoundEventAbi");
 
 // Двухсловные view, передаваемые по значению.
 static_assert(kLayoutOk<std::string_view, 16, 8>, "ABI: std::string_view");
