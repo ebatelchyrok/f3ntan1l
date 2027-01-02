@@ -886,7 +886,7 @@ vscript-coverage-check:
 # TRANSITIVE closure: including a header must not pull more than its tier,
 # directly or indirectly. SAM-61 removed all exemptions: no tiered header
 # includes an umbrella. $all intentionally pins the TOTAL
-# fn/ source size (every fn/*.hpp: tiered plus untiered variant.hpp and
+# fn/ source size (every fn/**/*.hpp: tiered plus untiered variant.hpp and
 # temporal.hpp, T2 exec family included) as an anti-growth
 # pin, not a tier budget — "variant вне тирового учёта" (docs/fn_runtime.md
 # §2) covers the T0/T1 sums (tiered-only); the transitive tier-closure check
@@ -1257,9 +1257,13 @@ fn-budget-check:
     $ErrorActionPreference = 'Stop'
     $t0max = 113311
     # SAM-39: JsonWriter вынесен из fn/str.hpp в fn/detail/json_writer.hpp
-    # (detail/, вне публичного fn::); T1 357611 -> 350600, all 1707214 ->
-    # 1700322; T0 lean unchanged; docs/fn_tiers.json regenerated; re-pinned to fact.
-    $t1max = 350600
+    # (detail/, вне публичного fn::); review round 1: gate now walks
+    # fn/**/*.hpp recursively and tracks detail/json_writer as Tier 1 (pulled by
+    # T1 estimate.hpp); T1 357611 -> 357999 (+388: str.hpp minus JsonWriter,
+    # plus detail header comments/includes), all 1707214 -> 1707721 (+507:
+    # detail 7399 now counted); T0 lean unchanged; docs/fn_tiers.json
+    # regenerated; re-pinned to fact.
+    $t1max = 357999
     # SAM-192 review round 1 (this branch): stop_token move-guard asserts +
     # docs (+494: T0 lean 87860 -> 88354 exact, T1 unchanged); re-pinned to fact.
     # Merge SAM-192 + dev SAM-191 (this merge, union): T0 lean 88354 = 87447
@@ -1465,10 +1469,10 @@ fn-budget-check:
     # codegen lines, plan v3 U-03; T0 lean 113311 / T1 357611 both sides
     # exact, tier/dota edges unchanged); docs/fn_tiers.json regenerated -
     # carries the same fact; re-pinned to fact.
-    $allmax = 1700322
+    $allmax = 1707721
     $t0 = @('crt','mem','mem_class_id','option','result','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','option_ops','result_core','result_ops','error_traits','fault','units','opaque','refined','flags','clock','inplace_vec','manifest')
     $t0lean = @('crt','mem','span','fn','defer','enum_flags','hash','bits','stop_token','time','option_core','result_core')
-    $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8')
+    $t1 = @('vec','flat_map','enum_map','strbuf','ring_buffer','scratch_kv','fixed','fixed_string','bitset','algo','rand','sleeper','str','scratch','reflect','frame_arena','slot_map','small_string','format','lru_cache','estimate','deque','utf8','detail/json_writer')
     $t2 = @('exec','parallel','task','speculate','math','persist','exec_core','exec_sched','exec_algo','timer_wheel','coro','json','kv','ser')
     $tier = @{}
     foreach ($h in $t0) { $tier[$h] = 0 }
@@ -1479,7 +1483,7 @@ fn-budget-check:
     foreach ($h in $t0lean) { $s0 += (Get-Item "sdk/include/fn/$h.hpp").Length }
     $deps = @{}
     foreach ($h in ($t0 + $t1 + $t2)) {
-        $deps[$h] = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "fn/([a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
+        $deps[$h] = @(Select-String -Path "sdk/include/fn/$h.hpp" -Pattern '#include "fn/((?:[a-z_]+/)*[a-z_]+)\.hpp"' | ForEach-Object { $_.Matches.Groups[1].Value } | Select-Object -Unique)
     }
     foreach ($h in ($t0 + $t1 + $t2)) {
         $f = "sdk/include/fn/$h.hpp"
@@ -1523,7 +1527,7 @@ fn-budget-check:
         $want = @($t2dota[$h] | Sort-Object)
         if (Compare-Object $got $want) { Write-Error ("fn-budget-check FAIL: T2 $h.hpp dota/ edge must stay [" + ($want -join ', ') + "] (got [" + ($got -join ', ') + "])"); exit 1 }
     }
-    $all = (Get-ChildItem sdk/include/fn/*.hpp | Measure-Object Length -Sum).Sum
+    $all = (Get-ChildItem sdk/include/fn -Filter *.hpp -Recurse | Measure-Object Length -Sum).Sum
     Write-Host ("fn tiers: T0={0} (max {1}), T1={2} (max {3}), all={4} (max {5})" -f $s0, $t0max, $s1, $t1max, $all, $allmax)
     if ($s0 -gt $t0max) { Write-Error 'fn-budget-check FAIL: T0 source total grew'; exit 1 }
     if ($s1 -gt $t1max) { Write-Error 'fn-budget-check FAIL: T1 source total grew'; exit 1 }
